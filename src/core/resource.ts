@@ -17,6 +17,7 @@ import {
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Bundle, Concept } from "./bundle";
+import { isRetired } from "./lifecycle";
 
 export interface LocalResource {
   // As written in the frontmatter.
@@ -210,7 +211,7 @@ export function resourceStates(bundle: Bundle): Map<string, ResourceState[]> {
     return hashed.get(file) ?? null;
   };
   for (const concept of bundle.concepts.values()) {
-    if (concept.frontmatter.status === "deprecated") continue;
+    if (isRetired(bundle, concept.path)) continue;
     const states: ResourceState[] = [];
     for (const r of localResources(bundle, concept)) {
       states.push({ ...r, current: hash(r.file) });

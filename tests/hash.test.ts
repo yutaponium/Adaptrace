@@ -8,7 +8,15 @@ import {
   validateAll,
 } from "../src/checks/drift";
 import { loadBundle } from "../src/core/bundle";
-import { contentHash, documentHash, recordHash } from "../src/core/hash";
+import {
+  baselineHash,
+  contentHash,
+  documentHash,
+  recordHash,
+  V1,
+  V2,
+  withBaseline,
+} from "../src/core/hash";
 import { canonical } from "../src/core/stamps";
 import { hashRecords, runWithBackfill as run, stampFixture } from "./hashed";
 
@@ -1129,4 +1137,61 @@ test("validate tells the commands that record a document as it is (records, ADR-
   expect(
     await recordsOf("missing-generated", "tasks/added.md"),
   ).toBeUndefined();
+});
+
+test("v2: v1 and what the document amends", () => {
+  const fm = {
+    title: "A",
+    depends_on: "/b.md",
+    amends: "/decisions/c.md",
+    state: "done",
+  };
+  const sha = (text: string) =>
+    new Bun.CryptoHasher("sha256").update(text).digest("hex");
+  // The JSON of each, as the spec writes it.
+  const rest =
+    '"blocks":[],"changes":[],"depends_on":["/b"],"derived_from":[],"satisfies":[],"sources":null,"supersedes":[],"title":"A"}';
+  const of = (more: object, method = V2) =>
+    contentHash({ ...fm, ...more }, "# A\n", "decisions/a.md", method);
+  expect(of({}, V1)).toEqual({
+    frontmatter: `v1:${sha(`{${rest}`)}`,
+    body: `v1:${sha("# A")}`,
+  });
+  expect(of({})).toEqual({
+    frontmatter: `v2:${sha(`{"amends":["/decisions/c"],${rest}`)}`,
+    body: `v2:${sha("# A")}`,
+  });
+  // Pinned: the values recorded stay valid.
+  expect(of({}, V1).frontmatter).toBe(
+    "v1:0c42db038875b3cac6b71eadcc7ba06bc9945c1b814a44efc4160effe64d98ee",
+  );
+  expect(of({}).frontmatter).toBe(
+    "v2:c610577b4319603d830455bc50e6f6f5ef926637a874e532f10c910f401d68a7",
+  );
+  // However the path is written.
+  expect(of({ amends: "c.md" })).toEqual(of({}));
+  expect(of({ amends: null })).toEqual(of({ amends: undefined }));
+  expect(of({ amends: "/d.md" })).not.toEqual(of({}));
+  // v1 is what is written and read unless another is asked for.
+  expect(contentHash(fm, "# A\n", "decisions/a.md")).toEqual(of({}, V1));
+});
+
+test("a hash is read by the method asked for, and another is told apart", () => {
+  const text = "---\ntitle: A\namends: /c.md\n---\n\n# A\n";
+  const of = (method?: typeof V1) => {
+    const out = withBaseline(text, "a.md", method) ?? "";
+    const line = out.split("\n").find((l) => l.startsWith("content_sha256"));
+    return Bun.YAML.parse(line ?? "") as Record<string, unknown>;
+  };
+  const [v1, v2] = [of(V1), of(V2)];
+  expect(of()).toEqual(v1);
+  expect(baselineHash(v1).kind).toBe("hash");
+  expect(baselineHash(v1, V2).kind).toBe("unknown-method");
+  expect(baselineHash(v2).kind).toBe("unknown-method");
+  expect(baselineHash(v2, V2)).toEqual({
+    kind: "hash",
+    hash: documentHash(text, "a.md", V2) as never,
+  });
+  const broken = { content_sha256: { frontmatter: "v2:00", body: "v2:00" } };
+  expect(baselineHash(broken, V2).kind).toBe("invalid");
 });

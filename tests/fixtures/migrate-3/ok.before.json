@@ -1,0 +1,1444 @@
+{
+  "stale": {
+    "stale": [
+      {
+        "path": "tasks/form.md",
+        "updated": {
+          "at": "2026-11-16T10:00:00+09:00",
+          "utc": "2026-11-16T01:00:00.000Z",
+          "source": "generated.at",
+          "reviewed": null
+        },
+        "done": false,
+        "reasons": [
+          {
+            "kind": "older-than-dependency",
+            "dependency": "requirements/login.md",
+            "via": [
+              "depends_on"
+            ],
+            "dependencyUpdated": {
+              "at": "2026-11-01T10:00:00+09:00",
+              "utc": "2026-11-01T01:00:00.000Z",
+              "source": "generated.at",
+              "reviewed": null
+            },
+            "version": {
+              "by": "human:sato",
+              "at": "2026-11-01T10:00:00+09:00"
+            },
+            "reviewedVersion": {
+              "by": "human:sato",
+              "at": "2026-11-01T10:00:00+09:00"
+            },
+            "since": "content"
+          }
+        ]
+      },
+      {
+        "path": "tasks/notify.md",
+        "updated": {
+          "at": "2026-11-14T10:00:00+09:00",
+          "utc": "2026-11-14T01:00:00.000Z",
+          "source": "generated.at",
+          "reviewed": null
+        },
+        "done": false,
+        "reasons": [
+          {
+            "kind": "older-than-dependency",
+            "dependency": "requirements/notify.md",
+            "via": [
+              "satisfies"
+            ],
+            "dependencyUpdated": {
+              "at": "2026-11-20T10:00:00+09:00",
+              "utc": "2026-11-20T01:00:00.000Z",
+              "source": "generated.at",
+              "reviewed": null
+            },
+            "version": {
+              "by": "human:sato",
+              "at": "2026-11-20T10:00:00+09:00"
+            },
+            "reviewedVersion": {
+              "by": "human:sato",
+              "at": "2026-10-01T10:00:00+09:00"
+            },
+            "since": "dependency"
+          }
+        ]
+      },
+      {
+        "path": "tasks/template.md",
+        "updated": {
+          "at": "2026-11-15T10:00:00+09:00",
+          "utc": "2026-11-15T01:00:00.000Z",
+          "source": "generated.at",
+          "reviewed": null
+        },
+        "done": false,
+        "reasons": [
+          {
+            "kind": "older-than-dependency",
+            "dependency": "requirements/login.md",
+            "via": [
+              "depends_on"
+            ],
+            "dependencyUpdated": {
+              "at": "2026-11-01T10:00:00+09:00",
+              "utc": "2026-11-01T01:00:00.000Z",
+              "source": "generated.at",
+              "reviewed": null
+            },
+            "version": {
+              "by": "human:sato",
+              "at": "2026-11-01T10:00:00+09:00"
+            },
+            "reviewedVersion": null,
+            "since": "never"
+          }
+        ]
+      }
+    ],
+    "unknown": [
+      "tasks/memo.md"
+    ]
+  },
+  "impact": {
+    "change-requests/cr-1.md": {
+      "target": "change-requests/cr-1.md",
+      "updated": {
+        "at": "2026-11-18T11:00:00+09:00",
+        "utc": "2026-11-18T02:00:00.000Z",
+        "source": "generated.at",
+        "reviewed": null
+      },
+      "affected": [
+        {
+          "path": "requirements/notify.md",
+          "kind": "derived_from",
+          "via": "change-requests/cr-1.md",
+          "depth": 1,
+          "step": 1,
+          "updated": {
+            "at": "2026-11-20T10:00:00+09:00",
+            "utc": "2026-11-20T01:00:00.000Z",
+            "source": "generated.at",
+            "reviewed": null
+          },
+          "needsReview": false,
+          "requested": false,
+          "version": {
+            "by": "human:sato",
+            "at": "2026-11-18T11:00:00+09:00"
+          },
+          "reviewedVersion": {
+            "by": "human:sato",
+            "at": "2026-11-18T11:00:00+09:00"
+          },
+          "since": null
+        },
+        {
+          "path": "tasks/notify.md",
+          "kind": "satisfies",
+          "via": "requirements/notify.md",
+          "depth": 2,
+          "step": 2,
+          "updated": {
+            "at": "2026-11-14T10:00:00+09:00",
+            "utc": "2026-11-14T01:00:00.000Z",
+            "source": "generated.at",
+            "reviewed": null
+          },
+          "needsReview": true,
+          "requested": false,
+          "version": {
+            "by": "human:sato",
+            "at": "2026-11-20T10:00:00+09:00"
+          },
+          "reviewedVersion": {
+            "by": "human:sato",
+            "at": "2026-10-01T10:00:00+09:00"
+          },
+          "since": "dependency"
+        },
+        {
+          "path": "tasks/release.md",
+          "kind": "depends_on",
+          "via": "tasks/notify.md",
+          "depth": 3,
+          "step": 3,
+          "updated": {
+            "at": "2026-11-19T10:00:00+09:00",
+            "utc": "2026-11-19T01:00:00.000Z",
+            "source": "generated.at",
+            "reviewed": null
+          },
+          "needsReview": true,
+          "requested": false,
+          "version": {
+            "by": "human:sato",
+            "at": "2026-11-14T10:00:00+09:00"
+          },
+          "reviewedVersion": {
+            "by": "human:sato",
+            "at": "2026-11-14T10:00:00+09:00"
+          },
+          "since": null
+        }
+      ]
+    },
+    "change-requests/cr-2.md": {
+      "target": "change-requests/cr-2.md",
+      "updated": {
+        "at": "2026-10-26T10:00:00+09:00",
+        "utc": "2026-10-26T01:00:00.000Z",
+        "source": "generated.at",
+        "reviewed": null
+      },
+      "affected": [
+        {
+          "path": "requirements/login.md",
+          "kind": "derived_from",
+          "via": "change-requests/cr-2.md",
+          "depth": 1,
+          "step": 1,
+          "updated": {
+            "at": "2026-11-01T10:00:00+09:00",
+            "utc": "2026-11-01T01:00:00.000Z",
+            "source": "generated.at",
+            "reviewed": null
+          },
+          "needsReview": false,
+          "requested": false,
+          "version": {
+            "by": "human:sato",
+            "at": "2026-10-26T10:00:00+09:00"
+          },
+          "reviewedVersion": {
+            "by": "human:sato",
+            "at": "2026-10-26T10:00:00+09:00"
+          },
+          "since": null
+        },
+        {
+          "path": "decisions/mail.md",
+          "kind": "depends_on",
+          "via": "requirements/login.md",
+          "depth": 2,
+          "step": 2,
+          "updated": {
+            "at": "2026-11-10T10:00:00+09:00",
+            "utc": "2026-11-10T01:00:00.000Z",
+            "source": "generated.at",
+            "reviewed": {
+              "at": "2026-11-12T10:00:00+09:00",
+              "utc": "2026-11-12T01:00:00.000Z"
+            }
+          },
+          "needsReview": false,
+          "requested": false,
+          "version": {
+            "by": "human:sato",
+            "at": "2026-11-01T10:00:00+09:00"
+          },
+          "reviewedVersion": {
+            "by": "human:sato",
+            "at": "2026-11-01T10:00:00+09:00"
+          },
+          "since": null
+        },
+        {
+          "path": "requirements/notify.md",
+          "kind": "derived_from",
+          "via": "requirements/login.md",
+          "depth": 2,
+          "step": 2,
+          "updated": {
+            "at": "2026-11-20T10:00:00+09:00",
+            "utc": "2026-11-20T01:00:00.000Z",
+            "source": "generated.at",
+            "reviewed": null
+          },
+          "needsReview": false,
+          "requested": false,
+          "version": {
+            "by": "human:sato",
+            "at": "2026-11-01T10:00:00+09:00"
+          },
+          "reviewedVersion": {
+            "by": "human:sato",
+            "at": "2026-11-01T10:00:00+09:00"
+          },
+          "since": null
+        },
+        {
+          "path": "tasks/form.md",
+          "kind": "depends_on",
+          "via": "requirements/login.md",
+          "depth": 2,
+          "step": 2,
+          "updated": {
+            "at": "2026-11-16T10:00:00+09:00",
+            "utc": "2026-11-16T01:00:00.000Z",
+            "source": "generated.at",
+            "reviewed": null
+          },
+          "needsReview": true,
+          "requested": false,
+          "version": {
+            "by": "human:sato",
+            "at": "2026-11-01T10:00:00+09:00"
+          },
+          "reviewedVersion": {
+            "by": "human:sato",
+            "at": "2026-11-01T10:00:00+09:00"
+          },
+          "since": "content"
+        },
+        {
+          "path": "tasks/login.md",
+          "kind": "satisfies",
+          "via": "requirements/login.md",
+          "depth": 2,
+          "step": 2,
+          "updated": {
+            "at": "2026-11-05T10:00:00+09:00",
+            "utc": "2026-11-05T01:00:00.000Z",
+            "source": "generated.at",
+            "reviewed": null
+          },
+          "needsReview": false,
+          "requested": false,
+          "version": {
+            "by": "human:sato",
+            "at": "2026-11-01T10:00:00+09:00"
+          },
+          "reviewedVersion": {
+            "by": "human:sato",
+            "at": "2026-11-01T10:00:00+09:00"
+          },
+          "since": null
+        },
+        {
+          "path": "tasks/memo.md",
+          "kind": "depends_on",
+          "via": "requirements/login.md",
+          "depth": 2,
+          "step": 2,
+          "updated": null,
+          "needsReview": true,
+          "requested": false,
+          "version": null,
+          "reviewedVersion": null,
+          "since": null
+        },
+        {
+          "path": "tasks/template.md",
+          "kind": "depends_on",
+          "via": "requirements/login.md",
+          "depth": 2,
+          "step": 2,
+          "updated": {
+            "at": "2026-11-15T10:00:00+09:00",
+            "utc": "2026-11-15T01:00:00.000Z",
+            "source": "generated.at",
+            "reviewed": null
+          },
+          "needsReview": true,
+          "requested": false,
+          "version": {
+            "by": "human:sato",
+            "at": "2026-11-01T10:00:00+09:00"
+          },
+          "reviewedVersion": null,
+          "since": "never"
+        },
+        {
+          "path": "decisions/queue.md",
+          "kind": "depends_on",
+          "via": "decisions/mail.md",
+          "depth": 3,
+          "step": 3,
+          "updated": {
+            "at": "2026-11-13T10:00:00+09:00",
+            "utc": "2026-11-13T01:00:00.000Z",
+            "source": "generated.at",
+            "reviewed": null
+          },
+          "needsReview": false,
+          "requested": false,
+          "version": {
+            "by": "human:sato",
+            "at": "2026-11-10T10:00:00+09:00"
+          },
+          "reviewedVersion": {
+            "by": "human:sato",
+            "at": "2026-11-10T10:00:00+09:00"
+          },
+          "since": null
+        },
+        {
+          "path": "issues/bounce.md",
+          "kind": "depends_on",
+          "via": "decisions/mail.md",
+          "depth": 3,
+          "step": 3,
+          "updated": {
+            "at": "2026-11-21T10:00:00+09:00",
+            "utc": "2026-11-21T01:00:00.000Z",
+            "source": "generated.at",
+            "reviewed": null
+          },
+          "needsReview": false,
+          "requested": false,
+          "version": {
+            "by": "human:sato",
+            "at": "2026-11-10T10:00:00+09:00"
+          },
+          "reviewedVersion": {
+            "by": "human:sato",
+            "at": "2026-11-10T10:00:00+09:00"
+          },
+          "since": null
+        },
+        {
+          "path": "tasks/notify.md",
+          "kind": "depends_on",
+          "via": "decisions/mail.md",
+          "depth": 3,
+          "step": 3,
+          "updated": {
+            "at": "2026-11-14T10:00:00+09:00",
+            "utc": "2026-11-14T01:00:00.000Z",
+            "source": "generated.at",
+            "reviewed": null
+          },
+          "needsReview": true,
+          "requested": false,
+          "version": {
+            "by": "human:sato",
+            "at": "2026-11-10T10:00:00+09:00"
+          },
+          "reviewedVersion": {
+            "by": "human:sato",
+            "at": "2026-11-10T10:00:00+09:00"
+          },
+          "since": null
+        },
+        {
+          "path": "tasks/sms.md",
+          "kind": "depends_on",
+          "via": "decisions/sms.md",
+          "depth": 3,
+          "step": 3,
+          "updated": {
+            "at": "2026-11-18T10:00:00+09:00",
+            "utc": "2026-11-18T01:00:00.000Z",
+            "source": "generated.at",
+            "reviewed": null
+          },
+          "needsReview": false,
+          "requested": false,
+          "version": null,
+          "reviewedVersion": null,
+          "since": null
+        },
+        {
+          "path": "tasks/release.md",
+          "kind": "depends_on",
+          "via": "tasks/notify.md",
+          "depth": 4,
+          "step": 4,
+          "updated": {
+            "at": "2026-11-19T10:00:00+09:00",
+            "utc": "2026-11-19T01:00:00.000Z",
+            "source": "generated.at",
+            "reviewed": null
+          },
+          "needsReview": true,
+          "requested": false,
+          "version": {
+            "by": "human:sato",
+            "at": "2026-11-14T10:00:00+09:00"
+          },
+          "reviewedVersion": {
+            "by": "human:sato",
+            "at": "2026-11-14T10:00:00+09:00"
+          },
+          "since": null
+        }
+      ]
+    },
+    "decisions/mail.md": {
+      "target": "decisions/mail.md",
+      "updated": {
+        "at": "2026-11-10T10:00:00+09:00",
+        "utc": "2026-11-10T01:00:00.000Z",
+        "source": "generated.at",
+        "reviewed": {
+          "at": "2026-11-12T10:00:00+09:00",
+          "utc": "2026-11-12T01:00:00.000Z"
+        }
+      },
+      "affected": [
+        {
+          "path": "decisions/queue.md",
+          "kind": "depends_on",
+          "via": "decisions/mail.md",
+          "depth": 1,
+          "step": 1,
+          "updated": {
+            "at": "2026-11-13T10:00:00+09:00",
+            "utc": "2026-11-13T01:00:00.000Z",
+            "source": "generated.at",
+            "reviewed": null
+          },
+          "needsReview": false,
+          "requested": false,
+          "version": {
+            "by": "human:sato",
+            "at": "2026-11-10T10:00:00+09:00"
+          },
+          "reviewedVersion": {
+            "by": "human:sato",
+            "at": "2026-11-10T10:00:00+09:00"
+          },
+          "since": null
+        },
+        {
+          "path": "issues/bounce.md",
+          "kind": "depends_on",
+          "via": "decisions/mail.md",
+          "depth": 1,
+          "step": 1,
+          "updated": {
+            "at": "2026-11-21T10:00:00+09:00",
+            "utc": "2026-11-21T01:00:00.000Z",
+            "source": "generated.at",
+            "reviewed": null
+          },
+          "needsReview": false,
+          "requested": false,
+          "version": {
+            "by": "human:sato",
+            "at": "2026-11-10T10:00:00+09:00"
+          },
+          "reviewedVersion": {
+            "by": "human:sato",
+            "at": "2026-11-10T10:00:00+09:00"
+          },
+          "since": null
+        },
+        {
+          "path": "tasks/notify.md",
+          "kind": "depends_on",
+          "via": "decisions/mail.md",
+          "depth": 1,
+          "step": 1,
+          "updated": {
+            "at": "2026-11-14T10:00:00+09:00",
+            "utc": "2026-11-14T01:00:00.000Z",
+            "source": "generated.at",
+            "reviewed": null
+          },
+          "needsReview": false,
+          "requested": false,
+          "version": {
+            "by": "human:sato",
+            "at": "2026-11-10T10:00:00+09:00"
+          },
+          "reviewedVersion": {
+            "by": "human:sato",
+            "at": "2026-11-10T10:00:00+09:00"
+          },
+          "since": null
+        },
+        {
+          "path": "tasks/release.md",
+          "kind": "depends_on",
+          "via": "tasks/notify.md",
+          "depth": 2,
+          "step": 2,
+          "updated": {
+            "at": "2026-11-19T10:00:00+09:00",
+            "utc": "2026-11-19T01:00:00.000Z",
+            "source": "generated.at",
+            "reviewed": null
+          },
+          "needsReview": false,
+          "requested": false,
+          "version": {
+            "by": "human:sato",
+            "at": "2026-11-14T10:00:00+09:00"
+          },
+          "reviewedVersion": {
+            "by": "human:sato",
+            "at": "2026-11-14T10:00:00+09:00"
+          },
+          "since": null
+        }
+      ]
+    },
+    "decisions/push.md": {
+      "target": "decisions/push.md",
+      "updated": {
+        "at": "2026-11-11T10:00:00+09:00",
+        "utc": "2026-11-11T01:00:00.000Z",
+        "source": "generated.at",
+        "reviewed": null
+      },
+      "affected": []
+    },
+    "decisions/queue.md": {
+      "target": "decisions/queue.md",
+      "updated": {
+        "at": "2026-11-13T10:00:00+09:00",
+        "utc": "2026-11-13T01:00:00.000Z",
+        "source": "generated.at",
+        "reviewed": null
+      },
+      "affected": []
+    },
+    "decisions/sms.md": {
+      "target": "decisions/sms.md",
+      "updated": {
+        "at": "2026-11-04T10:00:00+09:00",
+        "utc": "2026-11-04T01:00:00.000Z",
+        "source": "generated.at",
+        "reviewed": null
+      },
+      "affected": [
+        {
+          "path": "tasks/sms.md",
+          "kind": "depends_on",
+          "via": "decisions/sms.md",
+          "depth": 1,
+          "step": 1,
+          "updated": {
+            "at": "2026-11-18T10:00:00+09:00",
+            "utc": "2026-11-18T01:00:00.000Z",
+            "source": "generated.at",
+            "reviewed": null
+          },
+          "needsReview": false,
+          "requested": false,
+          "version": null,
+          "reviewedVersion": null,
+          "since": null
+        }
+      ]
+    },
+    "issues/bounce.md": {
+      "target": "issues/bounce.md",
+      "updated": {
+        "at": "2026-11-21T10:00:00+09:00",
+        "utc": "2026-11-21T01:00:00.000Z",
+        "source": "generated.at",
+        "reviewed": null
+      },
+      "affected": []
+    },
+    "meetings/2026-11-09.md": {
+      "target": "meetings/2026-11-09.md",
+      "updated": {
+        "at": "2026-11-09T12:00:00+09:00",
+        "utc": "2026-11-09T03:00:00.000Z",
+        "source": "generated.at",
+        "reviewed": null
+      },
+      "affected": []
+    },
+    "notes/words.md": {
+      "target": "notes/words.md",
+      "updated": {
+        "at": "2026-11-06T10:00:00+09:00",
+        "utc": "2026-11-06T01:00:00.000Z",
+        "source": "generated.at",
+        "reviewed": null
+      },
+      "affected": []
+    },
+    "requirements/draft.md": {
+      "target": "requirements/draft.md",
+      "updated": {
+        "at": "2026-11-03T10:00:00+09:00",
+        "utc": "2026-11-03T01:00:00.000Z",
+        "source": "generated.at",
+        "reviewed": null
+      },
+      "affected": []
+    },
+    "requirements/fax.md": {
+      "target": "requirements/fax.md",
+      "updated": {
+        "at": "2026-11-02T10:00:00+09:00",
+        "utc": "2026-11-02T01:00:00.000Z",
+        "source": "generated.at",
+        "reviewed": null
+      },
+      "affected": [
+        {
+          "path": "tasks/fax.md",
+          "kind": "depends_on",
+          "via": "requirements/fax.md",
+          "depth": 1,
+          "step": 1,
+          "updated": {
+            "at": "2026-11-17T10:00:00+09:00",
+            "utc": "2026-11-17T01:00:00.000Z",
+            "source": "generated.at",
+            "reviewed": null
+          },
+          "needsReview": false,
+          "requested": false,
+          "version": null,
+          "reviewedVersion": null,
+          "since": null
+        }
+      ]
+    },
+    "requirements/login.md": {
+      "target": "requirements/login.md",
+      "updated": {
+        "at": "2026-11-01T10:00:00+09:00",
+        "utc": "2026-11-01T01:00:00.000Z",
+        "source": "generated.at",
+        "reviewed": null
+      },
+      "affected": [
+        {
+          "path": "decisions/mail.md",
+          "kind": "depends_on",
+          "via": "requirements/login.md",
+          "depth": 1,
+          "step": 1,
+          "updated": {
+            "at": "2026-11-10T10:00:00+09:00",
+            "utc": "2026-11-10T01:00:00.000Z",
+            "source": "generated.at",
+            "reviewed": {
+              "at": "2026-11-12T10:00:00+09:00",
+              "utc": "2026-11-12T01:00:00.000Z"
+            }
+          },
+          "needsReview": false,
+          "requested": false,
+          "version": {
+            "by": "human:sato",
+            "at": "2026-11-01T10:00:00+09:00"
+          },
+          "reviewedVersion": {
+            "by": "human:sato",
+            "at": "2026-11-01T10:00:00+09:00"
+          },
+          "since": null
+        },
+        {
+          "path": "requirements/notify.md",
+          "kind": "derived_from",
+          "via": "requirements/login.md",
+          "depth": 1,
+          "step": 1,
+          "updated": {
+            "at": "2026-11-20T10:00:00+09:00",
+            "utc": "2026-11-20T01:00:00.000Z",
+            "source": "generated.at",
+            "reviewed": null
+          },
+          "needsReview": false,
+          "requested": false,
+          "version": {
+            "by": "human:sato",
+            "at": "2026-11-01T10:00:00+09:00"
+          },
+          "reviewedVersion": {
+            "by": "human:sato",
+            "at": "2026-11-01T10:00:00+09:00"
+          },
+          "since": null
+        },
+        {
+          "path": "tasks/form.md",
+          "kind": "depends_on",
+          "via": "requirements/login.md",
+          "depth": 1,
+          "step": 1,
+          "updated": {
+            "at": "2026-11-16T10:00:00+09:00",
+            "utc": "2026-11-16T01:00:00.000Z",
+            "source": "generated.at",
+            "reviewed": null
+          },
+          "needsReview": true,
+          "requested": false,
+          "version": {
+            "by": "human:sato",
+            "at": "2026-11-01T10:00:00+09:00"
+          },
+          "reviewedVersion": {
+            "by": "human:sato",
+            "at": "2026-11-01T10:00:00+09:00"
+          },
+          "since": "content"
+        },
+        {
+          "path": "tasks/login.md",
+          "kind": "satisfies",
+          "via": "requirements/login.md",
+          "depth": 1,
+          "step": 1,
+          "updated": {
+            "at": "2026-11-05T10:00:00+09:00",
+            "utc": "2026-11-05T01:00:00.000Z",
+            "source": "generated.at",
+            "reviewed": null
+          },
+          "needsReview": false,
+          "requested": false,
+          "version": {
+            "by": "human:sato",
+            "at": "2026-11-01T10:00:00+09:00"
+          },
+          "reviewedVersion": {
+            "by": "human:sato",
+            "at": "2026-11-01T10:00:00+09:00"
+          },
+          "since": null
+        },
+        {
+          "path": "tasks/memo.md",
+          "kind": "depends_on",
+          "via": "requirements/login.md",
+          "depth": 1,
+          "step": 1,
+          "updated": null,
+          "needsReview": true,
+          "requested": false,
+          "version": null,
+          "reviewedVersion": null,
+          "since": null
+        },
+        {
+          "path": "tasks/template.md",
+          "kind": "depends_on",
+          "via": "requirements/login.md",
+          "depth": 1,
+          "step": 1,
+          "updated": {
+            "at": "2026-11-15T10:00:00+09:00",
+            "utc": "2026-11-15T01:00:00.000Z",
+            "source": "generated.at",
+            "reviewed": null
+          },
+          "needsReview": true,
+          "requested": false,
+          "version": {
+            "by": "human:sato",
+            "at": "2026-11-01T10:00:00+09:00"
+          },
+          "reviewedVersion": null,
+          "since": "never"
+        },
+        {
+          "path": "decisions/queue.md",
+          "kind": "depends_on",
+          "via": "decisions/mail.md",
+          "depth": 2,
+          "step": 2,
+          "updated": {
+            "at": "2026-11-13T10:00:00+09:00",
+            "utc": "2026-11-13T01:00:00.000Z",
+            "source": "generated.at",
+            "reviewed": null
+          },
+          "needsReview": false,
+          "requested": false,
+          "version": {
+            "by": "human:sato",
+            "at": "2026-11-10T10:00:00+09:00"
+          },
+          "reviewedVersion": {
+            "by": "human:sato",
+            "at": "2026-11-10T10:00:00+09:00"
+          },
+          "since": null
+        },
+        {
+          "path": "issues/bounce.md",
+          "kind": "depends_on",
+          "via": "decisions/mail.md",
+          "depth": 2,
+          "step": 2,
+          "updated": {
+            "at": "2026-11-21T10:00:00+09:00",
+            "utc": "2026-11-21T01:00:00.000Z",
+            "source": "generated.at",
+            "reviewed": null
+          },
+          "needsReview": false,
+          "requested": false,
+          "version": {
+            "by": "human:sato",
+            "at": "2026-11-10T10:00:00+09:00"
+          },
+          "reviewedVersion": {
+            "by": "human:sato",
+            "at": "2026-11-10T10:00:00+09:00"
+          },
+          "since": null
+        },
+        {
+          "path": "tasks/notify.md",
+          "kind": "depends_on",
+          "via": "decisions/mail.md",
+          "depth": 2,
+          "step": 2,
+          "updated": {
+            "at": "2026-11-14T10:00:00+09:00",
+            "utc": "2026-11-14T01:00:00.000Z",
+            "source": "generated.at",
+            "reviewed": null
+          },
+          "needsReview": true,
+          "requested": false,
+          "version": {
+            "by": "human:sato",
+            "at": "2026-11-10T10:00:00+09:00"
+          },
+          "reviewedVersion": {
+            "by": "human:sato",
+            "at": "2026-11-10T10:00:00+09:00"
+          },
+          "since": null
+        },
+        {
+          "path": "tasks/sms.md",
+          "kind": "depends_on",
+          "via": "decisions/sms.md",
+          "depth": 2,
+          "step": 2,
+          "updated": {
+            "at": "2026-11-18T10:00:00+09:00",
+            "utc": "2026-11-18T01:00:00.000Z",
+            "source": "generated.at",
+            "reviewed": null
+          },
+          "needsReview": false,
+          "requested": false,
+          "version": null,
+          "reviewedVersion": null,
+          "since": null
+        },
+        {
+          "path": "tasks/release.md",
+          "kind": "depends_on",
+          "via": "tasks/notify.md",
+          "depth": 3,
+          "step": 3,
+          "updated": {
+            "at": "2026-11-19T10:00:00+09:00",
+            "utc": "2026-11-19T01:00:00.000Z",
+            "source": "generated.at",
+            "reviewed": null
+          },
+          "needsReview": true,
+          "requested": false,
+          "version": {
+            "by": "human:sato",
+            "at": "2026-11-14T10:00:00+09:00"
+          },
+          "reviewedVersion": {
+            "by": "human:sato",
+            "at": "2026-11-14T10:00:00+09:00"
+          },
+          "since": null
+        }
+      ]
+    },
+    "requirements/notify.md": {
+      "target": "requirements/notify.md",
+      "updated": {
+        "at": "2026-11-20T10:00:00+09:00",
+        "utc": "2026-11-20T01:00:00.000Z",
+        "source": "generated.at",
+        "reviewed": null
+      },
+      "affected": [
+        {
+          "path": "tasks/notify.md",
+          "kind": "satisfies",
+          "via": "requirements/notify.md",
+          "depth": 1,
+          "step": 1,
+          "updated": {
+            "at": "2026-11-14T10:00:00+09:00",
+            "utc": "2026-11-14T01:00:00.000Z",
+            "source": "generated.at",
+            "reviewed": null
+          },
+          "needsReview": true,
+          "requested": false,
+          "version": {
+            "by": "human:sato",
+            "at": "2026-11-20T10:00:00+09:00"
+          },
+          "reviewedVersion": {
+            "by": "human:sato",
+            "at": "2026-10-01T10:00:00+09:00"
+          },
+          "since": "dependency"
+        },
+        {
+          "path": "tasks/release.md",
+          "kind": "depends_on",
+          "via": "tasks/notify.md",
+          "depth": 2,
+          "step": 2,
+          "updated": {
+            "at": "2026-11-19T10:00:00+09:00",
+            "utc": "2026-11-19T01:00:00.000Z",
+            "source": "generated.at",
+            "reviewed": null
+          },
+          "needsReview": true,
+          "requested": false,
+          "version": {
+            "by": "human:sato",
+            "at": "2026-11-14T10:00:00+09:00"
+          },
+          "reviewedVersion": {
+            "by": "human:sato",
+            "at": "2026-11-14T10:00:00+09:00"
+          },
+          "since": null
+        }
+      ]
+    },
+    "tasks/fax.md": {
+      "target": "tasks/fax.md",
+      "updated": {
+        "at": "2026-11-17T10:00:00+09:00",
+        "utc": "2026-11-17T01:00:00.000Z",
+        "source": "generated.at",
+        "reviewed": null
+      },
+      "affected": []
+    },
+    "tasks/form.md": {
+      "target": "tasks/form.md",
+      "updated": {
+        "at": "2026-11-16T10:00:00+09:00",
+        "utc": "2026-11-16T01:00:00.000Z",
+        "source": "generated.at",
+        "reviewed": null
+      },
+      "affected": []
+    },
+    "tasks/login.md": {
+      "target": "tasks/login.md",
+      "updated": {
+        "at": "2026-11-05T10:00:00+09:00",
+        "utc": "2026-11-05T01:00:00.000Z",
+        "source": "generated.at",
+        "reviewed": null
+      },
+      "affected": []
+    },
+    "tasks/memo.md": {
+      "target": "tasks/memo.md",
+      "updated": null,
+      "affected": []
+    },
+    "tasks/notify.md": {
+      "target": "tasks/notify.md",
+      "updated": {
+        "at": "2026-11-14T10:00:00+09:00",
+        "utc": "2026-11-14T01:00:00.000Z",
+        "source": "generated.at",
+        "reviewed": null
+      },
+      "affected": [
+        {
+          "path": "tasks/release.md",
+          "kind": "depends_on",
+          "via": "tasks/notify.md",
+          "depth": 1,
+          "step": 1,
+          "updated": {
+            "at": "2026-11-19T10:00:00+09:00",
+            "utc": "2026-11-19T01:00:00.000Z",
+            "source": "generated.at",
+            "reviewed": null
+          },
+          "needsReview": false,
+          "requested": false,
+          "version": {
+            "by": "human:sato",
+            "at": "2026-11-14T10:00:00+09:00"
+          },
+          "reviewedVersion": {
+            "by": "human:sato",
+            "at": "2026-11-14T10:00:00+09:00"
+          },
+          "since": null
+        }
+      ]
+    },
+    "tasks/release.md": {
+      "target": "tasks/release.md",
+      "updated": {
+        "at": "2026-11-19T10:00:00+09:00",
+        "utc": "2026-11-19T01:00:00.000Z",
+        "source": "generated.at",
+        "reviewed": null
+      },
+      "affected": []
+    },
+    "tasks/sms.md": {
+      "target": "tasks/sms.md",
+      "updated": {
+        "at": "2026-11-18T10:00:00+09:00",
+        "utc": "2026-11-18T01:00:00.000Z",
+        "source": "generated.at",
+        "reviewed": null
+      },
+      "affected": []
+    },
+    "tasks/template.md": {
+      "target": "tasks/template.md",
+      "updated": {
+        "at": "2026-11-15T10:00:00+09:00",
+        "utc": "2026-11-15T01:00:00.000Z",
+        "source": "generated.at",
+        "reviewed": null
+      },
+      "affected": []
+    }
+  },
+  "progress": {
+    "change-requests/cr-1.md": {
+      "request": "change-requests/cr-1.md",
+      "baseline": {
+        "at": "2026-11-18T10:00:00+09:00",
+        "utc": "2026-11-18T01:00:00.000Z",
+        "source": "received_at"
+      },
+      "badReceivedAt": null,
+      "items": [
+        {
+          "path": "requirements/notify.md",
+          "title": "通知",
+          "step": 1,
+          "review": "reviewed",
+          "updated": {
+            "at": "2026-11-20T10:00:00+09:00",
+            "utc": "2026-11-20T01:00:00.000Z",
+            "source": "generated.at",
+            "reviewed": null
+          },
+          "origin": true,
+          "changed": [],
+          "waitingFor": [],
+          "draft": false,
+          "requested": false,
+          "waitsForDraft": false
+        },
+        {
+          "path": "tasks/notify.md",
+          "title": "通知を作る",
+          "step": 2,
+          "review": "to-review",
+          "updated": {
+            "at": "2026-11-14T10:00:00+09:00",
+            "utc": "2026-11-14T01:00:00.000Z",
+            "source": "generated.at",
+            "reviewed": null
+          },
+          "origin": false,
+          "changed": [
+            "requirements/notify.md"
+          ],
+          "waitingFor": [],
+          "draft": false,
+          "requested": false,
+          "waitsForDraft": false
+        },
+        {
+          "path": "tasks/release.md",
+          "title": "公開する",
+          "step": 3,
+          "review": "waiting",
+          "updated": {
+            "at": "2026-11-19T10:00:00+09:00",
+            "utc": "2026-11-19T01:00:00.000Z",
+            "source": "generated.at",
+            "reviewed": null
+          },
+          "origin": false,
+          "changed": [],
+          "waitingFor": [
+            "tasks/notify.md"
+          ],
+          "draft": false,
+          "requested": false,
+          "waitsForDraft": false
+        }
+      ],
+      "deprecated": [],
+      "counts": {
+        "reviewed": 1,
+        "to-review": 1,
+        "waiting": 1
+      },
+      "drafts": 0,
+      "waitingForDrafts": 0,
+      "done": false
+    },
+    "change-requests/cr-2.md": {
+      "request": "change-requests/cr-2.md",
+      "baseline": {
+        "at": "2026-10-25T10:00:00+09:00",
+        "utc": "2026-10-25T01:00:00.000Z",
+        "source": "received_at"
+      },
+      "badReceivedAt": null,
+      "items": [
+        {
+          "path": "requirements/login.md",
+          "title": "ログイン",
+          "step": 1,
+          "review": "reviewed",
+          "updated": {
+            "at": "2026-11-01T10:00:00+09:00",
+            "utc": "2026-11-01T01:00:00.000Z",
+            "source": "generated.at",
+            "reviewed": null
+          },
+          "origin": true,
+          "changed": [],
+          "waitingFor": [],
+          "draft": false,
+          "requested": false,
+          "waitsForDraft": false
+        },
+        {
+          "path": "decisions/mail.md",
+          "title": "メールで通知する",
+          "step": 2,
+          "review": "reviewed",
+          "updated": {
+            "at": "2026-11-10T10:00:00+09:00",
+            "utc": "2026-11-10T01:00:00.000Z",
+            "source": "generated.at",
+            "reviewed": {
+              "at": "2026-11-12T10:00:00+09:00",
+              "utc": "2026-11-12T01:00:00.000Z"
+            }
+          },
+          "origin": false,
+          "changed": [],
+          "waitingFor": [],
+          "draft": false,
+          "requested": false,
+          "waitsForDraft": false
+        },
+        {
+          "path": "requirements/notify.md",
+          "title": "通知",
+          "step": 2,
+          "review": "reviewed",
+          "updated": {
+            "at": "2026-11-20T10:00:00+09:00",
+            "utc": "2026-11-20T01:00:00.000Z",
+            "source": "generated.at",
+            "reviewed": null
+          },
+          "origin": false,
+          "changed": [],
+          "waitingFor": [],
+          "draft": false,
+          "requested": false,
+          "waitsForDraft": false
+        },
+        {
+          "path": "tasks/form.md",
+          "title": "入力欄を作る",
+          "step": 2,
+          "review": "to-review",
+          "updated": {
+            "at": "2026-11-16T10:00:00+09:00",
+            "utc": "2026-11-16T01:00:00.000Z",
+            "source": "generated.at",
+            "reviewed": null
+          },
+          "origin": false,
+          "changed": [
+            "requirements/login.md"
+          ],
+          "waitingFor": [],
+          "draft": false,
+          "requested": false,
+          "waitsForDraft": false
+        },
+        {
+          "path": "tasks/login.md",
+          "title": "ログイン画面を作る",
+          "step": 2,
+          "review": "reviewed",
+          "updated": {
+            "at": "2026-11-05T10:00:00+09:00",
+            "utc": "2026-11-05T01:00:00.000Z",
+            "source": "generated.at",
+            "reviewed": null
+          },
+          "origin": false,
+          "changed": [],
+          "waitingFor": [],
+          "draft": false,
+          "requested": false,
+          "waitsForDraft": false
+        },
+        {
+          "path": "tasks/memo.md",
+          "title": "手で書いた作業",
+          "step": 2,
+          "review": "to-review",
+          "updated": null,
+          "origin": false,
+          "changed": [],
+          "waitingFor": [],
+          "draft": false,
+          "requested": false,
+          "waitsForDraft": false
+        },
+        {
+          "path": "tasks/template.md",
+          "title": "通知の文面を書く",
+          "step": 2,
+          "review": "to-review",
+          "updated": {
+            "at": "2026-11-15T10:00:00+09:00",
+            "utc": "2026-11-15T01:00:00.000Z",
+            "source": "generated.at",
+            "reviewed": null
+          },
+          "origin": false,
+          "changed": [
+            "requirements/login.md"
+          ],
+          "waitingFor": [],
+          "draft": false,
+          "requested": false,
+          "waitsForDraft": false
+        },
+        {
+          "path": "decisions/queue.md",
+          "title": "送信を待ち行列に入れる",
+          "step": 3,
+          "review": "reviewed",
+          "updated": {
+            "at": "2026-11-13T10:00:00+09:00",
+            "utc": "2026-11-13T01:00:00.000Z",
+            "source": "generated.at",
+            "reviewed": null
+          },
+          "origin": false,
+          "changed": [],
+          "waitingFor": [],
+          "draft": false,
+          "requested": false,
+          "waitsForDraft": false
+        },
+        {
+          "path": "issues/bounce.md",
+          "title": "メールが戻ってくる",
+          "step": 3,
+          "review": "reviewed",
+          "updated": {
+            "at": "2026-11-21T10:00:00+09:00",
+            "utc": "2026-11-21T01:00:00.000Z",
+            "source": "generated.at",
+            "reviewed": null
+          },
+          "origin": false,
+          "changed": [],
+          "waitingFor": [],
+          "draft": false,
+          "requested": false,
+          "waitsForDraft": false
+        },
+        {
+          "path": "tasks/notify.md",
+          "title": "通知を作る",
+          "step": 3,
+          "review": "to-review",
+          "updated": {
+            "at": "2026-11-14T10:00:00+09:00",
+            "utc": "2026-11-14T01:00:00.000Z",
+            "source": "generated.at",
+            "reviewed": null
+          },
+          "origin": false,
+          "changed": [
+            "requirements/notify.md"
+          ],
+          "waitingFor": [],
+          "draft": false,
+          "requested": false,
+          "waitsForDraft": false
+        },
+        {
+          "path": "tasks/sms.md",
+          "title": "SMSの契約",
+          "step": 3,
+          "review": "reviewed",
+          "updated": {
+            "at": "2026-11-18T10:00:00+09:00",
+            "utc": "2026-11-18T01:00:00.000Z",
+            "source": "generated.at",
+            "reviewed": null
+          },
+          "origin": false,
+          "changed": [],
+          "waitingFor": [],
+          "draft": false,
+          "requested": false,
+          "waitsForDraft": false
+        },
+        {
+          "path": "tasks/release.md",
+          "title": "公開する",
+          "step": 4,
+          "review": "waiting",
+          "updated": {
+            "at": "2026-11-19T10:00:00+09:00",
+            "utc": "2026-11-19T01:00:00.000Z",
+            "source": "generated.at",
+            "reviewed": null
+          },
+          "origin": false,
+          "changed": [],
+          "waitingFor": [
+            "tasks/notify.md"
+          ],
+          "draft": false,
+          "requested": false,
+          "waitsForDraft": false
+        }
+      ],
+      "deprecated": [
+        "decisions/sms.md"
+      ],
+      "counts": {
+        "reviewed": 7,
+        "to-review": 4,
+        "waiting": 1
+      },
+      "drafts": 0,
+      "waitingForDrafts": 0,
+      "done": false
+    }
+  }
+}

@@ -502,3 +502,26 @@ test("the actions are the ones the skills know", () => {
     expect(sources).toContain(`"${action}"`);
   }
 });
+
+test("supersede by a deprecated document is a command to fix (ADR-148)", async () => {
+  const dir = await bundle(true);
+  const r = await cli([
+    "supersede",
+    "decisions/sns.md",
+    "tasks/old.md",
+    "--by",
+    "human:a",
+    "--bundle",
+    dir,
+    "--format",
+    "json",
+  ]);
+  expect(refusedOf(r.out)).toMatchObject([
+    {
+      path: "tasks/old.md",
+      code: "phase-not-allowed",
+      action: "fix-command",
+      command: null,
+    },
+  ]);
+});

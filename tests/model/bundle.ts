@@ -10,7 +10,7 @@ import {
 import type { Frontmatter } from "../../src/core/frontmatter";
 import { type Lifecycle, lifecycleOf } from "../../src/core/lifecycle";
 import { entryOf, type LookEntry, lookOf } from "../../src/core/look";
-import { ownOf } from "../../src/core/seen";
+import { ownOf } from "../../src/core/version";
 import * as M from "./lifecycle";
 
 export const fileOf = (id: string) => `${id}.md`;

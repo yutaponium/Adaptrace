@@ -6,6 +6,7 @@ import {
   contentShape,
   HASH_METHOD,
 } from "../core/hash";
+import { isRetired } from "../core/lifecycle";
 import { forEachProseLine } from "../core/links";
 import {
   isReadableFile,
@@ -19,9 +20,10 @@ import {
   OKF_VERSION,
   writtenNullKeys,
 } from "../core/schema";
-import { isSeenEntry, SEEN_KEY } from "../core/seen";
+import { isSeenEntry } from "../core/seen";
 import { canonical, suggestKey, suggestType } from "../core/spelling";
 import { realDay } from "../core/time";
+import { SEEN_KEY } from "../core/version";
 import { isKeptList, KEPT_CODES, KEPT_KEY } from "./health-shape";
 
 export type Severity = "error" | "warning";
@@ -251,8 +253,8 @@ function checkConcept(concept: Concept, issues: Issue[]) {
       "warning",
       BASELINE_KEY,
       base.kind === "invalid"
-        ? `'${BASELINE_KEY}' must be a mapping of 'frontmatter' and 'body', each '${HASH_METHOD}:' and 64 lowercase hexadecimal digits`
-        : `'${BASELINE_KEY}' uses a method this version does not know (it reads '${HASH_METHOD}'), so a change made without a record is not checked; update Adaptrace`,
+        ? `'${BASELINE_KEY}' must be a mapping of 'frontmatter' and 'body', each '${HASH_METHOD.name}:' and 64 lowercase hexadecimal digits`
+        : `'${BASELINE_KEY}' uses a method this version does not know (it reads '${HASH_METHOD.name}'), so a change made without a record is not checked; update Adaptrace`,
     );
   }
 
@@ -347,7 +349,7 @@ function isDatetime(value: unknown): boolean {
 // stale cannot tell when it changed.
 function checkResources(bundle: Bundle, concept: Concept, issues: Issue[]) {
   const fm = concept.frontmatter;
-  if (fm.status === "deprecated") return;
+  if (isRetired(bundle, concept.path)) return;
   // Every recorded SHA-256, wherever it is.
   const malformed = (v: unknown) =>
     v !== undefined && (typeof v !== "string" || !SHA256.test(v.trim()));

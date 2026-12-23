@@ -2,6 +2,7 @@
 
 ## 2026-12-23
 
+* **Create**: [ADR-148](/decisions/adr-148-codes-by-action.md) を作成した。段階を理由に断るコードを、対処の種類ごとに `phase-not-allowed`、`phase-fix-by-hand`、`phase-ask-person`、`phase-nothing-to-do` に分け、`deprecated-document` を廃止する（メンテナーの判断）
 * **Create**: [ADR-147](/decisions/adr-147-type-is-not-set.md) を作成した。文書の型は作成するときに決め、`set` では変えられない。承認なしで更新中になることと、型に合わないキーが残ることを防ぐためである（メンテナーの判断）
 * **Create**: [ADR-146](/decisions/adr-146-one-hash-of-resource.md) を作成した。`snapshot` と `finalize` は、`resource` のファイルのSHA-256を `resource_sha256` にも書く。記録済みかどうかは、このキーだけで判定する（メンテナーの判断）
 * **Update**: [ADR-145](/decisions/adr-145-copy-out-of-place.md) の対象に、`finalized` のない下書きを加えた（メンテナーの判断）

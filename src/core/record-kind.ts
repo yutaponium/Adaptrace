@@ -2,7 +2,7 @@
 // that writes a document goes through. A write names what the person did;
 // the table decides what it records of the document's own dependencies
 // (dependency_versions). What the documents that depend on it see is its
-// version, which only a generated written moves (versionOf in seen.ts).
+// version, which only a generated written moves (versionOf in version.ts).
 
 import type { Bundle } from "./bundle";
 import type { Frontmatter } from "./frontmatter";

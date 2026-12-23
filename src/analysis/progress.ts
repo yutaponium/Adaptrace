@@ -11,6 +11,7 @@ import {
   reviewSteps,
   withReplaced,
 } from "../core/impact";
+import { isRetired } from "../core/lifecycle";
 import { DATETIME, writtenNullKeys } from "../core/schema";
 import { dependencyChanged } from "../core/seen";
 
@@ -98,10 +99,6 @@ export interface ProgressReport {
   done: boolean;
 }
 
-function isDeprecated(bundle: Bundle, path: string): boolean {
-  return bundle.concepts.get(path)?.frontmatter.status === "deprecated";
-}
-
 export function progress(
   bundle: Bundle,
   graph: Graph,
@@ -138,13 +135,12 @@ export function progress(
       if (seen.has(dep)) continue;
       seen.add(dep);
       if (dep === request) origin = true;
-      else if (isDeprecated(bundle, dep))
-        pending.push(...(direct.get(dep) ?? []));
+      else if (isRetired(bundle, dep)) pending.push(...(direct.get(dep) ?? []));
       else if (dep !== path) deps.add(dep);
     }
     return { deps: [...deps].sort(), origin };
   };
-  const listed = [...reached].filter((p) => !isDeprecated(bundle, p));
+  const listed = [...reached].filter((p) => !isRetired(bundle, p));
   const steps = reviewSteps(graph, [request], listed);
   const about = withReplaced(bundle, [request, ...reached]);
   const ordered = listed
@@ -310,7 +306,7 @@ export function progress(
       return r instanceof Date ? r.toISOString() : String(r);
     })(),
     items,
-    deprecated: [...reached].filter((p) => isDeprecated(bundle, p)).sort(),
+    deprecated: [...reached].filter((p) => isRetired(bundle, p)).sort(),
     counts,
     drafts,
     waitingForDrafts,

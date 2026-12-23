@@ -58,7 +58,6 @@ export const REFUSAL_CODES = {
   "at-before-record": "fix-command",
   "bundle-outside-root": "fix-command",
   "change-has-errors": "fix-command",
-  "deprecated-document": "fix-command",
   "dependency-cycle": "fix-command",
   "deprecated-target": "fix-command",
   "draft-not-reviewed": "fix-command",
@@ -106,6 +105,7 @@ export const REFUSAL_CODES = {
   "invalid-review-requested": "fix-by-hand",
   "no-parent-index": "fix-by-hand",
   "no-commit": "fix-by-hand",
+  "phase-fix-by-hand": "fix-by-hand",
   "record-has-errors": "fix-by-hand",
   "record-to-fix": "fix-by-hand",
   "shallow-clone": "fix-by-hand",
@@ -116,6 +116,7 @@ export const REFUSAL_CODES = {
   "unreadable-frontmatter": "fix-by-hand",
   "unsafe-edit": "fix-by-hand",
   "validate-errors": "fix-by-hand",
+  "phase-ask-person": "ask-person",
   "review-without-record": "ask-person",
   "no-timezone": "ask-person",
   "body-exists": "ask-person",
@@ -131,6 +132,7 @@ export const REFUSAL_CODES = {
   "no-such-key": "nothing-to-do",
   "nothing-to-change": "nothing-to-do",
   "nothing-to-record": "nothing-to-do",
+  "phase-nothing-to-do": "nothing-to-do",
 } as const satisfies Record<string, RefusalAction>;
 
 export type RefusalCode = keyof typeof REFUSAL_CODES;

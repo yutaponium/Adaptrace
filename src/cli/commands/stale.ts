@@ -3,7 +3,7 @@ import { buildGraph } from "../../core/graph";
 import { lastUpdated } from "../../core/history";
 import { type StaleReason, type StaleReport, stale } from "../../core/impact";
 import { resourceStates } from "../../core/resource";
-import type { Version } from "../../core/seen";
+import type { Version } from "../../core/version";
 import { day, plural, staleToJson } from "../../output";
 import {
   type Command,

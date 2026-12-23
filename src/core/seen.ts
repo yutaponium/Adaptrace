@@ -9,30 +9,24 @@
 // moves `of` in every entry it keeps, so two branches, one changing the
 // content and one reviewing, change the same lines, and a merge shows it.
 
-import type { Bundle, Concept } from "./bundle";
+import type { Bundle } from "./bundle";
 import type { Frontmatter } from "./frontmatter";
-import {
-  comments,
-  editFrontmatter,
-  frontmatterLines,
-  parseDocument,
-} from "./frontmatter";
+import { parseDocument } from "./frontmatter";
 import { conceptAt, dependencyTargets } from "./graph";
-import { baselineHash } from "./hash";
 import { reviewedAt, reviewRequests, updatedOf } from "./history";
+import { isRetired } from "./lifecycle";
 import { resolvePath } from "./links";
-import { DEPENDENCY_KEYS } from "./schema";
-import { timeOf } from "./stamps";
-
-export const SEEN_KEY = "dependency_versions";
-
-// A document's version, as its dependents record it: its generated's by
-// and at, or its earliest verified's, marked.
-export interface Version {
-  by: string;
-  at: string;
-  verified?: true;
-}
+import {
+  hasRecord,
+  ownOf,
+  PROPAGATING_KEYS,
+  SEEN_KEY,
+  sameVersion,
+  seenKey,
+  type Version,
+  versionOf,
+  writeSeen,
+} from "./version";
 
 // An entry: the dependency's version, and `of`, the short form of the
 // holder's content_sha256 when it was written (none when it had none).
@@ -41,71 +35,6 @@ export interface SeenEntry extends Version {
 }
 
 const OF_VALUE = /^[0-9a-f]{8}\/[0-9a-f]{8}$/;
-
-// The dependency keys a change of the target makes the holder out of date
-// by (stale's older-than-dependency).
-export const PROPAGATING_KEYS = (
-  Object.keys(DEPENDENCY_KEYS) as (keyof typeof DEPENDENCY_KEYS)[]
-).filter((k) => DEPENDENCY_KEYS[k].propagates);
-
-// The version of a document, as its dependents record it (ADR-088,
-// ADR-092): its generated record's by and at, as written. Only a record of
-// a change of meaning writes generated, so only one moves it: a review
-// (verified), a review request or a change of other keys does not.
-// Compared for equality alone, never by date. Null, and not compared, when
-// the document has no content_sha256 this version reads (not yet migrated,
-// ADR-082), or no record the commands read (a by, and an at with a time
-// and a UTC offset): a review makes one anew, and the document gets its
-// first version then. A document with no generated has the version of its
-// earliest verified, as stale took that for the date of its content
-// before; later reviews leave it, and a generated written moves it.
-export function versionOf(fm: Frontmatter | null | undefined): Version | null {
-  if (baselineHash(fm).kind !== "hash") return null;
-  if (fm?.generated !== undefined) {
-    const g = usableRecord(fm.generated);
-    return g === null ? null : { by: g.by, at: g.at };
-  }
-  const v = fm?.verified;
-  let earliest: { by: string; at: string; time: number } | null = null;
-  for (const entry of Array.isArray(v) ? v : [v]) {
-    const r = usableRecord(entry);
-    if (r === null) continue;
-    const time = timeOf(r.at);
-    // Ties are broken by by, then at, so the order of the list (a merge
-    // may change it) does not change the version.
-    if (
-      earliest === null ||
-      time < earliest.time ||
-      (time === earliest.time &&
-        (r.by < earliest.by || (r.by === earliest.by && r.at < earliest.at)))
-    ) {
-      earliest = { ...r, time };
-    }
-  }
-  // Marked, so a generated later written with the same by and at moves it.
-  return earliest === null
-    ? null
-    : { by: earliest.by, at: earliest.at, verified: true };
-}
-
-// Whether two versions are the same: by, at and the mark, as written.
-export function sameVersion(a: Version, b: Version): boolean {
-  return (
-    a.by === b.by &&
-    a.at === b.at &&
-    (a.verified === true) === (b.verified === true)
-  );
-}
-
-// The short form of a document's content_sha256, as `of` holds it: the
-// first 8 hexadecimal digits of each side, joined by "/". Null when it has
-// none this version reads.
-export function ownOf(fm: Frontmatter | null | undefined): string | null {
-  const h = baselineHash(fm);
-  if (h.kind !== "hash") return null;
-  const short = (v: string) => v.slice(v.indexOf(":") + 1, v.indexOf(":") + 9);
-  return `${short(h.hash.frontmatter)}/${short(h.hash.body)}`;
-}
 
 // An entry for `version`, written by a document whose content is `own`.
 export function entryOf(version: Version, own: string | null): SeenEntry {
@@ -134,25 +63,6 @@ export function isSeenEntry(value: unknown): value is SeenEntry {
   );
 }
 
-// A record entry as wellFormedRecord (drift.ts) reads it: a non-empty by,
-// and an at with a time and a UTC offset.
-function usableRecord(entry: unknown): { by: string; at: string } | null {
-  if (entry === null || typeof entry !== "object" || Array.isArray(entry)) {
-    return null;
-  }
-  const { by, at } = entry as Record<string, unknown>;
-  if (typeof by !== "string" || by.trim() === "") return null;
-  if (typeof at !== "string" || Number.isNaN(timeOf(at))) return null;
-  return { by, at };
-}
-
-// Whether the document has a record (generated, timestamp or verified) a
-// review of its dependencies is told by; one without is not compared with
-// them, as before ADR-088 a document without a date was not.
-export function hasRecord(concept: Pick<Concept, "frontmatter">): boolean {
-  return updatedOf(concept) !== null;
-}
-
 // The documents in the bundle a document depends on through the
 // propagating keys, as concept paths, sorted and without repeats. A
 // deprecated one is recorded as itself: it passes no change on (ADR-088).
@@ -170,11 +80,6 @@ export function propagatingTargets(
     }
   }
   return [...out].sort();
-}
-
-// The key a dependency is recorded under: its bundle absolute path.
-export function seenKey(conceptPath: string): string {
-  return `/${conceptPath}`;
 }
 
 // The recorded entries, by bundle absolute path; entries this version does
@@ -307,7 +212,7 @@ export function unreviewed(
     if (at !== null) out.add(at);
   }
   for (const t of targets) {
-    if (bundle.concepts.get(t)?.frontmatter.status === "deprecated") {
+    if (isRetired(bundle, t)) {
       out.add(t);
     }
   }
@@ -401,39 +306,6 @@ export function withSeen(
   );
 }
 
-// The document with dependency_versions set to `next` (removed when empty),
-// or null when that cannot be written safely. `had` is the value there now.
-export function writeSeen(
-  text: string,
-  next: Record<string, SeenEntry>,
-  had: unknown,
-): string | null {
-  const empty = Object.keys(next).length === 0;
-  if (had !== undefined && JSON.stringify(had) === JSON.stringify(next)) {
-    return text;
-  }
-  if (empty && had === undefined) return text;
-  const out = empty
-    ? editFrontmatter(text, {}, [SEEN_KEY])
-    : editFrontmatter(text, { [SEEN_KEY]: next });
-  const back = parseDocument(out);
-  if (
-    !back.ok ||
-    back.frontmatter === null ||
-    (empty
-      ? Object.hasOwn(back.frontmatter, SEEN_KEY)
-      : JSON.stringify(back.frontmatter[SEEN_KEY]) !== JSON.stringify(next)) ||
-    comments(out) < comments(text) ||
-    frontmatterLines(out).filter((l) =>
-      new RegExp(`^["']?${SEEN_KEY}["']?\\s*:`).test(l),
-    ).length > 1 ||
-    (!empty && !oneLineEach(out, Object.keys(next).length))
-  ) {
-    return null;
-  }
-  return out;
-}
-
 // dependency_versions from the dates, for a document migrated to ADR-088
 // (format 2): each dependency with a version, whose content is not newer
 // than the document's latest record, as stale compared them before. One
@@ -469,20 +341,6 @@ export function seenFromDates(
     next[seenKey(t)] = entryOf(version, ownContent);
   }
   return next;
-}
-
-// Whether each of the `n` entries is on one line of its own (ADR-092): two
-// branches changing an entry change the same line, so a merge shows it.
-function oneLineEach(text: string, n: number): boolean {
-  const lines = frontmatterLines(text);
-  const at = lines.indexOf(`${SEEN_KEY}:`);
-  if (at === -1) return false;
-  const block: string[] = [];
-  for (const l of lines.slice(at + 1)) {
-    if (!/^\s/.test(l)) break;
-    block.push(l);
-  }
-  return block.length === n && block.every((l) => /^ {2}\S.*\{.*\}$/.test(l));
 }
 
 export const UNSAFE_SEEN = `${SEEN_KEY} cannot be written safely (a comment on it or a quoted key, for example); edit it by hand`;

@@ -10,6 +10,7 @@ import {
 } from "../core/frontmatter";
 import { dependencyTarget, dependencyTargets } from "../core/graph";
 import { contentDate, openReviewRequests } from "../core/history";
+import { isRetired } from "../core/lifecycle";
 import {
   withRecord,
   withRecordedContent,
@@ -170,10 +171,10 @@ export function planSupersede(
   if (oldDoc === undefined || newDoc === undefined) {
     return usageError("both documents must be in the bundle");
   }
-  if (newDoc.frontmatter.status === "deprecated") {
+  if (isRetired(bundle, newPath)) {
     return {
-      ...why("deprecated-document", newPath, null),
-      error: `${newPath} is deprecated`,
+      ...why("phase-not-allowed", newPath, null),
+      error: `${newPath} is deprecated and replaces no other; name a document in use`,
     };
   }
   if (dependencyTargets(newDoc.frontmatter.supersedes) === null) {
@@ -271,7 +272,7 @@ export function planSupersede(
     // the newest entry there (below).
     for (const doc of bundle.concepts.values()) {
       if (doc.path === oldPath || doc.path === newPath) continue;
-      if (doc.frontmatter.status === "deprecated") continue;
+      if (isRetired(bundle, doc.path)) continue;
       const fm = doc.frontmatter;
       const relinks = RELINKED_KEYS.some((key) =>
         (dependencyTargets(fm[key]) ?? []).some(
@@ -360,7 +361,7 @@ export function planSupersede(
         (doc) =>
           doc.path !== oldPath &&
           doc.path !== newPath &&
-          doc.frontmatter.status !== "deprecated" &&
+          !isRetired(bundle, doc.path) &&
           RELINKED_KEYS.some((key) =>
             (dependencyTargets(doc.frontmatter[key]) ?? []).some(
               (v) => dependencyTarget(bundle, v, doc.path) === oldPath,
@@ -370,10 +371,7 @@ export function planSupersede(
       .map((doc) => doc.path);
     // The old one only when it is not deprecated yet: one deprecated before
     // (a run that stopped) is not written again.
-    const old =
-      bundle.concepts.get(oldPath)?.frontmatter.status === "deprecated"
-        ? []
-        : [oldPath];
+    const old = isRetired(bundle, oldPath) ? [] : [oldPath];
     const refused = entryCheck(bundle, [newPath, ...old, ...relinked]);
     if (refused !== null) return refused;
   }
@@ -428,7 +426,7 @@ export function planSupersede(
             continue;
           }
           // Nor a link to a deprecated document: health would report it.
-          if (bundle.concepts.get(to)?.frontmatter.status === "deprecated") {
+          if (isRetired(bundle, to)) {
             notInherited.push({ key, from: v, reason: "deprecated" });
             continue;
           }
@@ -480,7 +478,7 @@ export function planSupersede(
   // The documents that point at it.
   for (const doc of bundle.concepts.values()) {
     if (doc.path === oldPath) continue;
-    if (doc.frontmatter.status === "deprecated") continue;
+    if (isRetired(bundle, doc.path)) continue;
     const fm = doc.frontmatter;
     if (names(fm.changes, doc.path)) requests.push(doc.path);
     if (doc.path === newPath) continue;
@@ -754,7 +752,7 @@ export function planSupersede(
   }
   // The new document takes over a role when anything changes, so the moved
   // documents become older than it, and stale lists them.
-  const deprecating = oldDoc.frontmatter.status !== "deprecated";
+  const deprecating = !isRetired(bundle, oldPath);
   if (Object.keys(set).length > 0 || changes.length > 0 || deprecating) {
     const unset = Object.keys(set).filter((k) => set[k] === undefined);
     for (const k of unset) delete set[k];
@@ -952,7 +950,7 @@ export function planSupersede(
   if (deprecating) {
     for (const doc of bundle.concepts.values()) {
       if (doc.path === oldPath || doc.path === newPath) continue;
-      if (doc.frontmatter.status === "deprecated") continue;
+      if (isRetired(bundle, doc.path)) continue;
       if (review.includes(doc.path)) continue;
       const blocks = dependencyTargets(doc.frontmatter.blocks) ?? [];
       if (
@@ -971,7 +969,7 @@ export function planSupersede(
         p !== null &&
         p !== newPath &&
         p !== oldPath &&
-        bundle.concepts.get(p)?.frontmatter.status !== "deprecated" &&
+        !isRetired(bundle, p) &&
         !review.includes(p),
     )
     .filter((p, n, all) => all.indexOf(p) === n);

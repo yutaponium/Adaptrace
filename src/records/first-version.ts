@@ -4,19 +4,22 @@ import type { Bundle } from "../core/bundle";
 import type { Frontmatter } from "../core/frontmatter";
 import { baselineHash } from "../core/hash";
 import { updatedOf } from "../core/history";
+import { isRetired } from "../core/lifecycle";
 import {
   entryOf,
-  ownOf,
   propagatingTargets,
-  SEEN_KEY,
   type SeenEntry,
-  seenKey,
   seenOf,
   unreviewed,
-  versionOf,
-  writeSeen,
 } from "../core/seen";
 import { recordTime, type Stamp, withModified } from "../core/stamps";
+import {
+  ownOf,
+  SEEN_KEY,
+  seenKey,
+  versionOf,
+  writeSeen,
+} from "../core/version";
 
 export interface DependentWrite {
   path: string;
@@ -58,7 +61,7 @@ export function firstVersionDependents(
   const adds = new Map<string, { fm: Frontmatter; keys: string[] }>();
   for (const concept of after.concepts.values()) {
     const fm = concept.frontmatter;
-    if (fm.status === "deprecated") continue;
+    if (isRetired(after, concept.path)) continue;
     // Only a document with a version of its own compares: one with no
     // record takes its dependencies when it is first recorded.
     if (versionOf(fm) === null) continue;

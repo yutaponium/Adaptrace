@@ -23,8 +23,8 @@ description: "format: 3 への移行と、共通の判定への切り替えの�
 
 **Purpose**: 切り替える前の動作を、比較の基準として保存する
 
-- [ ] T001 `tests/fixtures/migrate-3/ok/` に、移行できる `format: 2` のバンドルを作る。見直し済み、版が違う、項目がない、別の内容のときの項目、廃止した依存先、置き換え済みの決定、人が中止した文書、`Issue` の `state`、独自の `state`、記録のない文書を含める（FR-011、R3）
-- [ ] T002 `tests/fixtures/migrate-3/ok.before.json` に、T001のバンドルに対する今の `stale`、`impact`、`progress` の出力を保存する。作り方を `tests/fixtures/migrate-3/README.md` に書く（R10の1）
+- [X] T001 `tests/fixtures/migrate-3/ok/` に、移行できる `format: 2` のバンドルを作る。見直し済み、版が違う、項目がない、別の内容のときの項目、廃止した依存先、置き換え済みの決定、人が中止した文書、`Issue` の `state`、独自の `state`、記録のない文書を含める（FR-011、R3）
+- [X] T002 `tests/fixtures/migrate-3/ok.before.json` に、T001のバンドルに対する今の `stale`、`impact`、`progress` の出力を保存する。作り方を `tests/fixtures/migrate-3/README.md` に書く（R10の1）
 
 ---
 
@@ -34,16 +34,16 @@ description: "format: 3 への移行と、共通の判定への切り替えの�
 
 **⚠️ CRITICAL**: この段階が終わるまで、ユーザーストーリーの作業を始めない
 
-- [ ] T003 `.adaptrace/decisions/` に、段階を理由に断るコードを4つに分けるADRを書く（R5）。`.adaptrace/decisions/index.md`、`.adaptrace/log.md`、`docs/STATUS.md` も更新する
-- [ ] T004 `tests/actions.test.ts` と `tests/refusal.test.ts` に、断る場面ごとのコードと `action` のテストを書く。代わりのコマンドが1つに決まる場面、方法が2つ以上ある場面、手で修正する場面、対処が不要な場面を分ける（FR-028）
-- [ ] T005 `src/checks/refusal.ts` に `phase-fix-by-hand`、`phase-ask-person`、`phase-nothing-to-do` を加え、`src/checks/actions.ts` の `refuse` の呼び出しを分類し直す。`docs/spec/schema.md` と `docs/spec/schema.en.md` の表も更新する
-- [ ] T006 `src/records/link.ts` と `src/records/supersede.ts` の `deprecated-document` を、T005のコードに置き換え、`src/checks/refusal.ts` から削除する。`tests/supersede.test.ts` と `CHANGELOG.md` も更新する
-- [ ] T007 `src/core/lifecycle.ts` に、`status: deprecated` を調べる `isRetired` を作る。`src/analysis/`、`src/backlog/`、`src/llm/`、`src/records/`、`src/checks/`、`src/core/`、`src/cli/commands/`、`src/mcp/tools/` で `frontmatter.status` を直接比べる処理を、この関数に置き換える。既存のテストの期待値は変えない（R4）
-- [ ] T008 `src/core/version.ts` を作り、`src/core/seen.ts` から `versionOf`、`sameVersion`、`ownOf`、`hasRecord`、`seenKey` を移す。読み込む側のファイルも変更する（R1）
-- [ ] T009 `src/core/hash.ts` の `contentHash` と、ハッシュの読み取りを、対象のキーと方式の名前を受け取る形にする。`v1` と `v2` の対象はER-006に従い、既定は `v1` のままとする。`tests/hash.test.ts` に、両方の方式の固定値のテストを加える
-- [ ] T010 [P] `src/core/state.ts` に `isDone` と `outcomeOf` を作り、`tests/state.test.ts` で確認する。`outcomeOf` は、`src/core/lifecycle.ts` の中の同じ処理を移して作り、`lifecycle.ts` からも使う。値は `data-model.md` の「判断の結果.結果」「判断の結果.既定の値」と、ER-005aに従う（FR-014）
-- [ ] T011 [P] `src/core/finalized.ts` に `finalizedOf` と `withFinalized` を作り、`tests/finalized.test.ts` で確認する。値は `data-model.md` の「移行で書く finalized.by」「移行で書く finalized.at」「移行で書く finalized.supersedes」「移行で書く finalized.migrated」に従う（ER-003、ER-004）
-- [ ] T012 `src/core/look.ts` に `writeLooks` を作り、`tests/lifecycle.test.ts` で、見直し、作成、編集の3つの場面を確認する。1つの依存先を1行に収め、安全に書けないときは書かない（FR-023、ER-009）
+- [X] T003 `.adaptrace/decisions/` に、段階を理由に断るコードを4つに分けるADRを書く（R5）。`.adaptrace/decisions/index.md`、`.adaptrace/log.md`、`docs/STATUS.md` も更新する
+- [X] T004 `tests/actions.test.ts` と `tests/refusal.test.ts` に、断る場面ごとのコードと `action` のテストを書く。代わりのコマンドが1つに決まる場面、方法が2つ以上ある場面、手で修正する場面、対処が不要な場面を分ける（FR-028）
+- [X] T005 `src/checks/refusal.ts` に `phase-fix-by-hand`、`phase-ask-person`、`phase-nothing-to-do` を加え、`src/checks/actions.ts` の `refuse` の呼び出しを分類し直す。`docs/spec/schema.md` と `docs/spec/schema.en.md` の表も更新する
+- [X] T006 `src/records/link.ts` と `src/records/supersede.ts` の `deprecated-document` を、T005のコードに置き換え、`src/checks/refusal.ts` から削除する。`tests/supersede.test.ts` と `CHANGELOG.md` も更新する
+- [X] T007 `src/core/lifecycle.ts` に、`status: deprecated` を調べる `isRetired` を作る。`src/analysis/`、`src/backlog/`、`src/llm/`、`src/records/`、`src/checks/`、`src/core/`、`src/cli/commands/`、`src/mcp/tools/` で `frontmatter.status` を直接比べる処理を、この関数に置き換える。既存のテストの期待値は変えない（R4）
+- [X] T008 `src/core/version.ts` を作り、`src/core/seen.ts` から `versionOf`、`sameVersion`、`ownOf`、`hasRecord`、`seenKey` を移す。読み込む側のファイルも変更する（R1）
+- [X] T009 `src/core/hash.ts` の `contentHash` と、ハッシュの読み取りを、対象のキーと方式の名前を受け取る形にする。`v1` と `v2` の対象はER-006に従い、既定は `v1` のままとする。`tests/hash.test.ts` に、両方の方式の固定値のテストを加える
+- [X] T010 [P] `src/core/state.ts` に `isDone` と `outcomeOf` を作り、`tests/state.test.ts` で確認する。`outcomeOf` は、`src/core/lifecycle.ts` の中の同じ処理を移して作り、`lifecycle.ts` からも使う。値は `data-model.md` の「判断の結果.結果」「判断の結果.既定の値」と、ER-005aに従う（FR-014）
+- [X] T011 [P] `src/core/finalized.ts` に `finalizedOf` と `withFinalized` を作り、`tests/finalized.test.ts` で確認する。値は `data-model.md` の「移行で書く finalized.by」「移行で書く finalized.at」「移行で書く finalized.supersedes」「移行で書く finalized.migrated」に従う（ER-003、ER-004）
+- [X] T012 `src/core/look.ts` に `writeLooks` を作り、`tests/lifecycle.test.ts` で、見直し、作成、編集の3つの場面を確認する。1つの依存先を1行に収め、安全に書けないときは書かない（FR-023、ER-009）
 
 **Checkpoint**: 準備のPR。断るコードのほかは、コマンドの出力が変わらない
 
@@ -97,7 +97,7 @@ description: "format: 3 への移行と、共通の判定への切り替えの�
 
 ### Implementation for User Story 2
 
-- [ ] T031 [US2] `src/core/config.ts` の `FORMAT` を `3` に上げ、`src/core/hash.ts` の既定を `v2` にする。`src/core/schema.ts` に、`data-model.md` の「加わるキーと変わるキー.work_state」「加わるキーと変わるキー.decision_state」「加わるキーと変わるキー.decisions」「加わるキーと変わるキー.finalized」「加わるキーと変わるキー.amends」「加わるキーと変わるキー.superseded_by」「加わるキーと変わるキー.amended_by」「加わるキーと変わるキー.content_sha256」「加わるキーと変わるキー.dependency_versions」を加え、「加わるキーと変わるキー.state」を外す。`src/cli/commands/migrate.ts` から `planFormat3` を使い、`from`、`to`、`confirm`、`refused` を出力する。`adaptrace.yml` を最後に書き、途中で失敗したら、書いた文書と、gitかコピーから元に戻す手順を示す。プレビューには、全員の環境とCIをv4.0に上げてから移行するという案内も出す（FR-001、FR-004、FR-005、FR-007）
+- [ ] T031 [US2] `src/core/config.ts` の `FORMAT` を `3` に上げ、`src/core/hash.ts` の既定を `v2` にする。`src/core/stamps.ts` の `CONTENT_KEYS` にも `amends` を加え、`amends` だけの変更で `generated` が進むことを確認する。`src/core/schema.ts` に、`data-model.md` の「加わるキーと変わるキー.work_state」「加わるキーと変わるキー.decision_state」「加わるキーと変わるキー.decisions」「加わるキーと変わるキー.finalized」「加わるキーと変わるキー.amends」「加わるキーと変わるキー.superseded_by」「加わるキーと変わるキー.amended_by」「加わるキーと変わるキー.content_sha256」「加わるキーと変わるキー.dependency_versions」を加え、「加わるキーと変わるキー.state」を外す。`src/cli/commands/migrate.ts` から `planFormat3` を使い、`from`、`to`、`confirm`、`refused` を出力する。`adaptrace.yml` を最後に書き、途中で失敗したら、書いた文書と、gitかコピーから元に戻す手順を示す。プレビューには、全員の環境とCIをv4.0に上げてから移行するという案内も出す（FR-001、FR-004、FR-005、FR-007）
 - [ ] T032 [US2] `src/checks/conformance.ts` の `newerFormatRefusal` を、移行の前のバンドルも断る形に変える。`src/cli/shared.ts`、`src/mcp.ts` で使い、`compareWarning` を削除する（FR-026、R6）
 - [ ] T033 [US2] `src/core/lifecycle.ts` の `isRetired` の中身を `phaseOf` に変える。`readRecordTypes` の一覧（既定はER-001）を渡す。判定できない文書を、各コマンドの結果とは別に返せるようにする（FR-020、FR-035、R4）
 - [ ] T034 [US2] `src/core/impact.ts` と `src/cli/commands/stale.ts` を `needsReview` と `reviewStateOf` に切り替える。`since`、`to`、`unknown` を出力する（FR-022、`contracts/cli.md`）

@@ -8,6 +8,7 @@ import {
   type Graph,
 } from "./graph";
 import { openReviewRequests, type Updated } from "./history";
+import { isRetired } from "./lifecycle";
 import { resolvePath } from "./links";
 import type { ResourceState } from "./resource";
 import {
@@ -21,15 +22,11 @@ import {
   type DependencyState,
   dependencyChanged,
   dependencyState,
-  type Version,
 } from "./seen";
+import type { Version } from "./version";
 
 export function propagates(edge: Edge): boolean {
   return edge.kind !== "references" && DEPENDENCY_KEYS[edge.kind].propagates;
-}
-
-function isDeprecated(bundle: Bundle, path: string): boolean {
-  return bundle.concepts.get(path)?.frontmatter.status === "deprecated";
 }
 
 // The order to review what `starts` reach, upstream first: each document's
@@ -259,7 +256,7 @@ export function hasRequestsAbout(
 // none is marked to review for it; health lists those that still depend on
 // it. Null otherwise.
 export function deprecatedNote(bundle: Bundle, target: string): string | null {
-  return isDeprecated(bundle, target)
+  return isRetired(bundle, target)
     ? `${target} is deprecated: no dependent is compared with it (ADR-088); run adaptrace health for the documents that still depend on it`
     : null;
 }
@@ -309,7 +306,7 @@ export function impact(
   // changes it: a document only turns to needing review.
   const toward = (path: string) =>
     (outgoing.get(path) ?? []).filter(
-      (d) => seen.has(d) && !isDeprecated(bundle, d),
+      (d) => seen.has(d) && !isRetired(bundle, d),
     );
   const pending = new Map<string, boolean>([[target, false]]);
   for (const { edge } of reached) {
@@ -341,7 +338,7 @@ export function impact(
     pending.get(path) === true ||
     toward(path).some((d) => dependencyChanged(bundle, path, d) === null);
   for (const { edge, depth } of reached) {
-    if (isDeprecated(bundle, edge.from)) continue;
+    if (isRetired(bundle, edge.from)) continue;
     affected.push({
       path: edge.from,
       edge,
@@ -351,7 +348,7 @@ export function impact(
       needsReview: needs(edge.from),
       requested: hasRequestsAbout(bundle, edge.from, about),
       // A deprecated one is not compared with (ADR-088).
-      against: isDeprecated(bundle, edge.to)
+      against: isRetired(bundle, edge.to)
         ? null
         : dependencyState(bundle, edge.from, edge.to),
     });
@@ -448,7 +445,7 @@ export function stale(
     outgoing.set(edge.from, edges);
   }
   for (const concept of bundle.concepts.values()) {
-    if (isDeprecated(bundle, concept.path)) continue;
+    if (isRetired(bundle, concept.path)) continue;
     const own = updated.get(concept.path) ?? null;
     if (own === null) report.unknown.push(concept.path);
     const reasons: StaleReason[] = [];
@@ -456,7 +453,7 @@ export function stale(
       // One reason per dependency, even when several keys point at it.
       const byDependency = new Map<string, Edge[]>();
       for (const edge of outgoing.get(concept.path) ?? []) {
-        if (isDeprecated(bundle, edge.to)) continue;
+        if (isRetired(bundle, edge.to)) continue;
         const edges = byDependency.get(edge.to) ?? [];
         edges.push(edge);
         byDependency.set(edge.to, edges);

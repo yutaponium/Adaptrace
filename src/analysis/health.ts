@@ -7,12 +7,9 @@ import { dedupeCommand } from "../checks/next-command";
 import type { Bundle } from "../core/bundle";
 import type { Edge, Graph } from "../core/graph";
 import { findConcept, propagates } from "../core/impact";
+import { isRetired } from "../core/lifecycle";
 import { writtenNullKeys } from "../core/schema";
 import { keptMatches, keptSpec } from "./health-kept";
-
-function isDeprecated(bundle: Bundle, path: string): boolean {
-  return bundle.concepts.get(path)?.frontmatter.status === "deprecated";
-}
 
 // The live documents that replace `path`: follow supersedes backwards
 // through deprecated replacements until live ones.
@@ -24,7 +21,7 @@ function replacements(bundle: Bundle, graph: Graph, path: string): string[] {
     for (const edge of graph.backlinks.get(node) ?? []) {
       if (edge.kind !== "supersedes" || seen.has(edge.from)) continue;
       seen.add(edge.from);
-      if (isDeprecated(bundle, edge.from)) queue.push(edge.from);
+      if (isRetired(bundle, edge.from)) queue.push(edge.from);
       else found.add(edge.from);
     }
   }
@@ -45,7 +42,7 @@ function dependsOnDeprecated(bundle: Bundle, graph: Graph): HealthFinding[] {
     ) {
       continue;
     }
-    if (isDeprecated(bundle, edge.from) || !isDeprecated(bundle, edge.to)) {
+    if (isRetired(bundle, edge.from) || !isRetired(bundle, edge.to)) {
       continue;
     }
     // Not the document itself: it would be told to point at itself.
@@ -84,7 +81,7 @@ function dependsOnDeprecated(bundle: Bundle, graph: Graph): HealthFinding[] {
 // redundant edges can all be removed together. The same target listed twice
 // under one key is redundant too, with no path.
 function redundant(bundle: Bundle, graph: Graph): HealthFinding[] {
-  const live = (p: string) => !isDeprecated(bundle, p);
+  const live = (p: string) => !isRetired(bundle, p);
   // key -> from -> its edges of that key.
   const byKind = new Map<string, Map<string, Edge[]>>();
   for (const edge of graph.edges) {
@@ -191,7 +188,7 @@ function stakeholder(bundle: Bundle, value: unknown): string | null {
   const isPerson = (fm: Record<string, unknown>) =>
     fm.side !== undefined || /^stakeholder$/i.test(String(fm.type ?? ""));
   const live = [...bundle.concepts.values()].filter(
-    (c) => c.frontmatter.status !== "deprecated" && isPerson(c.frontmatter),
+    (c) => !isRetired(bundle, c.path) && isPerson(c.frontmatter),
   );
   if (v.startsWith("/")) {
     const path = findConcept(bundle, v);
@@ -213,7 +210,7 @@ function stakeholder(bundle: Bundle, value: unknown): string | null {
 // satisfies or supersedes only says that one relation is absent.
 const ON_PURPOSE_ALONE = ["derived_from", "depends_on", "changes"];
 function orphans(bundle: Bundle, graph: Graph): HealthFinding[] {
-  const live = (p: string) => !isDeprecated(bundle, p);
+  const live = (p: string) => !isRetired(bundle, p);
   const linked = new Set<string>();
   for (const edge of graph.edges) {
     if (edge.kind === "references" || edge.from === edge.to) continue;

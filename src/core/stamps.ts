@@ -125,7 +125,10 @@ export function contentOf(
     // The same documents, however written or ordered: the same
     // dependency. A key left out, one with no value and an empty list are
     // all no dependency.
-    if ((DEPENDENCY_KEY_NAMES as readonly string[]).includes(key)) {
+    if (
+      (DEPENDENCY_KEY_NAMES as readonly string[]).includes(key) ||
+      key === "amends"
+    ) {
       value = targetsOf(value, path);
     }
     // A key left out and one with no value are both no value.

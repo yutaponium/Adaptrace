@@ -10,6 +10,7 @@ import { type Refusal, refusal } from "../checks/refusal";
 import { createNew } from "../checks/write-check";
 import { type Bundle, withFiles } from "../core/bundle";
 import { serializeDocument } from "../core/frontmatter";
+import { isRetired } from "../core/lifecycle";
 import {
   withRecordedContent,
   withRecordedDependencies,
@@ -68,7 +69,7 @@ export async function extractContext(
   meeting: string,
 ): Promise<ExtractContext> {
   const documents = [...bundle.concepts.values()]
-    .filter((c) => c.path !== meeting && c.frontmatter.status !== "deprecated")
+    .filter((c) => c.path !== meeting && !isRetired(bundle, c.path))
     .map((c) => ({
       path: `/${c.path}`,
       type: String(c.frontmatter.type ?? ""),

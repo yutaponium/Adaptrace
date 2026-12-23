@@ -5,9 +5,12 @@
 // replacement. No date is compared, and nothing is written in a dependent.
 import { createHash } from "node:crypto";
 import type { Bundle, Concept } from "./bundle";
+import { type Frontmatter, parseDocument } from "./frontmatter";
+import { reviewRequests } from "./history";
 import { components } from "./impact";
 import {
   amendedBy,
+  documentAt,
   followed,
   type Lifecycle,
   type Problem,
@@ -17,6 +20,7 @@ import {
   type Told,
   targetsOf,
 } from "./lifecycle";
+import { timeOf } from "./stamps";
 import {
   hasRecord,
   ownOf,
@@ -26,8 +30,8 @@ import {
   seenKey,
   type Version,
   versionOf,
-} from "./seen";
-import { timeOf } from "./stamps";
+  writeSeen,
+} from "./version";
 
 export interface Look {
   // The dependency as it is written, and the document it leads to.
@@ -86,7 +90,7 @@ export function lookOf(
     look: {
       target,
       to,
-      version: versionOf(lc.bundle.concepts.get(to)?.frontmatter),
+      version: versionOf(lc.bundle.concepts.get(to)?.frontmatter, lc.method),
       standing: standing.standing,
       amended: amended.amended,
     },
@@ -123,7 +127,7 @@ function amendmentsOf(
     if (!standing.ok) return standing;
     const below = amendmentsOf(lc, by, within);
     if (!below.ok) return below;
-    const v = versionOf(lc.bundle.concepts.get(by)?.frontmatter);
+    const v = versionOf(lc.bundle.concepts.get(by)?.frontmatter, lc.method);
     amended[by] = createHash("sha256")
       .update(
         JSON.stringify([
@@ -221,11 +225,13 @@ export function differences(entry: LookEntry, look: Look): LookElement[] {
   return out;
 }
 
+type Written = Pick<Concept, "path" | "frontmatter">;
+
 // What a document is reviewed against: its dependencies a change passes
 // through, and what it amends. A version is a record of what was agreed, and
 // its changes come through the documents it was made from (ADR-138). One that
 // cannot be told is not left out, so that what amends it is not hidden.
-export function reviewedTargets(lc: Lifecycle, concept: Concept): string[] {
+export function reviewedTargets(lc: Lifecycle, concept: Written): string[] {
   const amends = targetsOf(lc.bundle, concept, "amends").filter((t) => {
     const p = phaseOf(lc, t);
     return !p.ok || !p.version;
@@ -234,8 +240,100 @@ export function reviewedTargets(lc: Lifecycle, concept: Concept): string[] {
   return [...new Set([...depends, ...amends])].sort();
 }
 
-function dependedOn(bundle: Bundle, concept: Concept): string[] {
+function dependedOn(bundle: Bundle, concept: Written): string[] {
   return PROPAGATING_KEYS.flatMap((key) => targetsOf(bundle, concept, key));
+}
+
+// The targets of a document, each with the documents it leads through. What is
+// amended stays the document that was amended, whatever replaced it.
+function viewed(lc: Lifecycle, concept: Written) {
+  const depends = new Set(dependedOn(lc.bundle, concept));
+  return reviewedTargets(lc, concept).map((target) => {
+    const follow = depends.has(target);
+    const through = follow ? followed(lc, target, concept.path) : [target];
+    return { target, follow, through };
+  });
+}
+
+// What a write does to dependency_versions:
+// - review, created: every dependency is recorded as it looks now, a retired
+//   one too. A review leaves the entry of one that a review request still
+//   there names, as nobody looked at it yet (ADR-094): of that document alone,
+//   as link, which writes the requests, names the dependency itself;
+// - edit: nothing was looked at. The first record of a document was written
+//   against the dependencies it had before the write: those without an entry
+//   are recorded as they look now (ADR-090);
+// An entry left as it was, written for the content before the write (`before`),
+// is moved to the content after it, by `of` alone (ADR-092, ADR-094); one for
+// other content stays, and still tells nothing.
+// An entry of what the document no longer depends on is dropped, and one whose
+// look cannot be told is left as it is.
+export type LookMode =
+  { kind: "created" } | { kind: "review" | "edit"; before: Frontmatter | null };
+
+// The document at `path` with dependency_versions written for `mode`. `text`
+// is what the write leaves, content_sha256 included, and `lc` the bundle with
+// it. Null when it cannot be written safely, each entry on a line of its own:
+// one that has to stay but is no record is fixed by hand, not dropped.
+export function writeLooks(
+  text: string,
+  path: string,
+  lc: Lifecycle,
+  mode: LookMode,
+): string | null {
+  const parsed = parseDocument(text);
+  if (!parsed.ok || parsed.frontmatter === null) return null;
+  const fm = parsed.frontmatter;
+  const own = ownOf(fm, lc.method);
+  const had = fm[SEEN_KEY];
+  const old = isMapping(had) ? had : {};
+  const asked = new Set(
+    reviewRequests({ frontmatter: fm }).map(({ because }) =>
+      because === null ? null : documentAt(lc.bundle, because, path),
+    ),
+  );
+  // Not a mapping, it held something (ADR-142). It is written over only when
+  // every dependency is recorded anew; else a person mends it.
+  const broken = had !== undefined && had !== null && !isMapping(had);
+  if (broken && mode.kind === "edit") return null;
+  const was = mode.kind === "created" ? own : ownOf(mode.before, lc.method);
+  // Those the first record of the document takes.
+  const first = new Set(
+    mode.kind === "edit" &&
+      mode.before !== null &&
+      !hasRecord({ frontmatter: mode.before }) &&
+      hasRecord({ frontmatter: fm })
+      ? reviewedTargets(lc, { path, frontmatter: mode.before })
+      : [],
+  );
+  const next: Record<string, object> = {};
+  for (const { target, follow } of viewed(lc, {
+    path,
+    frontmatter: fm,
+  })) {
+    const key = seenKey(target);
+    const kept = Object.hasOwn(old, key) ? old[key] : undefined;
+    const taken =
+      mode.kind === "created" ||
+      (mode.kind === "review"
+        ? !asked.has(target)
+        : kept === undefined && first.has(target));
+    const told = taken ? lookOf(lc, target, path, follow) : null;
+    if (told?.ok) {
+      const entry = entryOf(told.look, own);
+      if (entry !== null) next[key] = entry;
+      continue;
+    }
+    if (broken) return null;
+    if (kept === undefined) continue;
+    const entry = readEntry(kept);
+    if (entry !== null) {
+      const { of, ...rest } = entry;
+      const moved = (of ?? null) === was ? own : of;
+      next[key] = moved == null ? rest : { ...rest, of: moved };
+    } else next[key] = kept as object;
+  }
+  return writeSeen(text, next, Object.hasOwn(fm, SEEN_KEY) ? had : undefined);
 }
 
 // How a document stands against one dependency:
@@ -258,14 +356,10 @@ export type TargetState = {
 export function reviewStateOf(lc: Lifecycle, path: string): TargetState[] {
   const concept = lc.bundle.concepts.get(path);
   if (concept === undefined) return [];
-  const own = ownOf(concept.frontmatter);
+  const own = ownOf(concept.frontmatter, lc.method);
   const recorded = hasRecord(concept);
   const seen = concept.frontmatter[SEEN_KEY];
-  const depends = new Set(dependedOn(lc.bundle, concept));
-  return reviewedTargets(lc, concept).map((target): TargetState => {
-    // What is amended stays the document that was amended.
-    const follow = depends.has(target);
-    const through = follow ? followed(lc, target, path) : [target];
+  return viewed(lc, concept).map(({ target, follow, through }): TargetState => {
     const at = { target, through };
     if (!recorded) return { ...at, state: "uncompared" };
     const told = lookOf(lc, target, path, follow);

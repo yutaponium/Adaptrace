@@ -13,14 +13,8 @@ import { buildGraph } from "../src/core/graph";
 import { documentHash } from "../src/core/hash";
 import { lastUpdated } from "../src/core/history";
 import { impact, stale } from "../src/core/impact";
-import {
-  entryOf,
-  nextSeen,
-  ownOf,
-  SEEN_KEY,
-  type SeenEntry,
-  versionOf,
-} from "../src/core/seen";
+import { entryOf, nextSeen, type SeenEntry } from "../src/core/seen";
+import { ownOf, SEEN_KEY, versionOf } from "../src/core/version";
 import { planMigrate } from "../src/records/migration";
 import { baselined, withEntries } from "./hashed";
 
