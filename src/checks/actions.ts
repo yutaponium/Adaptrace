@@ -504,6 +504,17 @@ function targetOf(s: Subject, value: string): { target: string } | Judgement {
       "not-in-bundle",
     );
   }
+  if (target === s.path) {
+    return {
+      ...refuse(
+        s.path,
+        "cannot depend on itself",
+        { next: "name another document" },
+        "dependency-cycle",
+      ),
+      cycle: { path: [target, target], removable: [] },
+    };
+  }
   const problem = s.lc.problems.get(target);
   return problem === undefined
     ? { target }
@@ -538,17 +549,6 @@ function addToFixed(s: Subject, d?: Details["link-add"]): Judgement {
   const found = targetOf(s, d.target);
   if ("verdict" in found) return found;
   const { target } = found;
-  if (target === s.path) {
-    return {
-      ...refuse(
-        s.path,
-        "cannot depend on itself",
-        { next: "name another document" },
-        "dependency-cycle",
-      ),
-      cycle: { path: [target, target], removable: [] },
-    };
-  }
   return (
     versionAsTarget(s, target) ??
     (isBefore(s, target)
@@ -682,6 +682,9 @@ function setStatus(s: Subject, value: unknown): Judgement {
 // What of set is refused, as conditions; setKey refuses the same.
 function conditionsOfSet(s: Subject): string[] {
   const out: string[] = [];
+  if (isDraftVersion(s)) {
+    return ["the key is not type, title, sources or resource"];
+  }
   if (s.is.phase === "retired") {
     out.push("the key is not title, sources or resource");
   }
@@ -730,6 +733,12 @@ function setKey(s: Subject, d: Details["set"]): Judgement | null {
         isReopenable(s) ? "--unset status" : "",
       ),
     });
+  }
+  if (
+    isDraftVersion(s) &&
+    ["type", "title", "sources", "resource"].includes(key)
+  ) {
+    return madeFromOthers(s);
   }
   const late = s.is.phase === "fixed" || s.is.phase === "retired";
   if (late && (key === "title" || key === "resource")) {

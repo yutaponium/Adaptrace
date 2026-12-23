@@ -234,7 +234,9 @@ describe("the table of ADR-134", () => {
       "version draft",
     ];
     by("set", { key: "decision_state", value: "accepted" }, yes);
-    by("set", { key: "type", value: "Risk" }, yes);
+    // A draft version is made again, not edited (ADR-138).
+    const own = yes.filter((state) => state !== "version draft");
+    by("set", { key: "type", value: "Risk" }, own);
   });
 
   test("the source of a snapshot is in use", () => {
@@ -392,6 +394,9 @@ describe("the conditions", () => {
     const draft = of(STATES["version draft"]);
     expect(short(ask(draft, "review", {}))).toBe("no");
     expect(short(ask(draft, "stamp", { bodyChanged: false }))).toBe("no");
+    for (const key of ["type", "title", "sources", "resource"])
+      expect(short(ask(draft, "set", { key, value: "x" }))).toBe("no");
+    expect(short(ask(draft, "set", { key: "owner", value: "x" }))).toBe("yes");
     expect(short(ask(of(STATES["version fixed"]), "review", {}))).toBe("yes");
   });
 
@@ -454,7 +459,22 @@ describe("the conditions", () => {
     expect(short(ask(of(STATES.updating), "set", d))).toBe("yes");
   });
 
-  test("a fixed document does not rest on itself", () => {
+  test("no document depends on itself, by any key", () => {
+    for (const state of ["updating", "record draft"] as const)
+      for (const key of [
+        "depends_on",
+        "blocks",
+        "changes",
+        "amends",
+      ] as const) {
+        const j = ask(of(STATES[state]), "link-add", { key, target: T });
+        expect(j.verdict).toBe("refused");
+        const self = ask(of(STATES[state]), "link-add", {
+          key,
+          target: `/${T}`,
+        });
+        expect(self.refusal?.message).toContain("cannot depend on itself");
+      }
     const j = ask(of(fixed({ created: stamp(1) })), "link-add", {
       key: "derived_from",
       target: `/${T}`,
