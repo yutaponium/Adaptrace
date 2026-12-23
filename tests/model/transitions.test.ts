@@ -36,7 +36,7 @@ const replacing = [
   ...base,
   add("t", "decision", { deps: ["o"] }),
   fin("t"),
-  add("n", "decision", { supersedes: "t" }),
+  add("n", "decision", { supersedes: ["t"] }),
   fin("n"),
 ];
 const version = [...base, snap("t")];
@@ -59,7 +59,7 @@ const MAKE: Record<M.Class, Partial<Record<M.Status, Step[]>>> = {
     ended: [
       ...record,
       fin("t"),
-      add("n", "decision", { supersedes: "a" }),
+      add("n", "decision", { supersedes: ["a"] }),
       fin("n"),
     ],
     revoked: [...record, fin("t"), revoke("t")],

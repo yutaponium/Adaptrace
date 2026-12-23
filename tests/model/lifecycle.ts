@@ -15,13 +15,13 @@ export interface Doc {
   deps: string[]; // depends_on, derived_from, satisfies: never rewritten
   seen: Record<string, string>; // dependency_versions: how each target looked
   changes: string[];
-  supersedes: string | null;
+  supersedes: string[]; // several made into one; a version only one
   amends: string | null;
   finalized: null | {
     at: number;
     result: "accepted" | "rejected";
     revoked: boolean;
-    supersedes: string | null; // what it put in effect, kept from later edits
+    supersedes: string[]; // what it put in effect, kept from later edits
     amends: string | null;
     members: Record<string, number | null>;
   };
@@ -50,10 +50,12 @@ export const needsFinalize = (d: Doc) =>
 // and it is written in that document alone, so that one write settles it: the
 // documents it supersedes, amends or is depended on through are worked out, not
 // rewritten. What is not finalized is changed, not replaced.
-const replaces = (d: Doc): string | null =>
-  d.finalized && !d.finalized.revoked ? d.finalized.supersedes : null;
+const replaces = (d: Doc): string[] =>
+  d.finalized && !d.finalized.revoked
+    ? d.finalized.supersedes.slice(0, on("each-replaced") ? undefined : 1)
+    : [];
 export const replacedBy = (s: State, id: string): Doc | null =>
-  Object.values(s.docs).find((x) => replaces(x) === id) ?? null;
+  Object.values(s.docs).find((x) => replaces(x).includes(id)) ?? null;
 // Retired by a person: a status beside superseded_by is only a copy.
 const cancelled = (d: Doc) =>
   d.deprecated && (d.copyOf === null || !on("status-copy"));
@@ -175,21 +177,24 @@ const decided = (d: Doc) =>
   d.decisions.at(-1) === "approved" ||
   (!on("decision-only") && d.work === "implemented");
 
-// A document to write. Its copy is put right with every write.
+// A document to write. Its copy is put right with every write, but for one a
+// person retired: a copy there would hide that (ADR-143).
 function clone(s: State, d: Doc): Doc {
   const n = structuredClone(d);
   const by = replacedBy(s, d.id)?.id ?? null;
-  if (by !== n.copyOf) {
+  const kept = n.deprecated && n.copyOf === null && on("keep-cancelled");
+  if (by !== n.copyOf && !kept) {
     n.deprecated = by !== null;
     n.copyOf = by;
   }
   return n;
 }
-// The document that settles it first, then the copy in the one it supersedes.
+// The document that settles it first, then the copies in those it supersedes.
 function settle(s: State, d: Doc): Result {
   const after = { ...s, docs: { ...s.docs, [d.id]: d } };
-  const old = d.finalized?.supersedes ? s.docs[d.finalized.supersedes] : null;
-  const copies: Write[] = old ? [[old.id, clone(after, old)]] : [];
+  const copies = (d.finalized?.supersedes ?? []).map(
+    (old): Write => [old, clone(after, s.docs[old]!)],
+  );
   const writes: Write[] = [[d.id, d], ...copies];
   return ok(on("settle-first") ? writes : writes.reverse());
 }
@@ -200,14 +205,14 @@ const no = (why: string): Result => ({ ok: false, why });
 // version. Null, or why not.
 export function misfit(s: State, d: Doc): string | null {
   if (!on("class")) return null;
-  for (const t of [d.supersedes, d.amends])
+  for (const t of [...d.supersedes, d.amends])
     if (t && !(needsFinalize(d) && needsFinalize(s.docs[t]!)))
       return "edit-instead";
-  const old = d.supersedes ? s.docs[d.supersedes]! : d;
+  const old = d.supersedes.map((t) => s.docs[t]!);
   // A second amendment changes only what it names; superseding the first would
   // drop the rest of it.
-  if (old !== d && old.amends) return "amend-again";
-  return (old.kind === "version") === (d.kind === "version")
+  if (old.some((o) => o.amends)) return "amend-again";
+  return old.every((o) => (o.kind === "version") === (d.kind === "version"))
     ? null
     : "another-kind";
 }
@@ -288,9 +293,7 @@ export function provisional(s: State, d: Doc): boolean {
   if (!d.snapshot || d.finalized) return false;
   if (d.snapshot.provisional && on("forced")) return true;
   return (
-    d.supersedes !== null &&
-    d.seen[d.supersedes] !== look(s, d.supersedes) &&
-    on("amended-since")
+    d.supersedes.some((t) => d.seen[t] !== look(s, t)) && on("amended-since")
   );
 }
 
@@ -299,8 +302,9 @@ export function provisional(s: State, d: Doc): boolean {
 export const contradicts = (s: State): string[] =>
   Object.values(s.docs)
     .filter((d) => {
-      const old = replaces(d);
-      return !cancelled(d) && old !== null && s.docs[old]!.finalized?.revoked;
+      return (
+        !cancelled(d) && replaces(d).some((o) => s.docs[o]!.finalized?.revoked)
+      );
     })
     .map((d) => d.id);
 // Amendments to the version before `v` that `v` was made without: its own
@@ -308,7 +312,7 @@ export const contradicts = (s: State): string[] =>
 // this when one agrees a version and the other amends the one before it. What
 // was agreed would drop out, so validate reports it.
 export function missed(s: State, v: Doc): string[] {
-  const old = v.finalized?.supersedes;
+  const old = v.finalized?.supersedes[0];
   if (!old || !v.snapshot || v.finalized?.revoked) return [];
   const seen = v.seen[old] ?? "";
   const named = seen.split(/[(,)]/).map((x) => x.split("@")[0]);
@@ -330,7 +334,7 @@ export function blank(id: string, kind: Kind, clock: number): Doc {
     deps: [],
     seen: {},
     changes: [],
-    supersedes: null,
+    supersedes: [],
     amends: null,
     finalized: null,
     snapshot: null,
@@ -340,13 +344,14 @@ export function blank(id: string, kind: Kind, clock: number): Doc {
 }
 const see = (s: State, d: Doc) => {
   // A version keeps how the one before it looked when it was made.
-  const before = d.snapshot && d.supersedes ? d.seen[d.supersedes] : undefined;
+  const old = d.snapshot ? d.supersedes[0] : undefined;
+  const before = old && d.seen[old];
   d.seen = Object.fromEntries(
     reviewed(s, d)
       .map((t) => [t, lookFrom(s, d, t)] as const)
       .filter(([t, l]) => l !== untouched(t)),
   );
-  if (before !== undefined) d.seen[d.supersedes!] = before;
+  if (old && before !== undefined) d.seen[old] = before;
 };
 
 export function create(s: State, d: Doc): Result {
@@ -471,10 +476,11 @@ export function snapshot(s: State, id: string, force: boolean): Result {
   const members = Object.fromEntries(live.map((i) => [i.id, i.body]));
   d.snapshot = { at: s.clock, provisional: force, members };
   if (!force) {
-    d.supersedes = current(s)?.id ?? null;
+    const last = current(s)?.id;
+    d.supersedes = last ? [last] : [];
     d.deps = requestsOf(s, members);
     see(s, d);
-    if (d.supersedes) d.seen[d.supersedes] = look(s, d.supersedes);
+    if (last) d.seen[last] = look(s, last);
   }
   return ok([[id, d]]);
 }
@@ -491,7 +497,8 @@ export function finalize(
   const members: Record<string, number | null> = {};
   if (d.kind === "version") {
     if (result === "rejected") return no("use-deprecated");
-    if ((current(s)?.id ?? null) !== d.supersedes) return no("not-the-latest");
+    if ((current(s)?.id ?? "") !== d.supersedes.join())
+      return no("not-the-latest");
     if (provisional(s, d)) return no("provisional");
     if (d.deps.some((c) => !approved(s, c)) && on("approved"))
       return no("not-approved");
@@ -503,10 +510,11 @@ export function finalize(
     on("member-of-version")
   )
     return no("member-of-version");
-  if (result === "accepted" && d.supersedes) {
-    const t = s.docs[d.supersedes]!;
-    if (!inForce(s, t)) return no("superseded-target");
-  }
+  if (
+    result === "accepted" &&
+    !d.supersedes.every((t) => inForce(s, s.docs[t]!))
+  )
+    return no("superseded-target");
   if (amended) {
     const t = amended;
     if (!inForce(s, t)) return no("amended-target");
@@ -528,7 +536,7 @@ export function finalize(
     }
   }
   const [supersedes, amends] =
-    result === "accepted" ? [d.supersedes, d.amends] : [null, null];
+    result === "accepted" ? [d.supersedes, d.amends] : [[], null];
   d.finalized = {
     at: s.clock,
     result,
@@ -547,7 +555,8 @@ export function revoke(s: State, id: string): Result {
   const d = clone(s, s.docs[id]!);
   // Also what a person retired by mistake, unless another version followed.
   if (!d.finalized || d.finalized.revoked) return no("not-finalized");
-  if (phase(s, d) === "retired" && !cancelled(d)) return no("later-first");
+  if (phase(s, d) === "retired" && (!cancelled(d) || replacedBy(s, id)))
+    return no("later-first");
   if (cancelled(d) && d.kind === "version" && current(s))
     return no("later-first");
   if (amendedBy(s, id).some((a) => phase(s, a) === "fixed"))

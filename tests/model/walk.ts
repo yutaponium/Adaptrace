@@ -31,7 +31,7 @@ class Bad extends Error {}
 // Whether a document has ended, but for what `me` replaced.
 const gone = (s: State, t: Truth, id: string, me: string): boolean => {
   const d = s.docs[id]!;
-  if (t.next[id]) return t.next[id] !== me;
+  if (t.next[id] && t.next[id] !== me) return true;
   if (t.left.has(id)) return true;
   const up = d.finalized?.result === "accepted" ? d.amends : null;
   return up !== null && gone(s, t, up, me);
@@ -312,7 +312,8 @@ export function walk(
     () => {
       const [o, like] = [by(() => true)!, by((x) => x.kind !== "version")!];
       const d = M.blank(`y${++k}`, like.kind, s.clock);
-      d[rnd() < 0.5 ? "supersedes" : "amends"] = o.id;
+      if (rnd() < 0.5) d.supersedes = [o.id];
+      else d.amends = o.id;
       const r = M.create(s, d);
       if (r.ok && !(M.needsFinalize(o) && M.needsFinalize(d)))
         throw new Bad(`${d.kind} replaces or amends ${o.kind}`);
@@ -430,7 +431,7 @@ export function walk(
       crash(s, r, `finalize ${v.id}`);
       if (go(`finalize ${v.id}`, r)) {
         t.fixed[v.id] = s.docs[v.id]!.recorded;
-        if (v.supersedes) t.next[v.supersedes] = v.id;
+        for (const old of v.supersedes) t.next[old] = v.id;
       }
     },
   ];
@@ -442,15 +443,15 @@ export function walk(
       const d = M.blank(`d${++k}`, "decision", s.clock);
       const o = by((x) => x.kind === "decision" && M.phase(s, x) !== "retired");
       const w = rnd();
-      if (o && w < 0.4) d.supersedes = o.id;
+      if (o && w < 0.4) d.supersedes = [o.id];
       else if (o && w < 0.8) d.amends = o.id;
       const also = by((x) => x.kind === "decision" && M.inForce(s, x));
-      if (d.supersedes && also && rnd() < 0.3) d.amends = also.id;
+      if (o && w < 0.4 && also && rnd() < 0.3) d.amends = also.id;
       if (rnd() < 0.3) d.deps = ["i1"];
       if (o && rnd() < 0.2) d.deps.push(o.id);
       add(d);
       log.push(
-        `new ${d.id}${d.supersedes ? ` supersedes=${d.supersedes}` : ""}${d.amends ? ` amends=${d.amends}` : ""}`,
+        `new ${d.id}${d.supersedes.length ? ` supersedes=${d.supersedes}` : ""}${d.amends ? ` amends=${d.amends}` : ""}`,
       );
     },
     // new document that depends on a decision
@@ -516,7 +517,8 @@ export function walk(
         if (res === "accepted")
           for (let up = d.amends; up; up = s.docs[up]!.amends)
             if (t.next[up]) throw new Bad(`${d.id} amends what ${up} was`);
-        if (res === "accepted" && d.supersedes) t.next[d.supersedes] = d.id;
+        if (res === "accepted")
+          for (const old of d.supersedes) t.next[old] = d.id;
         // What a memo is told to agree is agreed.
         const now = M.agreed(s);
         if (res === "accepted")
@@ -541,14 +543,78 @@ export function walk(
       if (!d) return;
       const r = M.revoke(s, d.id);
       crash(s, r, `revoke ${d.id}`);
-      const old = d.supersedes;
-      const mine = old && t.next[old] === d.id;
+      const mine = d.supersedes.filter((old) => t.next[old] === d.id);
       if (!go(`revoke ${d.id}`, r)) return;
       t.left.add(d.id);
-      if (!mine) return;
-      delete t.next[old];
-      if (M.phase(s, s.docs[old]!) !== "fixed")
-        throw new Bad(`${old} did not come back`);
+      for (const old of mine) {
+        delete t.next[old];
+        // One a person retired as well stays retired (ADR-143).
+        if ((M.phase(s, s.docs[old]!) === "fixed") === t.left.has(old))
+          throw new Bad(`${old} is not as it was before ${d.id}`);
+      }
+    },
+    // make two decisions into one
+    () => {
+      const free = Object.values(s.docs).filter(
+        (x) => x.kind === "decision" && M.inForce(s, x) && !x.amends,
+      );
+      const o = pick(free);
+      if (!o) return;
+      let two = pick(free.filter((x) => x.id !== o.id));
+      const agree = (d: Doc) => {
+        const r = M.finalize(s, d.id, "accepted");
+        crash(s, r, `finalize ${d.id}`);
+        if (!go(`finalize ${d.id} accepted`, r))
+          throw new Bad(`${d.id} cannot be finalized`);
+        t.fixed[d.id] = d.recorded;
+        for (const old of d.supersedes) t.next[old] = d.id;
+      };
+      if (!two) {
+        two = M.blank(`d${++k}`, "decision", s.clock);
+        add(two);
+        log.push(`new ${two.id}`);
+        agree(two);
+      }
+      if (rnd() < 0.5) {
+        const x = M.blank(`x${++k}`, "work", s.clock);
+        x.deps = [two.id];
+        add(x);
+        log.push(`new ${x.id} depends_on=${two.id}`);
+      }
+      const d = M.blank(`d${++k}`, "decision", s.clock);
+      d.supersedes = [o.id, two.id];
+      add(d);
+      log.push(`new ${d.id} supersedes=${d.supersedes}`);
+      if (rnd() < 0.8) agree(d);
+    },
+    // merge a branch where a decision retired here was replaced
+    () => {
+      const o = by(
+        (x) =>
+          x.kind === "decision" &&
+          M.statusOf(s, x) === "cancelled" &&
+          x.finalized?.result === "accepted" &&
+          !x.amends,
+      );
+      if (!o) return;
+      const d = M.blank(`d${++k}`, "decision", s.clock);
+      d.supersedes = [o.id];
+      d.finalized = {
+        at: s.clock,
+        result: "accepted",
+        revoked: false,
+        supersedes: [o.id],
+        amends: null,
+        members: {},
+      };
+      log.push(`merge ${d.id} supersedes=${o.id}`);
+      s = M.apply(s, { ok: true, writes: [[d.id, d]] });
+      each(s);
+      t.next[o.id] = d.id;
+      t.fixed[d.id] = d.recorded;
+      // Its copies are put right with the next write of it.
+      if (rnd() < 0.5)
+        go(`link ${o.id} --remove x0`, M.link(s, o.id, "x0", true));
     },
     // retire a finalized document
     () => {
@@ -674,7 +740,7 @@ export function walk(
         (x) =>
           M.phase(s, x) === "fixed" &&
           x.finalized?.result === "accepted" &&
-          (x.amends === d.id || x.supersedes === d.id),
+          (x.amends === d.id || x.supersedes.includes(d.id)),
       );
       const r = M.revoke(s, d.id);
       if (!later && !r.ok) throw new Bad(`${d.id} cannot be revoked`);

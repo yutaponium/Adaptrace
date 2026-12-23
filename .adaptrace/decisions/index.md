@@ -139,3 +139,4 @@
 * [ADR-140](adr-140-v4-development.md) - v4.0は、決まりをモデルで検査しながら、専用のブランチで開発する
 * [ADR-141](adr-141-refuse-newer-format.md) - 新しいデータ形式のバンドルは、読み取りのコマンドも断る
 * [ADR-142](adr-142-compare-without-version.md) - 版のない依存先も、効力、改定、行き先は比べる
+* [ADR-143](adr-143-replace-several.md) - 複数の文書を1つで置き換えられるようにし、人の中止を写しで消さない

@@ -154,12 +154,12 @@ test("a decision supersedes only one in force, and none that amends", () => {
     ...["d1", "e1"].flatMap((id) => [add(id, "decision"), finalize(id)]),
     add("a1", "decision", { amends: "d1" }),
     finalize("a1"),
-    add("d2", "decision", { supersedes: "d1" }),
-    add("d3", "decision", { supersedes: "d1" }),
+    add("d2", "decision", { supersedes: ["d1"] }),
+    add("d3", "decision", { supersedes: ["d1"] }),
     finalize("d2"),
   ]);
   expect(finalize("d3")(s)).toMatchObject({ why: "superseded-target" });
-  const again = add("a2", "decision", { supersedes: "a1" })(s);
+  const again = add("a2", "decision", { supersedes: ["a1"] })(s);
   expect(again).toMatchObject({ why: "amend-again" });
 });
 
@@ -229,11 +229,11 @@ test("a dependency leads to what replaced it, and back when that is revoked", ()
   const before = play([
     ...["d1", "e1"].flatMap((id) => [add(id, "decision"), finalize(id)]),
     add("x1", "work", { deps: ["d1", "e1"] }),
-    add("d2", "decision", { supersedes: "d1" }),
+    add("d2", "decision", { supersedes: ["d1"] }),
     finalize("d2"),
-    add("e2", "decision", { supersedes: "e1" }),
+    add("e2", "decision", { supersedes: ["e1"] }),
     finalize("e2"),
-    add("d3", "decision", { supersedes: "d2" }),
+    add("d3", "decision", { supersedes: ["d2"] }),
     finalize("d3"),
   ]);
   const leads = (s: M.State) =>
@@ -266,7 +266,7 @@ test("what a fixed document depends on makes no circle", () => {
     finalize("d1"),
     add("mt", "memo", { deps: ["d1"] }),
     finalize("mt"),
-    add("d2", "decision", { supersedes: "d1", deps: ["mt"] }),
+    add("d2", "decision", { supersedes: ["d1"], deps: ["mt"] }),
     finalize("d2"),
   ]);
   expect(M.follow(s, "d1", "mt")).toBe("d2");
@@ -285,17 +285,17 @@ test("only kinds that are finalized supersede, are superseded or amend", () => {
     const r = add("n", kind, extra)(s);
     return r.ok ? null : r.why;
   };
-  expect(why("work", { supersedes: "w" })).toBe("edit-instead");
-  expect(why("cr", { supersedes: "cr1" })).toBe("edit-instead");
-  expect(why("work", { supersedes: "d1" })).toBe("edit-instead");
-  expect(why("decision", { supersedes: "w" })).toBe("edit-instead");
+  expect(why("work", { supersedes: ["w"] })).toBe("edit-instead");
+  expect(why("cr", { supersedes: ["cr1"] })).toBe("edit-instead");
+  expect(why("work", { supersedes: ["d1"] })).toBe("edit-instead");
+  expect(why("decision", { supersedes: ["w"] })).toBe("edit-instead");
   expect(why("decision", { amends: "i1" })).toBe("edit-instead");
-  expect(why("decision", { supersedes: "v1" })).toBe("another-kind");
-  expect(why("decision", { supersedes: "d1" })).toBeNull();
+  expect(why("decision", { supersedes: ["v1"] })).toBe("another-kind");
+  expect(why("decision", { supersedes: ["d1"] })).toBeNull();
   expect(why("memo", { amends: "v1" })).toBeNull();
   // Written by hand it has no effect, and the finalize looks again.
   const byHand = play([add("w", "work"), add("d2", "decision")]);
-  (byHand.docs.d2 as M.Doc).supersedes = "w";
+  (byHand.docs.d2 as M.Doc).supersedes = ["w"];
   expect(M.phase(byHand, byHand.docs.w as M.Doc)).toBe("updating");
   expect(finalize("d2")(byHand)).toMatchObject({ why: "edit-instead" });
 });
@@ -303,10 +303,10 @@ test("only kinds that are finalized supersede, are superseded or amend", () => {
 test("a key changed after the finalize replaces nothing", () => {
   const s = play([
     ...["d1", "e1"].flatMap((id) => [add(id, "decision"), finalize(id)]),
-    add("d2", "decision", { supersedes: "d1" }),
+    add("d2", "decision", { supersedes: ["d1"] }),
     finalize("d2"),
   ]);
-  s.docs.d2 = { ...s.docs.d2, supersedes: "e1" } as M.Doc;
+  s.docs.d2 = { ...s.docs.d2, supersedes: ["e1"] } as M.Doc;
   expect(M.replacedBy(s, "e1")).toBeNull();
   expect(M.replacedBy(s, "d1")?.id).toBe("d2");
 });
@@ -317,7 +317,7 @@ test("a decision can take over an amendment to the one it supersedes", () => {
     finalize("d1"),
     add("m1", "decision", { amends: "d1" }),
     finalize("m1"),
-    add("d2", "decision", { supersedes: "d1", deps: ["m1"] }),
+    add("d2", "decision", { supersedes: ["d1"], deps: ["m1"] }),
   ]);
   expect(finalize("d2")(s)).toMatchObject({ ok: true });
 });
@@ -330,8 +330,8 @@ test("two that replaced the same document are told apart by one revoke", () => {
   );
   for (const id of ["d2", "d3"]) {
     const d = s.docs[id] as M.Doc;
-    d.supersedes = "d1";
-    if (d.finalized) d.finalized.supersedes = "d1";
+    d.supersedes = ["d1"];
+    if (d.finalized) d.finalized.supersedes = ["d1"];
   }
   for (const [gone, left] of [
     ["d2", "d3"],
@@ -393,13 +393,13 @@ test("a document does not end itself, and one cancelled by mistake is revoked", 
   const s = play([
     add("d1", "decision"),
     finalize("d1"),
-    add("d2", "decision", { supersedes: "d1", amends: "d1" }),
+    add("d2", "decision", { supersedes: ["d1"], amends: "d1" }),
   ]);
   expect(finalize("d2")(s)).toMatchObject({ why: "ends-itself" });
   const amended = play([
     add("d1", "decision"),
     finalize("d1"),
-    add("d2", "decision", { supersedes: "d1" }),
+    add("d2", "decision", { supersedes: ["d1"] }),
     finalize("d2"),
     add("a1", "decision", { amends: "d2" }),
     finalize("a1"),
@@ -413,9 +413,9 @@ test("a replacement of what another branch revoked is reported", () => {
   const s = play([
     add("d1", "decision"),
     finalize("d1"),
-    add("d2", "decision", { supersedes: "d1" }),
+    add("d2", "decision", { supersedes: ["d1"] }),
     finalize("d2"),
-    add("d3", "decision", { supersedes: "d2" }),
+    add("d3", "decision", { supersedes: ["d2"] }),
   ]);
   const merged = M.apply(s, finalize("d3")(s));
   merged.docs.d2 = M.apply(s, M.revoke(s, "d2")).docs.d2 as M.Doc;
