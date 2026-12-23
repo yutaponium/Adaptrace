@@ -324,6 +324,10 @@ describe("the conditions", () => {
     // That of the original may be of this file, or of another.
     const file = { file: { name: "y.pdf", sha256: "a".repeat(64) } };
     expect(with_(fin(file))).toBe("warns");
+    // Nothing is asked of a file that is not there.
+    const listed = (more: Frontmatter) =>
+      ask(of(fixed({ ...fin(file), ...more })), "review").conditions.length;
+    expect(listed({ resource: "x.pdf" })).toBe(listed({}) + 1);
   });
 
   // ER-008.
@@ -552,6 +556,7 @@ const EVERY: Docs[] = [
   { [T]: request },
   { [T]: { ...request, ...off } },
   { [T]: { ...request, ...fin() } },
+  { [T]: { ...record, ...fin({ file: { name: "x" } }) } },
   { [T]: { ...record, resource: "x", ...fin({ file: { name: "x" } }) } },
   { [T]: { ...version, ...off } },
   { [T]: { ...record, ...amends } },

@@ -172,7 +172,7 @@ const RULES: {
     // The hash of the original may be of this file, or of one that was not
     // copied (ADR-138).
     const confirm =
-      has(finalizedOf(s.fm).file) && !isFileRecorded(s)
+      has(s.fm.resource) && has(finalizedOf(s.fm).file) && !isFileRecorded(s)
         ? [
             "a person confirms that the file of resource is as it was finalized, by the hash in finalized.file if it is that file",
           ]
