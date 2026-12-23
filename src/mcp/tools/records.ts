@@ -509,7 +509,7 @@ export function registerProposeMigrate(
       }
       if (keepRequests && meaningChanged) {
         return failUsage(
-          "keepRequests leaves the review requests for a review of their own: leave out meaningChanged (record a change of meaning with stamp: true)",
+          "keepRequests leaves the review requests for a review of their own: leave out meaningChanged, and record the change of meaning after it with stamp: true",
         );
       }
       if (meaningChanged && !reviewed) {

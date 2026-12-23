@@ -536,21 +536,41 @@ test("a format that cannot be raised is not left to a person to raise", async ()
   expect((await plan(dir)).config?.text).toBe("format: 3\n");
 });
 
-test("a document whose records are to be made anew is not sent to --stamp", async () => {
-  const dir = copy("refused/new-undecided");
-  const path = "decisions/mail.md";
-  const text = readFileSync(join(dir, path), "utf8")
-    .replace("state: proposed", "state: accepted")
-    .replace(/^generated: .*$/m, "generated: { by: human:sato }");
-  put(dir, path, text);
-  const told = (await plan(dir)).refused.find(
-    (r) => r.code === "replacement-to-fix",
-  );
-  expect(told?.choices).toHaveLength(2);
-  for (const c of told?.choices ?? []) {
-    expect(c.command).toContain("--reviewed");
-  }
-});
+test.each([
+  ["a generated without at", "generated: { by: human:sato }", ""],
+  [
+    "no hash",
+    "verified: { by: human:sato, at: 2026-11-10T10:00:00+09:00 }",
+    "",
+  ],
+  [
+    "an error of validate too",
+    "generated: { by: human:sato }",
+    "depends_on: 5\n",
+  ],
+])(
+  "a replacement by a document with %s gives no command it refuses",
+  async (name, record, more) => {
+    const dir = copy("refused/new-undecided");
+    const path = "decisions/mail.md";
+    let text = readFileSync(join(dir, path), "utf8")
+      .replace("state: proposed", `state: accepted\n${more}`.trimEnd())
+      .replace(/^generated: .*$/m, record);
+    if (name === "no hash") text = text.replace(/^content_sha256: .*\n/m, "");
+    put(dir, path, text);
+    const { refused } = await plan(dir);
+    const told = refused.find((r) => r.code === "replacement-to-fix");
+    expect(told?.choices).toHaveLength(2);
+    for (const c of told?.choices ?? []) {
+      expect(c.command ?? "").not.toContain("--stamp");
+    }
+    expect(told?.choices[0]?.fix).toContain("the reason about its records");
+    // That reason is there.
+    expect(
+      refused.some((r) => r.path === path && r.code !== "replacement-to-fix"),
+    ).toBe(true);
+  },
+);
 
 test("a decision without generated is told by that key", async () => {
   const dir = copy("refused/new-undecided");

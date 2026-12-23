@@ -2598,6 +2598,11 @@ test("migrate --stamp records a change nobody reviewed, and --reviewed --keep-re
     expect(left).toContain("review_requested:");
     expect(left).toMatch(/verified: .*human:sato/);
 
+    // A change of meaning is recorded after it, and the request still waits.
+    const changed = await on("req/a.md", "--stamp", ...BY, "--write");
+    expect(changed.code).toBe(0);
+    expect(await r.read("req/a.md")).toContain("review_requested:");
+
     const none = await on("req/b.md", "--reviewed", "--keep-requests", ...BY);
     expect(none.code).toBe(1);
 

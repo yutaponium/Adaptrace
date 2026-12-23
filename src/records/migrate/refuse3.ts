@@ -175,7 +175,14 @@ export function documentRefusals(bundle: Bundle): MigrateRefusal[] {
       ),
     );
   }
-  const issues = formIssues(bundle, undefined, { migrated: true, method: V1 });
+  // An error of validate comes in place of an issue of the records: both are
+  // told.
+  const all = [true, false].flatMap((errors) =>
+    formIssues(bundle, undefined, { errors, migrated: true, method: V1 }),
+  );
+  const issues = [
+    ...new Map(all.map((i) => [`${i.path}\n${i.reason}`, i])).values(),
+  ];
   const wrong = new Set(issues.map((i) => i.path));
   for (const issue of issues) {
     if (!later.has(issue.path) || issue.remedy.kind !== "update") {
@@ -245,15 +252,22 @@ export function replacementRefusals(
     Object.hasOwn(bundle.concepts.get(path)?.frontmatter ?? {}, BASELINE_KEY);
   const named = namedBy(bundle);
 
-  // What records a document changed by hand. --stamp does not take one whose
-  // records have to be made anew.
-  const recordOf = (path: string): string => {
-    const anew = formIssues(bundle, [path], {
+  // A document whose records do not follow the rules is refused for that, with
+  // how to record it: --stamp does not take it, and no second way is told here.
+  const wrong = new Set(
+    formIssues(bundle, undefined, {
+      errors: false,
       migrated: true,
       method: V1,
-    }).some((i) => i.remedy.kind === "reviewed");
-    return anew ? migrateReviewedCommand(root, path) : stampOf(root, path);
-  };
+    }).map((i) => i.path),
+  );
+  const thenRecord = (path: string, fix: string): Choice =>
+    wrong.has(path)
+      ? {
+          fix: `${fix}. Then record ${path} as the reason about its records tells`,
+          command: null,
+        }
+      : { fix, command: stampOf(root, path) };
 
   // What a person does to a document that is not finalized, so that it is.
   const settle = (path: string): Choice => {
@@ -266,21 +280,13 @@ export function replacementRefusals(
         migrated: true,
       },
     );
-    const command = generated === null ? recordOf(path) : null;
-    return f === "undecided"
-      ? {
-          fix: `if ${path} was accepted, write that in its state by hand (accepted)`,
-          command,
-        }
-      : f === "draft"
-        ? {
-            fix: `if ${path} is no draft any more, remove its status: draft by hand`,
-            command,
-          }
-        : {
-            fix: `record ${path}, which has no generated with by and at`,
-            command,
-          };
+    const fix =
+      f === "undecided"
+        ? `if ${path} was accepted, write that in its state by hand (accepted)`
+        : f === "draft"
+          ? `if ${path} is no draft any more, remove its status: draft by hand`
+          : `${path} has no generated with by and at: record it`;
+    return generated === null ? thenRecord(path, fix) : { fix, command: null };
   };
 
   for (const concept of bundle.concepts.values()) {
@@ -288,10 +294,10 @@ export function replacementRefusals(
     for (const old of targetsOf(bundle, concept, "supersedes")) {
       const target = bundle.concepts.get(old);
       const gone = isRetired(bundle, old);
-      const remove: Choice = {
-        fix: `remove ${old} from supersedes of ${path} by hand, and leave in its body what it follows, by a link such as [${String(target?.frontmatter.title ?? old)}](/${old})${gone ? `; ${old} stays retired, as one a person cancelled` : ""}${recorded(path) ? `. Once that is recorded, the documents that depend on ${path} are to be reviewed` : ""}`,
-        command: recorded(path) ? recordOf(path) : null,
-      };
+      const without = `remove ${old} from supersedes of ${path} by hand, and leave in its body what it follows, by a link such as [${String(target?.frontmatter.title ?? old)}](/${old})${gone ? `; ${old} stays retired, as one a person cancelled` : ""}${recorded(path) ? `. Once that is recorded, the documents that depend on ${path} are to be reviewed` : ""}`;
+      const remove: Choice = recorded(path)
+        ? thenRecord(path, without)
+        : { fix: without, command: null };
       const retire: Choice = {
         fix: `write status: deprecated in ${old} by hand, if it is no longer in effect`,
         command: null,

@@ -124,7 +124,7 @@ export async function runMigrate({
   }
   if (values["keep-requests"] && values["meaning-changed"]) {
     throw new UsageError(
-      "--keep-requests leaves the review requests for a review of their own: leave out --meaning-changed (record a change of meaning with --stamp)",
+      "--keep-requests leaves the review requests for a review of their own: leave out --meaning-changed, and record the change of meaning after it with adaptrace migrate <document> --stamp",
     );
   }
   if (stamp && reviewed) {

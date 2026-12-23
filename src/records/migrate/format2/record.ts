@@ -240,7 +240,7 @@ export function planWholeReview(
   // review is still to come.
   if (keep && options.changed) {
     return usageError(
-      "--keep-requests leaves the review requests for a review of their own: leave out --meaning-changed (record a change of meaning with adaptrace migrate <document> --stamp)",
+      "--keep-requests leaves the review requests for a review of their own: leave out --meaning-changed, and record the change of meaning after it with adaptrace migrate <document> --stamp",
     );
   }
   if (keep && entries.length === 0) {
