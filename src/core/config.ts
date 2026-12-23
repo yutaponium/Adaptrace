@@ -487,8 +487,8 @@ export const DEFAULT_DECISION_STATES: Readonly<
 export type Setting<T> =
   { ok: true; value: T } | { ok: false; message: string };
 
-// The value of a top-level key of the adaptrace.yml at `root`, and its lines
-// without comments; undefined when the file or the key is not there.
+// The value of a top-level key of the adaptrace.yml at `root`, and the text
+// it was read from; undefined when the file or the key is not there.
 function readSetting(
   root: string,
   key: string,
@@ -530,19 +530,30 @@ function readSetting(
       ? { ok: true, value: undefined }
       : { ok: false, message: `${CONFIG_FILE} is not a YAML mapping` };
   }
-  // YAML keeps the last of two values under one name, without a word. Each
-  // meaning is written after one colon, so they can be counted.
   const from = lines.body.findIndex((l) => TOP_KEY(key).test(l));
   const rest = lines.body.slice(from + 1);
   const next = rest.findIndex((l) => /^[^\s#}]/.test(l));
   const rows = [
-    lines.body[from] ?? "",
+    (lines.body[from] ?? "").replace(TOP_KEY(key), ""),
     ...(next === -1 ? rest : rest.slice(0, next)),
-  ].map((l) => l.replace(/(^|\s)#.*/, ""));
+  ];
   return { ok: true, value: parsed.frontmatter[key], text: rows.join("\n") };
 }
 
-const MEANING = /:\s*(["']?)(approved|rejected|deferred)\1\s*(?=[,}\n]|$)/g;
+// How many names a mapping of single words is written with. YAML keeps the
+// last of two under one name, without a word, so what it read cannot tell.
+// Each name is followed by one colon; what is quoted counts as one word.
+function namesIn(text: string): number {
+  const plain = text
+    .split("\n")
+    .map((l) =>
+      l
+        .replace(/(^|[\s{,:])("(?:[^"\\]|\\.)*"|'(?:[^']|'')*')/g, "$1\0")
+        .replace(/(^|\s)#.*/, ""),
+    )
+    .join("\n");
+  return [...plain.matchAll(/\0\s*:|:(?=[\s,}]|$)/g)].length;
+}
 
 const isText = (v: unknown): v is string =>
   typeof v === "string" && v.trim() !== "";
@@ -603,8 +614,7 @@ export function readDecisionStates(
     }
     given.set(key, outcome as DecisionOutcome);
   }
-  const written = [...(read.text ?? "").matchAll(MEANING)].length;
-  if (written > Object.keys(read.value).length) {
+  if (namesIn(read.text ?? "") > Object.keys(read.value).length) {
     return wrong("has the same value more than once");
   }
   for (const [key, outcome] of given) states.set(key, outcome);

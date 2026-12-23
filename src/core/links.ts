@@ -261,6 +261,12 @@ export function forEachProseLine(
   });
 }
 
+// How the path of a file in the bundle is written as a dependency, so that
+// resolvePath leads back to it: a #, a ? or a % in a name is encoded.
+export function pathTo(path: string): string {
+  return `/${path.replace(/[%#?]/g, encodeURIComponent)}`;
+}
+
 // Resolves a path-valued reference (OKF §6.2) to a bundle-relative file path
 // without a leading slash, e.g. "requirements/mfa.md". Returns null for URLs,
 // fragments, and paths that escape the bundle.

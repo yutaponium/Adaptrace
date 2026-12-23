@@ -401,6 +401,25 @@ describe("what cannot be told", () => {
     expect(since(docs, "t.md")).toEqual({ "a.md": "unknown" });
   });
 
+  test("a copy leads to its document whatever its name", () => {
+    for (const name of ["b#2.md", "b?.md", "b%20c.md", "b c.md", "決定.md"]) {
+      const docs = {
+        "a.md": decision(),
+        [name]: decision({}, { supersedes: "/a.md" }),
+      };
+      const c = copiesOf(of(docs), "a.md");
+      if (!c.ok) throw new Error(c.problem.message);
+      const copies = Object.fromEntries(
+        c.differences.map((d) => [d.key, d.should]),
+      );
+      const broken = {
+        "a.md": decision(copies),
+        [name]: "---\ntype: [\n---\n",
+      };
+      expect(phase(of(broken), "a.md")).toBe("unreadable-frontmatter");
+    }
+  });
+
   test("a copy of what does not read is no longer to be told (ADR-144)", () => {
     const copies: Frontmatter[] = [
       { status: "deprecated", superseded_by: "/b.md" },
@@ -453,6 +472,9 @@ describe("the settings", () => {
     "decision_states: { No: rejected, no: approved }",
     "decision_states: { 見送り: rejected, 見送り: deferred }",
     "decision_states:\n  見送り: rejected\n  採用: approved\n  見送り: 'deferred' # later",
+    "decision_states:\n  見送り: Rejected\n  見送り: approved",
+    'decision_states: {"見送り":reject,"見送り":approved}',
+    "decision_states:\n  見送り: &no rejected\n  見送り: approved",
   ];
   for (const config of wrong)
     test(`tells nothing with ${JSON.stringify(config)}`, () => {
@@ -478,7 +500,7 @@ describe("the settings", () => {
 
   test("reads a mapping on more lines, with comments, before other keys", () => {
     const config =
-      "decision_states: # ours\n  # 見送り: approved\n  見送り: rejected\n  0:\n    deferred\ntimezone: Asia/Tokyo\n";
+      "decision_states: # ours: it's\n  # 見送り: approved\n  見送り: rejected\n  0:\n    deferred\n  \"a: b # c\": 'approved'\n  won't: rejected # don't: x\ntimezone: Asia/Tokyo\n";
     const lc = of({ "a.md": decision({ decision_state: "見送り" }) }, config);
     expect(standingOf(lc, "a.md")).toMatchObject({ standing: "rejected" });
   });
@@ -866,6 +888,24 @@ describe("a dependency without a version (ADR-142)", () => {
 
   test("is told of when it gets one, with no entry", () => {
     expect(since({ "a.md": item(), "t.md": t }, "t.md")).toEqual({
+      "a.md": ["never"],
+    });
+  });
+
+  test("an entry that does not read is reviewed again", () => {
+    const wrong = [
+      { standing: "retired", note: "x" },
+      { amended: { "/b.md": 12345678 } },
+      null,
+    ];
+    for (const entry of wrong) {
+      const seen = { ...t, dependency_versions: { "/a.md": entry } };
+      const docs = { "a.md": plain, "t.md": seen };
+      expect(since(docs, "t.md")).toEqual({ "a.md": ["never"] });
+      expect(since(reviewed(docs, "t.md"), "t.md")).toEqual({});
+    }
+    const list = { ...t, dependency_versions: ["/a.md"] };
+    expect(since({ "a.md": plain, "t.md": list }, "t.md")).toEqual({
       "a.md": ["never"],
     });
   });

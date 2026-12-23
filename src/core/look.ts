@@ -269,11 +269,15 @@ export function reviewStateOf(lc: Lifecycle, path: string): TargetState[] {
     if (!told.ok) return { ...at, state: "unknown", problem: told.problem };
     const { look } = told;
     const key = seenKey(target);
-    const entry =
-      isMapping(seen) && Object.hasOwn(seen, key) ? readEntry(seen[key]) : null;
+    // One that is there but does not read held something: only where nothing
+    // is written was nothing seen to have happened (ADR-142).
+    const written = isMapping(seen)
+      ? Object.hasOwn(seen, key)
+      : seen !== undefined && seen !== null;
+    const entry = isMapping(seen) && written ? readEntry(seen[key]) : null;
     const since: Since[] =
       entry === null
-        ? look.version !== null
+        ? look.version !== null || written
           ? ["never"]
           : differences({}, look)
         : (entry.of ?? null) !== own

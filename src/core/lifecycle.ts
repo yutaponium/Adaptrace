@@ -15,7 +15,7 @@ import {
 } from "./config";
 import { comments, parseDocument, safeEdit } from "./frontmatter";
 import { dependencyTargets } from "./graph";
-import { resolvePath } from "./links";
+import { pathTo, resolvePath } from "./links";
 import { RESERVED_FILENAMES } from "./schema";
 import { timeOf } from "./stamps";
 
@@ -464,8 +464,8 @@ function copiesFor(
         : isCopy && fm.status === "deprecated"
           ? undefined
           : fm.status,
-    superseded_by: by === undefined ? undefined : `/${by}`,
-    amended_by: amended.length === 0 ? undefined : amended.map((a) => `/${a}`),
+    superseded_by: by === undefined ? undefined : pathTo(by),
+    amended_by: amended.length === 0 ? undefined : amended.map(pathTo),
   };
   return (Object.keys(should) as (keyof Copies)[])
     .map((key) => ({ key, now: fm[key], should: should[key] }))
