@@ -428,7 +428,7 @@ dependency_versions:
   - 断るのは次の文書です。規則に合い、記録のない変更も旧形式の `timestamp` もなく、内容の日時（`generated` か `timestamp`）がある文書（見直しは `review` で記録します）、`validate` のエラーがある文書（手で修正します）、後のバージョンが書いた `content_sha256` がある文書（Adaptraceを更新します）、フロントマターを安全に書き換えられない文書（コメントや引用符のあるキーなど。手で修正します）です
   - 記録の後に変わった依存先があれば、`--ack` で確認を求めます。`generated` に記録するときも同じです（下の「`verified` を書く前の確認」）
   - `--meaning-changed` を付けたのに、内容が `content_sha256` と同じ文書も断ります。ただし、最後の見直しの後に変わった依存先（`stale` の `older-than-dependency`）か、見直しの依頼がある文書は断りません。`review` と同じです（[ADR-098](../../.adaptrace/decisions/adr-098-meaning-without-body.md)）
-  - `--keep-requests` を付けると、見直しの依頼を残します。依頼がなければ、`nothing-to-keep` で断ります。`--meaning-changed` と同時に指定するのは、使い方の誤りです
+  - `--keep-requests` を付けると、見直しの依頼を残します。記録するキーは上の決まりで選ぶので、タイトル、依存関係のキー、`sources` を手で変えた文書では、依頼を残したまま `generated` に記録します。`stamp` が依頼を残すのと同じです。依頼がなければ、`nothing-to-keep` で断ります。`--meaning-changed` と同時に指定するのは、使い方の誤りです
 - `adaptrace migrate <文書>... --stamp --by <actor>` は、記録のない内容の変更を、見直しとせずに `generated` に記録します（[ADR-149](../../.adaptrace/decisions/adr-149-format3-migration-rules.md)）。`stamp` と同じ決まりに従い、`format: 2` の形式で書きます。内容が最新の記録から変わっていない文書は、`no-change-since-record` で断ります。`--reviewed` と同時に指定するのは、使い方の誤りです
 - `adaptrace.yml` の `format` がこのバージョンより新しいときと、`adaptrace.yml` を読めないときは、断ります（終了コード1）
 - 指定したディレクトリを、バンドルのルートとして扱います。バンドルのルートの印は、`adaptrace.yml` と、`okf_version` を書いた `index.md` です（[ADR-083](../../.adaptrace/decisions/adr-083-bundle-root.md)）。`log.md` は、OKFではどの階層にも置け、プロジェクトのファイルの場合もあるので、印として使いません

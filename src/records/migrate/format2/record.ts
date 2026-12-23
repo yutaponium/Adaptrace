@@ -236,8 +236,9 @@ export function planWholeReview(
   // With keepRequests they wait for a review of their own: what changed for
   // them stays listed (ADR-094).
   const keep = options.keepRequests === true;
-  // As review: the dependents would be reviewed against a meaning whose own
-  // review is still to come.
+  // As review: a review that leaves requests does not judge the meaning. A
+  // title, a dependency key or sources changed by hand is recorded in
+  // generated even so, as --stamp records it, which leaves requests too.
   if (keep && options.changed) {
     return usageError(
       "--keep-requests leaves the review requests for a review of their own: leave out --meaning-changed, and record the change of meaning after it with adaptrace migrate <document> --stamp",

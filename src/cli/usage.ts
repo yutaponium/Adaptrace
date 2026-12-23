@@ -159,7 +159,9 @@ Options:
   --no-git            migrate: migrate a bundle outside git without dates and hashes
                       from git
   --keep-requests     review, migrate --reviewed: a wording fix while the review requests
-                      wait for their review: verified, and no request is settled
+                      wait for their review: verified, and no request is settled (migrate:
+                      generated where the title, a dependency or sources was changed by
+                      hand, or the records are made anew)
   --stamp             migrate: record the change of the named documents (generated), which
                       nobody reviewed
   --expect-sha256 <hex>
