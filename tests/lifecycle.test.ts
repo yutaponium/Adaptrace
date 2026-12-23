@@ -221,6 +221,25 @@ describe("documents no command makes", () => {
       expect(destinationOf(of(d), "a.md", "t.md")).toBe("b.md");
   });
 
+  test("several made into one all lead to it, and all come back", () => {
+    const into = (more: Frontmatter = {}) =>
+      decision({}, { supersedes: ["/a.md", "/c.md"], ...more });
+    const old = { "a.md": decision(), "c.md": decision() };
+    const lc = of({ ...old, "b.md": into() });
+    const undone = of({ ...old, "b.md": into({ revoked: stamp(1) }) });
+    for (const p of ["a.md", "c.md"]) {
+      expect(phase(lc, p)).toBe("retired: superseded");
+      expect(destinationOf(lc, p, "t.md")).toBe("b.md");
+      expect(phase(undone, p)).toBe("fixed");
+    }
+    const snapshot = { version: "v2" };
+    const v = item({
+      snapshot,
+      ...finalized({ supersedes: ["/a.md", "/c.md"] }),
+    });
+    expect(phase(of({ ...old, "v.md": v }), "v.md")).toBe("record-to-fix");
+  });
+
   test("a ring of replacements ends before it comes back", () => {
     const lc = of({
       "a.md": decision({}, { supersedes: "/c.md" }),
@@ -302,7 +321,8 @@ describe("what cannot be told", () => {
     ["true", true],
     ["no by", { at: stamp(0).at }],
     ["a date without a time", { by: "human:sato", at: "2026-01-01" }],
-    ["two replaced", { ...stamp(0), supersedes: ["/a.md", "/c.md"] }],
+    ["a list of nothing", { ...stamp(0), supersedes: [] }],
+    ["two amended", { ...stamp(0), amends: ["/a.md", "/c.md"] }],
     ["an empty revoked", { ...stamp(0), revoked: null }],
   ];
   for (const [name, value] of wrong)
@@ -483,7 +503,15 @@ describe("the copies", () => {
   });
 
   test("a status a person wrote is no copy, and stays", () => {
-    expect(keys({ "a.md": decision({ status: "deprecated" }) })).toEqual([]);
+    const a = decision({ status: "deprecated" });
+    expect(keys({ "a.md": a })).toEqual([]);
+    // Two branches merged: retired in one, replaced in the other (ADR-143).
+    const merged = { "a.md": a, "b.md": b };
+    expect(phase(of(merged), "a.md")).toBe("retired: superseded");
+    expect(keys(merged)).toEqual([]);
+    const undone = decision({}, { supersedes: "/a.md", revoked: stamp(1) });
+    const back = of({ "a.md": a, "b.md": undone });
+    expect(phase(back, "a.md")).toBe("retired: cancelled");
   });
 
   const text = `---

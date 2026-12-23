@@ -199,7 +199,7 @@
   4. 更新中（`updating`）：上のどれでもない
 - **ER-002**: `finalize` が必要な文書は、書き換えない型の文書と、`snapshot` のある版の文書である。`finalized` がなければ、`status: draft` がなくても下書きである（source: ADR-134の2）
 - **ER-003**: 書き換えない型の既定は、`Decision`、`Approval`、`Meeting`、`Communication`、`Agreement`、`Impact Assessment`、`Evidence`、`Status Report`、`Request for Proposal`、`Proposal` である。`adaptrace.yml` の `record_types` で一覧を変えられる（source: ADR-135の3）
-- **ER-004**: 段階を表すキーは設けない。写しは、段階と効力の判定に使わない。`status: deprecated` の横に `superseded_by` があれば写しとみなし、人の中止とは数えない。`superseded_by` を読むのは、この見分けのためだけである。作業の状態（`work_state`）と判断の状況（`decision_state`）は、段階を変えない（source: ADR-134の2、ADR-136の2）
+- **ER-004**: 段階を表すキーは設けない。写しは、段階と効力の判定に使わない。`status: deprecated` の横に `superseded_by` があれば写しとみなし、人の中止とは数えない。`superseded_by` を読むのは、この見分けのためだけである。人が中止した文書には、置き換えの写しを書かない。作業の状態（`work_state`）と判断の状況（`decision_state`）は、段階を変えない（source: ADR-134の2、ADR-136の2、ADR-143）
 
 #### できる操作
 
@@ -236,7 +236,7 @@
 #### 置き換え、改定、行き先
 
 - **ER-011**: 行き先をたどるのは、`depends_on`、`derived_from`、`satisfies`、`blocks` である。`supersedes`、`amends`、`changes` はたどらない。自分が置き換えた文書に依存しているときは、自分まではたどらない（source: ADR-134の4）
-- **ER-012**: `supersedes` の効力は、`finalized.supersedes` がその文書を指し、取り消されていないときにある。置き換えた文書が中止されても、効力は残る。`amends` の効力は、`finalized.amends` がその文書を指し、取り消しも中止もされていないときにある。下書きと、却下した文書の `supersedes` と `amends` には、効力がない。どちらのキーも、書く文書と対象の文書の両方が、`finalize` が必要な文書でなければならない（source: ADR-134の4、ADR-136の5）
+- **ER-012**: `supersedes` の効力は、`finalized.supersedes` がその文書を指し、取り消されていないときにある。複数の文書を指すリストでもよい。版が指すのは1つだけである。置き換えた文書が中止されても、効力は残る。`amends` の効力は、`finalized.amends` がその文書を指し、取り消しも中止もされていないときにある。下書きと、却下した文書の `supersedes` と `amends` には、効力がない。どちらのキーも、書く文書と対象の文書の両方が、`finalize` が必要な文書でなければならない（source: ADR-134の4、ADR-136の5、ADR-143）
 - **ER-012a**: 却下した文書とは、`finalized` があり、`decision_state` の値が却下を表す `Decision` と `Approval` である。値の既定は、承認が `accepted` と `approved`、却下が `rejected`、保留が `deferred` である。`adaptrace.yml` の `decision_states` で、独自の値を、承認、却下、保留のどれかに対応させられる。却下を表さない値と、値がない文書は、却下とみなさない。変更要求は確定しないので、当たらない（source: ADR-136の5）
 
 #### 見直しの判定

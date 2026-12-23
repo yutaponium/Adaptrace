@@ -52,7 +52,7 @@ interface Facts {
   draft: boolean;
   rejected: boolean;
   // What it puts in effect, when it does.
-  supersedes: string | null;
+  supersedes: string[];
   amends: string | null;
 }
 
@@ -123,17 +123,28 @@ export function targetsOf(
   return [...out].sort(byPath);
 }
 
-// What is wrong with a finalized, or null. Each of supersedes and amends
-// names one document: what amending two at once would mean when one of them
-// ends is not decided.
-function finalizedProblem(value: unknown): string | null {
+const isPath = (v: unknown): v is string =>
+  typeof v === "string" && v.trim() !== "";
+
+// What is wrong with a finalized, or null. Several documents can be made into
+// one, but a version follows one version, and what amends two would mean when
+// one of them ends is not decided (ADR-143).
+function finalizedProblem(value: unknown, version: boolean): string | null {
   if (!isRecord(value)) {
     return "finalized is not a mapping with by, and at with a time and a UTC offset";
   }
-  for (const key of ["supersedes", "amends"]) {
-    const v = value[key];
-    if (v !== undefined && (typeof v !== "string" || v.trim() === "")) {
-      return `finalized.${key} is not the path of one document`;
+  const { supersedes, amends } = value;
+  if (amends !== undefined && !isPath(amends)) {
+    return "finalized.amends is not the path of one document";
+  }
+  if (supersedes !== undefined && !isPath(supersedes)) {
+    if (version) return "finalized.supersedes is not the path of one version";
+    if (
+      !Array.isArray(supersedes) ||
+      supersedes.length === 0 ||
+      !supersedes.every(isPath)
+    ) {
+      return "finalized.supersedes is not a path or a list of paths";
     }
   }
   if (value.revoked !== undefined && !isRecord(value.revoked)) {
@@ -197,7 +208,9 @@ export function lifecycleOf(
     if (concept === undefined) continue;
     const fm = concept.frontmatter;
     const finalized = Object.hasOwn(fm, "finalized");
-    const wrong = finalized ? finalizedProblem(fm.finalized) : null;
+    const wrong = finalized
+      ? finalizedProblem(fm.finalized, isVersion(path))
+      : null;
     const f = isMapping(fm.finalized) ? fm.finalized : {};
     if (wrong !== null) {
       const problem: Problem = {
@@ -237,9 +250,11 @@ export function lifecycleOf(
         ? at
         : null;
     };
-    const old = inEffect(f.supersedes);
-    const supersedes =
-      old !== null && isVersion(old) === isVersion(path) ? old : null;
+    const replaced = dependencyTargets(f.supersedes) ?? [];
+    const supersedes = replaced.flatMap((v) => {
+      const old = inEffect(v);
+      return old !== null && isVersion(old) === isVersion(path) ? [old] : [];
+    });
     // A replacement holds though its document is cancelled later; an
     // amendment does not.
     // Whether it ended with what it amends cannot be told when that does not
@@ -253,7 +268,7 @@ export function lifecycleOf(
       : amended !== null && isUnreadable(bundle, amended) && needsFinalize(path)
         ? amended
         : inEffect(f.amends);
-    for (const v of [f.supersedes, f.amends]) {
+    for (const v of [...replaced, f.amends]) {
       const at = typeof v === "string" ? documentAt(bundle, v, path) : null;
       if (at !== null && at !== path) add(touchers, at, path);
     }
@@ -268,7 +283,7 @@ export function lifecycleOf(
       supersedes,
       amends,
     });
-    if (supersedes !== null) add(replacers, supersedes, path);
+    for (const old of supersedes) add(replacers, old, path);
     if (amends !== null) add(amenders, amends, path);
   }
   return lc;
@@ -395,11 +410,14 @@ function copiesFor(
   path: string,
   fm: Record<string, unknown>,
 ): CopyDifference[] {
-  const by = lc.replacers.get(path)?.[0];
   const amended = amendedBy(lc, path);
   const isCopy = fm.superseded_by !== undefined && fm.superseded_by !== null;
+  // Beside a copy, a status a person wrote would pass for one, and be gone
+  // when the replacement is revoked (ADR-143).
+  const cancelled = fm.status === "deprecated" && !isCopy;
+  const by = cancelled ? undefined : lc.replacers.get(path)?.[0];
   const should: Copies = {
-    // One a person wrote stays. A copy goes with what it was a copy of.
+    // A copy goes with what it was a copy of.
     status:
       by !== undefined
         ? "deprecated"

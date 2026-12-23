@@ -121,7 +121,10 @@ test("src/ agrees after every step of 1200 random walks", () => {
       if (x.generated === null) met.add("no version");
       if (M.stale(s, x).length > 0) met.add("to review");
       // The copy is wrong only where a command stopped before it.
-      const by = M.replacedBy(s, x.id)?.id ?? null;
+      const kept = x.deprecated && x.copyOf === null;
+      const by = kept ? null : (M.replacedBy(s, x.id)?.id ?? null);
+      if (kept && M.replacedBy(s, x.id)) met.add("cancelled and replaced");
+      if ((x.finalized?.supersedes.length ?? 0) > 1) met.add("two in one");
       const copies = copiesOf(lc, fileOf(x.id));
       const wrong =
         copies.ok && copies.differences.some((c) => c.key === "superseded_by");
@@ -136,6 +139,7 @@ test("src/ agrees after every step of 1200 random walks", () => {
     [
       ...["draft", "updating", "fixed", "cancelled draft", "cancelled"],
       ...["superseded", "revoked", "ended"],
+      ...["cancelled and replaced", "two in one"],
       ...["no version", "to review", "stopped"],
     ].sort(),
   );

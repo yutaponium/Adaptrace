@@ -102,6 +102,7 @@ decision_states: { 採用: approved, 見送り: rejected }
 
 この仕様とADRに書かれていなかった形を、次のとおりとする。書くコマンドは、機能3で作る。
 
-- `finalized` の `supersedes` と `amends` は、それぞれ1つの文書のパスとする。複数を書いた `finalized` は、形が正しくないとみなす。複数を改めた文書の一方だけが廃止になったときの扱いを、決めていないためである
+- `finalized` の `supersedes` は、1つのパスかパスのリスト、`amends` は1つのパスとする。版の `supersedes` も1つとする（ADR-143）。空のリストと、`amends` に複数を書いた `finalized` は、形が正しくないとみなす
+- 人が中止した文書には、`superseded_by` を書かない（ADR-143）
 - `amended_by` は、パスのリストとする。1つでもリストで書き、パスの順に並べる
 - 文書の `decision_state` の値と、`decision_states` のキーは、大文字と小文字、前後の空白を区別しない。`decision_states` の値は、`approved`、`rejected`、`deferred` のどれかをそのまま書く。`state` の完了の値（`isDoneState`）と同じである

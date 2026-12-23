@@ -16,6 +16,9 @@ import * as M from "./lifecycle";
 export const fileOf = (id: string) => `${id}.md`;
 export const idOf = (path: string) => path.replace(/\.md$/, "");
 const pathOf = (id: string) => `/${fileOf(id)}`;
+// Several as a list, one as it is.
+const pathsOf = (ids: string[]) =>
+  ids.length > 1 ? ids.map(pathOf) : pathOf(ids[0]!);
 const at = (clock: number) => new Date(clock * 1000).toISOString();
 const by = (clock: number) => ({ by: "human:sato", at: at(clock) });
 
@@ -48,7 +51,7 @@ function frontmatterOf(d: M.Doc, seen: Entries): Frontmatter {
   if (d.copyOf) fm.superseded_by = pathOf(d.copyOf);
   if (d.deps.length > 0) fm.depends_on = d.deps.map(pathOf);
   if (d.changes.length > 0) fm.changes = d.changes.map(pathOf);
-  if (d.supersedes) fm.supersedes = pathOf(d.supersedes);
+  if (d.supersedes.length > 0) fm.supersedes = pathsOf(d.supersedes);
   if (d.amends) fm.amends = pathOf(d.amends);
   if (d.kind === "cr" && d.decisions.length > 0)
     fm.decision_state = d.decisions.at(-1);
@@ -60,7 +63,7 @@ function frontmatterOf(d: M.Doc, seen: Entries): Frontmatter {
   if (f)
     fm.finalized = {
       ...by(f.at),
-      ...(f.supersedes ? { supersedes: pathOf(f.supersedes) } : {}),
+      ...(f.supersedes.length > 0 ? { supersedes: pathsOf(f.supersedes) } : {}),
       ...(f.amends ? { amends: pathOf(f.amends) } : {}),
       ...(f.revoked ? { revoked: { ...by(f.at), reason: "a mistake" } } : {}),
     };
