@@ -124,6 +124,7 @@
 - `finalized` の形が正しくない：確定したとも、下書きともみなさず、判定できないと示す。誤って編集できる状態にしないためである。その文書への操作はすべて断る。依存元は「変更なし」とせず、判定できないことと理由を示す。その文書が `supersedes` と `amends` で指す文書も、置き換えられたかが分からないので、判定できないとする
 - 更新中の文書に、手で `supersedes` か `amends` が書いてある：効力は生じない
 - `finalize` しない文書か、`finalized` のない下書きに、`superseded_by` か `amended_by` が書いてある：判定できないとし、修正を求める（ADR-145）
+- `finalized` のない決定などを、ほかの文書の `finalized.supersedes` が指している（`finalized` が失われた場合など）：正本に従い、置き換え済みとする。写しは書かない（ADR-145）
 - `finalized.supersedes` が、`finalize` を使わない型の文書を指している（手で書いた場合だけ）：効力は生じない
 - `adaptrace.yml` の `record_types` を変えた：書き換えない型から外した型の文書は、`finalized` がなければ更新中になる
 - `adaptrace.yml` の `record_types` か `decision_states` を読めない：既定の値で代用せず、すべての文書を判定できないとする。確定が必要な文書を、更新中とみなさないためである

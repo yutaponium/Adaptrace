@@ -6,12 +6,12 @@ depends_on:
   - /decisions/adr-134-document-lifecycle.md
   - /decisions/adr-144-copy-of-unreadable.md
 created: { by: claude-code/claude-opus-5-6, at: 2026-12-23T09:26:00Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-23T09:42:54Z }
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-23T09:42:54Z }
-content_sha256: { frontmatter: "v1:53a2a78ad0ec0079ebd3c04ca033161f3cd40d8f65be5ce918cb214f74486e84", body: "v1:08ea6ed3516db9fa13b9d751748e3c3b0e3ed5498b5281c8ef1d929ee39b50d3" }
+modified: { by: claude-code/claude-opus-5-6, at: 2026-12-23T09:47:29Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-23T09:47:29Z }
+content_sha256: { frontmatter: "v1:53a2a78ad0ec0079ebd3c04ca033161f3cd40d8f65be5ce918cb214f74486e84", body: "v1:fc0f34808bd9d99a19103118d438262f9ecadf66b7df37e39456e76fc7ffb4e7" }
 dependency_versions:
-  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: 53a2a78a/08ea6ed3 }
-  /decisions/adr-144-copy-of-unreadable.md: { by: claude-code/claude-opus-5-6, at: 2026-12-23T07:48:12Z, of: 53a2a78a/08ea6ed3 }
+  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: 53a2a78a/fc0f3480 }
+  /decisions/adr-144-copy-of-unreadable.md: { by: claude-code/claude-opus-5-6, at: 2026-12-23T07:48:12Z, of: 53a2a78a/fc0f3480 }
 ---
 
 # ADR-145: 置き換えられない文書に写しがあれば、エラーにして修正を求める
@@ -26,12 +26,14 @@ dependency_versions:
 
 メンテナーの判断（2026-12-23）。
 
-- 置き換えと改定の対象になるのは、`finalize` した文書だけである。`finalize` しない文書と、`finalized` のない文書（下書きの決定、議事録、版など）に `superseded_by` か `amended_by` があれば、段階を「判定できない」とし、修正を求める。理由は `record-to-fix` とする。人の中止とも、写しともみなさない
+- コマンドが置き換えと改定の対象にするのは、`finalize` した文書だけである。`finalize` しない文書と、`finalized` のない文書（下書きの決定、議事録、版など）に `superseded_by` か `amended_by` があれば、段階を「判定できない」とし、修正を求める。理由は `record-to-fix` とする。人の中止とも、写しともみなさない
 - `finalize` した文書でも、`superseded_by` が1つのパスでないか、`amended_by` がパスかパスのリストでなければ、同じ扱いにする。値のないキー（`null`）は、キーがないのと同じとする
+- 新しい文書の `finalized` が、`finalized` のない決定などを置き換えていれば、これまでどおり「置き換え済み」とする。置き換えの事実は、新しい文書にあるためである（ADR-134）。その文書に写しは書かない
 - 写しが指す文書の `finalized` が壊れている場合の判定は、加えない。壊れた文書には「修正が必要」と示すので、それを修正する
-- 壊れた状態を残さないことは、`validate` で確認する。照会のコマンドを `format: 3` に切り替える機能で、次の2つを検査に加える
+- 壊れた状態を残さないことは、`validate` で確認する。照会のコマンドを `format: 3` に切り替える機能で、次の3つを検査に加える
   - `finalized` の形の誤りと、この決定で「判定できない」とする文書
   - 写しと、正本から求めた値との違い（ADR-134）
+  - `finalized` のない文書を、置き換えか改定の対象にしている記録
 
 ## 理由
 

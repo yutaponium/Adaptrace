@@ -662,6 +662,9 @@ describe("the copies", () => {
       for (const end of [{ supersedes: "/a.md" }, { amends: "/a.md" }]) {
         const docs = { "a.md": a, "b.md": decision({}, end) };
         expect(keys(docs)).toEqual([]);
+        // The record holds, though the decision has lost its own.
+        const gone = a.type === "Decision" && "supersedes" in end;
+        expect(phase(of(docs), "a.md") === "retired: superseded").toBe(gone);
         const text = serializeDocument(a, "text\n");
         expect(withCopies(of(docs), "a.md", text)).toEqual({ ok: true, text });
       }
