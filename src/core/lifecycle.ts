@@ -157,6 +157,28 @@ function finalizedProblem(value: unknown, version: boolean): string | null {
   return null;
 }
 
+// What is wrong with the copies, or null. In a document that is not finalized
+// nothing writes them, so what a person meant by one is not guessed (ADR-145).
+function copyProblem(
+  fm: Record<string, unknown>,
+  record: boolean,
+): string | null {
+  const { superseded_by, amended_by } = fm;
+  const has = (v: unknown) => v !== undefined && v !== null;
+  if (!record) {
+    const key = has(superseded_by) ? "superseded_by" : "amended_by";
+    return has(superseded_by) || has(amended_by)
+      ? `${key} is only for a document that is finalized; to retire this one, leave status: deprecated alone`
+      : null;
+  }
+  if (has(superseded_by) && !isPath(superseded_by)) {
+    return "superseded_by is not the path of one document";
+  }
+  return has(amended_by) && ![amended_by].flat().every(isPath)
+    ? "amended_by is not a path or a list of paths"
+    : null;
+}
+
 // Settings as readRecordTypes and readDecisionStates (config.ts) read them.
 export function lifecycleOf(
   bundle: Bundle,
@@ -237,6 +259,14 @@ export function lifecycleOf(
         if (!problems.has(path)) problems.set(path, problem);
         add(map, path, at);
       }
+    }
+    const misplaced = copyProblem(fm, needsFinalize(path));
+    if (misplaced !== null) {
+      problems.set(path, {
+        code: "record-to-fix",
+        path,
+        message: `${path}: ${misplaced}`,
+      });
     }
     const finalized = Object.hasOwn(fm, "finalized");
     const wrong = finalized

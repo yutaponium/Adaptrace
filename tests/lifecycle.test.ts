@@ -380,6 +380,35 @@ describe("what cannot be told", () => {
     }
   });
 
+  test("a copy where none is written, or not in its form (ADR-145)", () => {
+    const off = { status: "deprecated" };
+    const n = { "new.md": item() };
+    const wrong: Frontmatter[] = [
+      item({ ...off, superseded_by: "/new.md" }),
+      item({ superseded_by: "/new.md" }),
+      item({ ...off, superseded_by: "" }),
+      task({ ...off, superseded_by: [] }),
+      task({ amended_by: ["/new.md"] }),
+      decision({ ...off, superseded_by: false }),
+      decision({ ...off, superseded_by: ["/new.md"] }),
+      decision({ amended_by: ["/new.md", null] }),
+    ];
+    for (const a of wrong) {
+      const docs = { ...n, "a.md": a, "t.md": task({ depends_on: "/a.md" }) };
+      const lc = of(docs);
+      expect(phase(lc, "a.md")).toBe("record-to-fix");
+      const told = phaseOf(lc, "a.md");
+      expect(told.ok ? "" : told.problem.path).toBe("a.md");
+      expect(copiesOf(lc, "a.md").ok).toBe(false);
+      expect(since(docs, "t.md")).toEqual({ "a.md": "unknown" });
+      expect(phase(lc, "new.md")).toBe("updating");
+    }
+    const none = { ...off, superseded_by: null, amended_by: null };
+    expect(phase(of({ "a.md": item(none) }), "a.md")).toBe(
+      "retired: cancelled",
+    );
+  });
+
   test("a dependent is listed as unknown, not as unchanged", () => {
     const docs = {
       "a.md": { type: "Decision", ...recorded(), finalized: null },
