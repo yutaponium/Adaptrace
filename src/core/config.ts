@@ -548,7 +548,7 @@ export function readRecordTypes(root: string): Setting<ReadonlySet<string>> {
       message: `${CONFIG_FILE}: ${RECORD_TYPES} is not a list of type names`,
     };
   }
-  return { ok: true, value: new Set(read.value.map((t) => t.trim())) };
+  return { ok: true, value: new Set(read.value) };
 }
 
 // How a decision_state is looked up: without case or surrounding spaces, as

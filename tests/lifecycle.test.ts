@@ -429,20 +429,22 @@ describe("what cannot be told", () => {
     expect(from({ ...amend, superseded_by: false })).toEqual(["u.md"]);
   });
 
-  test("what amends a version to fix is listed as unknown", () => {
+  test("what amends a version that cannot be told is listed as unknown", () => {
     const amends = "/v.md";
+    const good = { type: "Spec", snapshot: {}, finalized: stamp(1) };
     const open = { type: "Decision", ...recorded(), amends };
     for (const d of [open, decision({ amends }, { amends })]) {
-      const list = (end: unknown, config = "") => {
-        const v = { type: "Spec", snapshot: {}, finalized: end };
-        const lc = of({ "v.md": v, "d.md": d }, config);
-        return needsReview(lc).map((r) => [r.path, r.verdict]);
-      };
-      expect(list(stamp(1))).toEqual([]);
-      expect(list("x")).toEqual([["d.md", "unknown"]]);
-      expect(list(stamp(1), "record_types: 3\n")).toEqual([
-        ["d.md", "unknown"],
-      ]);
+      const list = (v: Frontmatter, more: Docs = {}, config = "") =>
+        needsReview(of({ "v.md": v, "d.md": d, ...more }, config))
+          .filter((r) => r.path === "d.md")
+          .map((r) => r.verdict);
+      expect(list(good)).toEqual([]);
+      const names = decision({}, { supersedes: "/v.md", amends: 3 });
+      expect(list({ ...good, finalized: "x" })).toEqual(["unknown"]);
+      expect(list({ ...good, superseded_by: 3 })).toEqual(["unknown"]);
+      expect(list({ ...good, amended_by: 3 })).toEqual(["unknown"]);
+      expect(list(good, { "n.md": names })).toEqual(["unknown"]);
+      expect(list(good, {}, "record_types: 3\n")).toEqual(["unknown"]);
     }
   });
 
@@ -557,14 +559,6 @@ describe("the settings", () => {
     expect(phase(of({ "n.md": { type: "Note" } }, config), "n.md")).toBe(
       "draft",
     );
-  });
-
-  test("takes a type name without the spaces around it", () => {
-    const lc = of(
-      { "a.md": { type: "Decision" } },
-      "record_types: ['Decision ']\n",
-    );
-    expect(phase(lc, "a.md")).toBe("draft");
   });
 
   test("reads a mapping in any form YAML has", () => {
