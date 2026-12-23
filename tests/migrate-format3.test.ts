@@ -448,6 +448,29 @@ test.each([
   expect(p.refused[0]?.choices).toHaveLength(1);
 });
 
+test("a document refused for its content is not told of its hash too", async () => {
+  const dir = copy("ok");
+  const path = "requirements/login.md";
+  const text = readFileSync(join(dir, path), "utf8");
+  put(dir, path, text.replace(/^title: /m, "title: &a "));
+  const { refused } = await plan(dir);
+  expect(refused.map((r) => [r.code as string, r.path])).toEqual([
+    ["record-to-fix", path],
+  ]);
+});
+
+test("a format that cannot be raised is not left to a person to raise", async () => {
+  const dir = copy("ok");
+  put(dir, "adaptrace.yml", '"format": 2\n');
+  const [r, ...rest] = (await plan(dir)).refused;
+  expect(rest).toEqual([]);
+  expect(r?.message).not.toContain("by hand");
+  expect(r?.choices[0]?.fix).toContain("as format: 2");
+  // As told.
+  put(dir, "adaptrace.yml", "format: 2\n");
+  expect((await plan(dir)).config?.text).toBe("format: 3\n");
+});
+
 test("a decision without generated is told by that key", async () => {
   const dir = copy("refused/new-undecided");
   const path = "decisions/mail.md";

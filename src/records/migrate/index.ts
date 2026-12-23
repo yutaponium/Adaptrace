@@ -254,7 +254,7 @@ function planFormat2(
     from === null
       ? { path: CONFIG_FILE, text: configText(undefined, 2) }
       : from < 2
-        ? raisedConfig(bundle, 2)
+        ? raisedConfig(bundle, 2, from)
         : null;
   if (config !== null && "error" in config) return config;
   const { changes, notes, current, readNow } = gathering(bundle, read);

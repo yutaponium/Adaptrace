@@ -80,9 +80,22 @@ export function planFormat3(
   { noGit }: { noGit: boolean },
 ): MigratePlan | Failure {
   const refused: MigrateRefusal[] = [];
-  const config = raisedConfig(bundle, 3);
+  const config = raisedConfig(bundle, 3, 2);
   if ("error" in config) {
-    refused.push(refuse("unsafe-edit", null, config.error));
+    refused.push(
+      refuse(
+        "unsafe-edit",
+        null,
+        config.error,
+        [{ path: CONFIG_FILE, key: "format", value: 2 }],
+        [
+          {
+            fix: `write the line of format in ${CONFIG_FILE} as format: 2, with no quotes, and do not raise the number by hand: the documents would be left as they are`,
+            command: null,
+          },
+        ],
+      ),
+    );
   }
   const git = gitRefusal(bundle, noGit);
   if (git !== null && "why" in git) {
@@ -127,7 +140,14 @@ export function planFormat3(
     confirm: [] as Confirm[],
     next: null,
   };
-  refused.push(...documentRefusals(before));
+  const ofDocuments = documentRefusals(before);
+  refused.push(...ofDocuments);
+  // Their content may not be read well enough to hash it.
+  const unhashable = new Set(
+    ofDocuments
+      .filter((r) => r.code !== "unrecorded-change")
+      .map((r) => r.path),
+  );
   if (!recordTypes.ok || !decisionStates.ok) return plan;
   const settings: Settings = {
     recordTypes: recordTypes.value,
@@ -207,7 +227,7 @@ export function planFormat3(
   });
   step("hash", BASELINE_KEY, ({ path, frontmatter }, text) =>
     Object.hasOwn(frontmatter, BASELINE_KEY)
-      ? safeBaseline(text, path, V2)
+      ? (safeBaseline(text, path, V2) ?? (unhashable.has(path) ? text : null))
       : text,
   );
   // As the dependencies look once every document has its version.

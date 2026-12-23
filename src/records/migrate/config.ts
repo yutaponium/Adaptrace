@@ -10,6 +10,7 @@ import { CONFIG_FILE, parseConfig } from "../../core/config";
 export function raisedConfig(
   bundle: Bundle,
   to: number,
+  from: number,
 ): { path: string; text: string; raised: true } | Failure {
   const before = readFileSync(join(bundle.root, CONFIG_FILE), "utf8");
   const text = before.replace(/^format:.*$/m, `format: ${to}`);
@@ -21,7 +22,7 @@ export function raisedConfig(
   ) {
     return {
       ...why("unsafe-edit", null, null),
-      error: `${CONFIG_FILE}: format cannot be raised to ${to} safely; write it by hand`,
+      error: `${CONFIG_FILE}: format cannot be raised to ${to} safely; write its line as format: ${from}, with no quotes, and leave the number to migrate`,
     };
   }
   return { path: CONFIG_FILE, text, raised: true };
