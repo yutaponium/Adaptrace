@@ -377,17 +377,13 @@ describe("the conditions", () => {
     const amending = { [T]: { ...record, ...amends } };
     expect(run(amending, "Task")).toBe("no");
     expect(run(amending, "Approval")).toBe("yes");
-    // What it names already has to be what such a document can change.
-    const named = (more: Frontmatter) => ({
-      [T]: { ...item, status: "draft", ...more },
-    });
-    expect(run(named({ supersedes: "/d/item.md" }), "Decision")).toBe("no");
-    expect(run(named({ supersedes: "/d/item.md" }), "Task")).toBe("yes");
-    expect(run(named({ supersedes: "/d/decision.md" }), "Decision")).toBe(
-      "yes",
-    );
-    expect(run(named({ supersedes: "/d/version.md" }), "Decision")).toBe("no");
-    expect(run(named(amends), "Decision")).toBe("yes");
+    // Nor the other way: link --add is what checks the documents named.
+    for (const to of ["/d/item.md", "/d/decision.md", "/gone.md", 3]) {
+      const docs = { [T]: { ...item, status: "draft", supersedes: to } };
+      expect(run(docs, "Task")).toBe("yes");
+      const j = ask(of(docs), "set", { key: "type", value: "Decision" });
+      expect(j.refusal?.message).toContain("take those out with link --remove");
+    }
   });
 
   // ER-010.

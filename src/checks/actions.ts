@@ -629,18 +629,6 @@ function replaceWith(
         : { next: "correct its amends by hand first, as that is no document" },
     );
   }
-  const no = misfit(s, key, target);
-  if (no !== null) return no;
-  return key === "amends" ? uncircled(s, key, target) : allowed();
-}
-
-// Why `target` cannot be what a document to be finalized replaces or amends,
-// or null.
-function misfit(
-  s: Subject,
-  key: "supersedes" | "amends",
-  target: string,
-): Judgement | null {
   const no = judge(
     s.lc,
     target,
@@ -653,11 +641,12 @@ function misfit(
       refusal: refusal(no.code, s.path, no.message, no.command),
     };
   }
-  return key === "supersedes" && s.lc.facts.get(target)?.version === true
-    ? refuse(s.path, `${target} is a version`, {
-        next: "make the next version with snapshot, or amend it",
-      })
-    : null;
+  if (key === "supersedes" && s.lc.facts.get(target)?.version === true) {
+    return refuse(s.path, `${target} is a version`, {
+      next: "make the next version with snapshot, or amend it",
+    });
+  }
+  return key === "amends" ? uncircled(s, key, target) : allowed();
 }
 
 // Null when it may be replaced or amended.
@@ -716,29 +705,17 @@ function conditionsOfSet(s: Subject): string[] {
     .join(", ");
   const out = never === "" ? [] : [`the key is none of ${never}`];
   if (s.is.phase === "fixed") out.push("sources only gains entries");
-  if (isBoundToRecord(s)) out.push("the type stays one that is finalized");
-  if (
-    s.is.class === "living" &&
-    !has(s.fm.finalized) &&
-    (s.is.phase === "updating" || misfits(s) !== null)
-  ) {
+  if (s.is.phase === "updating" || (s.is.class === "living" && isBound(s))) {
     out.push("the type does not become one that is finalized");
+  }
+  if (s.is.class === "record" && isBound(s)) {
+    out.push("the type stays one that is finalized");
   }
   return out;
 }
-// Of what its supersedes and amends name already.
-const misfits = (s: Subject): Judgement | null =>
-  (["supersedes", "amends"] as const)
-    .flatMap((key) =>
-      namedIn(s, s.fm[key]).map((target) =>
-        s.lc.bundle.concepts.has(target) ? misfit(s, key, target) : null,
-      ),
-    )
-    .find(has) ?? null;
-
-// Its supersedes or amends has a meaning only while it is to be finalized.
-const isBoundToRecord = (s: Subject) =>
-  s.is.class === "record" &&
+// supersedes and amends are for a type that is finalized. With one of them the
+// type does not go from one side to the other: link --add checks what is named.
+const isBound = (s: Subject) =>
   !s.is.version &&
   !has(s.fm.finalized) &&
   (has(s.fm.supersedes) || has(s.fm.amends));
@@ -807,11 +784,16 @@ function setKey(s: Subject, d: Details["set"]): Judgement | null {
       },
     );
   }
-  if (finalizes && s.is.class === "living") return misfits(s);
-  return isBoundToRecord(s) && !finalizes
-    ? refuse(s.path, `a ${value} cannot have supersedes or amends`, {
-        next: "take those out first with link --remove",
-      })
+  return isBound(s) && finalizes !== (s.is.class === "record")
+    ? refuse(
+        s.path,
+        `has supersedes or amends, and a ${value} is ${finalizes ? "" : "not "}finalized`,
+        {
+          next: finalizes
+            ? "take those out with link --remove, and add them back once the type is changed"
+            : "take those out first with link --remove",
+        },
+      )
     : null;
 }
 
