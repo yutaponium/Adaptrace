@@ -564,6 +564,10 @@ describe("the conditions", () => {
     expect(short(set(STATES.draft, "stable"))).toBe("yes");
     expect(short(set(STATES["record draft"], "stable"))).toBe("no");
     expect(short(set(STATES.cancelled, "stable"))).toBe("warns");
+    // What is to be finalized is reopened by taking the status out alone.
+    const again = set(STATES["record cancelled draft"], "stable");
+    expect(again.refusal?.command).toContain("--unset status");
+    expect(short(set(STATES["record cancelled"], "stable"))).toBe("no");
     expect(set(STATES.draft, "approved").refusal?.code).toBe("usage");
   });
 

@@ -748,6 +748,10 @@ function setStatus(s: Subject, value: unknown): Judgement {
   // stable is what no status means.
   const inUse = s.is.phase === "updating" || s.is.phase === "fixed";
   if (value === "stable" && inUse) return allowed();
+  // What is finalized is reopened in one way, by taking the status out.
+  if (value === "stable" && s.is.class === "record" && isReopenable(s)) {
+    return tooLate(s, "is not reopened with a status");
+  }
   return value === "draft"
     ? RULES["reopen-draft"](s)
     : RULES["unset-status"](s);
