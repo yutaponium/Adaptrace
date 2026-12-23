@@ -657,6 +657,16 @@ describe("the copies", () => {
     expect(phase(of(left), "a.md")).toBe("fixed");
   });
 
+  test("none is written in a document without finalized", () => {
+    for (const a of [{ type: "Decision" }, item()])
+      for (const end of [{ supersedes: "/a.md" }, { amends: "/a.md" }]) {
+        const docs = { "a.md": a, "b.md": decision({}, end) };
+        expect(keys(docs)).toEqual([]);
+        const text = serializeDocument(a, "text\n");
+        expect(withCopies(of(docs), "a.md", text)).toEqual({ ok: true, text });
+      }
+  });
+
   test("amended_by lists every amendment in effect, by path", () => {
     const amend = decision({}, { amends: "/a.md" });
     const docs = { "a.md": decision(), "d.md": amend, "c.md": amend };

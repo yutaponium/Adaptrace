@@ -481,12 +481,16 @@ function copiesFor(
   path: string,
   fm: Record<string, unknown>,
 ): CopyDifference[] {
-  const amended = amendedBy(lc, path);
+  // Only a finalized document has copies; in another they are an error
+  // (copyProblem), though a record written by hand names it.
+  const f = lc.facts.get(path);
+  const settled = f?.record === true && f.finalized;
+  const amended = settled ? amendedBy(lc, path) : [];
   const isCopy = fm.superseded_by !== undefined && fm.superseded_by !== null;
   // Beside a copy, a status a person wrote would pass for one, and be gone
   // when the replacement is revoked (ADR-143).
   const cancelled = fm.status === "deprecated" && !isCopy;
-  const by = cancelled ? undefined : lc.replacers.get(path)?.[0];
+  const by = settled && !cancelled ? lc.replacers.get(path)?.[0] : undefined;
   const should: Copies = {
     // A copy goes with what it was a copy of.
     status:
