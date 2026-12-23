@@ -157,15 +157,16 @@ function finalizedProblem(value: unknown, version: boolean): string | null {
   return null;
 }
 
-// What is wrong with the copies, or null. In a document that is not finalized
-// nothing writes them, so what a person meant by one is not guessed (ADR-145).
+// What is wrong with the copies, or null. In a document that is not finalized,
+// a draft too, nothing writes them, so what a person meant by one is not
+// guessed (ADR-145).
 function copyProblem(
   fm: Record<string, unknown>,
-  record: boolean,
+  settled: boolean,
 ): string | null {
   const { superseded_by, amended_by } = fm;
   const has = (v: unknown) => v !== undefined && v !== null;
-  if (!record) {
+  if (!settled) {
     const key = has(superseded_by) ? "superseded_by" : "amended_by";
     return has(superseded_by) || has(amended_by)
       ? `${key} is only for a document that is finalized; to retire this one, leave status: deprecated alone`
@@ -260,7 +261,8 @@ export function lifecycleOf(
         add(map, path, at);
       }
     }
-    const misplaced = copyProblem(fm, needsFinalize(path));
+    const finalized = Object.hasOwn(fm, "finalized");
+    const misplaced = copyProblem(fm, finalized && needsFinalize(path));
     if (misplaced !== null) {
       problems.set(path, {
         code: "record-to-fix",
@@ -268,7 +270,6 @@ export function lifecycleOf(
         message: `${path}: ${misplaced}`,
       });
     }
-    const finalized = Object.hasOwn(fm, "finalized");
     const wrong = finalized
       ? finalizedProblem(fm.finalized, isVersion(path))
       : null;

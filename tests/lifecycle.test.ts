@@ -390,6 +390,9 @@ describe("what cannot be told", () => {
       task({ ...off, superseded_by: [] }),
       task({ amended_by: ["/new.md"] }),
       decision({ ...off, superseded_by: false }),
+      { type: "Decision", ...off, superseded_by: "/new.md" },
+      { type: "Decision", amended_by: ["/new.md"] },
+      { type: "Spec", snapshot: {}, ...off, superseded_by: "/new.md" },
       decision({ ...off, superseded_by: ["/new.md"] }),
       decision({ amended_by: ["/new.md", null] }),
     ];

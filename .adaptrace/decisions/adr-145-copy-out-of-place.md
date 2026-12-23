@@ -6,12 +6,12 @@ depends_on:
   - /decisions/adr-134-document-lifecycle.md
   - /decisions/adr-144-copy-of-unreadable.md
 created: { by: claude-code/claude-opus-5-6, at: 2026-12-23T09:26:00Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-23T09:26:00Z }
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-23T09:26:00Z }
-content_sha256: { frontmatter: "v1:53a2a78ad0ec0079ebd3c04ca033161f3cd40d8f65be5ce918cb214f74486e84", body: "v1:4f592e85ebf9dd83ee891726c877a0b16298c5b53323a8b5291bfa2d0c044bd4" }
+modified: { by: claude-code/claude-opus-5-6, at: 2026-12-23T09:42:54Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-23T09:42:54Z }
+content_sha256: { frontmatter: "v1:53a2a78ad0ec0079ebd3c04ca033161f3cd40d8f65be5ce918cb214f74486e84", body: "v1:08ea6ed3516db9fa13b9d751748e3c3b0e3ed5498b5281c8ef1d929ee39b50d3" }
 dependency_versions:
-  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: 53a2a78a/4f592e85 }
-  /decisions/adr-144-copy-of-unreadable.md: { by: claude-code/claude-opus-5-6, at: 2026-12-23T07:48:12Z, of: 53a2a78a/4f592e85 }
+  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: 53a2a78a/08ea6ed3 }
+  /decisions/adr-144-copy-of-unreadable.md: { by: claude-code/claude-opus-5-6, at: 2026-12-23T07:48:12Z, of: 53a2a78a/08ea6ed3 }
 ---
 
 # ADR-145: 置き換えられない文書に写しがあれば、エラーにして修正を求める
@@ -19,15 +19,15 @@ dependency_versions:
 ## 状況
 
 - ADR-134は、`status: deprecated` の横に `superseded_by` があれば、置き換えの写しとみなす。写しは、`finalize` が必要な文書にだけ書かれる
-- 要件やタスクのように `finalize` しない文書は、置き換えも改定もされない。そこに人が `status: deprecated` と `superseded_by` を書くと、写しとみなされ、中止した文書が更新中に戻って見える。写しをそろえる処理は、人が書いた中止を消す
+- 要件やタスクのように `finalize` しない文書は、置き換えも改定もされない。そこに人が `status: deprecated` と `superseded_by` を書くと、写しとみなされ、中止した文書が更新中に戻って見える。写しをそろえる処理は、人が書いた中止を消す。`finalize` していない下書きの決定でも同じである
 - 写しが指す文書の `finalized` が壊れ、置き換えた相手も分からないときは、古い文書が有効に見える。ADR-144は、フロントマターを読めない場合だけを扱う
 
 ## 決定
 
 メンテナーの判断（2026-12-23）。
 
-- `finalize` が必要でない文書に `superseded_by` か `amended_by` があれば、段階を「判定できない」とし、修正を求める。理由は `record-to-fix` とする。人の中止とも、写しともみなさない
-- `finalize` が必要な文書でも、`superseded_by` が1つのパスでないか、`amended_by` がパスかパスのリストでなければ、同じ扱いにする。値のないキー（`null`）は、キーがないのと同じとする
+- 置き換えと改定の対象になるのは、`finalize` した文書だけである。`finalize` しない文書と、`finalized` のない文書（下書きの決定、議事録、版など）に `superseded_by` か `amended_by` があれば、段階を「判定できない」とし、修正を求める。理由は `record-to-fix` とする。人の中止とも、写しともみなさない
+- `finalize` した文書でも、`superseded_by` が1つのパスでないか、`amended_by` がパスかパスのリストでなければ、同じ扱いにする。値のないキー（`null`）は、キーがないのと同じとする
 - 写しが指す文書の `finalized` が壊れている場合の判定は、加えない。壊れた文書には「修正が必要」と示すので、それを修正する
 - 壊れた状態を残さないことは、`validate` で確認する。照会のコマンドを `format: 3` に切り替える機能で、次の2つを検査に加える
   - `finalized` の形の誤りと、この決定で「判定できない」とする文書
@@ -35,7 +35,7 @@ dependency_versions:
 
 ## 理由
 
-- 書けないはずのキーがあるのは、書いた人の意図と文書が食い違っている状態である。推測でどちらかに決めず、人が修正するほうが確かである
+- コマンドは、`finalized` のない文書に写しを書かない。書けないはずのキーがあるのは、書いた人の意図と文書が食い違っている状態である。推測でどちらかに決めず、人が修正するほうが確かである
 - 壊れ方ごとに判定の決まりを足すと、写しを判定に使う場面が増える。`validate` は、プラグインのhook（ADR-060）、pre-commit、CIで実行できるので、マージの直後に見つけられる。gitの履歴から元の内容にも戻せる
 
 ## 採らなかった案
@@ -47,4 +47,5 @@ dependency_versions:
 
 - `adaptrace.yml` の `record_types` から型を外すと、その型の文書に残っている写しがエラーになる。写しを外して修正する
 - 写しが指す文書の `finalized` と `supersedes` の両方が失われると、修正するまで、古い文書が有効に見える。その間に古い文書へ書き込むと、写しが消える
+- 固定した文書から、マージの失敗などで `finalized` だけが消えると、残った写しがエラーになり、気付ける
 - モデル（`tests/model/`）は、コマンドが書かないキーを含まないので、変えない

@@ -123,7 +123,7 @@
 - 文書のフロントマターを読めない：段階を推測しない。今と同じく、`validate` が示す。写し（`superseded_by`、`amended_by`）がその文書を指していれば、写しのある文書も判定できないとする（ADR-144）
 - `finalized` の形が正しくない：確定したとも、下書きともみなさず、判定できないと示す。誤って編集できる状態にしないためである。その文書への操作はすべて断る。依存元は「変更なし」とせず、判定できないことと理由を示す。その文書が `supersedes` と `amends` で指す文書も、置き換えられたかが分からないので、判定できないとする
 - 更新中の文書に、手で `supersedes` か `amends` が書いてある：効力は生じない
-- `finalize` しない文書に、手で `superseded_by` か `amended_by` が書いてある：判定できないとし、修正を求める（ADR-145）
+- `finalize` しない文書か、`finalized` のない下書きに、`superseded_by` か `amended_by` が書いてある：判定できないとし、修正を求める（ADR-145）
 - `finalized.supersedes` が、`finalize` を使わない型の文書を指している（手で書いた場合だけ）：効力は生じない
 - `adaptrace.yml` の `record_types` を変えた：書き換えない型から外した型の文書は、`finalized` がなければ更新中になる
 - `adaptrace.yml` の `record_types` か `decision_states` を読めない：既定の値で代用せず、すべての文書を判定できないとする。確定が必要な文書を、更新中とみなさないためである
@@ -146,7 +146,7 @@
 - **FR-006**: 段階が `retired` のとき、システムは、理由を1つ返さなければならない。理由は、中止（確定前）、中止（確定後）、置き換え済み、改定元とともに廃止、取り消し済みのどれかである。更新を続ける文書の中止は、確定の前後を区別しない
 - **FR-007**: システムは、文書のクラス（更新を続ける文書、書き換えない文書）と、版の文書かどうかを返さなければならない
 - **FR-008**: 廃止の理由が複数当てはまるときは、取り消し済み、置き換え済み、中止、改定元とともに廃止の順に、最初に当てはまるものを返さなければならない
-- **FR-009**: 段階を求められない文書では、段階を推測せず、判定できないことと理由を返さなければならない。段階を求められないのは、フロントマターを読めない文書、`finalized` の形が正しくない文書、その文書が `supersedes` か `amends` で指す文書、`superseded_by` か `amended_by` がフロントマターを読めない文書を指す文書、`finalize` しないのに `superseded_by` か `amended_by` がある文書、この2つのキーの形が正しくない文書である。`adaptrace.yml` の `record_types` か `decision_states` を読めないときは、すべての文書が当たる
+- **FR-009**: 段階を求められない文書では、段階を推測せず、判定できないことと理由を返さなければならない。段階を求められないのは、フロントマターを読めない文書、`finalized` の形が正しくない文書、その文書が `supersedes` か `amends` で指す文書、`superseded_by` か `amended_by` がフロントマターを読めない文書を指す文書、`finalized` がないか `finalize` しない型なのに `superseded_by` か `amended_by` がある文書、この2つのキーの形が正しくない文書である。`adaptrace.yml` の `record_types` か `decision_states` を読めないときは、すべての文書が当たる
 
 #### できる操作
 
@@ -200,7 +200,7 @@
   4. 更新中（`updating`）：上のどれでもない
 - **ER-002**: `finalize` が必要な文書は、書き換えない型の文書と、`snapshot` のある版の文書である。`finalized` がなければ、`status: draft` がなくても下書きである（source: ADR-134の2）
 - **ER-003**: 書き換えない型の既定は、`Decision`、`Approval`、`Meeting`、`Communication`、`Agreement`、`Impact Assessment`、`Evidence`、`Status Report`、`Request for Proposal`、`Proposal` である。`adaptrace.yml` の `record_types` で一覧を変えられる（source: ADR-135の3）
-- **ER-004**: 段階を表すキーは設けない。写しは、段階と効力の判定に使わない。`finalize` が必要な文書で、`status: deprecated` の横に `superseded_by` があれば写しとみなし、人の中止とは数えない。ほかの文書に写しのキーがあれば、判定できないとする。`superseded_by` を読むのは、この見分けと、指す文書を読めないことの検出のためだけである。`amended_by` は、この検出のためだけに読む。人が中止した文書には、置き換えの写しを書かない。作業の状態（`work_state`）と判断の状況（`decision_state`）は、段階を変えない（source: ADR-134の2、ADR-136の2、ADR-143、ADR-144、ADR-145）
+- **ER-004**: 段階を表すキーは設けない。写しは、段階と効力の判定に使わない。`finalize` した文書で、`status: deprecated` の横に `superseded_by` があれば写しとみなし、人の中止とは数えない。ほかの文書に写しのキーがあれば、判定できないとする。`superseded_by` を読むのは、この見分けと、指す文書を読めないことの検出のためだけである。`amended_by` は、この検出のためだけに読む。人が中止した文書には、置き換えの写しを書かない。作業の状態（`work_state`）と判断の状況（`decision_state`）は、段階を変えない（source: ADR-134の2、ADR-136の2、ADR-143、ADR-144、ADR-145）
 
 #### できる操作
 

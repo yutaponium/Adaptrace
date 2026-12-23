@@ -2,6 +2,7 @@
 
 ## 2026-12-23
 
+* **Update**: [ADR-145](/decisions/adr-145-copy-out-of-place.md) の対象に、`finalized` のない下書きを加えた（メンテナーの判断）
 * **Create**: [ADR-145](/decisions/adr-145-copy-out-of-place.md) を作成した。`finalize` しない文書に `superseded_by` か `amended_by` があれば、判定せずに修正を求める。壊れた `finalized` は `validate` で見つける（メンテナーの判断）
 * **Create**: [ADR-144](/decisions/adr-144-copy-of-unreadable.md) を作成した。`superseded_by` か `amended_by` が読めない文書を指すときは、その文書を判定できないとする（メンテナーの判断）
 * **Create**: [ADR-143](/decisions/adr-143-replace-several.md) を作成した。複数の文書を1つの文書で置き換えられるようにする。人が中止した文書には、置き換えの写しを書かない（メンテナーの判断）。モデルを先に変更して検査した
