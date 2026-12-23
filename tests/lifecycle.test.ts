@@ -654,6 +654,19 @@ body  \n`;
     expect(withCopies(alone, "a.md", out.text)).toEqual({ ok: true, text });
   });
 
+  test("a cancellation set after withCopies stays, beside a copy left over", () => {
+    const left = decision(both, {});
+    const lc = of({ "a.md": left });
+    const tidy = withCopies(lc, "a.md", serializeDocument(left, "text\n"));
+    if (!tidy.ok) throw new Error(tidy.message);
+    const read = parseDocument(tidy.text);
+    if (!read.ok) throw new Error(read.error);
+    expect(read.frontmatter).not.toHaveProperty("status");
+    const off = { ...read.frontmatter, status: "deprecated" };
+    expect(phase(of({ "a.md": off }), "a.md")).toBe("retired: cancelled");
+    expect(keys({ "a.md": off })).toEqual([]);
+  });
+
   test("withCopies does not write over what it cannot keep", () => {
     const commented = text.replace(
       "generated:",

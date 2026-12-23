@@ -491,8 +491,10 @@ export function copiesOf(
 export const UNSAFE_COPIES =
   "status, superseded_by and amended_by cannot be written safely (a comment on them or a quoted key, for example); edit them by hand";
 
-// `text`, about to be written to `path`, with its copies put right and
-// nothing else changed.
+// `text`, the document `path` as it is, with its copies put right and nothing
+// else changed. A command does this first and makes its own change after: put
+// right last, a status a person has just set beside a copy left over would
+// pass for a part of that copy, and go with it.
 export function withCopies(
   lc: Lifecycle,
   path: string,
