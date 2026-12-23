@@ -7,17 +7,13 @@
 // may have done. No date is compared and nothing is written.
 import { posix } from "node:path";
 import type { Bundle, Concept } from "./bundle";
-import {
-  CONFIG_FILE,
-  type DecisionOutcome,
-  decisionStateKey,
-  type Setting,
-} from "./config";
+import { CONFIG_FILE, type DecisionOutcome, type Setting } from "./config";
 import { comments, parseDocument, safeEdit } from "./frontmatter";
 import { dependencyTargets } from "./graph";
 import { pathTo, resolvePath } from "./links";
 import { RESERVED_FILENAMES } from "./schema";
 import { timeOf } from "./stamps";
+import { outcomeOf } from "./state";
 
 export type Phase = "draft" | "updating" | "fixed" | "retired";
 export type RetiredReason =
@@ -125,7 +121,7 @@ function isUnreadable(bundle: Bundle, path: string): boolean {
 // order of path, and not the document itself.
 export function targetsOf(
   bundle: Bundle,
-  concept: Concept,
+  concept: Pick<Concept, "path" | "frontmatter">,
   key: string,
 ): string[] {
   const out = new Set<string>();
@@ -234,11 +230,6 @@ export function lifecycleOf(
     return lc;
   }
 
-  // YAML reads some values as numbers or booleans, the keys of a setting never.
-  const outcome = (v: unknown) =>
-    ["string", "number", "boolean"].includes(typeof v)
-      ? decisionStates.value.get(decisionStateKey(String(v)))
-      : undefined;
   const needsFinalize = (path: string) => {
     const fm = bundle.concepts.get(path)?.frontmatter;
     return (
@@ -311,7 +302,7 @@ export function lifecycleOf(
     const rejected =
       finalized &&
       (fm.type === "Decision" || fm.type === "Approval") &&
-      outcome(fm.decision_state) === "rejected";
+      outcomeOf(fm.decision_state, decisionStates.value) === "rejected";
     // Both documents have to be of a kind that is finalized, and a version
     // is replaced by a version alone. Written by hand otherwise, it has no
     // effect (ADR-134).
@@ -404,6 +395,12 @@ function retirement(
     at = f.amends;
   }
   return { ok: true, reason: null };
+}
+
+// Whether a document is retired, as format 2 tells it: by its status alone.
+// The commands ask this one place, until they are told by phaseOf (specs/004).
+export function isRetired(bundle: Bundle, path: string): boolean {
+  return bundle.concepts.get(path)?.frontmatter.status === "deprecated";
 }
 
 export function phaseOf(lc: Lifecycle, path: string): Told<PhaseOf> {

@@ -1,5 +1,6 @@
 import type { Bundle } from "../core/bundle";
 import type { Graph } from "../core/graph";
+import { isRetired } from "../core/lifecycle";
 import { isDoneState } from "../core/schema";
 import { type BacklogConfig, finishedStates, slug } from "./backlog-files";
 
@@ -53,8 +54,7 @@ export function board(
   const order = config ? config.statuses.map(slug) : DEFAULT_ORDER;
   const labels = new Map(config?.statuses.map((s) => [slug(s), s]) ?? []);
   const tasks = [...bundle.concepts.values()].filter(
-    (c) =>
-      c.frontmatter.type === "Task" && c.frontmatter.status !== "deprecated",
+    (c) => c.frontmatter.type === "Task" && !isRetired(bundle, c.path),
   );
   const stateOf = (path: string): string | null => {
     const state = bundle.concepts.get(path)?.frontmatter.state;
@@ -63,7 +63,7 @@ export function board(
   // A live Task: a deprecated one is stopped, and nothing waits for it.
   const isLiveTask = (path: string) => {
     const fm = bundle.concepts.get(path)?.frontmatter;
-    return fm?.type === "Task" && fm.status !== "deprecated";
+    return fm?.type === "Task" && !isRetired(bundle, path);
   };
   // What each task waits for: its depends_on targets and its blockers.
   const waits = new Map<string, string[]>();

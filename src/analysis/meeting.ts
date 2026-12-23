@@ -8,6 +8,7 @@ import type { Bundle } from "../core/bundle";
 import { serializeDocument } from "../core/frontmatter";
 import type { Graph } from "../core/graph";
 import { findConcept } from "../core/impact";
+import { isRetired } from "../core/lifecycle";
 import { withRecordedContent } from "../core/record-kind";
 import { newStamps } from "../core/stamps";
 import { safeWords } from "../core/text";
@@ -87,7 +88,7 @@ function person(bundle: Bundle, value: string): Person {
       (c) =>
         (c.frontmatter.side !== undefined ||
           /^stakeholder$/i.test(text(c.frontmatter.type) ?? "")) &&
-        c.frontmatter.status !== "deprecated" &&
+        !isRetired(bundle, c.path) &&
         text(c.frontmatter.title) === value,
     );
     if (matches.length === 1) path = matches[0]?.path ?? null;
@@ -102,8 +103,9 @@ function person(bundle: Bundle, value: string): Person {
     return { name: value, side: "unknown", stakeholder: null, roles: [] };
   }
   // A deprecated document is not who the person is now.
-  const side =
-    fm.status === "deprecated" ? undefined : text(fm.side)?.toLowerCase();
+  const side = isRetired(bundle, path)
+    ? undefined
+    : text(fm.side)?.toLowerCase();
   const role = text(fm.role);
   return {
     name: text(fm.title) ?? path,
@@ -171,7 +173,7 @@ export function meetingPlan(
       path,
       title: text(fm.title) ?? path,
       state: text(fm.state),
-      deprecated: fm.status === "deprecated",
+      deprecated: isRetired(bundle, path),
       named:
         changedBy(graph, path).length > 0 ||
         graph.unresolved.some((u) => u.from === path && u.kind === "changes"),

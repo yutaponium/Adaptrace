@@ -10,7 +10,8 @@ import { parseDocument } from "../core/frontmatter";
 import type { EdgeKind, Graph } from "../core/graph";
 import { git, type Updated } from "../core/history";
 import { impact, propagates } from "../core/impact";
-import { type DependencyState, sameVersion, versionOf } from "../core/seen";
+import type { DependencyState } from "../core/seen";
+import { sameVersion, versionOf } from "../core/version";
 
 export interface Baseline {
   commit: string;

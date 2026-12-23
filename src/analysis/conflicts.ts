@@ -8,6 +8,7 @@ import { z } from "zod";
 import type { Bundle } from "../core/bundle";
 import type { Graph } from "../core/graph";
 import { impact } from "../core/impact";
+import { isRetired } from "../core/lifecycle";
 import { writtenNullKeys } from "../core/schema";
 import {
   DEFAULT_JOBS,
@@ -71,8 +72,7 @@ export function requestReach(
   graph: Graph,
   path: string,
 ): OpenRequest | null {
-  const live = (p: string) =>
-    bundle.concepts.get(p)?.frontmatter.status !== "deprecated";
+  const live = (p: string) => !isRetired(bundle, p);
   const fm = bundle.concepts.get(path)?.frontmatter ?? {};
   const targets = changedBy(graph, path).filter(live);
   if (targets.length === 0) return null;
@@ -146,7 +146,7 @@ export function conflicts(
   const noChanges: string[] = [];
   for (const concept of bundle.concepts.values()) {
     const fm = concept.frontmatter;
-    if (fm.status === "deprecated") continue;
+    if (isRetired(bundle, concept.path)) continue;
     const state = text(fm.state);
     if (state !== null && decided.has(state.toLowerCase())) continue;
     const request = requestReach(bundle, graph, concept.path);

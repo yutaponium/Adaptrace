@@ -10,6 +10,7 @@
 import { waitPairs } from "../backlog/board";
 import type { Bundle } from "../core/bundle";
 import type { Graph } from "../core/graph";
+import { isRetired } from "../core/lifecycle";
 import {
   DONE_STATES,
   type FinishedStates,
@@ -130,10 +131,8 @@ export function coverage(
   const types = options.types ?? REQUIREMENT_TYPES;
   const done = options.done ?? DONE_STATES;
   const fm = (path: string) => bundle.concepts.get(path)?.frontmatter;
-  const live = (path: string) => {
-    const f = fm(path);
-    return f !== undefined && f.status !== "deprecated";
-  };
+  const live = (path: string) =>
+    fm(path) !== undefined && !isRetired(bundle, path);
   const isDraft = (path: string) => fm(path)?.status === "draft";
   const typeOf = (path: string) => text(fm(path)?.type);
   const titleOf = (path: string) => text(fm(path)?.title) ?? path;

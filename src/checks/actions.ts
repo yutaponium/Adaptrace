@@ -17,9 +17,9 @@ import {
 } from "../core/lifecycle";
 import { pathTo, resolvePath } from "../core/links";
 import { type DependencyKey, LIFECYCLE_STATUSES } from "../core/schema";
-import { PROPAGATING_KEYS } from "../core/seen";
 import { canonical, recordTime, timeOf } from "../core/stamps";
 import { realDay } from "../core/time";
+import { PROPAGATING_KEYS } from "../core/version";
 import { word } from "./next-command";
 import { type Refusal, type RefusalCode, refusal } from "./refusal";
 import { refusedKey } from "./set-keys";
@@ -111,11 +111,22 @@ interface Subject {
   fm: Frontmatter;
   is: PhaseOf;
 }
-// What to do instead: always said, and as a command when one does it.
+// What to do instead: always said, and as a command when one does it. The code
+// tells the kind (ADR-148): phase-not-allowed, when it is to use another
+// command or name another document, is left out. Where a person chooses among
+// several ways, no command is given.
 interface Next {
   next: string;
   command?: string;
+  code?: "phase-fix-by-hand" | "phase-ask-person" | "phase-nothing-to-do";
 }
+const nothingTo = (next: string): Next => ({
+  next,
+  code: "phase-nothing-to-do",
+});
+const askPerson = (next: string): Next => ({ next, code: "phase-ask-person" });
+const fixByHand = (next: string): Next => ({ next, code: "phase-fix-by-hand" });
+const NO_CHANGE = nothingTo("there is nothing to change");
 
 const allowed = (...conditions: string[]): Judgement => ({
   verdict: "allowed",
@@ -128,8 +139,8 @@ const conditional = (...conditions: string[]): Judgement => ({
 function refuse(
   path: string,
   why: string,
-  { next, command }: Next,
-  code: RefusalCode = "phase-not-allowed",
+  { next, command, code: kind }: Next,
+  code: RefusalCode = kind ?? "phase-not-allowed",
 ): Judgement {
   return {
     verdict: "refused",
@@ -190,9 +201,13 @@ const RULES: {
     }
     // stamp is where a person confirms what it is now.
     if (d.frontmatterChanged) {
-      return refuse(s.path, "is finalized, and its frontmatter has changed", {
-        next: "put its title back if that was changed, then record the rest with stamp",
-      });
+      return refuse(
+        s.path,
+        "is finalized, and its frontmatter has changed",
+        askPerson(
+          "put its title back if that was changed, then record the rest with stamp",
+        ),
+      );
     }
     // The first hash of a file is a record of what was finalized. snapshot and
     // finalize write it with the file (ADR-146).
@@ -200,7 +215,7 @@ const RULES: {
       ? refuse(
           s.path,
           "is finalized, and the file of its resource is a part of it",
-          { next: "put the file back as it was" },
+          fixByHand("put the file back as it was"),
         )
       : allowed();
   },
@@ -291,9 +306,7 @@ const RULES: {
   cancel(s) {
     return s.is.phase !== "retired" || s.is.reason === "ended"
       ? allowed()
-      : refuse(s.path, `is ${told(s.is)} already`, {
-          next: "there is nothing to change",
-        });
+      : refuse(s.path, `is ${told(s.is)} already`, NO_CHANGE);
   },
 
   "reopen-draft"(s) {
@@ -304,9 +317,7 @@ const RULES: {
         : tooLate(s, "cannot be made a draft again");
     }
     if (s.is.phase === "draft") {
-      return refuse(s.path, "is a draft already", {
-        next: "there is nothing to change",
-      });
+      return refuse(s.path, "is a draft already", NO_CHANGE);
     }
     return s.is.phase === "updating"
       ? refuse(s.path, "is past being a draft", { next: "edit it as it is" })
@@ -323,9 +334,11 @@ const RULES: {
     // One that says nothing (stable) may go.
     return has(s.fm.status)
       ? allowed()
-      : refuse(s.path, `is ${told(s.is)} already`, {
-          next: "there is no status to take out",
-        });
+      : refuse(
+          s.path,
+          `is ${told(s.is)} already`,
+          nothingTo("there is no status to take out"),
+        );
   },
 
   finalize(s) {
@@ -343,9 +356,7 @@ const RULES: {
     }
     if (s.is.phase === "draft") return allowed();
     return s.is.phase === "fixed"
-      ? refuse(s.path, "is finalized already", {
-          next: "there is nothing to change",
-        })
+      ? refuse(s.path, "is finalized already", NO_CHANGE)
       : tooLate(s, "cannot be finalized");
   },
 
@@ -353,11 +364,9 @@ const RULES: {
     if (!has(s.fm.finalized)) {
       const why = "was never finalized, so nothing is to revoke";
       return s.is.phase === "retired"
-        ? refuse(s.path, why, { next: "leave it as it is" })
+        ? refuse(s.path, why, nothingTo("leave it as it is"))
         : refuse(s.path, why, {
-            next: isDraftVersion(s)
-              ? "make it again with snapshot, or cancel it"
-              : "edit it, or cancel it",
+            next: "cancel it instead",
             command: command(s, "set", "--set status=deprecated"),
           });
     }
@@ -412,9 +421,11 @@ const RULES: {
     // Replacing it would drop the rest of what it amends.
     const amends = [s.fm.amends, finalizedOf(s.fm).amends];
     return amends.some((v) => namedIn(s, v).length > 0)
-      ? refuse(s.path, "amends another document and cannot be replaced", {
-          next: "amend it instead, or replace the document it amends",
-        })
+      ? refuse(
+          s.path,
+          "amends another document and cannot be replaced",
+          askPerson("amend it instead, or replace the document it amends"),
+        )
       : allowed();
   },
 
@@ -476,9 +487,9 @@ const reopenIt = (s: Subject): Next =>
         next: "reopen it first",
         command: command(s, "set", "--unset status"),
       }
-    : {
-        next: "reopen it first, with set --set status=draft as a draft, or with set --unset status as approved",
-      };
+    : askPerson(
+        "reopen it first, with set --set status=draft as a draft, or with set --unset status as approved",
+      );
 
 // A fixed or retired document, for what its phase does not allow: what to do
 // follows from the phase alone, whatever was asked.
@@ -492,34 +503,32 @@ function instead(s: Subject): Next {
   }
   if (s.is.phase === "retired") return { next: "make a new document" };
   if (s.is.version) {
-    return {
-      next: "change the documents it was made from and make a new version, or amend it with a new document",
-    };
+    return askPerson(
+      "change the documents it was made from and make a new version, or amend it with a new document",
+    );
   }
   if (s.is.class === "living") {
     return byHand(s);
   }
   return RULES["supersede-target"](s).verdict === "allowed"
-    ? { next: "make a new document that supersedes it, or amends a part of it" }
+    ? askPerson(
+        "make a new document that supersedes it, or amends a part of it",
+      )
     : RULES["amend-target"](s).verdict === "allowed"
       ? { next: "make a new document that amends it" }
       : { next: "make a new document" };
 }
 
-const byHand = (s: Subject): Next => ({
-  next: `take out its finalized by hand, as a ${s.fm.type} has none`,
-});
+const byHand = (s: Subject): Next =>
+  fixByHand(`take out its finalized by hand, as a ${s.fm.type} has none`);
 
 // For what is not done to a document that is not finalized.
 const asItIs = (s: Subject): Next =>
   has(s.fm.finalized)
     ? byHand(s)
-    : {
-        next:
-          s.is.phase === "retired"
-            ? "leave it cancelled, or reopen it to change it"
-            : "edit it as it is",
-      };
+    : s.is.phase === "retired"
+      ? askPerson("leave it cancelled, or reopen it to change it")
+      : { next: "edit it as it is" };
 
 // What stands in its place now: each replacement, followed to its end.
 const replacedBy = (s: Subject): string => {
@@ -563,7 +572,7 @@ const putBack = (s: Subject, key: "supersedes" | "amends") =>
     `its ${key} is not what its finalized put in effect`,
     s.is.class === "living"
       ? byHand(s)
-      : { next: `put ${key} back by hand as finalized.${key} has it` },
+      : fixByHand(`put ${key} back by hand as finalized.${key} has it`),
   );
 
 // The document a new dependency names, or why it cannot be one.
@@ -656,9 +665,13 @@ function replaceWith(
   target: string,
 ): Judgement {
   if (s.is.class !== "record") {
-    return refuse(s.path, `a ${s.fm.type} cannot have ${key}`, {
-      next: "take what it changes to a document that is finalized, or edit the other one if it is edited as it is",
-    });
+    return refuse(
+      s.path,
+      `a ${s.fm.type} cannot have ${key}`,
+      askPerson(
+        "take what it changes to a document that is finalized, or edit the other one if it is edited as it is",
+      ),
+    );
   }
   // With two, the phase could not be told when one of them retires (ADR-143).
   const other =
@@ -683,7 +696,7 @@ function replaceWith(
               `--remove ${word(`amends=${pathTo(at)}`)}`,
             ),
           }
-        : { next: "correct its amends by hand first, as that is no document" },
+        : fixByHand("correct its amends by hand first, as that is no document"),
     );
   }
   const no = judge(
@@ -699,9 +712,11 @@ function replaceWith(
     };
   }
   if (key === "supersedes" && s.lc.facts.get(target)?.version === true) {
-    return refuse(s.path, `${target} is a version`, {
-      next: "make the next version with snapshot, or amend it",
-    });
+    return refuse(
+      s.path,
+      `${target} is a version`,
+      askPerson("make the next version with snapshot, or amend it"),
+    );
   }
   return key === "amends" ? uncircled(s, key, target) : allowed();
 }
@@ -712,11 +727,15 @@ function notInForce(s: Subject, what: string): Judgement | null {
     return refuse(s.path, `a ${s.fm.type} is not ${what}`, asItIs(s));
   }
   if (s.is.phase === "draft") {
-    return refuse(s.path, `is a draft and cannot be ${what}`, {
-      next: isDraftVersion(s)
-        ? "make it again with snapshot, or finalize it first"
-        : "edit it, or finalize it first",
-    });
+    return refuse(
+      s.path,
+      `is a draft and cannot be ${what}`,
+      askPerson(
+        isDraftVersion(s)
+          ? "make it again with snapshot, or finalize it first"
+          : "edit it, or finalize it first",
+      ),
+    );
   }
   if (isReopenable(s)) {
     return refuse(s.path, `was never finalized and cannot be ${what}`, {

@@ -10,6 +10,7 @@ import { isFinished, waitPairs } from "../backlog/board";
 import type { Bundle } from "../core/bundle";
 import type { EdgeKind, Graph } from "../core/graph";
 import { impact, reviewSteps } from "../core/impact";
+import { isRetired } from "../core/lifecycle";
 import { DONE_STATES, type FinishedStates, statesFor } from "../core/schema";
 import {
   DEFAULT_JOBS,
@@ -110,8 +111,7 @@ export function estimate(
       reopens: fm.type === "Task" && isFinished(fm, statesFor("Task", done)),
     };
   };
-  const deprecated = (p: string) =>
-    bundle.concepts.get(p)?.frontmatter.status === "deprecated";
+  const deprecated = (p: string) => isRetired(bundle, p);
   const live = targets.filter((t) => !deprecated(t));
   for (const target of live) found.set(target, item(target, 0, null));
   for (const target of live) {
@@ -145,7 +145,7 @@ export function estimate(
   for (const { waiter, waitee } of waitPairs(graph)) {
     if (!affectedTasks.has(waitee)) continue;
     const fm = bundle.concepts.get(waiter)?.frontmatter;
-    if (fm?.type !== "Milestone" || fm.status === "deprecated") continue;
+    if (fm?.type !== "Milestone" || isRetired(bundle, waiter)) continue;
     if (isFinished(fm, statesFor(fm.type, done))) continue;
     const m = milestones.get(waiter) ?? {
       path: waiter,

@@ -103,6 +103,7 @@ const FLOW_KEYS = [
   "review_requested",
   // The hash of the content (ADR-086), on one line as the records are.
   "content_sha256",
+  "finalized",
 ];
 
 // Keys whose value is a mapping of records: one `name: { ... }` line per
@@ -121,8 +122,9 @@ function keyLines(key: string, value: unknown): string[] {
   return yamlLines(key, value);
 }
 
-// A mapping of flat mappings, one `  name: { ... }` line each. Null when
-// it would not read back as the same value.
+// A mapping of records, one `  name: { ... }` line each; a record may hold a
+// mapping of scalars (amended). Null when it would not read back as the same
+// value.
 function renderEntries(key: string, value: unknown): string[] | null {
   if (value === null || typeof value !== "object" || Array.isArray(value)) {
     return null;
@@ -130,7 +132,9 @@ function renderEntries(key: string, value: unknown): string[] | null {
   const lines = [`${key}:`];
   for (const [k, v] of Object.entries(value)) {
     // The name as YAML writes it (quoted when it must be), then the record.
-    const inner = renderFlow("x", v, true)?.[0]?.slice(3);
+    const inner = Array.isArray(v)
+      ? undefined
+      : renderFlow("x", v)?.[0]?.slice(3);
     if (inner === undefined) return null;
     const name = Bun.YAML.stringify({ [k]: null }, null, 2)
       .replace(/\n+$/, "")

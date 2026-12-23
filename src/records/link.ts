@@ -18,6 +18,7 @@ import {
 import { conceptAt, dependencyTarget, dependencyTargets } from "../core/graph";
 import { documentHash, UNSAFE_BASELINE } from "../core/hash";
 import { reviewRequests } from "../core/history";
+import { isRetired } from "../core/lifecycle";
 import { resolvePath } from "../core/links";
 import {
   dependencyChangeKind,
@@ -26,8 +27,9 @@ import {
 } from "../core/record-kind";
 import { latestRecords } from "../core/record-read";
 import { DEPENDENCY_KEY_NAMES, DEPENDENCY_KEYS } from "../core/schema";
-import { hasRecord, propagatingTargets, UNSAFE_SEEN } from "../core/seen";
+import { propagatingTargets, UNSAFE_SEEN } from "../core/seen";
 import { type Stamp, withModified } from "../core/stamps";
+import { hasRecord } from "../core/version";
 import { proposeFiles } from "./propose";
 import { hiddenError, planStamp, recordStamp } from "./stamp";
 import { same } from "./supersede";
@@ -251,7 +253,7 @@ export function planLink(
   // supersedes off: one written back to its new document makes a cycle.
   // Nor is a duplicate tidied there: its dependencies are left as they are.
   if (
-    fm.status === "deprecated" &&
+    isRetired(bundle, path) &&
     !(
       add.length === 0 &&
       dedupe.length === 0 &&
@@ -260,8 +262,8 @@ export function planLink(
     )
   ) {
     return {
-      ...why("deprecated-document", path, null),
-      error: `${path} is deprecated`,
+      ...why("phase-ask-person", path, null),
+      error: `${path} is deprecated and its dependencies stay as they are; change the document in use instead, or take its status out first if it is to be used again`,
     };
   }
   // The dependencies whose changes it is compared with now (ADR-088): one
@@ -353,7 +355,7 @@ export function planLink(
     const to = namedDocument(bundle, value);
     if (to === null) return usageError(`'${value}' is not a document`);
     if (to === path) return usageError(`${path} cannot depend on itself`);
-    if (bundle.concepts.get(to)?.frontmatter.status === "deprecated") {
+    if (isRetired(bundle, to)) {
       return {
         ...why("deprecated-target", path, null),
         error: `${to} is deprecated`,

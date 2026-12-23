@@ -26,8 +26,9 @@ import {
   readEntry,
   reviewStateOf,
   type Since,
+  writeLooks,
 } from "../src/core/look";
-import { ownOf } from "../src/core/seen";
+import { ownOf } from "../src/core/version";
 
 // What the model (tests/model/agree.test.ts) does not reach: documents
 // written by hand or merged, settings, and the reasons given.
@@ -1054,11 +1055,12 @@ describe("the entries", () => {
     const line = `{ ${v}, amended: { /b.md: "00001234", /c.md: "1234e567" } }`;
     expect(read(line)?.amended).toEqual(amended);
     expect(read(line.replaceAll('"', ""))).toBeNull();
-    // As the documents are written now, on more lines.
+    // And as a document is written with it, on one line.
     const text = serializeDocument(
       { dependency_versions: { "/a.md": { ...stamp(0), amended } } },
       "",
     );
+    expect(text).toMatch(/^ {2}\/a\.md: \{ by: .*amended: \{ .* \} \}$/m);
     const back = parseDocument(text);
     const seen = back.ok && back.frontmatter?.dependency_versions;
     expect(readEntry((seen as Frontmatter)["/a.md"])?.amended).toEqual(amended);
@@ -1098,6 +1100,159 @@ describe("the entries", () => {
     if (e === undefined) throw new Error("no entry");
     e.amended = Object.fromEntries(Object.entries(e.amended).reverse());
     expect(since({ ...docs, "t.md": t as Frontmatter }, "t.md")).toEqual({});
+  });
+});
+
+describe("writing the entries", () => {
+  const OTHER = `v1:${"89abcdef".repeat(8)}`;
+  const DEPS = ["/gone.md", "/live.md", "/old.md", "/plain.md", "/told.md"];
+  // A dependency of each kind: cancelled, amended, replaced, without a
+  // version or anything to tell, and as usual.
+  const docs: Docs = {
+    "gone.md": item({ status: "deprecated" }),
+    "live.md": decision(),
+    "amends.md": decision({}, { amends: "/live.md" }),
+    "old.md": decision(),
+    "new.md": decision({}, { supersedes: "/old.md" }),
+    "plain.md": { type: "Requirement" },
+    "told.md": item(),
+    "t.md": task({ depends_on: DEPS }),
+  };
+  const textOf = (fm: Frontmatter) => serializeDocument(fm, "text\n");
+  const write = (
+    fm: Frontmatter,
+    mode: Parameters<typeof writeLooks>[3],
+    text = textOf(fm),
+  ) => writeLooks(text, "t.md", of({ ...docs, "t.md": fm }), mode);
+  const read = (text: string | null) => {
+    const p = parseDocument(text ?? "");
+    if (!p.ok || p.frontmatter === null) throw new Error("not written");
+    return p.frontmatter;
+  };
+  const seen = (text: string | null) =>
+    (read(text).dependency_versions ?? {}) as Record<string, Frontmatter>;
+  const t = docs["t.md"] as Frontmatter;
+  const own = ownOf(t) as string;
+  const old = { ...stamp(9), of: own };
+
+  test.each(["review", "created"] as const)(
+    "%s: every dependency as it looks now, a retired one too",
+    (kind) => {
+      const text = write(
+        { ...t, dependency_versions: { "/told.md": old } },
+        {
+          kind,
+        },
+      );
+      const entries = seen(text);
+      expect(entries).toEqual({
+        "/gone.md": { ...stamp(0), standing: "retired", of: own },
+        "/live.md": {
+          ...stamp(0),
+          amended: { "/amends.md": expect.stringMatching(/^[0-9a-f]{8}$/) },
+          of: own,
+        },
+        "/old.md": { ...stamp(0), to: "/new.md", of: own },
+        "/told.md": { ...stamp(0), of: own },
+      });
+      expect(since({ ...docs, "t.md": read(text) }, "t.md")).toEqual({});
+      // One line each, the one with amendments too.
+      const lines = (text ?? "").split("\n");
+      const at = lines.indexOf("dependency_versions:");
+      expect(
+        lines
+          .slice(at + 1, at + 5)
+          .map((l) => /^ {2}(\S+): \{.*\}$/.exec(l)?.[1]),
+      ).toEqual(["/gone.md", "/live.md", "/old.md", "/told.md"]);
+      expect(lines[at + 5]).toBe("---");
+    },
+  );
+
+  test("review: not what a request still there is about", () => {
+    const fm = {
+      ...t,
+      review_requested: [
+        { ...stamp(5), because: "/told.md" },
+        // It is what /old.md leads to.
+        { ...stamp(5), because: "/new.md" },
+        { ...stamp(5) },
+      ],
+      dependency_versions: { "/told.md": old },
+    };
+    const entries = seen(write(fm, { kind: "review" }));
+    expect(entries["/told.md"]).toEqual(old);
+    expect(Object.keys(entries).sort()).toEqual([
+      "/gone.md",
+      "/live.md",
+      "/told.md",
+    ]);
+    // A new document was written against all of them.
+    expect(Object.keys(seen(write(fm, { kind: "created" })))).toHaveLength(4);
+  });
+
+  test("edit: only of moves, for the content before the write", () => {
+    const after = {
+      ...t,
+      content_sha256: { frontmatter: HASH, body: OTHER },
+      dependency_versions: {
+        "/told.md": old,
+        "/live.md": { ...stamp(8), of: "00000000/00000000" },
+        "/gone.md": { by: "human:sato" },
+        "/left.md": old,
+      },
+    };
+    const entries = seen(write(after, { kind: "edit", before: t }));
+    expect(entries).toEqual({
+      // One that does not read stays; what is no dependency now goes.
+      "/gone.md": { by: "human:sato" },
+      "/live.md": { ...stamp(8), of: "00000000/00000000" },
+      "/told.md": { ...stamp(9), of: ownOf(after) as string },
+    });
+    // Nothing is taken as looked at.
+    expect(
+      since({ ...docs, "t.md": after }, "t.md")["/old.md".slice(1)],
+    ).toEqual(["never"]);
+  });
+
+  test("what cannot be told stays as it was", () => {
+    const fm = {
+      ...t,
+      depends_on: ["/bad.md", "/told.md"],
+      dependency_versions: { "/bad.md": old },
+    };
+    const lc = of({
+      ...docs,
+      "bad.md": decision({ finalized: "yes" }),
+      "t.md": fm,
+    });
+    const text = writeLooks(textOf(fm), "t.md", lc, { kind: "review" });
+    expect(seen(text)["/bad.md"]).toEqual(old);
+    expect(seen(text)["/told.md"]).toEqual({ ...stamp(0), of: own });
+  });
+
+  test("nothing is written where it is not safe, nor where nothing changes", () => {
+    const fm = { ...t, dependency_versions: { "/told.md": old } };
+    const text = textOf(fm);
+    const review = { kind: "review" } as const;
+    for (const unsafe of [
+      text.replace("dependency_versions:", "dependency_versions: # mine"),
+      text.replace("dependency_versions:", '"dependency_versions":'),
+      "no frontmatter",
+    ])
+      expect(write(fm, review, unsafe)).toBeNull();
+    const once = write(fm, review);
+    expect(write(read(once), review, once ?? "")).toBe(once);
+    // A value that is no record, where the entry would have to stay.
+    const broken = { ...fm, dependency_versions: { "/told.md": "x" } };
+    expect(write(broken, { kind: "edit", before: null })).toBe(textOf(broken));
+    const more = {
+      ...broken,
+      dependency_versions: { "/told.md": "x", "/left.md": old },
+    };
+    expect(write(more, { kind: "edit", before: null })).toBeNull();
+    // The last entry goes with its dependency.
+    const none = { ...fm, depends_on: "/plain.md" };
+    expect(read(write(none, review)).dependency_versions).toBeUndefined();
   });
 });
 

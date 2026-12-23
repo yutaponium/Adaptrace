@@ -3,6 +3,7 @@
 
 import type { Bundle } from "../core/bundle";
 import type { Updated } from "../core/history";
+import { isRetired } from "../core/lifecycle";
 import { DATETIME } from "../core/schema";
 import { realDay } from "../core/time";
 
@@ -118,7 +119,7 @@ export function list(
     const status = fm.status ?? "stable";
     if (
       options.status === undefined
-        ? status === "deprecated"
+        ? isRetired(bundle, concept.path)
         : status !== options.status
     ) {
       continue;

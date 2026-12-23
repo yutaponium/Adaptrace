@@ -28,6 +28,7 @@ import type { Bundle } from "../../core/bundle";
 import { bundleTimeZone } from "../../core/config";
 import { buildGraph } from "../../core/graph";
 import { findConcept } from "../../core/impact";
+import { isRetired } from "../../core/lifecycle";
 import { withRecordedDependencies } from "../../core/record-kind";
 import { code, oneLine, safeWords } from "../../core/text";
 import { realDay, zonedDate, zonedSeconds } from "../../core/time";
@@ -125,7 +126,7 @@ export async function runMeeting({
   const takenMessage =
     takenPath === null
       ? null
-      : bundle.concepts.get(takenPath)?.frontmatter.status === "deprecated"
+      : isRetired(bundle, takenPath)
         ? `${takenPath} already exists and is deprecated (replaced); give another --name`
         : `${takenPath} already exists; if it is the same meeting, use it; otherwise give another --date or --name (a moved meeting gets a new draft that supersedes the old one)`;
   const graph = buildGraph(bundle);

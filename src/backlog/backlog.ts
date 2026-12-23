@@ -18,12 +18,7 @@ import {
   writesGenerated,
 } from "../core/record-kind";
 import { DEPENDENCY_KEY_NAMES, writtenNullKeys } from "../core/schema";
-import {
-  hasRecord,
-  nextSeen,
-  propagatingTargets,
-  SEEN_KEY,
-} from "../core/seen";
+import { nextSeen, propagatingTargets } from "../core/seen";
 import {
   bodyText,
   CONTENT_KEYS,
@@ -32,6 +27,7 @@ import {
   STAMP_KEYS,
 } from "../core/stamps";
 import { isoSeconds, zonedSeconds } from "../core/time";
+import { hasRecord, SEEN_KEY } from "../core/version";
 import { replaceFile } from "../core/write-file";
 import { recordStamp } from "../records/stamp";
 import {

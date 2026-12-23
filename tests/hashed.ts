@@ -27,15 +27,8 @@ export function baselined(text: string, path: string): string {
 }
 
 import { findConcept } from "../src/core/impact";
-import {
-  entryOf,
-  ownOf,
-  SEEN_KEY,
-  type SeenEntry,
-  seenFromDates,
-  type Version,
-  writeSeen,
-} from "../src/core/seen";
+import { entryOf, type SeenEntry, seenFromDates } from "../src/core/seen";
+import { ownOf, SEEN_KEY, type Version, writeSeen } from "../src/core/version";
 import { stampToJson } from "../src/output";
 import { proposeFiles } from "../src/records/propose";
 import { planStamp } from "../src/records/stamp";

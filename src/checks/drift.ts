@@ -8,6 +8,7 @@ import { posix } from "node:path";
 import { type Bundle, type Concept, findLine } from "../core/bundle";
 import { baselineHash, changedSides, conceptHash } from "../core/hash";
 import { hasContentDate } from "../core/history";
+import { isRetired } from "../core/lifecycle";
 import { hasRequests, latestRecords } from "../core/record-read";
 import { DATETIME, writtenNullKeys } from "../core/schema";
 import {
@@ -210,9 +211,7 @@ function dateIssues(bundle: Bundle): Issue[] {
 export function recommendedIssues(bundle: Bundle): Issue[] {
   return [...bundle.concepts.values()]
     .filter(
-      (c) =>
-        c.frontmatter.status !== "draft" &&
-        c.frontmatter.status !== "deprecated",
+      (c) => c.frontmatter.status !== "draft" && !isRetired(bundle, c.path),
     )
     .flatMap((c) =>
       missingRecommended(

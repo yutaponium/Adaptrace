@@ -1097,9 +1097,9 @@ test("link --remove takes supersedes off as an edit, so the dependents keep thei
   const cli = async (...args: string[]) => {
     const io = capture();
     const code = await run([...args, "--bundle", dir]);
-    const err = io.err();
+    const [out, err] = [io.out(), io.err()];
     mock.restore();
-    return { code, err };
+    return { code, out, err };
   };
   // A dependent that reviewed the decision as it is now.
   const r = await cli(
@@ -1164,9 +1164,15 @@ test("link --remove takes supersedes off as an edit, so the dependents keep thei
     "depends_on=/requirements/r.md",
     "--by",
     "human:sato",
+    "--format",
+    "json",
   );
   expect(other.code).toBe(1);
   expect(other.err).toContain("decisions/old.md is deprecated");
+  // Used again, or the one in use changed instead: a person tells (ADR-148).
+  expect(JSON.parse(other.out).refused).toMatchObject([
+    { code: "phase-ask-person", action: "ask-person", command: null },
+  ]);
   await rm(dir, { recursive: true, force: true });
 });
 

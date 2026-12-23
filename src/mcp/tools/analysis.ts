@@ -24,6 +24,7 @@ import { refusalsOf, why } from "../../checks/refusal";
 import { buildGraph } from "../../core/graph";
 import { lastUpdated } from "../../core/history";
 import { deprecatedNote, findConcept, impact, stale } from "../../core/impact";
+import { isRetired } from "../../core/lifecycle";
 import { resourceStates } from "../../core/resource";
 import {
   healthToJson,
@@ -246,7 +247,7 @@ export function registerCoverage(
         const path = findConcept(bundle, milestone);
         if (path === null) return failUsage(`'${milestone}' is not a document`);
         const fm = bundle.concepts.get(path)?.frontmatter;
-        if (fm?.type !== "Milestone" || fm.status === "deprecated") {
+        if (fm?.type !== "Milestone" || isRetired(bundle, path)) {
           return failUsage(`'${milestone}' is not a live Milestone`);
         }
         found = path;

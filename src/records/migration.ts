@@ -38,20 +38,22 @@ import { DATETIME } from "../core/schema";
 import {
   entryHolds,
   entryOf,
-  ownOf,
-  SEEN_KEY,
   type SeenEntry,
-  sameVersion,
   seenFromDates,
-  seenKey,
   seenOf,
   UNSAFE_SEEN,
-  type Version,
-  versionOf,
   withRefreshedSeen,
-  writeSeen,
 } from "../core/seen";
 import { type Stamp, withModified } from "../core/stamps";
+import {
+  ownOf,
+  SEEN_KEY,
+  sameVersion,
+  seenKey,
+  type Version,
+  versionOf,
+  writeSeen,
+} from "../core/version";
 import { planBackfill, planVouched, type Skipped } from "./backfill";
 import { migrateDates } from "./migrate";
 import { planWholeReview } from "./review";

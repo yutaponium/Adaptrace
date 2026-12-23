@@ -760,9 +760,104 @@ describe("every answer", () => {
     expect([...codes].sort()).toEqual([
       "dependency-cycle",
       "not-in-bundle",
+      "phase-ask-person",
+      "phase-fix-by-hand",
       "phase-not-allowed",
+      "phase-nothing-to-do",
       "record-to-fix",
     ]);
+  });
+
+  // The code tells what kind of thing to do next (ADR-148).
+  const KINDS: [string, State | Docs, Operation, unknown, string][] = [
+    // One command, or another document to name.
+    [
+      "reopen a decision",
+      "record cancelled draft",
+      "review",
+      {},
+      "not-allowed",
+    ],
+    ["what replaced it", "superseded", "review", {}, "not-allowed"],
+    ["finalize it", "record draft", "unset-status", undefined, "not-allowed"],
+    ["cancel, not revoke", "record draft", "revoke", undefined, "not-allowed"],
+    ["make it from others", "version draft", "review", {}, "not-allowed"],
+    [
+      "use decide",
+      { [T]: request },
+      "set",
+      { key: "decision_state", value: "approved" },
+      "not-allowed",
+    ],
+    // Ways a person chooses among.
+    ["draft or approved", "cancelled", "review", {}, "ask-person"],
+    ["replace or amend", "fixed", "stamp", { bodyChanged: true }, "ask-person"],
+    ["a new version", "version fixed", "link-remove", undefined, "ask-person"],
+    [
+      "edit or finalize",
+      "record draft",
+      "amend-target",
+      undefined,
+      "ask-person",
+    ],
+    [
+      "its title or the rest",
+      "fixed",
+      "review",
+      { frontmatterChanged: true },
+      "ask-person",
+    ],
+    // A file or a record to put right.
+    [
+      "the file of its resource",
+      { [T]: { ...record, ...fin(), resource_sha256: "0" } },
+      "review",
+      { files: ["resource"] },
+      "fix-by-hand",
+    ],
+    [
+      "supersedes as finalized",
+      { [T]: { ...record, ...fin({ supersedes: "/d/decision.md" }) } },
+      "stamp",
+      { bodyChanged: false },
+      "fix-by-hand",
+    ],
+    [
+      "finalized where there is none",
+      { [T]: { ...item, ...fin() } },
+      "revoke",
+      undefined,
+      "fix-by-hand",
+    ],
+    // It is so already.
+    ["cancelled", "superseded", "cancel", undefined, "nothing-to-do"],
+    ["finalized", "fixed", "finalize", undefined, "nothing-to-do"],
+    ["a draft", "draft", "reopen-draft", undefined, "nothing-to-do"],
+    ["no status", "updating", "unset-status", undefined, "nothing-to-do"],
+    ["never finalized", "cancelled", "revoke", undefined, "nothing-to-do"],
+  ];
+  test.each(KINDS)("the code tells what to do: %s", (_, docs, op, d, kind) => {
+    const lc = of(typeof docs === "string" ? STATES[docs] : docs);
+    const { refusal } = ask(lc, op, d as never);
+    expect(refusal?.code as string).toBe(`phase-${kind}`);
+    expect(refusal?.action as string).toBe(
+      kind === "not-allowed" ? "fix-command" : kind,
+    );
+  });
+
+  test("a command is given only where it is all there is to do", () => {
+    for (const docs of EVERY) {
+      const lc = of(docs);
+      for (const op of OPERATIONS)
+        for (const d of [undefined, ...(TRIES[op] ?? [])]) {
+          const { refusal } = ask(lc, op, d as never);
+          if (refusal == null || refusal.action === "fix-command") continue;
+          expect([refusal.message, refusal.command]).toEqual([
+            refusal.message,
+            null,
+          ]);
+        }
+    }
   });
 
   // What a command given would do is judged as well, and it has to help: a
