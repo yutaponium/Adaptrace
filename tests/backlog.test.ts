@@ -50,7 +50,7 @@ async function plan(
 
 async function sync(options?: Parameters<typeof planSync>[2]) {
   const p = await plan(options);
-  await applySync(p.plan, p.bundle, p.backlog);
+  await applySync(p.plan, p.bundle.root, p.backlog.root);
   return p.plan;
 }
 

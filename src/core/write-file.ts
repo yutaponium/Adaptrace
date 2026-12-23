@@ -3,10 +3,9 @@
 // temporary file in the same directory, which then takes the file's name.
 import { randomBytes } from "node:crypto";
 import {
-  access as checkAccess,
+  access,
   constants,
   open,
-  readFile,
   realpath,
   rename,
   stat,
@@ -68,59 +67,27 @@ export async function keepAccess(
   if ((now.mode & 0o7777) !== mode) await file.chmod(mode);
 }
 
-const busy = (e: unknown) =>
-  ["EPERM", "EACCES", "EBUSY"].includes(
-    (e as NodeJS.ErrnoException).code ?? "",
-  );
-
-// On Windows, a file that another program has open for a moment (a virus
-// scanner, an indexer, an editor) cannot be read or replaced: tried again
-// for about a second. Elsewhere these errors do not pass.
-export async function retryBusy(
-  attempt: () => Promise<void>,
-  windows = process.platform === "win32",
-): Promise<void> {
-  for (let wait = 10; ; wait *= 2) {
-    try {
-      return await attempt();
-    } catch (e) {
-      if (!windows || !busy(e) || wait > 640) throw e;
-    }
-    await new Promise((done) => setTimeout(done, wait));
-  }
-}
-
-// The file must be there and hold `was`, the text the new one was made
-// from. It is compared at each try, just before the rename: a command that
-// writes many files, or waits for one, may come to it long after its check
-// of them all (ADR-105). A failure is thrown, with the file as it is.
-export async function replaceFile(
-  full: string,
-  was: string,
-  text: string,
-): Promise<void> {
+// The file must be there. A failure is thrown, with the old text kept.
+export async function replaceFile(full: string, text: string): Promise<void> {
   // Through a symbolic link, as reading goes: the link itself stays.
   const target = await realpath(full);
   // A rename asks only the directory, so a read-only file is refused here.
-  await checkAccess(target, constants.W_OK);
-  const access = await stat(target);
+  await access(target, constants.W_OK);
+  const was = await stat(target);
   const temporary = join(dirname(target), temporaryName(basename(target)));
   const file = await open(temporary, "wx", 0o600);
   try {
     try {
       await file.writeFile(text);
-      await keepAccess(file, access);
+      await keepAccess(file, was);
       // On the disk before the name: a power cut must not leave it empty.
       await file.sync();
     } finally {
       await file.close();
     }
-    await retryBusy(async () => {
-      if ((await readFile(target, "utf8")) !== was) {
-        throw new Error("changed after it was read, so it was not written");
-      }
-      await rename(temporary, target);
-    });
+    // Not tried again when it fails, as on Windows while another program has
+    // the file open: that program may have saved it meanwhile.
+    await rename(temporary, target);
   } catch (e) {
     await unlink(temporary).catch(() => {});
     throw e;

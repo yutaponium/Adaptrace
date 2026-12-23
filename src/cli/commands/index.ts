@@ -180,7 +180,7 @@ export async function runIndex({
       ...plan.files.filter((f) => f.before !== null),
     ];
     const made: string[] = [];
-    const rewritten: { path: string; before: string; text: string }[] = [];
+    const rewritten: { path: string; before: string }[] = [];
     try {
       for (const f of order) {
         const full = join(root, f.path);
@@ -191,15 +191,14 @@ export async function runIndex({
           made.push(f.path);
         } else {
           // A write that fails leaves its file as it was.
-          await replaceFile(full, f.before, f.text);
-          rewritten.push({ path: f.path, before: f.before, text: f.text });
+          await replaceFile(full, f.text);
+          rewritten.push({ path: f.path, before: f.before });
         }
       }
     } catch (e) {
-      // What was written before it is taken back, so the files agree; but
-      // not a file that someone changed since.
+      // What was written before it is taken back, so the files agree.
       for (const r of rewritten) {
-        await replaceFile(join(root, r.path), r.text, r.before).catch(() => {});
+        await replaceFile(join(root, r.path), r.before).catch(() => {});
       }
       for (const m of made) await unlink(join(root, m)).catch(() => {});
       throw e;

@@ -514,15 +514,14 @@ A command that rewrites existing files reads every planned file again just befor
 A command that rewrites an existing file writes the content to a temporary file in the same directory, which then takes the place of the original. If the write fails, or the run is killed half way, the file holds the old content or the new one, never an empty or partial one.
 
 - It covers the commands of "The check just before writing" above, and `health --write`, `log`, `index` and `config`
-- A command that writes several files stops at the file whose write fails. The files written before it keep the new content. Only `index` puts them back, except a file changed since
+- A command that writes several files stops at the file whose write fails. The files written before it keep the new content. Only `index` puts them back
 - The temporary file is named `.<original name>.<random>.tmp`; a name too long is cut. It is removed on a failure. One left by a killed run is not read as a document, and can be deleted
 - The permissions stay as they were. A read-only file is not rewritten. A symbolic link stays, and the file it points to is replaced
 - Without permission to write in the directory, the write fails
 - Hard links are broken: the file under the other name keeps the old content
 - The owner of a file that another user owns becomes the user who runs the command. The group is kept if that user is in it. If not, the group changes too, and the group and others get only the permissions that both had. When root runs it, both are kept
 - ACLs and extended attributes set on the file itself are not carried over. A group that the ACL restricted may then be able to read and write the file. Set the ACL again after the write
-- On Windows, when another program has the file open, the replacement is tried again for about a second. It fails if the file still cannot be replaced
-- Just before each file is replaced, it is checked once more that the file holds what was read. If not, that file is not rewritten, and the write fails
+- On Windows, the write can fail while another program has the file open. Close it there and run the command again
 
 ### Output on a refusal
 

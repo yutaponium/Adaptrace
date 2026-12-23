@@ -6,7 +6,6 @@ import { posix } from "node:path";
 import { adviceOf, formIssueOf } from "../checks/conformance";
 import { hashDrift, staleGenerated } from "../checks/drift";
 import { type Failure, usageError, why } from "../checks/refusal";
-import { createOnly } from "../checks/write-check";
 import { type Bundle, type Concept, withFiles } from "../core/bundle";
 import { bundleTimeZone } from "../core/config";
 import type { Frontmatter } from "../core/frontmatter";
@@ -1164,16 +1163,14 @@ function withSeenWrites(bundle: Bundle, writes: Write[]): void {
 
 export async function applySync(
   plan: SyncPlan,
-  // Each side as the plan read it.
-  bundle: { root: string; texts: ReadonlyMap<string, string> },
-  backlog: { root: string; texts: ReadonlyMap<string, string> },
+  bundleRoot: string,
+  backlogRoot: string,
 ): Promise<void> {
   for (const write of plan.writes) {
-    const side = write.side === "adaptrace" ? bundle : backlog;
-    const full = posix.join(side.root, write.path);
+    const root = write.side === "adaptrace" ? bundleRoot : backlogRoot;
+    const full = posix.join(root, write.path);
     const text = serialize(write.frontmatter, write.body, write.side);
-    const was = side.texts.get(write.path);
-    if (was === undefined) await createOnly(full, text);
-    else await replaceFile(full, was, text);
+    if (await Bun.file(full).exists()) await replaceFile(full, text);
+    else await Bun.write(full, text);
   }
 }

@@ -1,7 +1,7 @@
 // Helpers shared by the commands of the CLI.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { lstat, readdir, stat } from "node:fs/promises";
+import { lstat, readdir, stat, writeFile } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 import {
@@ -18,11 +18,7 @@ import {
   refusal,
   refusalsOf,
 } from "../checks/refusal";
-import {
-  changedMessage,
-  changedSince,
-  createOnly,
-} from "../checks/write-check";
+import { changedMessage, changedSince } from "../checks/write-check";
 import { type Bundle, loadBundle } from "../core/bundle";
 import { conceptAt } from "../core/graph";
 import type { Order } from "../core/impact";
@@ -321,9 +317,8 @@ export async function writeChanges(
     try {
       const full = join(root, c.path);
       // A file to create, as migrate does with adaptrace.yml.
-      const was = bundle.texts.get(c.path);
-      if (was === undefined) await createOnly(full, c.text);
-      else await replaceFile(full, was, c.text);
+      if (bundle.texts.has(c.path)) await replaceFile(full, c.text);
+      else await writeFile(full, c.text);
       written.push(c.path);
     } catch (e) {
       return {

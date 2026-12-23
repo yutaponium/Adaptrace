@@ -31,14 +31,6 @@ export function changedMessage(paths: readonly string[]): string {
   return `${paths.join(", ")} changed after it was read, so nothing was written; run the command again (ADR-105)`;
 }
 
-// createNew, where a file already there is a failed write: others may be
-// written before it.
-export async function createOnly(full: string, text: string): Promise<void> {
-  if ((await createNew(full, text)) === "exists") {
-    throw new Error("made after it was read, so it was not written");
-  }
-}
-
 // Creates a file that must not be there yet, and its directories.
 // "exists" when the file itself is there (made after the bundle was
 // read): a refusal, as one there before. Any other failure, a directory
