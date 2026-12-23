@@ -560,7 +560,7 @@ if you checked that its content is as its record records, add the hash with adap
 
 | `action` | 対処 | 主な `code` |
 | --- | --- | --- |
-| `fix-command` | コマンドを直して実行し直す | `usage`（使い方の誤り）、`at-before-record`（`--at` が既存の記録より前）、`draft-not-reviewed`、`meaning-unchanged`、`errors-with-change`、`change-has-errors`（頼んだ変更が `validate` のエラーになる）、`not-in-bundle`、`no-such-dependency`、`path-taken`（指定したパスにファイルがある）、`invalid-record-given`（新しい文書に渡した記録が規則に合わない）、`nothing-to-keep` |
+| `fix-command` | コマンドを直して実行し直す | `usage`（使い方の誤り）、`at-before-record`（`--at` が既存の記録より前）、`draft-not-reviewed`、`meaning-unchanged`、`errors-with-change`、`change-has-errors`（頼んだ変更が `validate` のエラーになる）、`not-in-bundle`、`no-such-dependency`、`path-taken`（指定したパスにファイルがある）、`phase-not-allowed`（文書の段階か型では、その操作ができない。v4.0で使う）、`dependency-cycle`（依存関係が循環する。v4.0で使う）、`invalid-record-given`（新しい文書に渡した記録が規則に合わない）、`nothing-to-keep` |
 | `retry` | もう一度実行する | `changed-after-read`（上の「書き込む直前の確認」） |
 | `ack-dependency` | 依存先の変更を見直してから、`--ack` で示す | `older-than-dependency` |
 | `record-change-first` | 記録のない変更を `review` か `stamp` で記録するか、元に戻す | `unrecorded-change` |

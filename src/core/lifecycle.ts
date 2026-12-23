@@ -69,6 +69,8 @@ export interface Lifecycle {
   // what a revoked one did is still a reason to look again.
   readonly everReplacers: ReadonlyMap<string, readonly string[]>;
   readonly everAmenders: ReadonlyMap<string, readonly string[]>;
+  // The types that need a finalize; none when the settings do not read.
+  readonly recordTypes: ReadonlySet<string>;
   // Whether the settings read. If not, nothing is told of any document.
   readonly settled: boolean;
   // Those nothing is told of, with why.
@@ -199,6 +201,7 @@ export function lifecycleOf(
     amenders,
     everReplacers,
     everAmenders,
+    recordTypes: recordTypes.ok ? recordTypes.value : new Set<string>(),
     settled: recordTypes.ok && decisionStates.ok,
     problems,
   };

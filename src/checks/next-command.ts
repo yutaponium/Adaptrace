@@ -18,7 +18,7 @@ export function insideRepository(dir: string): boolean {
 }
 
 // A word of a shell command, quoted when it needs to be.
-function word(text: string): string {
+export function word(text: string): string {
   return /^[\w@%+=:,./-]+$/.test(text)
     ? text
     : `'${text.replaceAll("'", "'\\''")}'`;

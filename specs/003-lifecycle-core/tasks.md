@@ -126,16 +126,16 @@ description: "Task list for the lifecycle core of v4.0"
 
 ### Tests for User Story 3
 
-- [ ] T027 [US3] `tests/actions.test.ts` に、ADR-134の表の全行と4つの段階の組み合わせを、表の形のテストで書く。ER-006〜ER-008、ER-010、ER-010aの条件も、条件ごとに確認する（FR-029、R7）
-- [ ] T028 [US3] `tests/actions.test.ts` に、次の確認を書く。`actionsOf` と内容を渡さない `judge` が一致する、断る結果のすべてに理由と次の手順がある、循環の経路が最も短く、外せる依存関係だけが候補に出る、循環の中の依存関係を外すことは循環を理由に断られない（FR-011、FR-012、FR-015、SC-005）
-- [ ] T029 [US3] `tests/model/agree.test.ts` に、クラスと状態ごとの可否と `tests/model/transitions.ts` の表の照合、循環の照合を加える。モデルが断り、ADR-134が条件付きで認める操作（固定した文書への根拠の補足）は、理由を書いて照合から除く
+- [X] T027 [US3] `tests/actions.test.ts` に、ADR-134の表の全行と4つの段階の組み合わせを、表の形のテストで書く。ER-006〜ER-008、ER-010、ER-010aの条件も、条件ごとに確認する（FR-029、R7）
+- [X] T028 [US3] `tests/actions.test.ts` に、次の確認を書く。`actionsOf` と内容を渡さない `judge` が一致する、断る結果のすべてに理由と次の手順がある、循環の経路が最も短く、外せる依存関係だけが候補に出る、循環の中の依存関係を外すことは循環を理由に断られない（FR-011、FR-012、FR-015、SC-005）
+- [X] T029 [US3] `tests/model/agree.test.ts` に、クラスと状態ごとの可否と `tests/model/transitions.ts` の表の照合、循環の照合を加える。モデルが断り、ADR-134が条件付きで認める操作（固定した文書への根拠の補足）は、理由を書いて照合から除く
 
 ### Implementation for User Story 3
 
-- [ ] T030 [US3] `src/checks/refusal.ts` に `phase-not-allowed` と `dependency-cycle` を加え、`docs/spec/schema.md` と `docs/spec/schema.en.md` の断る理由の表にも加える（R4）
-- [ ] T031 [US3] `src/checks/actions.ts` に、段階と状態だけで決まる `judge` と `actionsOf` を作る。操作の一覧は `contracts/functions.md`、結果は `data-model.md` の「操作の判定.verdict」「操作の判定.conditions」「操作の判定.refusal」「操作の判定.phase」「操作の判定.reason」に従う（FR-010〜FR-014、ER-005、ER-009〜ER-010a）
-- [ ] T032 [US3] `src/checks/actions.ts` の `judge` に、操作の内容で決まる条件を加える。根拠の補足、ファイルの記録、フロントマターだけの `stamp`、`set` のキー、`type` の変更、変更要求の `decision_state`、同じディレクトリの中の `move`（ER-005〜ER-010a）
-- [ ] T033 [US3] `src/checks/actions.ts` に、依存関係の追加と再開での循環の判定を加える。経路は `data-model.md` の「操作の判定.cycle」に従う（FR-015、ER-014）
+- [X] T030 [US3] `src/checks/refusal.ts` に `phase-not-allowed` と `dependency-cycle` を加え、`docs/spec/schema.md` と `docs/spec/schema.en.md` の断る理由の表にも加える（R4）
+- [X] T031 [US3] `src/checks/actions.ts` に、段階と状態だけで決まる `judge` と `actionsOf` を作る。操作の一覧は `contracts/functions.md`、結果は `data-model.md` の「操作の判定.verdict」「操作の判定.conditions」「操作の判定.refusal」「操作の判定.phase」「操作の判定.reason」に従う（FR-010〜FR-014、ER-005、ER-009〜ER-010a）
+- [X] T032 [US3] `src/checks/actions.ts` の `judge` に、操作の内容で決まる条件を加える。根拠の補足、ファイルの記録、フロントマターだけの `stamp`、`set` のキー、`type` の変更、変更要求の `decision_state`、同じディレクトリの中の `move`（ER-005〜ER-010a）
+- [X] T033 [US3] `src/checks/actions.ts` に、依存関係の追加と再開での循環の判定を加える。経路は `data-model.md` の「操作の判定.cycle」に従う（FR-015、ER-014）
 
 **Checkpoint**: 3つ目の実装のPR（できる操作）
 
@@ -146,8 +146,8 @@ description: "Task list for the lifecycle core of v4.0"
 **Purpose**: 機能の全体の確認
 
 - [X] T034 [P] `tests/model/README.md` に、`bundle.ts`、`agree.test.ts`、`usecases.ts` の説明を加える
-- [ ] T035 [P] `docs/STATUS.md` で、機能1の状況を更新し、未確定事項の「循環している経路と、外す依存関係の候補を示す方法（機能1）」を決定済みにする
-- [ ] T036 `specs/003-lifecycle-core/quickstart.md` の1〜5を実行し、結果を確認する。`core/` と `checks/` の新しいファイルのほかに、`finalized`、`snapshot`、`amends` を読む判定がないことを `grep` で確認する（FR-001）。照会のコマンドとMCPのツールの出力が変わっていないことも、既存のテストで確認する（FR-002）
+- [X] T035 [P] `docs/STATUS.md` で、機能1の状況を更新し、未確定事項の「循環している経路と、外す依存関係の候補を示す方法（機能1）」を決定済みにする
+- [X] T036 `specs/003-lifecycle-core/quickstart.md` の1〜5を実行し、結果を確認する。`core/` と `checks/` の新しいファイルのほかに、`finalized`、`snapshot`、`amends` を読む判定がないことを `grep` で確認する（FR-001）。照会のコマンドとMCPのツールの出力が変わっていないことも、既存のテストで確認する（FR-002）
 
 ---
 
