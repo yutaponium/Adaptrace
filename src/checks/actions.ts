@@ -187,7 +187,7 @@ const RULES: {
     // stamp is where a person confirms what it is now.
     if (d.frontmatterChanged) {
       return refuse(s.path, "is finalized, and its frontmatter has changed", {
-        next: "record it with stamp first",
+        next: "put its title back if that was changed, then record the rest with stamp",
         command: command(s, "stamp", ""),
       });
     }
@@ -212,7 +212,7 @@ const RULES: {
     }
     // The hash does not tell which key it was.
     const confirm =
-      "a person confirms its title, dependencies and files as they are now";
+      "a person confirms that its title is as it was finalized, and its dependencies and files as they are now";
     if (d === undefined) {
       return conditional(
         "only the frontmatter differs from its record",
@@ -346,34 +346,32 @@ const RULES: {
   },
 
   revoke(s) {
-    if (s.is.class === "living" && has(s.fm.finalized)) {
+    if (!has(s.fm.finalized)) {
+      const why = "was never finalized, so nothing is to revoke";
+      return s.is.phase === "retired"
+        ? refuse(s.path, why, { next: "leave it as it is" })
+        : refuse(s.path, why, {
+            next: isDraftVersion(s)
+              ? "make it again with snapshot, or cancel it"
+              : "edit it, or cancel it",
+            command: command(s, "set", "--set status=deprecated"),
+          });
+    }
+    if (s.is.class === "living") {
       return refuse(s.path, `a ${s.fm.type} is not revoked`, byHand(s));
     }
-    const cancelled = s.is.reason === "cancelled" && has(s.fm.finalized);
-    if (s.is.phase === "fixed" || cancelled) return allowed();
-    if (isReopenable(s)) {
-      return refuse(s.path, "was never finalized, so nothing is to revoke", {
-        next: "leave it cancelled",
-      });
-    }
+    if (s.is.phase === "fixed" || s.is.reason === "cancelled") return allowed();
     if (s.is.reason === "superseded") {
       return refuse(s.path, `is ${told(s.is)} and cannot be revoked`, {
         next: `revoke ${replacedBy(s)} first`,
       });
     }
-    if (s.is.reason === "ended") {
-      return refuse(s.path, `is ${told(s.is)} already`, {
-        next: "cancel it if it is not to come back with that one",
-        command: command(s, "set", "--set status=deprecated"),
-      });
-    }
-    if (s.is.phase === "retired") return tooLate(s, "cannot be revoked");
-    return refuse(s.path, "is not finalized, so nothing is to revoke", {
-      next: isDraftVersion(s)
-        ? "make it again with snapshot, or cancel it"
-        : "edit it, or cancel it",
-      command: command(s, "set", "--set status=deprecated"),
-    });
+    return s.is.reason === "ended"
+      ? refuse(s.path, `is ${told(s.is)} already`, {
+          next: "cancel it if it is not to come back with that one",
+          command: command(s, "set", "--set status=deprecated"),
+        })
+      : tooLate(s, "cannot be revoked");
   },
 
   "snapshot-source"(s) {

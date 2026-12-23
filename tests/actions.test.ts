@@ -793,9 +793,13 @@ describe("every answer", () => {
     expect(ask(chain, "revoke").refusal?.message).toContain(
       "revoke o.md first",
     );
+    // One that was never finalized is not revoked, whatever replaced it.
+    const never = of({ ...STATES.superseded, [T]: record });
+    expect(ask(never, "revoke").refusal?.message).toContain("never finalized");
     const changed = { frontmatterChanged: true };
     const later = ask(of(STATES.fixed), "review", changed).refusal;
     expect(later?.command).toContain("adaptrace stamp d/t.md --by");
+    expect(later?.message).toContain("put its title back");
     expect(say(STATES.cancelled)?.command).toContain("--unset status");
     expect(say(STATES["version fixed"])?.message).toContain("a new version");
     // Not what its finalized says: the same advice as stamp gives.
