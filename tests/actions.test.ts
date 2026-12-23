@@ -321,8 +321,9 @@ describe("the conditions", () => {
     expect(with_({ resource_sha256: "a".repeat(64) })).toBe("no");
     // The hash of a copy is in the record of what made it.
     expect(with_({ snapshot: { sha256: "a".repeat(64) } })).toBe("no");
-    const file = { file: { name: "x.pdf", sha256: "a".repeat(64) } };
-    expect(with_(fin(file))).toBe("no");
+    // That of the original may be of another file.
+    const file = { file: { name: "y.pdf", sha256: "a".repeat(64) } };
+    expect(with_(fin(file))).toBe("yes");
   });
 
   // ER-008.
@@ -415,6 +416,12 @@ describe("the conditions", () => {
     );
     expect(short(add("/d/decision.md"))).toBe("yes");
     expect(short(add("/d/b.md", "supersedes"))).toBe("yes");
+    // One that is not in the bundle counts as well.
+    const gone = of({ [T]: { ...record, amends: "/gone.md" } });
+    const to = { key: "amends", target: "/d/decision.md" } as const;
+    expect(ask(gone, "link-add", to).refusal?.command).toContain(
+      "--remove amends=/gone.md ",
+    );
   });
 
   test("a key that another command writes is not set, in any phase", () => {
@@ -434,6 +441,19 @@ describe("the conditions", () => {
         expect(ask(of(docs), "set", { key, value: "x" }).refusal?.code).toBe(
           "usage",
         );
+  });
+
+  test("a key named as what every object has is a key as any", () => {
+    const d = { key: "constructor", value: "x" };
+    expect(short(ask(of(STATES.updating), "set", d))).toBe("yes");
+  });
+
+  test("a fixed document does not rest on itself", () => {
+    const j = ask(of(fixed({ created: stamp(1) })), "link-add", {
+      key: "derived_from",
+      target: `/${T}`,
+    });
+    expect(j.refusal?.code).toBe("dependency-cycle");
   });
 
   test("a status that says nothing may be written and taken out", () => {
@@ -524,6 +544,8 @@ const EVERY: Docs[] = [
   ...Object.values(STATES),
   { [T]: request },
   { [T]: { ...request, ...off } },
+  { [T]: { ...request, ...fin() } },
+  { [T]: { ...version, ...off } },
   { [T]: { ...record, ...amends } },
   { [T]: { ...record, ...amends, ...fin(amends) } },
   { [T]: { ...record, resource: "x", resource_sha256: "y", ...fin() } },
@@ -595,6 +617,44 @@ describe("every answer", () => {
       "not-in-bundle",
       "phase-not-allowed",
       "record-to-fix",
+    ]);
+  });
+
+  // What a command given would do is judged as well, and it has to help: a
+  // document reopened to be told no again was better left alone.
+  test("a command given can be run, and leads on", () => {
+    const seen = new Set<string>();
+    for (const docs of EVERY) {
+      const lc = of(docs);
+      const reopened = of({ ...docs, [T]: { ...docs[T], status: undefined } });
+      for (const op of OPERATIONS)
+        for (const d of [undefined, ...(TRIES[op] ?? [])]) {
+          const command = ask(lc, op, d as never).refusal?.command;
+          if (command == null) continue;
+          const at = JSON.stringify([docs[T], op, d, command]);
+          const next = command.includes("--unset status")
+            ? "unset-status"
+            : command.includes("status=deprecated")
+              ? "cancel"
+              : command.includes("link d/t.md --remove")
+                ? "link-remove"
+                : (command.split(" ")[1] as Operation);
+          seen.add(next);
+          expect([at, ask(lc, next).verdict]).not.toEqual([at, "refused"]);
+          const p = phaseOf(lc, T);
+          // What was asked in detail may have another reason to be refused.
+          if (d !== undefined || !p.ok || p.phase !== "retired") continue;
+          // There the command does all that was asked.
+          if (op === "reopen-draft") continue;
+          expect([at, ask(reopened, op).verdict]).not.toEqual([at, "refused"]);
+        }
+    }
+    expect([...seen].sort()).toEqual([
+      "cancel",
+      "decide",
+      "finalize",
+      "link-remove",
+      "unset-status",
     ]);
   });
 
@@ -702,21 +762,6 @@ describe("a cycle", () => {
       { ...on("a.md"), ...off },
     ])
       expect(add({ "a.md": item, "b.md": b }, "b.md").verdict).toBe("allowed");
-  });
-
-  test("that may go through what cannot be told waits for it", () => {
-    const broken = { ...on("a.md"), superseded_by: "/a.md" };
-    const docs = { "a.md": item, "p.md": on("q.md"), "q.md": broken };
-    const j = add(docs, "p.md");
-    expect(j.refusal?.code).toBe("record-to-fix");
-    expect(j.refusal?.message).toContain("a.md -> p.md -> q.md -> a.md");
-    expect(j.refusal?.message).toContain("fix q.md first");
-    // One that leads elsewhere is no matter.
-    const apart = { ...docs, "q.md": { ...item, superseded_by: "/a.md" } };
-    expect(add(apart, "p.md").verdict).toBe("allowed");
-    // A cycle there is comes first.
-    const both = { ...docs, "p.md": on("q.md", "r.md"), "r.md": on("a.md") };
-    expect(add(both, "p.md").refusal?.code).toBe("dependency-cycle");
   });
 
   test("stops a reopening, and never a removal", () => {

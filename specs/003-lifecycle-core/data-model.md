@@ -115,5 +115,5 @@ decision_states:
 - 固定した文書に加える依存関係で、日付だけの `occurred_at` は、`finalized.at` に書かれた日付と比べる
 - `set` が、どの文書でも受け付けないキー（依存関係、ほかのコマンドが書く記録と写し）と `status` の値は、`usage` で断る。文書によらないので、内容を渡さない `set` の `conditions` には書かない。`status` の可否も書かず、`cancel`、`reopen-draft`、`unset-status` の判定で示す
 - `status: stable` は、`status` がないことと同じ意味である。更新中と固定の文書では、書くことも外すことも認める
-- 循環の経路に、段階を判定できない文書があれば、その文書の原因のコードで断る。修正すると、循環になることがあるためである
-- 版の `snapshot.sha256` か、`finalized.file` があれば、ファイルのSHA-256は記録済みとみなす
+- 段階を判定できない文書から先へは、循環をたどらない。その文書は `validate` がエラーにし、修正した後に循環していれば、それも `validate` が示すためである
+- 版の `snapshot.sha256` があれば、ファイルのSHA-256は記録済みとみなす。`finalized.file` は、`--no-copy` のとき `resource` と別のファイルを指すことがあるので、使わない。`finalize --original` が写しを `resource` で指すときは、`resource_sha256` も書く必要がある（`finalize` を作る機能で決める）

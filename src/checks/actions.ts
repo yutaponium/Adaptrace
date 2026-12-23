@@ -166,8 +166,8 @@ const RULES: {
   [O in Operation]: (s: Subject, d?: Details[O]) => Judgement;
 } = {
   review(s, d) {
-    if (s.is.phase === "retired") return tooLate(s, "cannot be reviewed");
     if (isDraftVersion(s)) return madeFromOthers(s);
+    if (s.is.phase === "retired") return tooLate(s, "cannot be reviewed");
     if (s.is.phase !== "fixed") return allowed();
     if (d === undefined) {
       return conditional(
@@ -189,8 +189,8 @@ const RULES: {
   },
 
   stamp(s, d) {
-    if (s.is.phase === "retired") return tooLate(s, "cannot be recorded");
     if (isDraftVersion(s)) return madeFromOthers(s);
+    if (s.is.phase === "retired") return tooLate(s, "cannot be recorded");
     if (s.is.phase !== "fixed") return allowed();
     const changed = changedSinceFinalized(s);
     if (changed !== null) {
@@ -215,10 +215,10 @@ const RULES: {
   },
 
   "link-add"(s, d) {
+    if (s.is.version) return madeFromOthers(s);
     if (s.is.phase === "retired") {
       return tooLate(s, "cannot take a dependency");
     }
-    if (s.is.version) return madeFromOthers(s);
     if (s.is.phase === "fixed") return addToFixed(s, d);
     if (d === undefined) {
       return conditional(
@@ -275,7 +275,9 @@ const RULES: {
   cancel(s) {
     return s.is.phase !== "retired" || s.is.reason === "ended"
       ? allowed()
-      : tooLate(s, "cannot be cancelled");
+      : refuse(s.path, `is ${told(s.is)} already`, {
+          next: "there is nothing to change",
+        });
   },
 
   "reopen-draft"(s) {
@@ -311,21 +313,17 @@ const RULES: {
   },
 
   finalize(s) {
-    if (s.is.phase === "draft" && s.is.class === "record") return allowed();
-    if (s.is.phase === "draft") {
-      return refuse(
-        s.path,
-        `a ${s.fm.type} is not finalized, but edited as it is`,
-        unsetStatus(s),
-      );
+    if (s.is.class === "living") {
+      const why = `a ${s.fm.type} is not finalized, but edited as it is`;
+      return has(s.fm.finalized)
+        ? refuse(s.path, why, byHand(s))
+        : s.is.phase === "draft"
+          ? refuse(s.path, why, unsetStatus(s))
+          : refuse(s.path, why, {
+              next: "make a version of it with snapshot to agree on its content",
+            });
     }
-    if (s.is.phase === "updating") {
-      return refuse(
-        s.path,
-        `a ${s.fm.type} is not finalized, but edited as it is`,
-        { next: "make a version of it with snapshot to agree on its content" },
-      );
-    }
+    if (s.is.phase === "draft") return allowed();
     return s.is.phase === "fixed"
       ? refuse(s.path, "is finalized already", {
           next: "there is nothing to change",
@@ -339,6 +337,11 @@ const RULES: {
     }
     const cancelled = s.is.reason === "cancelled" && has(s.fm.finalized);
     if (s.is.phase === "fixed" || cancelled) return allowed();
+    if (isReopenable(s)) {
+      return refuse(s.path, "was never finalized, so nothing is to revoke", {
+        next: "leave it cancelled",
+      });
+    }
     if (s.is.phase === "retired") return tooLate(s, "cannot be revoked");
     return refuse(s.path, "is not finalized, so nothing is to revoke", {
       next: "edit it, or cancel it",
@@ -347,15 +350,19 @@ const RULES: {
   },
 
   "snapshot-source"(s) {
-    if (s.is.phase === "updating") return allowed();
-    if (s.is.phase === "retired") {
-      return tooLate(s, "cannot be a part of a version");
-    }
-    return s.is.class === "living" && s.is.phase === "draft"
-      ? refuse(s.path, "is a draft, not approved yet", unsetStatus(s))
-      : refuse(s.path, "is finalized by itself, not as a part of a version", {
+    if (s.is.class === "record") {
+      return refuse(
+        s.path,
+        "is finalized by itself, not as a part of a version",
+        {
           next: "make the version from documents that are edited as they are",
-        });
+        },
+      );
+    }
+    if (s.is.phase === "updating") return allowed();
+    return s.is.phase === "draft"
+      ? refuse(s.path, "is a draft, not approved yet", unsetStatus(s))
+      : tooLate(s, "cannot be a part of a version");
   },
 
   decide(s) {
@@ -388,16 +395,15 @@ const RULES: {
 const has = (v: unknown) => v !== undefined && v !== null;
 const isChange = (key: string) => key === "supersedes" || key === "amends";
 const isRequest = (fm: Frontmatter) => fm.type === "Change Request";
-const isDraftVersion = (s: Subject) => s.is.version && s.is.phase === "draft";
+const isDraftVersion = (s: Subject) => s.is.version && !has(s.fm.finalized);
 const finalizedOf = (fm: Frontmatter) =>
   (has(fm.finalized) ? fm.finalized : {}) as Record<string, unknown>;
 
-// Whether its records say what its file was: a copy that snapshot or finalize
-// made has its hash there (ADR-138).
+// Whether its records say what its file was: a copy that snapshot made has its
+// hash there (ADR-138). finalized.file may be of another file than resource.
 const isFileRecorded = (s: Subject) =>
   has(s.fm.resource_sha256) ||
-  has((s.fm.snapshot as Frontmatter | null | undefined)?.sha256) ||
-  has(finalizedOf(s.fm).file);
+  has((s.fm.snapshot as Frontmatter | null | undefined)?.sha256);
 
 // Cancelled by a person before anything was finalized.
 const isReopenable = (s: Subject) =>
@@ -471,18 +477,22 @@ const madeFromOthers = (s: Subject): Judgement =>
     next: "change those, then make the version again with snapshot",
   });
 
+// The documents a key names, as paths of the bundle; one that is not there as
+// it is written.
+const namedIn = (s: Subject, value: unknown): string[] =>
+  (dependencyTargets(value) ?? [])
+    .map((t) => documentAt(s.lc.bundle, t, s.path) ?? t.replace(/^\/+/, ""))
+    .sort();
+
 // The key of what it changes that is not what its finalized put in effect,
 // or null. A rejected one put nothing in effect.
 function changedSinceFinalized(s: Subject): "supersedes" | "amends" | null {
   if (s.lc.facts.get(s.path)?.rejected) return null;
-  const named = (v: unknown) =>
-    (dependencyTargets(v) ?? [])
-      .map((t) => documentAt(s.lc.bundle, t, s.path) ?? t)
-      .sort();
   const finalized = finalizedOf(s.fm);
   return (
     (["supersedes", "amends"] as const).find(
-      (k) => canonical(named(s.fm[k])) !== canonical(named(finalized[k])),
+      (k) =>
+        canonical(namedIn(s, s.fm[k])) !== canonical(namedIn(s, finalized[k])),
     ) ?? null
   );
 }
@@ -532,6 +542,17 @@ function addToFixed(s: Subject, d?: Details["link-add"]): Judgement {
   const found = targetOf(s, d.target);
   if ("verdict" in found) return found;
   const { target } = found;
+  if (target === s.path) {
+    return {
+      ...refuse(
+        s.path,
+        "cannot depend on itself",
+        { next: "name another document" },
+        "dependency-cycle",
+      ),
+      cycle: { path: [target, target], removable: [] },
+    };
+  }
   return (
     versionAsTarget(s, target) ??
     (isBefore(s, target)
@@ -569,9 +590,7 @@ function replaceWith(
     });
   }
   // With two, the phase could not be told when one of them retires (ADR-143).
-  const self = s.lc.bundle.concepts.get(s.path);
-  const other =
-    self && targetsOf(s.lc.bundle, self, "amends").find((t) => t !== target);
+  const other = namedIn(s, s.fm.amends).find((t) => t !== target);
   if (key === "amends" && other !== undefined) {
     return refuse(s.path, `amends ${other} already, and only one can be`, {
       next: "take that out first",
@@ -608,6 +627,11 @@ function notInForce(s: Subject, what: string): Judgement | null {
   if (s.is.phase === "draft") {
     return refuse(s.path, `is a draft and cannot be ${what}`, {
       next: "edit it, or finalize it first",
+    });
+  }
+  if (isReopenable(s)) {
+    return refuse(s.path, `was never finalized and cannot be ${what}`, {
+      next: "make a new document",
     });
   }
   if (s.is.phase === "retired") return tooLate(s, `cannot be ${what}`);
@@ -666,20 +690,23 @@ const isBoundToRecord = (s: Subject) =>
   (has(s.fm.supersedes) || has(s.fm.amends));
 
 // As refusedKey, for the keys of format 3 (ADR-134, ADR-138).
-const LIFECYCLE_KEYS: Partial<Record<string, string>> = {
-  amends: "'amends' is a dependency key: use adaptrace link",
-  snapshot: "'snapshot' is a record: use adaptrace snapshot",
-  finalized: "'finalized' is a record: use adaptrace finalize",
-  moved: "'moved' is a record: use adaptrace move",
-  superseded_by: "'superseded_by' is a copy: finalize writes it",
-  amended_by: "'amended_by' is a copy: finalize writes it",
-};
+const LIFECYCLE_KEYS = new Map([
+  ["amends", "'amends' is a dependency key: use adaptrace link"],
+  ["snapshot", "'snapshot' is a record: use adaptrace snapshot"],
+  ["finalized", "'finalized' is a record: use adaptrace finalize"],
+  ["moved", "'moved' is a record: use adaptrace move"],
+  ["superseded_by", "'superseded_by' is a copy: finalize writes it"],
+  ["amended_by", "'amended_by' is a copy: finalize writes it"],
+]);
 
 // Null when the key may be set.
 function setKey(s: Subject, d: Details["set"]): Judgement | null {
   const { key, value } = d;
-  const why = refusedKey(key) ?? LIFECYCLE_KEYS[key];
+  const why = refusedKey(key) ?? LIFECYCLE_KEYS.get(key);
   if (why !== undefined) return usage(s, why, "leave it to that command");
+  if ((key === "type" || key === "decision_state") && has(s.fm.finalized)) {
+    return tooLate(s, `its ${key} cannot change`);
+  }
   if (key === "decision_state" && isRequest(s.fm)) {
     return refuse(s.path, "its decision_state is what was decided on it", {
       next: isReopenable(s) ? "reopen it, then use decide" : "use decide",
@@ -689,9 +716,6 @@ function setKey(s: Subject, d: Details["set"]): Judgement | null {
         isReopenable(s) ? "--unset status" : "",
       ),
     });
-  }
-  if ((key === "type" || key === "decision_state") && has(s.fm.finalized)) {
-    return tooLate(s, `its ${key} cannot change`);
   }
   const late = s.is.phase === "fixed" || s.is.phase === "retired";
   if (late && (key === "title" || key === "resource")) {
@@ -755,33 +779,22 @@ function uncircled(s: Subject, key: LinkKey, target: string): Judgement {
 
 // Refused when the document would be in a cycle, with `added` among what it
 // depends on. Only documents still worked on lead further: what a fixed one
-// depends on is a record of its time.
+// depends on is a record of its time. One that cannot be told does not either:
+// validate shows it, and the cycle there may be once it is fixed.
 function circle(s: Subject, added: string | null): Judgement | null {
   const { lc } = s;
-  const next = (at: string, unknown: boolean): string[] => {
+  const next = (at: string): string[] => {
     const is = phaseOf(lc, at);
-    const worked = is.ok
-      ? at === s.path || is.phase === "draft" || is.phase === "updating"
-      : unknown;
+    const worked =
+      at === s.path ||
+      (is.ok && (is.phase === "draft" || is.phase === "updating"));
     if (!worked) return [];
     const out = CYCLE_KEYS.flatMap((k) => cycleTargets(lc, at, k));
     if (at === s.path && added !== null) out.push(added);
     return [...new Set(out)].sort();
   };
-  const path = shortest(s.path, (at) => next(at, false));
-  if (path === null) {
-    // One that cannot be told may be worked on once it is fixed.
-    const maybe = shortest(s.path, (at) => next(at, true)) ?? [];
-    const problem = maybe.map((p) => lc.problems.get(p)).find(has);
-    return problem === undefined
-      ? null
-      : refuse(
-          s.path,
-          `may be in a cycle, ${maybe.join(" -> ")}: ${problem.message}`,
-          { next: `fix ${problem.path} first` },
-          problem.code,
-        );
-  }
+  const path = shortest(s.path, next);
+  if (path === null) return null;
   const removable = path.slice(0, -1).flatMap((from, i) =>
     CYCLE_KEYS.filter((k) =>
       cycleTargets(lc, from, k).includes(path[i + 1] ?? ""),
