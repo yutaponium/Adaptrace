@@ -273,7 +273,8 @@ export type LookMode =
 
 // The document at `path` with dependency_versions written for `mode`. `text`
 // is what the write leaves, content_sha256 included, and `lc` the bundle with
-// it. Null when it cannot be written safely, each entry on a line of its own.
+// it. Null when it cannot be written safely, each entry on a line of its own:
+// one that has to stay but is no record is fixed by hand, not dropped.
 export function writeLooks(
   text: string,
   path: string,
@@ -319,6 +320,8 @@ export function writeLooks(
       if (entry !== null) next[key] = entry;
       continue;
     }
+    // Not a mapping, it held something (ADR-142): a person mends it.
+    if (had !== undefined && had !== null && !isMapping(had)) return null;
     if (kept === undefined) continue;
     const entry = readEntry(kept);
     if (entry !== null) {

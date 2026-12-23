@@ -1337,6 +1337,10 @@ describe("writing the entries", () => {
       dependency_versions: { "/told.md": "x", "/left.md": old },
     };
     expect(write(more, { kind: "edit", before: null })).toBeNull();
+    // Nor what is no mapping, but by a review, which looks at everything.
+    const unread = { ...fm, dependency_versions: "x" };
+    expect(write(unread, { kind: "edit", before: unread })).toBeNull();
+    expect(Object.keys(seen(write(unread, review)))).toHaveLength(4);
     // The last entry goes with its dependency.
     const none = { ...fm, depends_on: "/plain.md" };
     expect(read(write(none, review)).dependency_versions).toBeUndefined();

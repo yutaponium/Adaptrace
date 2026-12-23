@@ -86,6 +86,7 @@ test("withFinalized writes nothing where it is not safe", () => {
   const value = { ...generated };
   for (const text of [
     DOC.replace("title:", '"finalized": { by: x }\ntitle:'),
+    DOC.replace("title:", "finalized: # waiting for the board\ntitle:"),
     "# no frontmatter\n",
     "---\ntitle: [\n---\n",
   ]) {

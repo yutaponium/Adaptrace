@@ -383,10 +383,13 @@ const RULES: {
       return refuse(s.path, `is ${told(s.is)} already`, NO_CHANGE);
     }
     return s.is.reason === "ended"
-      ? refuse(s.path, `is ${told(s.is)} already`, {
-          next: "cancel it if it is not to come back with that one",
-          command: command(s, "set", "--set status=deprecated"),
-        })
+      ? refuse(
+          s.path,
+          `is ${told(s.is)} already`,
+          askPerson(
+            "leave it as it is, or cancel it if it is not to come back with that one",
+          ),
+        )
       : tooLate(s, "cannot be revoked");
   },
 

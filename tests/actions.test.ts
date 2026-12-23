@@ -807,6 +807,7 @@ describe("every answer", () => {
       { frontmatterChanged: true },
       "ask-person",
     ],
+    ["leave or cancel it", "ended", "revoke", undefined, "ask-person"],
     // A file or a record to put right.
     [
       "the file of its resource",

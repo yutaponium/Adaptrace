@@ -1,6 +1,11 @@
 // The record that a document is fixed (ADR-134, ADR-135): who recorded it,
 // when, and what it replaces from then on. lifecycle.ts reads it.
-import { type Frontmatter, parseDocument, safeEdit } from "./frontmatter";
+import {
+  comments,
+  type Frontmatter,
+  parseDocument,
+  safeEdit,
+} from "./frontmatter";
 import { dependencyTargets } from "./graph";
 import { pathTo, resolvePath } from "./links";
 import { timeOf } from "./stamps";
@@ -56,5 +61,7 @@ export function withFinalized(text: string, value: Finalized): string | null {
   // Without frontmatter there is no document to finalize.
   const parsed = parseDocument(text);
   if (!parsed.ok || parsed.frontmatter === null) return null;
-  return safeEdit(text, { [FINALIZED_KEY]: value });
+  const out = safeEdit(text, { [FINALIZED_KEY]: value });
+  // A comment on the one that was there would go with it.
+  return out === null || comments(out) < comments(text) ? null : out;
 }
