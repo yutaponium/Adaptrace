@@ -68,6 +68,8 @@ export interface Lifecycle {
   // what a revoked one did is still a reason to look again.
   readonly everReplacers: ReadonlyMap<string, readonly string[]>;
   readonly everAmenders: ReadonlyMap<string, readonly string[]>;
+  // Whether the settings read. If not, nothing is told of any document.
+  readonly settled: boolean;
   // Those nothing is told of, with why.
   readonly problems: ReadonlyMap<string, Problem>;
 }
@@ -173,6 +175,7 @@ export function lifecycleOf(
     amenders,
     everReplacers,
     everAmenders,
+    settled: recordTypes.ok && decisionStates.ok,
     problems,
   };
   const paths = [...bundle.concepts.keys()].sort(byPath);
@@ -198,9 +201,10 @@ export function lifecycleOf(
     return lc;
   }
 
+  // YAML reads some values as numbers or booleans, the keys of a setting never.
   const outcome = (v: unknown) =>
-    typeof v === "string"
-      ? decisionStates.value.get(decisionStateKey(v))
+    ["string", "number", "boolean"].includes(typeof v)
+      ? decisionStates.value.get(decisionStateKey(String(v)))
       : undefined;
   const needsFinalize = (path: string) => {
     const fm = bundle.concepts.get(path)?.frontmatter;
@@ -234,7 +238,7 @@ export function lifecycleOf(
         [everReplacers, [fm.supersedes, f.supersedes]],
         [everAmenders, [fm.amends, f.amends]],
       ] as const) {
-        for (const t of named.flatMap((v) => dependencyTargets(v) ?? [])) {
+        for (const t of named.flat().filter((v) => typeof v === "string")) {
           const at = documentAt(bundle, t, path);
           if (at === null || at === path) continue;
           if (!problems.has(at)) problems.set(at, problem);

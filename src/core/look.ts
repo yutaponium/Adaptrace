@@ -367,14 +367,18 @@ export function needsReview(lc: Lifecycle, start?: string): ToReview[] {
         by.set(path, (by.get(path) ?? new Set()).add(s.target));
         viewers.set(at, by);
       }
-      if (start !== undefined && start !== path && judgedBy(lc, path, s, start))
-        reach(path, [s.target]);
+      if (start === undefined || start === path) continue;
+      // Without the settings, nothing is ruled out.
+      if (!lc.settled || judgedBy(lc, path, s, start)) reach(path, [s.target]);
     }
   }
-  const reviewable = (path: string) => {
+  const retired = (path: string) => {
     const p = phaseOf(lc, path);
-    return !p.ok || p.phase !== "retired";
+    return p.ok && p.phase === "retired";
   };
+  // One whose own phase cannot be told may be retired: it is not known to need
+  // a review, cannot be reviewed before that is mended, and passes nothing on.
+  const reviewable = (path: string) => !retired(path) && phaseOf(lc, path).ok;
   // From there on, only a document still reviewed passes anything on.
   const passed = new Set([...reached.keys()].filter(reviewable));
   for (const at of passed) {
@@ -386,7 +390,8 @@ export function needsReview(lc: Lifecycle, start?: string): ToReview[] {
   }
   const found = new Map<string, ToReview>();
   const queue: string[] = [];
-  const mark = (path: string, verdict: ToReview["verdict"]) => {
+  const mark = (path: string, wanted: ToReview["verdict"]) => {
+    const verdict = phaseOf(lc, path).ok ? wanted : "unknown";
     const targets = (states.get(path) ?? []).filter(
       (s) =>
         s.state !== "same" &&
@@ -401,7 +406,7 @@ export function needsReview(lc: Lifecycle, start?: string): ToReview[] {
   };
   for (const [path, all] of states) {
     if (start !== undefined && !reached.has(path)) continue;
-    if (!reviewable(path)) continue;
+    if (retired(path)) continue;
     const own = all.filter(
       (s) => start === undefined || reached.get(path)?.has(s.target),
     );
@@ -411,7 +416,7 @@ export function needsReview(lc: Lifecycle, start?: string): ToReview[] {
   for (let at = queue.pop(); at !== undefined; at = queue.pop()) {
     for (const path of viewers.get(at)?.keys() ?? []) {
       if (start !== undefined && !reached.has(path)) continue;
-      if (!reviewable(path)) continue;
+      if (retired(path)) continue;
       mark(path, "review");
       found.get(path)?.after.push(at);
     }

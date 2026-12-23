@@ -349,6 +349,37 @@ describe("what cannot be told", () => {
       expect(told.ok ? "" : told.problem.path).toBe("b.md");
     });
 
+  test("every path of a list that is not right as a whole", () => {
+    for (const key of ["supersedes", "amends"]) {
+      const list = ["/a.md", null];
+      const b = decision({ [key]: list }, { [key]: list });
+      expect(phase(of({ "a.md": decision(), "b.md": b }), "a.md")).toBe(
+        "record-to-fix",
+      );
+    }
+  });
+
+  test("a document that cannot be told is not to review, nor what rests on it", () => {
+    const a = { type: "Decision", ...recorded(), depends_on: "/d.md" };
+    const docs = {
+      "a.md": a,
+      "b.md": { type: "Decision", supersedes: "/a.md", finalized: null },
+      "d.md": item(),
+      "t.md": task({ depends_on: "/a.md" }),
+    };
+    for (const start of [undefined, "d.md"]) {
+      const found = needsReview(of(docs), start);
+      expect(found.map((r) => [r.path, r.verdict, r.after])).toEqual(
+        start === undefined
+          ? [
+              ["a.md", "unknown", []],
+              ["t.md", "unknown", []],
+            ]
+          : [["a.md", "unknown", []]],
+      );
+    }
+  });
+
   test("a dependent is listed as unknown, not as unchanged", () => {
     const docs = {
       "a.md": { type: "Decision", ...recorded(), finalized: null },
@@ -395,6 +426,8 @@ describe("the settings", () => {
     "decision_states:",
     "decision_states: { 見送り: no }",
     "decision_states: { No: rejected, no: approved }",
+    "decision_states: { 見送り: rejected, 見送り: deferred }",
+    "decision_states:\n  見送り: rejected\n  採用: approved\n  見送り: 'deferred' # later",
   ];
   for (const config of wrong)
     test(`tells nothing with ${JSON.stringify(config)}`, () => {
@@ -416,6 +449,33 @@ describe("the settings", () => {
     expect(phase(of({ "n.md": { type: "Note" } }, config), "n.md")).toBe(
       "draft",
     );
+  });
+
+  test("reads a mapping on more lines, with comments, before other keys", () => {
+    const config =
+      "decision_states: # ours\n  # 見送り: approved\n  見送り: rejected\n  0:\n    deferred\ntimezone: Asia/Tokyo\n";
+    const lc = of({ "a.md": decision({ decision_state: "見送り" }) }, config);
+    expect(standingOf(lc, "a.md")).toMatchObject({ standing: "rejected" });
+  });
+
+  test("matches a value YAML reads as a number or a boolean", () => {
+    const config = "decision_states: { 0: rejected, false: rejected }\n";
+    for (const decision_state of [0, false]) {
+      const b = decision({ decision_state }, { supersedes: "/a.md" });
+      const lc = of({ "a.md": decision(), "b.md": b }, config);
+      expect(phase(lc, "a.md")).toBe("fixed");
+    }
+  });
+
+  test("a review started anywhere lists all as unknown without them", () => {
+    const docs = {
+      "a.md": decision(),
+      "b.md": decision({}, { supersedes: "/a.md" }),
+      "t.md": task({ depends_on: "/a.md" }),
+    };
+    expect(needsReview(of(docs, "record_types: 1\n"), "b.md")).toMatchObject([
+      { path: "t.md", verdict: "unknown" },
+    ]);
   });
 
   const states = "decision_states: { 採用: approved, 見送り: rejected }\n";

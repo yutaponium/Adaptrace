@@ -487,9 +487,12 @@ export const DEFAULT_DECISION_STATES: Readonly<
 export type Setting<T> =
   { ok: true; value: T } | { ok: false; message: string };
 
-// The value of a top-level key of the adaptrace.yml at `root`; undefined
-// when the file or the key is not there.
-function readSetting(root: string, key: string): Setting<unknown> {
+// The value of a top-level key of the adaptrace.yml at `root`, and its lines
+// without comments; undefined when the file or the key is not there.
+function readSetting(
+  root: string,
+  key: string,
+): Setting<unknown> & { text?: string } {
   let text: string;
   try {
     text = readFileSync(join(root, CONFIG_FILE), "utf8");
@@ -527,8 +530,19 @@ function readSetting(root: string, key: string): Setting<unknown> {
       ? { ok: true, value: undefined }
       : { ok: false, message: `${CONFIG_FILE} is not a YAML mapping` };
   }
-  return { ok: true, value: parsed.frontmatter[key] };
+  // YAML keeps the last of two values under one name, without a word. Each
+  // meaning is written after one colon, so they can be counted.
+  const from = lines.body.findIndex((l) => TOP_KEY(key).test(l));
+  const rest = lines.body.slice(from + 1);
+  const next = rest.findIndex((l) => /^[^\s#}]/.test(l));
+  const rows = [
+    lines.body[from] ?? "",
+    ...(next === -1 ? rest : rest.slice(0, next)),
+  ].map((l) => l.replace(/(^|\s)#.*/, ""));
+  return { ok: true, value: parsed.frontmatter[key], text: rows.join("\n") };
 }
+
+const MEANING = /:\s*(["']?)(approved|rejected|deferred)\1\s*(?=[,}\n]|$)/g;
 
 const isText = (v: unknown): v is string =>
   typeof v === "string" && v.trim() !== "";
@@ -588,6 +602,10 @@ export function readDecisionStates(
       return wrong(`has ${key} twice, with different meanings`);
     }
     given.set(key, outcome as DecisionOutcome);
+  }
+  const written = [...(read.text ?? "").matchAll(MEANING)].length;
+  if (written > Object.keys(read.value).length) {
+    return wrong("has the same value more than once");
   }
   for (const [key, outcome] of given) states.set(key, outcome);
   return { ok: true, value: states };
