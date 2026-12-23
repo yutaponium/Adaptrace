@@ -483,6 +483,24 @@ test("adaptrace.yml with a byte order mark is raised", async () => {
   expect((await plan(dir)).config?.text).toBe("\uFEFFformat: 3\n");
 });
 
+test("a replaced document that cannot be read is not judged by its type", async () => {
+  const dir = copy("ok");
+  const path = "decisions/sms.md";
+  const text = readFileSync(join(dir, path), "utf8");
+  put(dir, path, text.replace("title: ", "title: ["));
+  const { refused } = await plan(dir);
+  expect(
+    refused
+      .map((r) => [r.code as string, r.path])
+      .sort((x, y) => String(x[1]).localeCompare(String(y[1]))),
+  ).toEqual([
+    // Those that depend on it have an error of validate too.
+    ["record-to-fix", "decisions/mail.md"],
+    ["record-to-fix", path],
+    ["record-to-fix", "tasks/sms.md"],
+  ]);
+});
+
 test("a format that cannot be raised is not left to a person to raise", async () => {
   const dir = copy("ok");
   put(dir, "adaptrace.yml", '"format": 2\n');

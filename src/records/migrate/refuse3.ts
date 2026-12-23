@@ -277,6 +277,8 @@ export function replacementRefusals(
     const { path } = concept;
     for (const old of targetsOf(bundle, concept, "supersedes")) {
       const target = bundle.concepts.get(old);
+      // One that cannot be read is refused for that: what it is, is not known.
+      if (target === undefined) continue;
       const gone = isRetired(bundle, old);
       const remove: Choice = {
         fix: `remove ${old} from supersedes of ${path} by hand, and leave in its body what it follows, by a link such as [${String(target?.frontmatter.title ?? old)}](/${old})${gone ? `; ${old} stays retired, as one a person cancelled` : ""}${recorded(path) ? `. Once that is recorded, the documents that depend on ${path} are to be reviewed` : ""}`,
