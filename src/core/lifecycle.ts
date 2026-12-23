@@ -96,8 +96,17 @@ export function documentAt(
   from: string,
 ): string | null {
   const resolved = resolvePath(value, from);
-  if (resolved === null) return null;
-  const names = [resolved, `${resolved}.md`];
+  return resolved === null ? null : fileAt(bundle, resolved);
+}
+
+// The document a person names from the bundle root, as link does: "/d/a.md",
+// "d/a.md" or "d/a". Not a link, so a # or a % is a part of the name.
+export function documentNamed(bundle: Bundle, value: string): string | null {
+  return fileAt(bundle, posix.normalize(value.trim().replace(/^\/+/, "")));
+}
+
+function fileAt(bundle: Bundle, path: string): string | null {
+  const names = [path, `${path}.md`];
   return (
     names.find((p) => bundle.concepts.has(p)) ??
     names.find((p) => isUnreadable(bundle, p)) ??

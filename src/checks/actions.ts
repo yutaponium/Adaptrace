@@ -8,6 +8,7 @@ import { dependencyTargets } from "../core/graph";
 import {
   destinationOf,
   documentAt,
+  documentNamed,
   type Lifecycle,
   type PhaseOf,
   phaseOf,
@@ -40,6 +41,7 @@ export interface Details {
   };
   // False: only the frontmatter is not what was last recorded.
   stamp: { bodyChanged: boolean };
+  // The target is named from the bundle root, as in the options of link.
   "link-add": { key: LinkKey; target: string };
   "link-remove": { key: LinkKey; target: string };
   // Without a value, the key is taken out. The answer without details leaves
@@ -225,8 +227,8 @@ const RULES: {
   },
 
   "link-add"(s, d) {
-    if (s.is.version) return madeFromOthers(s);
-    if (s.is.phase === "retired") {
+    if (isDraftVersion(s)) return madeFromOthers(s);
+    if (s.is.phase === "retired" || s.is.version) {
       return tooLate(s, "cannot take a dependency");
     }
     if (s.is.phase === "fixed") return addToFixed(s, d);
@@ -250,7 +252,8 @@ const RULES: {
   },
 
   "link-remove"(s, d) {
-    if (s.is.version) return madeFromOthers(s);
+    if (isDraftVersion(s)) return madeFromOthers(s);
+    if (s.is.version) return tooLate(s, "cannot lose a dependency");
     const finalized = has(s.fm.finalized);
     if (d !== undefined && finalized && isChange(d.key)) {
       return s.is.phase === "fixed" && changedSinceFinalized(s) === d.key
@@ -564,7 +567,7 @@ const putBack = (s: Subject, key: "supersedes" | "amends") =>
 
 // The document a new dependency names, or why it cannot be one.
 function targetOf(s: Subject, value: string): { target: string } | Judgement {
-  const target = documentAt(s.lc.bundle, value, s.path);
+  const target = documentNamed(s.lc.bundle, value);
   if (target === null) {
     return refuse(
       s.path,
@@ -584,14 +587,15 @@ function targetOf(s: Subject, value: string): { target: string } | Judgement {
       cycle: { path: [target, target], removable: [] },
     };
   }
-  const problem = s.lc.problems.get(target);
-  return problem === undefined
+  // Its phase may hang on another document, as what it amends.
+  const is = phaseOf(s.lc, target);
+  return is.ok
     ? { target }
     : refuse(
         s.path,
-        `cannot point at ${target}: ${problem.message}`,
-        { next: `fix ${problem.path} first` },
-        problem.code,
+        `cannot point at ${target}: ${is.problem.message}`,
+        { next: `fix ${is.problem.path} first` },
+        is.problem.code,
       );
 }
 

@@ -280,6 +280,43 @@ describe("the conditions", () => {
     [T]: { ...record, ...fin(end), ...more },
   });
 
+  test("a target is named from the bundle root, as link does", () => {
+    const lc = of({
+      [T]: item,
+      "a.md": { ...item, depends_on: "/d/t.md" },
+      "d/a.md": item,
+      "d/x#1.md": item,
+    });
+    const add = (target: string) =>
+      ask(lc, "link-add", { key: "depends_on", target });
+    for (const name of ["a.md", "/a.md", "a"])
+      expect(add(name).refusal?.code).toBe("dependency-cycle");
+    for (const name of ["d/a", "/d/a.md", "d/x#1.md"])
+      expect(short(add(name))).toBe("yes");
+    expect(add("../a.md").refusal?.code).toBe("not-in-bundle");
+  });
+
+  test("a target whose phase cannot be told is refused", () => {
+    const c0 = { ...record, amends: "/b.md", ...fin({ amends: "/b.md" }) };
+    const lc = over({ [T]: item, "c.md": c0 }, ["b.md"]);
+    const c = phaseOf(lc, "c.md");
+    expect(c.ok).toBe(false);
+    const add = ask(lc, "link-add", { key: "depends_on", target: "/c.md" });
+    expect(add.refusal?.code).toBe(c.ok ? undefined : c.problem.code);
+    expect(add.refusal?.message).toContain("fix b.md first");
+  });
+
+  test("a finalized version is not made again", () => {
+    const d = { key: "derived_from", target: "/d/item.md" } as const;
+    for (const op of ["link-add", "link-remove"] as const) {
+      const fixed = ask(of(STATES["version fixed"]), op, d).refusal;
+      expect(fixed?.message).toContain("make a new version");
+      expect(
+        ask(of(STATES["version draft"]), op, d).refusal?.message,
+      ).toContain("with snapshot");
+    }
+  });
+
   // ER-006.
   test("what a fixed document rested on is no later than its finalize", () => {
     const add = (target: Frontmatter) =>
