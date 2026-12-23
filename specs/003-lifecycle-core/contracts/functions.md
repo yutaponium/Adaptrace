@@ -41,7 +41,7 @@
 | `review` | 本文が変わっているか、フロントマターが変わっているか、意味が変わったか、変わったファイルのキー（`resource`、`sources`） |
 | `stamp` | 本文が変わっているか、フロントマターだけが違うか |
 | `link-add`、`link-remove` | キーと依存先 |
-| `set` | キーと、新しい値 |
+| `set` | キーと、新しい値。値は、今の値と合わせた後の、書き込む値そのものを渡す |
 | `move` | 新しいパス |
 | `cancel`、`reopen-draft`、`unset-status` | なし |
 | `finalize`、`revoke`、`snapshot-source`、`decide` | なし。段階だけで決まる可否を返す。後に続く変更がある文書の `revoke`（ADR-138の10）など、ほかの条件は、それぞれのコマンドが確認する。`decide` は変更要求だけに使える（ER-010a） |

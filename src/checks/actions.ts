@@ -44,6 +44,7 @@ export interface Details {
   // The target is named from the bundle root, as in the options of link.
   "link-add": { key: LinkKey; target: string };
   "link-remove": { key: LinkKey; target: string };
+  // The value as it would be written, with what is kept of the old one.
   // Without a value, the key is taken out. The answer without details leaves
   // out status, which is judged as cancel, reopen-draft or unset-status, and
   // what set takes in no document (usage).
@@ -768,7 +769,7 @@ function conditionsOfSet(s: Subject): string[] {
   return out;
 }
 // As refusedKey, for the keys that format 3 adds, or changes with another
-// command (ADR-134 to ADR-139).
+// command (ADR-134 to ADR-139). What a connector writes (ADR-137) comes with it.
 const LIFECYCLE_KEYS = new Map([
   // What a document may have and become follows from it (ADR-147).
   [
@@ -884,16 +885,31 @@ function circle(s: Subject, added: string | null): Judgement | null {
   };
   const path = shortest(s.path, next);
   if (path === null) return null;
-  const removable = path.slice(0, -1).flatMap((from, i) =>
-    CYCLE_KEYS.filter((k) =>
-      cycleTargets(lc, from, k).includes(path[i + 1] ?? ""),
-    )
-      .map((key) => ({ path: from, key, target: path[i + 1] ?? "" }))
-      .filter((r) => judge(lc, from, "link-remove", r).verdict !== "refused"),
-  );
-  const named = removable
-    .map((r) => `${r.key} ${pathTo(r.target)} of ${r.path}`)
-    .join(", ");
+  // Two documents may be linked by several keys: all of them have to go. The
+  // step that is to be added is there whatever is taken out.
+  const steps = path
+    .slice(0, -1)
+    .map((from, i) => {
+      const target = path[i + 1] ?? "";
+      if (i === 0 && target === added) return [];
+      return CYCLE_KEYS.filter((k) =>
+        cycleTargets(lc, from, k).includes(target),
+      ).map((key) => ({ path: from, key, target }));
+    })
+    .filter(
+      (step) =>
+        step.length > 0 &&
+        step.every(
+          (r) => judge(lc, r.path, "link-remove", r).verdict !== "refused",
+        ),
+    );
+  const removable = steps.flat();
+  const named = steps
+    .map((step) => {
+      const keys = step.map((r) => r.key).join(" and ");
+      return `${keys} ${pathTo(step[0]?.target ?? "")} of ${step[0]?.path}`;
+    })
+    .join(", or ");
   return {
     ...refuse(
       s.path,
@@ -902,7 +918,7 @@ function circle(s: Subject, added: string | null): Judgement | null {
         next:
           named === ""
             ? "leave the dependency out"
-            : `take one of these out with link --remove: ${named}`,
+            : `take out with link --remove ${named}`,
       },
       "dependency-cycle",
     ),

@@ -953,6 +953,22 @@ describe("a cycle", () => {
     });
   });
 
+  test("names every key of a step, and not the step to be added", () => {
+    const docs = {
+      "a.md": { ...item, satisfies: "/c.md" },
+      "b.md": on("a.md"),
+      "c.md": { ...item, satisfies: "/b.md", derived_from: "/b.md" },
+    };
+    const j = add(docs, "c.md");
+    expect(j.refusal?.message).toContain(
+      "take out with link --remove derived_from and satisfies /b.md of c.md, or depends_on /a.md of b.md",
+    );
+    expect(j.cycle?.removable.map((r) => r.path)).not.toContain("a.md");
+    // Each of the two is enough.
+    expect(add({ ...docs, "c.md": item }, "c.md").verdict).toBe("allowed");
+    expect(add({ ...docs, "b.md": item }, "c.md").verdict).toBe("allowed");
+  });
+
   test("does not go through what is fixed or retired", () => {
     for (const b of [
       { ...record, ...fin(), depends_on: "/a.md" },
