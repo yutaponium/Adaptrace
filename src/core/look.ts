@@ -258,8 +258,7 @@ function viewed(lc: Lifecycle, concept: Written) {
 // What a write does to dependency_versions:
 // - review, created: every dependency is recorded as it looks now, a retired
 //   one too. A review leaves the entry of one that a review request still
-//   there is about, or about what replaced or amended it: nobody looked at
-//   that yet (ADR-094);
+//   there may be about (judgedBy): nobody looked at that yet (ADR-094);
 // - edit: nothing was looked at. An entry written for the content before the
 //   write (`before`) is moved to the content after it, by `of` alone
 //   (ADR-092); one for other content stays, and still tells nothing. The
@@ -286,15 +285,14 @@ export function writeLooks(
   const own = ownOf(fm, lc.method);
   const had = fm[SEEN_KEY];
   const old = isMapping(had) ? had : {};
-  const asked = new Set(
+  const asked =
     mode.kind !== "review"
       ? []
       : reviewRequests({ frontmatter: fm }).flatMap(({ because }) => {
           const at =
             because === null ? null : documentAt(lc.bundle, because, path);
           return at ?? [];
-        }),
-  );
+        });
   // Those the first record of the document takes.
   const first = new Set(
     mode.kind === "edit" &&
@@ -316,9 +314,7 @@ export function writeLooks(
     const told = taken ? lookOf(lc, target, path, follow) : null;
     if (
       told?.ok &&
-      ![...through, ...Object.keys(told.look.amended)].some((at) =>
-        asked.has(at),
-      )
+      !asked.some((at) => judgedBy(lc, path, { target, through }, at))
     ) {
       const entry = entryOf(told.look, own);
       if (entry !== null) next[key] = entry;
@@ -416,7 +412,7 @@ function closure(
 function judgedBy(
   lc: Lifecycle,
   path: string,
-  { target, through }: TargetState,
+  { target, through }: Pick<TargetState, "target" | "through">,
   start: string,
 ): boolean {
   const ever = (at: string) => [

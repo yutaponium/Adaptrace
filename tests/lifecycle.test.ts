@@ -1241,6 +1241,69 @@ describe("writing the entries", () => {
     expect(seen(write(fm, { kind: "review" }))["/live.md"]).toEqual(old);
   });
 
+  // What tells of the dependency whether it holds now or not, and however far.
+  test.each<[string, string, Docs, string]>([
+    [
+      "an amendment of its amendment",
+      "/a.md",
+      {
+        "a.md": decision(),
+        "b.md": decision({}, { amends: "/a.md" }),
+        "c.md": decision({}, { amends: "/b.md" }),
+      },
+      "/c.md",
+    ],
+    [
+      "an amendment revoked since",
+      "/a.md",
+      {
+        "a.md": decision(),
+        "b.md": decision(
+          {},
+          { amends: "/a.md", revoked: { ...stamp(1), reason: "x" } },
+        ),
+      },
+      "/b.md",
+    ],
+    [
+      "a replacement revoked since",
+      "/a.md",
+      {
+        "a.md": decision(),
+        "b.md": decision(
+          {},
+          { supersedes: "/a.md", revoked: { ...stamp(1), reason: "x" } },
+        ),
+      },
+      "/b.md",
+    ],
+    [
+      "what it amended, and ended with",
+      "/b.md",
+      {
+        "a.md": decision({}, { revoked: { ...stamp(1), reason: "x" } }),
+        "b.md": decision({}, { amends: "/a.md" }),
+      },
+      "/a.md",
+    ],
+  ])(
+    "review: not what a request is left for: %s",
+    (_, target, others, because) => {
+      const fm = {
+        ...task({ depends_on: [target, "/told.md"] }),
+        review_requested: [{ ...stamp(5), because }],
+        dependency_versions: { [target]: old },
+      };
+      const lc = of({ ...others, "told.md": item(), "t.md": fm });
+      expect(
+        seen(writeLooks(textOf(fm), "t.md", lc, { kind: "review" })),
+      ).toEqual({
+        [target]: old,
+        "/told.md": { ...stamp(0), of: own },
+      });
+    },
+  );
+
   test("documents hashed by v2 are told apart as those by v1", () => {
     const v2 = (fm: Frontmatter) => ({
       ...fm,
