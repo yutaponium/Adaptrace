@@ -223,12 +223,11 @@ export function differences(entry: LookEntry, look: Look): LookElement[] {
 
 // What a document is reviewed against: its dependencies a change passes
 // through, and what it amends. A version is a record of what was agreed, and
-// its changes come through the documents it was made from (ADR-138). That is
-// told by the document itself: one with a record to fix has no facts.
+// its changes come through the documents it was made from (ADR-138). One with
+// a record to fix is not left out, so that what amends it is told as unknown.
 export function reviewedTargets(lc: Lifecycle, concept: Concept): string[] {
-  const { concepts } = lc.bundle;
   const amends = targetsOf(lc.bundle, concept, "amends").filter(
-    (t) => !Object.hasOwn(concepts.get(t)?.frontmatter ?? {}, "snapshot"),
+    (t) => lc.facts.get(t)?.version !== true,
   );
   const depends = dependedOn(lc.bundle, concept);
   return [...new Set([...depends, ...amends])].sort();

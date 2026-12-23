@@ -429,13 +429,20 @@ describe("what cannot be told", () => {
     expect(from({ ...amend, superseded_by: false })).toEqual(["u.md"]);
   });
 
-  test("a version to fix is not reviewed against either", () => {
-    const d = { type: "Decision", ...recorded(), amends: "/v.md" };
-    for (const end of [stamp(1), "x"]) {
-      const v = { type: "Spec", snapshot: {}, finalized: end };
-      const lc = of({ "v.md": v, "d.md": d });
-      expect(phase(lc, "d.md")).toBe("draft");
-      expect(needsReview(lc)).toEqual([]);
+  test("what amends a version to fix is listed as unknown", () => {
+    const amends = "/v.md";
+    const open = { type: "Decision", ...recorded(), amends };
+    for (const d of [open, decision({ amends }, { amends })]) {
+      const list = (end: unknown, config = "") => {
+        const v = { type: "Spec", snapshot: {}, finalized: end };
+        const lc = of({ "v.md": v, "d.md": d }, config);
+        return needsReview(lc).map((r) => [r.path, r.verdict]);
+      };
+      expect(list(stamp(1))).toEqual([]);
+      expect(list("x")).toEqual([["d.md", "unknown"]]);
+      expect(list(stamp(1), "record_types: 3\n")).toEqual([
+        ["d.md", "unknown"],
+      ]);
     }
   });
 
