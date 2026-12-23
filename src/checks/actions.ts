@@ -383,7 +383,7 @@ const RULES: {
     const no = notInForce(s, "replaced");
     if (no !== null) return no;
     // Replacing it would drop the rest of what it amends.
-    return has(s.fm.amends) || has(finalizedOf(s.fm).amends)
+    return isNamed(s.fm.amends) || isNamed(finalizedOf(s.fm).amends)
       ? refuse(s.path, "amends another document and cannot be replaced", {
           next: "amend it instead, or replace the document it amends",
         })
@@ -396,6 +396,8 @@ const RULES: {
 };
 
 const has = (v: unknown) => v !== undefined && v !== null;
+// An empty list names no document.
+const isNamed = (v: unknown) => has(v) && !(Array.isArray(v) && v.length === 0);
 const isChange = (key: string) => key === "supersedes" || key === "amends";
 const isRequest = (fm: Frontmatter) => fm.type === "Change Request";
 const isDraftVersion = (s: Subject) => s.is.version && !has(s.fm.finalized);
@@ -718,7 +720,7 @@ function conditionsOfSet(s: Subject): string[] {
 const isBound = (s: Subject) =>
   !s.is.version &&
   !has(s.fm.finalized) &&
-  (has(s.fm.supersedes) || has(s.fm.amends));
+  (isNamed(s.fm.supersedes) || isNamed(s.fm.amends));
 
 // As refusedKey, for the keys that format 3 adds, or changes with another
 // command (ADR-134 to ADR-139).
@@ -790,8 +792,8 @@ function setKey(s: Subject, d: Details["set"]): Judgement | null {
         `has supersedes or amends, and a ${value} is ${finalizes ? "" : "not "}finalized`,
         {
           next: finalizes
-            ? "take those out with link --remove, and add them back once the type is changed"
-            : "take those out first with link --remove",
+            ? "take those out, with link --remove or by hand, and add them back once the type is changed"
+            : "take those out first, with link --remove or by hand",
         },
       )
     : null;

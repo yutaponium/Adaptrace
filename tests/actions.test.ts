@@ -382,8 +382,16 @@ describe("the conditions", () => {
       const docs = { [T]: { ...item, status: "draft", supersedes: to } };
       expect(run(docs, "Task")).toBe("yes");
       const j = ask(of(docs), "set", { key: "type", value: "Decision" });
-      expect(j.refusal?.message).toContain("take those out with link --remove");
+      expect(j.refusal?.message).toContain("with link --remove or by hand");
     }
+    // An empty list names nothing.
+    const empty = { supersedes: [], amends: [] };
+    expect(
+      run({ [T]: { ...item, status: "draft", ...empty } }, "Decision"),
+    ).toBe("yes");
+    expect(run({ [T]: { ...record, ...empty } }, "Task")).toBe("yes");
+    const inForce = of({ [T]: { ...record, ...fin(), ...empty } });
+    expect(short(ask(inForce, "supersede-target"))).toBe("yes");
   });
 
   // ER-010.
