@@ -801,7 +801,7 @@ function setKey(s: Subject, d: Details["set"]): Judgement | null {
     return madeFromOthers(s);
   }
   if (key === "decision_state" && isRequest(s.fm)) {
-    const why = "its decision_state is what was decided on it";
+    const why = "its decision_state is written by decide alone";
     return isReopenable(s)
       ? refuse(s.path, why, reopenIt(s))
       : refuse(s.path, why, {

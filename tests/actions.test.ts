@@ -558,6 +558,12 @@ describe("the conditions", () => {
     expect(run({ status: "draft" })).toEqual(["yes", "no"]);
     expect(run(off)).toEqual(["no", "no"]);
     expect(short(ask(of(STATES.updating), "decide"))).toBe("no");
+    // Told before it is reopened as well.
+    const d = { key: "decision_state", value: "approved" };
+    const cancelled = of({ [T]: { ...request, ...off } });
+    expect(ask(cancelled, "set", d).refusal?.message).toMatch(
+      /written by decide alone; reopen it first/,
+    );
     // A version is approved with its finalize.
     expect(run({ snapshot: {} })).toEqual(["no", "no"]);
   });
