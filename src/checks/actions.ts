@@ -188,7 +188,6 @@ const RULES: {
     if (d.frontmatterChanged) {
       return refuse(s.path, "is finalized, and its frontmatter has changed", {
         next: "put its title back if that was changed, then record the rest with stamp",
-        command: command(s, "stamp", ""),
       });
     }
     // The first hash of a file is a record of what was finalized. snapshot and

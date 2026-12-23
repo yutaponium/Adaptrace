@@ -742,7 +742,6 @@ describe("every answer", () => {
       "decide",
       "finalize",
       "link-remove",
-      "stamp",
       "unset-status",
     ]);
   });
@@ -798,7 +797,8 @@ describe("every answer", () => {
     expect(ask(never, "revoke").refusal?.message).toContain("never finalized");
     const changed = { frontmatterChanged: true };
     const later = ask(of(STATES.fixed), "review", changed).refusal;
-    expect(later?.command).toContain("adaptrace stamp d/t.md --by");
+    // No command does the first of the two steps.
+    expect(later?.command).toBeNull();
     expect(later?.message).toContain("put its title back");
     expect(say(STATES.cancelled)?.command).toContain("--unset status");
     expect(say(STATES["version fixed"])?.message).toContain("a new version");
