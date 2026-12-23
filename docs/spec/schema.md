@@ -412,7 +412,7 @@ dependency_versions:
   - `validate` のエラーがある。依存先の文書がないだけの文書は含めません。`link` で外せるためです
 - 記録のない文書は、規則に合う文書として扱います。新しく書いた文書は、`stamp` で記録します
 - 初回の移行で `adaptrace.yml` を書かなかったとき（`--write` がないか、書き込みに失敗したとき）は、示す案内が移行の後に使うものであることを、見出しに示します
-- 移行前のバンドルでは、文書を指定した `migrate` は断ります。先にバンドル全体の `migrate` を実行します。gitの日時とハッシュを、人の記録より先に取るためです
+- `adaptrace.yml` がないバンドルと、`format: 1` のバンドルでは、文書を指定した `migrate` は断ります。先にバンドル全体の `migrate` を実行します。gitの日時とハッシュを、人の記録より先に取るためです
 - 移行が済んだバンドル（`adaptrace.yml` がこのバージョンの版）では、バンドル全体の `migrate` は、項目の `sha256` から `content_sha256` を追加するだけです（ADR-086）。ほかは書かず、規則に合わない文書を、理由ごとの対処の案内とともに示します（ADR-084）。新しい文書は、`stamp` で記録します
 - `adaptrace migrate <文書>... --by <actor>` は、移行が済んだバンドルで、人の確認を根拠に `content_sha256` を追加します（下の「ハッシュの追加」）。gitでは確認しません。日時は書きません。ハッシュを追加した文書は、そのときから版を持つので、比べられるようになります。その文書の項目と、その文書の依存元が持つ項目のうち、まだないものを、移行のときと同じく日時から書きます
 - `adaptrace migrate <文書> --reviewed --by <actor>` は、人が文書の全体を見直したことを根拠に、記録を作り直します（ADR-084）。`review` と同じく、文書は1つだけ指定します
@@ -429,7 +429,7 @@ dependency_versions:
   - 記録の後に変わった依存先があれば、`--ack` で確認を求めます。`generated` に記録するときも同じです（下の「`verified` を書く前の確認」）
   - `--meaning-changed` を付けたのに、内容が `content_sha256` と同じ文書も断ります。ただし、最後の見直しの後に変わった依存先（`stale` の `older-than-dependency`）か、見直しの依頼がある文書は断りません。`review` と同じです（[ADR-098](../../.adaptrace/decisions/adr-098-meaning-without-body.md)）
   - `--keep-requests` を付けると、見直しの依頼を残します。依頼がなければ、`nothing-to-keep` で断ります
-- `adaptrace migrate <文書>... --stamp --by <actor>` は、記録のない内容の変更を、見直しとせずに `generated` に記録します（[ADR-149](../../.adaptrace/decisions/adr-149-format3-migration-rules.md)）。`stamp` と同じ決まりで、移行の前のバンドルのデータの形式で書きます。内容が最新の記録から変わっていない文書は、`no-change-since-record` で断ります。`--reviewed` と同時に指定するのは、使い方の誤りです
+- `adaptrace migrate <文書>... --stamp --by <actor>` は、記録のない内容の変更を、見直しとせずに `generated` に記録します（[ADR-149](../../.adaptrace/decisions/adr-149-format3-migration-rules.md)）。`stamp` と同じ決まりに従い、`format: 2` の形式で書きます。内容が最新の記録から変わっていない文書は、`no-change-since-record` で断ります。`--reviewed` と同時に指定するのは、使い方の誤りです
 - `adaptrace.yml` の `format` がこのバージョンより新しいときと、`adaptrace.yml` を読めないときは、断ります（終了コード1）
 - 指定したディレクトリを、バンドルのルートとして扱います。バンドルのルートの印は、`adaptrace.yml` と、`okf_version` を書いた `index.md` です（[ADR-083](../../.adaptrace/decisions/adr-083-bundle-root.md)）。`log.md` は、OKFではどの階層にも置け、プロジェクトのファイルの場合もあるので、印として使いません
 - 上の階層に印があるとき、指定したディレクトリはバンドルの中のディレクトリなので、使い方の誤り（終了コード2）にします。下の階層に印があるときも、別のバンドルを含むディレクトリなので、使い方の誤りにします。指定したディレクトリに印があっても同じです。`--write` の有無にかかわらず、位置引数でも `--bundle` でも同じです。そのディレクトリに `adaptrace.yml` を作らないためです

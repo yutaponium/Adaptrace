@@ -39,6 +39,16 @@ export type Fate =
   // Its generated does not tell by whom and when.
   | "unrecorded";
 
+// The key that keeps a document from being finalized.
+const CAUSE: Record<Fate, string> = {
+  living: "type",
+  approved: "state",
+  rejected: "state",
+  undecided: "state",
+  draft: "status",
+  unrecorded: "generated",
+};
+
 export const isDecision = (type: unknown) =>
   type === "Decision" || type === "Approval";
 
@@ -320,13 +330,13 @@ export function replacementRefusals(
         if (!gone) continue;
         tell(
           `it is not finalized (${mine}), so it replaces nothing yet, but ${old}, which it names in supersedes, is retired`,
-          [keyNow(concept, mine === "draft" ? "status" : "state"), status],
+          [keyNow(concept, CAUSE[mine]), status],
           [settle(path), remove],
         );
       } else if (!settled(old)) {
         tell(
           `it names ${old} in supersedes, which is not finalized (${theirs}), so that nothing can replace it`,
-          [keyNow(target, theirs === "draft" ? "status" : "state"), status],
+          [keyNow(target, CAUSE[theirs]), status],
           [settle(old), remove],
         );
       } else if (!gone) {

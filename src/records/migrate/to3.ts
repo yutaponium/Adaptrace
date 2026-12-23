@@ -79,9 +79,11 @@ export function planFormat3(
   stamp: Stamp,
   { noGit }: { noGit: boolean },
 ): MigratePlan | Failure {
-  const config = raisedConfig(bundle, 3);
-  if ("error" in config) return config;
   const refused: MigrateRefusal[] = [];
+  const config = raisedConfig(bundle, 3);
+  if ("error" in config) {
+    refused.push(refuse("unsafe-edit", null, config.error));
+  }
   const git = gitRefusal(bundle, noGit);
   if (git !== null && "why" in git) {
     refused.push(refuse(git.why.code, null, git.error));
@@ -133,12 +135,14 @@ export function planFormat3(
   };
   refused.push(...replacementRefusals(before, settings));
   plan.confirm = toConfirm(before, settings);
-  if (refused.length > 0) return plan;
+  // The steps are tried even so, for the texts that cannot be written: they are
+  // told with the rest. What they plan is not used then.
+  const told = refused.length > 0;
 
   // One step in every document it concerns. A text that would not read back as
-  // meant, or lose a comment, is a reason too.
+  // meant, or lose a comment, is a reason too. No name: no step of its own.
   const step = (
-    name: MigrateChange["steps"][number],
+    name: MigrateChange["steps"][number] | null,
     key: string,
     edit: (concept: Concept, text: string) => string | null,
   ) => {
@@ -164,7 +168,12 @@ export function planFormat3(
         );
         continue;
       }
-      merge(changes, [{ path, before: text, text: next }], name);
+      const change = changes.get(path);
+      if (name !== null) {
+        merge(changes, [{ path, before: text, text: next }], name);
+      } else if (change !== undefined) {
+        change.text = next;
+      }
     }
   };
   const lifecycle = () =>
@@ -172,7 +181,10 @@ export function planFormat3(
 
   step("state", "state", (concept, text) => {
     const key = stateKeyOf(concept);
-    return key === null || !Object.hasOwn(concept.frontmatter, "state")
+    // One that has the key it moves to is refused already.
+    return key === null ||
+      !Object.hasOwn(concept.frontmatter, "state") ||
+      Object.hasOwn(concept.frontmatter, key)
       ? text
       : renamed(text, "state", key);
   });
@@ -198,17 +210,34 @@ export function planFormat3(
       ? safeBaseline(text, path, V2)
       : text,
   );
-  if (refused.length > 0) return plan;
   // As the dependencies look once every document has its version.
   const lc = lifecycle();
   step("dependencies", SEEN_KEY, ({ path, frontmatter }, text) => {
+    // Not a mapping: refused already.
+    const was = frontmatter[SEEN_KEY] ?? {};
+    if (typeof was !== "object" || Array.isArray(was)) return text;
     const next = seenAfter(before, lc, path);
-    return next === null
-      ? null
-      : writeSeen(text, next, frontmatter[SEEN_KEY] ?? undefined);
+    // How a dependency looks may not be told for a reason told before.
+    if (next === null) return told ? text : null;
+    return writeSeen(text, next, frontmatter[SEEN_KEY] ?? undefined);
   });
+  step(null, "modified", ({ path }, text) => {
+    if (!changes.has(path)) return text;
+    const next = withModifiedForward(text, stamp);
+    if (next === text) return text;
+    // A quoted key is not replaced, but written again beside it.
+    const back = parseDocument(next);
+    const modified = back.ok ? back.frontmatter?.modified : undefined;
+    const keys = frontmatterLines(next).filter((l) =>
+      /^["']?modified["']?\s*:/.test(l),
+    );
+    return keys.length === 1 &&
+      JSON.stringify(modified) === JSON.stringify({ ...stamp })
+      ? next
+      : null;
+  });
+  if (refused.length > 0 || "error" in config) return plan;
   for (const c of changes.values()) {
-    c.text = withModifiedForward(c.text, stamp);
     if (!onlyRecords(c.before, c.text)) {
       refused.push(
         refuse(

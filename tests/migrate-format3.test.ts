@@ -23,6 +23,7 @@ import { baselineHash, conceptHash, sameHash, V2 } from "../src/core/hash";
 import { lifecycleOf, phaseOf } from "../src/core/lifecycle";
 import { reviewStateOf } from "../src/core/look";
 import { type MigratePlan, planMigrate } from "../src/records/migrate";
+import { safeBaseline } from "../src/records/migrate/format2/hash";
 import { meaningChanges } from "../src/records/migrate/verify";
 import saved from "./fixtures/migrate-3/ok.before.json";
 
@@ -266,7 +267,6 @@ test("a migration of 1000 documents is planned within 10 seconds (SC-007)", asyn
   }
   // The paths are of the content, so the hashes no longer hold.
   const rehash = await loadBundle(dir);
-  const { safeBaseline } = await import("../src/records/migrate/format2/hash");
   for (const c of rehash.concepts.values()) {
     const text = readFileSync(join(dir, c.path), "utf8");
     if (c.frontmatter.content_sha256 === undefined) continue;
@@ -401,25 +401,66 @@ test.each(Object.entries(REFUSED))(
 
 test("every reason of every document is told at once", async () => {
   const dir = temp();
-  put(dir, "adaptrace.yml", "format: 2\n");
-  const names = Object.keys(REFUSED).filter((n) => n !== "unsafe-edit");
-  for (const name of names) {
+  // The settings cannot be written safely either.
+  put(dir, "adaptrace.yml", '"format": 2\n');
+  for (const name of Object.keys(REFUSED)) {
     cpSync(join(FIXTURES, "refused", name), join(dir, name), {
       recursive: true,
       filter: (p) => !/adaptrace\.yml$|index\.md$/.test(p),
     });
-    // Its dependencies are by the path from the root of the bundle.
+    // Its dependencies are by the path from the root of the bundle, and are
+    // of the content that is hashed.
     for (const [file, text] of files(join(dir, name))) {
-      writeFileSync(
-        file,
-        text.replace(/\/(decisions|requirements)\//g, `/${name}/$1/`),
+      const moved = text.replace(
+        /\/(decisions|requirements)\//g,
+        `/${name}/$1/`,
       );
+      const hashed =
+        moved === text ? null : safeBaseline(moved, file.slice(dir.length + 1));
+      writeFileSync(file, hashed ?? moved);
     }
   }
   const p = await plan(dir);
-  const told = new Set(p.refused.map((r) => r.path?.split("/")[0]));
-  expect([...told].sort()).toEqual(names.sort());
+  const told = p.refused.map((r) => `${r.code} ${r.path}`);
+  expect(told.sort()).toEqual(
+    [
+      "unsafe-edit null",
+      ...Object.entries(REFUSED).flatMap(([name, [code, paths]]) =>
+        paths.map((path) => `${code} ${name}/${path}`),
+      ),
+    ].sort(),
+  );
+  expect([p.changes, p.config]).toEqual([[], null]);
+});
+
+test.each([
+  ["a comment", /^(modified: .*)$/m, "$1 # by hand"],
+  ["a quoted key", /^modified:/m, '"modified":'],
+])("%s on modified is told by that key", async (_, from, to) => {
+  const dir = copy("ok");
+  const path = "tasks/login.md";
+  put(dir, path, readFileSync(join(dir, path), "utf8").replace(from, to));
+  const p = await plan(dir);
   expect(p.changes).toEqual([]);
+  expect(p.refused.map((r) => [r.code, r.path, r.keys[0]?.key])).toEqual([
+    ["unsafe-edit", path, "modified"],
+  ]);
+  expect(p.refused[0]?.choices).toHaveLength(1);
+});
+
+test("a decision without generated is told by that key", async () => {
+  const dir = copy("refused/new-undecided");
+  const path = "decisions/mail.md";
+  const text = readFileSync(join(dir, path), "utf8")
+    .replace("state: proposed", "state: accepted")
+    .replace(/^(generated|content_sha256): .*\n/gm, "");
+  put(dir, path, text);
+  const [r] = (await plan(dir)).refused;
+  expect(r?.keys.map((k) => k.key)).toEqual([
+    "supersedes",
+    "generated",
+    "status",
+  ]);
 });
 
 const git = (dir: string, ...args: string[]) => {
