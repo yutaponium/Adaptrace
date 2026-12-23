@@ -224,7 +224,7 @@ describe("the table of ADR-134", () => {
     by("link-remove", { key: "supersedes", target }, yes);
   });
 
-  test("set type and decision_state, before a finalize", () => {
+  test("set decision_state, before a finalize", () => {
     const yes: State[] = [
       "draft",
       "updating",
@@ -234,13 +234,6 @@ describe("the table of ADR-134", () => {
       "version draft",
     ];
     by("set", { key: "decision_state", value: "accepted" }, yes);
-    // A draft version is made again, not edited (ADR-138).
-    const own = yes.filter((state) => state !== "version draft");
-    // Nor does a type go to the other side (ADR-147).
-    const record = own.filter((state) => state.startsWith("record"));
-    by("set", { key: "type", value: "Approval" }, record);
-    const living = own.filter((state) => !state.startsWith("record"));
-    by("set", { key: "type", value: "Risk" }, living);
   });
 
   test("the source of a snapshot is in use", () => {
@@ -372,21 +365,6 @@ describe("the conditions", () => {
     expect(run(undefined)).toBe("no");
   });
 
-  // ADR-147.
-  test("a type does not go between those that are finalized and the others", () => {
-    const say = (state: State, value: string) =>
-      ask(of(STATES[state]), "set", { key: "type", value }).refusal?.message;
-    expect(say("draft", "Decision")).toBe(
-      "d/t.md: a Requirement is not finalized, and a Decision is; make a new document of type Decision, and cancel this one if it is no longer needed",
-    );
-    expect(say("record draft", "Task")).toContain(
-      "a Decision is finalized, and a Task is not; make a new document",
-    );
-    expect(say("cancelled", "Decision")).not.toContain("cancel this one");
-    expect(say("draft", "Task")).toBeUndefined();
-    expect(say("record draft", "Approval")).toBeUndefined();
-  });
-
   test("a value that names nothing does not keep it from being replaced", () => {
     const lc = of({ [T]: { ...record, ...fin(), amends: [] } });
     expect(short(ask(lc, "supersede-target"))).toBe("yes");
@@ -420,7 +398,7 @@ describe("the conditions", () => {
     const draft = of(STATES["version draft"]);
     expect(short(ask(draft, "review", {}))).toBe("no");
     expect(short(ask(draft, "stamp", { bodyChanged: false }))).toBe("no");
-    for (const key of ["type", "title", "sources", "resource"])
+    for (const key of ["title", "sources", "resource"])
       expect(short(ask(draft, "set", { key, value: "x" }))).toBe("no");
     expect(short(ask(draft, "set", { key: "owner", value: "x" }))).toBe("yes");
     expect(short(ask(of(STATES["version fixed"]), "review", {}))).toBe("yes");
@@ -461,9 +439,10 @@ describe("the conditions", () => {
       expect(command(value)).toBeNull();
   });
 
-  test("a key that another command writes is not set, in any phase", () => {
+  test("a key that is not for set is not set, in any phase", () => {
     for (const docs of Object.values(STATES))
       for (const key of [
+        "type",
         "depends_on",
         "supersedes",
         "amends",
@@ -584,8 +563,6 @@ const TRIES: { [O in Operation]?: Details[O][] } = {
     (key) => ({ key, target: "/d/decision.md" }),
   ),
   set: [
-    { key: "type", value: "Decision" },
-    { key: "type", value: "Task" },
     { key: "title", value: "x" },
     { key: "sources", value: ["x"] },
     { key: "sources" },
@@ -665,7 +642,7 @@ describe("every answer", () => {
         named.add(d.key);
       }
     }
-    expect(named.size).toBe(5);
+    expect(named.size).toBe(4);
   });
 
   test("the list tells what a person confirms or loses", () => {

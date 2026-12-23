@@ -113,8 +113,8 @@ decision_states:
 - `phase-not-allowed` は、段階のほかに、クラスや型に合わない操作（変更要求の `decision_state` の `set` など）にも使う。依存先がバンドルになければ `not-in-bundle`、依存先を判定できなければ、その原因のコードを使う
 - 循環は、依存関係を加えた後の、その文書を通る最も短い経路で調べる。すでに循環している文書には、循環を解消するまで、循環を調べるキーの依存関係を加えられない。モデルの `link` と同じである
 - 固定した文書に加える依存関係で、日付だけの `occurred_at` は、`finalized.at` に書かれた日付と比べる
-- `set` が、どの文書でも受け付けないキー（依存関係、ほかのコマンドが書く記録と写し）と `status` の値は、`usage` で断る。文書によらないので、内容を渡さない `set` の `conditions` には書かない。`status` の可否も書かず、`cancel`、`reopen-draft`、`unset-status` の判定で示す
+- `set` が、どの文書でも受け付けないキー（`type`、依存関係、ほかのコマンドが書く記録と写し）と `status` の値は、`usage` で断る。文書によらないので、内容を渡さない `set` の `conditions` には書かない。`status` の可否も書かず、`cancel`、`reopen-draft`、`unset-status` の判定で示す
 - `status: stable` は、`status` がないことと同じ意味である。更新中と固定の文書では、書くことも外すことも認める
 - 段階を判定できない文書から先へは、循環をたどらない。その文書は `validate` がエラーにし、修正した後に循環していれば、それも `validate` が示すためである
 - `resource` のファイルが記録済みかどうかは、`resource_sha256` だけで判定する。`snapshot.sha256` と `finalized.file` は見ない（ADR-146）
-- 下書きの版は直接編集しないので（ADR-138の5）、`set` での `type`、`title`、`sources`、`resource` の変更も断り、発行元の修正を案内する
+- 下書きの版は直接編集しないので（ADR-138の5）、`set` での `title`、`sources`、`resource` の変更も断り、発行元の修正を案内する

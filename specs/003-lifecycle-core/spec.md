@@ -218,7 +218,7 @@
 | `link --remove`（`amends`、`supersedes`） | 可 | 可 | 不可 | `finalized` のない文書だけ可 |
 | `link --remove`（`amends`、`supersedes` を除く） | 可 | 可 | 警告して可 | 可 |
 | `move` | 可 | 可 | 同じディレクトリの中だけ可 | 同じディレクトリの中だけ可 |
-| `set`（`status`、`title`、`sources`、`resource` を除く） | 可 | 可 | 可。`type` と `decision_state` は不可 | 可。`finalized` のある文書では、固定と同じキーは不可 |
+| `set`（`status`、`type`、`title`、`sources`、`resource` を除く） | 可 | 可 | 可。`decision_state` は不可 | 可。`finalized` のある文書では、固定と同じキーは不可 |
 | `set` での `title`、`sources` の変更 | 可 | 可 | 参考資料の追加だけ可 | 不可 |
 | `set` での `resource` の変更 | 可 | 可 | 不可 | 不可 |
 | `snapshot` の発行元にする | 不可 | 可 | 不可 | 不可 |
@@ -231,7 +231,7 @@
   - 更新を続ける文書：下書きから更新中へ（`set --unset status`）。下書きと更新中から中止へ（`set --set status=deprecated`）。中止から下書きへ（`set --set status=draft`）、更新中へ（`set --unset status`）
   - 書き換えない文書：下書きから固定へ（`finalize`）、中止（確定前）へ（`set --set status=deprecated`）。中止（確定前）から下書きへ（`set --unset status`）。固定から中止（確定後）へ（`set --set status=deprecated`）。固定と中止（確定後）から取り消し済みへ（`revoke`）。改定元とともに廃止から中止（確定後）へ（`set --set status=deprecated`）
   - 更新中から下書きには戻せない。置き換え済みと取り消し済みの文書には、状態を変えるコマンドがない
-  - `finalize` が必要な型とそれ以外の型の間で、`set` で `type` を変えることは、どの段階でも断る。新しい文書を作るよう案内する（source: ADR-147）
+  - `set` で `type` を変えることは、どの型でも、どの段階でも断る。新しい文書を作るよう案内する（source: ADR-147）
 - **ER-010**: 版の文書（`snapshot` のある文書）は、さらに制限する。下書きの版への `review`、`stamp`、`link`、本文の変更は断り、発行元の修正を案内する。版の `derived_from` は、確定した後も `link` で変えない。`supersedes` と `amends` のほかの依存関係で、版を指すことはできない（source: ADR-138の3、5）
 - **ER-010a**: `decide` は、変更要求だけに使える。下書きと更新中で認め、廃止した変更要求は、先に再開するよう案内して断る。変更要求の `decision_state` を `set` で変えることは断り、`decide` を案内する（source: ADR-136の6、ADR-134の4）
 

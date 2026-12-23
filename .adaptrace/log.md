@@ -2,7 +2,7 @@
 
 ## 2026-12-23
 
-* **Create**: [ADR-147](/decisions/adr-147-type-stays-in-class.md) を作成した。`finalize` が必要な型とそれ以外の型の間では、`set` で型を変えられない。承認なしで更新中になるのを防ぐためである（メンテナーの判断）
+* **Create**: [ADR-147](/decisions/adr-147-type-is-not-set.md) を作成した。文書の型は作成するときに決め、`set` では変えられない。承認なしで更新中になることと、型に合わないキーが残ることを防ぐためである（メンテナーの判断）
 * **Create**: [ADR-146](/decisions/adr-146-one-hash-of-resource.md) を作成した。`snapshot` と `finalize` は、`resource` のファイルのSHA-256を `resource_sha256` にも書く。記録済みかどうかは、このキーだけで判定する（メンテナーの判断）
 * **Update**: [ADR-145](/decisions/adr-145-copy-out-of-place.md) の対象に、`finalized` のない下書きを加えた（メンテナーの判断）
 * **Create**: [ADR-145](/decisions/adr-145-copy-out-of-place.md) を作成した。`finalize` しない文書に `superseded_by` か `amended_by` があれば、判定せずに修正を求める。壊れた `finalized` は `validate` で見つける（メンテナーの判断）

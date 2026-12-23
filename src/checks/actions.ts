@@ -711,23 +711,21 @@ function setStatus(s: Subject, value: unknown): Judgement {
 // What of set is refused, as conditions: the keys setKey refuses even with the
 // value they have, then those it refuses for some values.
 function conditionsOfSet(s: Subject): string[] {
-  const never = ["type", "title", "sources", "resource", "decision_state"]
+  const never = ["title", "sources", "resource", "decision_state"]
     .filter((key) => setKey(s, { key, value: s.fm[key] }) !== null)
     .join(", ");
   const out = never === "" ? [] : [`the key is none of ${never}`];
   if (s.is.phase === "fixed") out.push("sources only gains entries");
-  if (!has(s.fm.finalized) && !s.is.version) {
-    out.push(
-      s.is.class === "record"
-        ? "the type stays one that is finalized"
-        : "the type does not become one that is finalized",
-    );
-  }
   return out;
 }
 // As refusedKey, for the keys that format 3 adds, or changes with another
 // command (ADR-134 to ADR-139).
 const LIFECYCLE_KEYS = new Map([
+  // What a document may have and become follows from it (ADR-147).
+  [
+    "type",
+    "'type' is given when a document is made: make a new one of the type, and cancel this one if it is no longer needed",
+  ],
   ["amends", "'amends' is a dependency key: use adaptrace link"],
   ["supersedes", "'supersedes' is a dependency key: use adaptrace link"],
   ["decisions", "'decisions' is a record: use adaptrace decide"],
@@ -745,8 +743,8 @@ function setKey(s: Subject, d: Details["set"]): Judgement | null {
   const { key, value } = d;
   const why = LIFECYCLE_KEYS.get(key) ?? refusedKey(key);
   if (why !== null) return usage(s, why, "leave it out of set");
-  if ((key === "type" || key === "decision_state") && has(s.fm.finalized)) {
-    return tooLate(s, `its ${key} cannot change`);
+  if (key === "decision_state" && has(s.fm.finalized)) {
+    return tooLate(s, "its decision_state cannot change");
   }
   if (key === "decision_state" && isRequest(s.fm)) {
     return refuse(s.path, "its decision_state is what was decided on it", {
@@ -760,10 +758,7 @@ function setKey(s: Subject, d: Details["set"]): Judgement | null {
       ),
     });
   }
-  if (
-    isDraftVersion(s) &&
-    ["type", "title", "sources", "resource"].includes(key)
-  ) {
+  if (isDraftVersion(s) && ["title", "sources", "resource"].includes(key)) {
     return madeFromOthers(s);
   }
   const late = s.is.phase === "fixed" || s.is.phase === "retired";
@@ -780,19 +775,7 @@ function setKey(s: Subject, d: Details["set"]): Judgement | null {
             : "its sources cannot change",
         );
   }
-  if (key !== "type") return null;
-  // Across, a draft would be in use without an approval, or the other way
-  // around (ADR-147).
-  const finalizes = typeof value === "string" && s.lc.recordTypes.has(value);
-  return finalizes === (s.is.class === "record")
-    ? null
-    : refuse(
-        s.path,
-        `a ${s.fm.type} is ${finalizes ? "not " : ""}finalized, and a ${value} is${finalizes ? "" : " not"}`,
-        {
-          next: `make a new document of type ${value}${s.is.phase === "retired" ? "" : ", and cancel this one if it is no longer needed"}`,
-        },
-      );
+  return null;
 }
 
 // Whether every entry of `now` is still in `next`.
