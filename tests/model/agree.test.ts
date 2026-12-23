@@ -3,6 +3,7 @@
 // step of the use cases and of random walks, also where a command stopped
 // before it wrote the copies.
 import { expect, test } from "bun:test";
+import { type Details, judge, type Operation } from "../../src/checks/actions";
 import { withFiles } from "../../src/core/bundle";
 import { serializeDocument } from "../../src/core/frontmatter";
 import {
@@ -14,6 +15,7 @@ import {
 import { needsReview, reviewStateOf } from "../../src/core/look";
 import { fileOf, idOf, Mirror, over } from "./bundle";
 import * as M from "./lifecycle";
+import { COMMANDS, type Command, TRANSITIONS } from "./transitions";
 import { CASES } from "./usecases";
 import { walk } from "./walk";
 
@@ -240,6 +242,97 @@ test("src/ agrees on 4000 bundles written by hand, before and after a change", (
       changed++;
   }
   expect(changed).toBeGreaterThan(1500);
+}, 60_000);
+
+// The commands of the model's table, as operations. Left out: `snapshot`, which
+// there makes a version again and is no operation on one document here.
+const OPS: Partial<Record<Command, [Operation, Details[Operation]?]>> = {
+  review: ["review", {}],
+  "review --meaning-changed": ["review", { meaningChanged: true }],
+  "link --add": ["link-add", { key: "depends_on", target: "/new.md" }],
+  "link --remove": ["link-remove", { key: "depends_on", target: "/new.md" }],
+  "set status=deprecated": ["cancel"],
+  "set status=draft": ["reopen-draft"],
+  "set --unset status": ["unset-status"],
+  finalize: ["finalize"],
+  revoke: ["revoke"],
+};
+test("src/ allows what the model does, in every state met", () => {
+  expect(COMMANDS.filter((c) => !OPS[c])).toEqual(["snapshot"]);
+  const met = new Set<string>();
+  const verdicts = new Set<string>();
+  const check = (at: unknown, want: boolean, got: string) => {
+    if (want !== (got !== "refused"))
+      throw new Error(JSON.stringify([at, want, got]));
+  };
+  let states = 0;
+  walks(150, (lc, s) => {
+    // Every pair of documents, in one state of three: that is slow.
+    const pairs = states++ % 3 === 0;
+    for (const d of Object.values(s.docs)) {
+      const [cls, status, path] = [
+        M.classOf(d),
+        M.statusOf(s, d),
+        fileOf(d.id),
+      ];
+      const may = (op: Operation, details?: unknown) => {
+        const j = judge(lc, path, op, details as never);
+        verdicts.add(j.refusal?.code ?? j.verdict);
+        return j.verdict;
+      };
+      const row = TRANSITIONS[cls][status] ?? {};
+      if (!met.has(`${cls} ${status}`))
+        for (const command of COMMANDS) {
+          const [op, details] = OPS[command] ?? [];
+          if (op === undefined) continue;
+          // ADR-134 lets what a fixed document rested on be added later; the
+          // model has no dates and refuses it.
+          if (op === "link-add" && status === "fixed") continue;
+          // A cycle is no matter of the state: compared below.
+          if (op === "reopen-draft" || op === "unset-status") continue;
+          // One the model takes, so that the state alone decides.
+          const other = Object.keys(s.docs).find(
+            (t) => t !== d.id && M.link(s, d.id, t).ok,
+          );
+          if (op === "link-add" && row[command] && other === undefined)
+            continue;
+          const given = op.startsWith("link")
+            ? { key: "depends_on", target: `/${fileOf(other ?? d.id)}` }
+            : details;
+          check(
+            [cls, status, command],
+            row[command] !== undefined,
+            may(op, given),
+          );
+        }
+      met.add(`${cls} ${status}`);
+      check(
+        [d.id, "draft", s],
+        M.setStatus(s, d.id, "draft").ok,
+        may("reopen-draft"),
+      );
+      check(
+        [d.id, "unset", s],
+        M.setStatus(s, d.id, null).ok,
+        may("unset-status"),
+      );
+      if (status === "fixed" || !pairs) continue;
+      for (const t of Object.keys(s.docs)) {
+        const given = { key: "depends_on", target: `/${fileOf(t)}` };
+        if (t !== d.id)
+          check(
+            [d.id, "link", t, s],
+            M.link(s, d.id, t).ok,
+            may("link-add", given),
+          );
+      }
+    }
+  });
+  const every = Object.entries(TRANSITIONS).flatMap(([cls, rows]) =>
+    Object.keys(rows).map((status) => `${cls} ${status}`),
+  );
+  expect([...met].sort()).toEqual(every.sort());
+  expect(verdicts.has("dependency-cycle")).toBe(true);
 }, 60_000);
 
 // A comparison that notices nothing proves nothing: one change in the

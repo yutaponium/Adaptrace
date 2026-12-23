@@ -555,7 +555,7 @@ When a command refuses, it shows `adaptrace: <reason>` on stderr and exits with 
 
 | `action` | What to do | Main `code`s |
 | --- | --- | --- |
-| `fix-command` | Fix the command and run it again | `usage` (a usage error), `at-before-record` (`--at` before an existing record), `draft-not-reviewed`, `meaning-unchanged`, `errors-with-change`, `change-has-errors` (the change asked for brings `validate` errors), `not-in-bundle`, `no-such-dependency`, `path-taken` (a file is at the path given), `invalid-record-given` (a record given for a new document does not follow the rules), `nothing-to-keep` |
+| `fix-command` | Fix the command and run it again | `usage` (a usage error), `at-before-record` (`--at` before an existing record), `draft-not-reviewed`, `meaning-unchanged`, `errors-with-change`, `change-has-errors` (the change asked for brings `validate` errors), `not-in-bundle`, `no-such-dependency`, `path-taken` (a file is at the path given), `phase-not-allowed` (the phase or the type of the document does not allow the operation; for v4.0), `dependency-cycle` (the dependencies would make a cycle; for v4.0), `invalid-record-given` (a record given for a new document does not follow the rules), `nothing-to-keep` |
 | `retry` | Run it again | `changed-after-read` ("The check just before writing" above) |
 | `ack-dependency` | Review the change of the dependency, then name it in `--ack` | `older-than-dependency` |
 | `record-change-first` | Record the change made without a record with `review` or `stamp`, or undo it | `unrecorded-change` |

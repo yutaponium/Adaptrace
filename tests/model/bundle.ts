@@ -132,7 +132,11 @@ function lifecycle(s: M.State, seen: Record<string, Entries>): Lifecycle {
 }
 
 // A bundle of documents with these frontmatters, with the default settings.
-export function over(docs: Record<string, Frontmatter>): Lifecycle {
+// Those in `unreadable` have a frontmatter that does not read.
+export function over(
+  docs: Record<string, Frontmatter>,
+  unreadable: string[] = [],
+): Lifecycle {
   const concepts = new Map<string, Concept>(
     Object.entries(docs).map(([path, frontmatter]) => [
       path,
@@ -150,8 +154,8 @@ export function over(docs: Record<string, Frontmatter>): Lifecycle {
     root: "/nowhere",
     concepts,
     reserved: [],
-    invalid: [],
-    files: new Set(concepts.keys()),
+    invalid: unreadable.map((path) => ({ path, message: "broken" })),
+    files: new Set([...concepts.keys(), ...unreadable]),
     texts: new Map(),
   };
   return lifecycleOf(

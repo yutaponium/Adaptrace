@@ -209,7 +209,7 @@
 
 | 操作 | 下書き | 更新中 | 固定 | 廃止 |
 | --- | --- | --- | --- | --- |
-| `review`（本文と題は変わっていない） | 可 | 可 | 可 | 不可 |
+| `review`（本文と題は変わっていない） | 可 | 可 | 可。フロントマターが記録と違えば不可（ER-008） | 不可 |
 | `review`（意味を変えない、誤字などの修正） | 可 | 可 | 不可 | 不可 |
 | `review --meaning-changed`、本文の `stamp` | 可 | 可 | 不可 | 不可 |
 | `review --files`（ファイルが変わっている） | 可 | 可 | `sources` だけ可（ER-007） | 不可 |
@@ -218,20 +218,20 @@
 | `link --remove`（`amends`、`supersedes`） | 可 | 可 | 不可 | `finalized` のない文書だけ可 |
 | `link --remove`（`amends`、`supersedes` を除く） | 可 | 可 | 警告して可 | 可 |
 | `move` | 可 | 可 | 同じディレクトリの中だけ可 | 同じディレクトリの中だけ可 |
-| `set`（`status`、`title`、`sources`、`resource` を除く） | 可 | 可 | 可。`type` と `decision_state` は不可 | 可。`finalized` のある文書では、固定と同じキーは不可 |
+| `set`（`status`、`type`、`title`、`sources`、`resource` を除く） | 可 | 可 | 可。`decision_state` は不可 | 可。`finalized` のある文書では、固定と同じキーは不可 |
 | `set` での `title`、`sources` の変更 | 可 | 可 | 参考資料の追加だけ可 | 不可 |
 | `set` での `resource` の変更 | 可 | 可 | 不可 | 不可 |
 | `snapshot` の発行元にする | 不可 | 可 | 不可 | 不可 |
 | 置き換えや改定の対象にする | 不可 | 不可。内容を修正する | 却下した文書を除いて可。`amends` を持つ文書は、置き換えの対象にできない | 不可 |
 
 - **ER-006**: 固定した文書への `link --add` は、`derived_from` と `depends_on` だけを認める。依存先の日時が `finalized.at` 以前なら認め、後か不明なら警告し、人の確認があれば認める。依存先の日時は、`occurred_at`、`finalized.agreed_at`、`created.at` の順に、最初にあるものとする。日付だけの `occurred_at` は、日付で比べる。`satisfies`、`blocks`、`changes` は認めない（source: ADR-134の4「固定した文書の依存関係」）
-- **ER-007**: 固定した文書の `resource` のファイルが変わっているときの `review --files` は断り、元のファイルに戻すよう案内する。SHA-256がまだ記録されていないときの、最初の1回の記録は認める。`sources` のファイルは認める（source: ADR-134の4「固定した文書が指すファイル」）
-- **ER-008**: 固定した文書でも、本文が同じで、フロントマターだけが記録と違うときの `stamp` は認める。`amends` か `supersedes` が、`finalized` に記録した対象と違えば断る。却下した文書では、この2つを比べない（source: ADR-134の4「固定した文書の記録の例外」）
+- **ER-007**: 固定した文書の `resource` のファイルが変わっているときの `review --files` は断り、元のファイルに戻すよう案内する。SHA-256がまだ記録されていないときの、最初の1回の記録は認める。`sources` のファイルは認める。記録済みかどうかは、`resource_sha256` だけで判定する（source: ADR-134の4「固定した文書が指すファイル」、ADR-146）
+- **ER-008**: 固定した文書でも、本文が同じで、フロントマターだけが記録と違うときの `stamp` は認める。`amends` か `supersedes` が、`finalized` に記録した対象と違えば断る。却下した文書では、この2つを比べない。`review` は、フロントマターが記録と違えば断り、人が今の値を確認する `stamp` を案内する（source: ADR-134の4「固定した文書の記録の例外」）
 - **ER-009**: 状態を変える操作は、次の遷移だけを認め、ほかはすべて断る（source: `docs/spec/lifecycle.md`）
   - 更新を続ける文書：下書きから更新中へ（`set --unset status`）。下書きと更新中から中止へ（`set --set status=deprecated`）。中止から下書きへ（`set --set status=draft`）、更新中へ（`set --unset status`）
   - 書き換えない文書：下書きから固定へ（`finalize`）、中止（確定前）へ（`set --set status=deprecated`）。中止（確定前）から下書きへ（`set --unset status`）。固定から中止（確定後）へ（`set --set status=deprecated`）。固定と中止（確定後）から取り消し済みへ（`revoke`）。改定元とともに廃止から中止（確定後）へ（`set --set status=deprecated`）
   - 更新中から下書きには戻せない。置き換え済みと取り消し済みの文書には、状態を変えるコマンドがない
-  - 更新中の文書の `type` を、書き換えない型に変えることは断る
+  - `set` で `type` を変えることは、どの型でも、どの段階でも断る。新しい文書を作るよう案内する（source: ADR-147）
 - **ER-010**: 版の文書（`snapshot` のある文書）は、さらに制限する。下書きの版への `review`、`stamp`、`link`、本文の変更は断り、発行元の修正を案内する。版の `derived_from` は、確定した後も `link` で変えない。`supersedes` と `amends` のほかの依存関係で、版を指すことはできない（source: ADR-138の3、5）
 - **ER-010a**: `decide` は、変更要求だけに使える。下書きと更新中で認め、廃止した変更要求は、先に再開するよう案内して断る。変更要求の `decision_state` を `set` で変えることは断り、`decide` を案内する（source: ADR-136の6、ADR-134の4）
 
