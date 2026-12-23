@@ -386,7 +386,8 @@ const RULES: {
     const no = notInForce(s, "replaced");
     if (no !== null) return no;
     // Replacing it would drop the rest of what it amends.
-    return isNamed(s, s.fm.amends) || isNamed(s, finalizedOf(s.fm).amends)
+    const amends = [s.fm.amends, finalizedOf(s.fm).amends];
+    return amends.some((v) => namedIn(s, v).length > 0)
       ? refuse(s.path, "amends another document and cannot be replaced", {
           next: "amend it instead, or replace the document it amends",
         })
@@ -399,10 +400,6 @@ const RULES: {
 };
 
 const has = (v: unknown) => v !== undefined && v !== null;
-// Whether a key names a document, there or not. A value that is no path names
-// none, and is for validate to show; any other link --remove can take out.
-const isNamed = (s: Subject, value: unknown) =>
-  (dependencyTargets(value) ?? []).some((t) => resolvePath(t, s.path));
 const isChange = (key: string) => key === "supersedes" || key === "amends";
 const isRequest = (fm: Frontmatter) => fm.type === "Change Request";
 const isDraftVersion = (s: Subject) => s.is.version && !has(s.fm.finalized);
@@ -499,13 +496,15 @@ const madeFromOthers = (s: Subject): Judgement =>
     next: "change those, then make the version again with snapshot",
   });
 
-// The documents a key names, as paths of the bundle.
-const namedIn = (s: Subject, value: unknown): string[] =>
-  (dependencyTargets(value) ?? [])
-    .map(
-      (t) => documentAt(s.lc.bundle, t, s.path) ?? resolvePath(t, s.path) ?? t,
-    )
-    .sort();
+// The documents a key names, there or not, each once and without .md, as the
+// content hash reads them. A value that is no path names none, and is for
+// validate to show.
+const namedIn = (s: Subject, value: unknown): string[] => {
+  const paths = (dependencyTargets(value) ?? []).flatMap(
+    (t) => (documentAt(s.lc.bundle, t, s.path) ?? resolvePath(t, s.path)) || [],
+  );
+  return [...new Set(paths.map((p) => p.replace(/\.md$/, "")))].sort();
+};
 
 // The key of what it changes that is not what its finalized put in effect,
 // or null. A rejected one put nothing in effect.
@@ -521,9 +520,13 @@ function changedSinceFinalized(s: Subject): "supersedes" | "amends" | null {
 }
 
 const putBack = (s: Subject, key: "supersedes" | "amends") =>
-  refuse(s.path, `its ${key} is not what its finalized put in effect`, {
-    next: `put ${key} back by hand as finalized.${key} has it`,
-  });
+  refuse(
+    s.path,
+    `its ${key} is not what its finalized put in effect`,
+    s.is.class === "living"
+      ? byHand(s)
+      : { next: `put ${key} back by hand as finalized.${key} has it` },
+  );
 
 // The document a new dependency names, or why it cannot be one.
 function targetOf(s: Subject, value: string): { target: string } | Judgement {

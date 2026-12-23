@@ -349,6 +349,19 @@ describe("the conditions", () => {
     expect(run(fixed({}, { supersedes: a }))).toEqual(["no", "no"]);
     const gone = fixed({ amends: "gone.md" }, { amends: "/gone.md" });
     expect(run(gone)).toEqual(["no", "no"]);
+    // The same documents, however they are written; what is no path is none.
+    const twice = ["/d/decision.md", "decision"];
+    const same = fixed({ supersedes: twice }, { supersedes: a });
+    expect(run(same)).toEqual(["depends", "warns"]);
+    const lost = fixed({ supersedes: "/d/gone" }, { supersedes: "/d/gone.md" });
+    expect(run(lost)).toEqual(["depends", "warns"]);
+    for (const value of ["", "https://x.example/a", 3])
+      expect(run(fixed({ amends: value }))).toEqual(["depends", "warns"]);
+    const living = of({ [T]: { ...item, ...fin(), supersedes: a } });
+    for (const op of ["review", "stamp"] as const)
+      expect(ask(living, op).refusal?.message).toContain(
+        "take out its finalized",
+      );
     const rejected = { decision_state: "rejected", amends: a };
     expect(run(fixed(rejected))).toEqual(["depends", "warns"]);
     expect(run(STATES.revoked)).toEqual(["no", "no"]);
