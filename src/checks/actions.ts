@@ -791,9 +791,7 @@ function setKey(s: Subject, d: Details["set"]): Judgement | null {
         s.path,
         `has supersedes or amends, and a ${value} is ${finalizes ? "" : "not "}finalized`,
         {
-          next: finalizes
-            ? "take those out, with link --remove or by hand, and add them back once the type is changed"
-            : "take those out first, with link --remove or by hand",
+          next: `take those out first with link --remove, or by hand and then stamp where the value is no path${finalizes ? "; add them back once the type is changed" : ""}`,
         },
       )
     : null;

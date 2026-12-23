@@ -382,7 +382,7 @@ describe("the conditions", () => {
       const docs = { [T]: { ...item, status: "draft", supersedes: to } };
       expect(run(docs, "Task")).toBe("yes");
       const j = ask(of(docs), "set", { key: "type", value: "Decision" });
-      expect(j.refusal?.message).toContain("with link --remove or by hand");
+      expect(j.refusal?.message).toContain("by hand and then stamp");
     }
     // An empty list names nothing.
     const empty = { supersedes: [], amends: [] };
