@@ -13,6 +13,7 @@ Adaptraceのバンドルは、[OKF 0.2](https://github.com/GoogleCloudPlatform/k
 - `log.md` は日付ごとの見出し（`## YYYY-MM-DD`）で、新しい順に書きます。見出しの下の行は `* **<ラベル>**: <説明>` の形で、同じ見出しの中では新しい行を上に書きます。ラベルは英字の1語（`Creation`、`Update` など）です。説明の中で文書を挙げるときは、バンドル絶対パスのリンク（`[ADR-116](/decisions/adr-116-log.md)`）にします。1行の追加は `adaptrace log` で行えます（[ADR-116](../../.adaptrace/decisions/adr-116-log.md)）
 - 上記以外の `.md` ファイルはすべて概念の文書で、YAMLフロントマターと空でない `type` が必要です
 - ルートには、設定のファイル `adaptrace.yml` を置きます（[ADR-082](../../.adaptrace/decisions/adr-082-entry-check.md)）。キー `format` に、データ形式の版を整数で書きます。このバージョンの版は `2` です。`2` で `dependency_versions` を加えました（[ADR-088](../../.adaptrace/decisions/adr-088-dependency-hash.md)、[ADR-092](../../.adaptrace/decisions/adr-092-dependency-versions.md)）。Markdownのファイルではないので、概念の文書にはなりません。OKFでは、`index.md` のフロントマターに `okf_version` のほかのキーを書けないためです
+- `format` がこのバージョンより新しいバンドルは、読み取りだけのコマンドとMCPのツールも `newer-format` で断ります（終了コード1、[ADR-141](../../.adaptrace/decisions/adr-141-refuse-newer-format.md)）。新しい形式を今の決まりで読むと、`validate` や `stale` が問題を示さずに終わるためです。例外は `info` で、断らずに `config: newer` を示します。`--timezone` を渡した `today` は、バンドルを読まないので断りません
 - `adaptrace.yml` のキー `timezone` に、IANAのタイムゾーン名（例：`Asia/Tokyo`、`UTC`）を書けます（[ADR-112](../../.adaptrace/decisions/adr-112-time-zone.md)）。省略できます。Adaptraceが今の日時を書くとき、そのタイムゾーンのUTCオフセットで書きます（例：`2026-12-15T10:00:00+09:00`）。`UTC` と、`timezone` がないときは、`Z` で書きます。対象は、記録と `modified`、`created` の既定の日時、MCPの `propose_*` の日時、`log.md` の日付の見出しです。`--at` などで渡した日時は、渡した形のまま書きます。知らないタイムゾーン名や、文字列でない値は、`adaptrace.yml` を読めないときと同じに扱い、書き込みを断ります。`+09:00` のようなオフセット、`JST` のような略称、`Japan` のような地域でない別名、`Etc/GMT+9` のような `Etc/` の名前（`Etc/UTC` を除く）も、同じく断ります。`Etc/GMT+9` はUTC-9で、符号が逆になるためです（[ADR-114](../../.adaptrace/decisions/adr-114-today.md)）。書けるのは、`地域/都市` の形の名前、`UTC`、`Etc/UTC` です。`Etc/UTC` は、`Z` ではなく `+00:00` で書きます。`format` は変わりません。古いバージョンは `timezone` を読まず、UTCで書きます
 - `adaptrace.yml` のキー `unrecorded_exclude` に、記録のないファイルの一覧から外すパターンを、文字列のリストで書けます（下の「記録のないファイルの一覧」）。省略できます。`format` は変わりません。古いバージョンは `unrecorded_exclude` を読みません
 - `adaptrace.yml` があるディレクトリを、Adaptraceのバンドルのルートとします（[ADR-083](../../.adaptrace/decisions/adr-083-bundle-root.md)）。OKFには、ルートに必ず置くファイルがないためです。v2.x以前のバンドルには `adaptrace.yml` がないので、`adaptrace migrate` で作ります
@@ -469,7 +470,7 @@ dependency_versions:
 
 書き込むコマンドは、最初に共通の検査を行います（[ADR-082](../../.adaptrace/decisions/adr-082-entry-check.md)）。バンドルがこのバージョンの読めるデータ形式であることと、書き込む文書が規則に合うことを確認します。満たさなければ、何も書き込まずに断ります（終了コード1）。
 
-- 対象は、`stamp`、`set`、`link`、`review`、`supersede`、`new`、`extract --write`、`meeting --write`、`sync --write` と、MCPの `propose_*` のツールです。`--write` のない `new` は、`adaptrace.yml` を調べず、記録だけを調べます。`extract` と同じく、書き込まないプレビューを示すためです。`init` と `migrate` は対象外です。`migrate` は、規則に合わない文書をそろえるコマンドだからです
+- 対象は、`stamp`、`set`、`link`、`review`、`supersede`、`new`、`extract --write`、`meeting --write`、`sync --write` と、MCPの `propose_*` のツールです。`--write` のない `new` は、`adaptrace.yml` がないか読めないバンドルと、古い形式のバンドルも断らず、記録だけを調べます。`extract` と同じく、書き込まないプレビューを示すためです。新しい形式のバンドルは、`--write` がなくても断ります（上の「バンドル」）。`init` と `migrate` は対象外です。`migrate` は、規則に合わない文書をそろえるコマンドだからです
 - 最初に、バンドルのルートの `adaptrace.yml` を読みます（上の「バンドルの移行」）。次のときは断ります
   - `adaptrace.yml` がない。古いバージョンの規則に従う文書があるかもしれないためです。`adaptrace migrate` を案内します
   - `adaptrace.yml` を読めない。手で修正するよう案内します
@@ -485,7 +486,7 @@ dependency_versions:
   - `new`、`extract --write`、`meeting --write`、MCPの `propose_document` では、書き込む予定の内容を調べます。`--set` で渡した記録も含みます。`extract --write` と `meeting --write` では、LLMが作った下書きの記録が規則に合わないとき、ほかの書き込みの失敗と同じく終了コード1にします。利用者の入力の誤りではないためです
   - `sync --write` は、バンドルの `adaptrace.yml` を調べた後、規則に合わないタスクだけを同期から外し、理由を示します。ほかのタスクは同期します
   - `sync` は、同期した後のバンドルに新しい `validate` のエラー（Backlog.mdの依存関係による循環依存など）が出るなら、プレビューでエラーとして示し、終了コードを1にします。`--write` では `change-has-errors` で断り、何も書きません。ほかのコマンドと同じく、同期の全体を断ります。循環依存のようなエラーで、どのタスクを外すかは人が決めることだからです
-  - `assess` は断りません。規則に合わない文書と、記録のない変更がある文書（`stale-generated`）には更新案を作らず、各依存元の `withheld` に理由を示します
+  - `assess` は、この検査では断りません。新しい形式のバンドルだけは、読み取りのコマンドと同じく断ります。規則に合わない文書と、記録のない変更がある文書（`stale-generated`）には更新案を作らず、各依存元の `withheld` に理由を示します
 - 断るときは、文書ごとに `<パス>: <理由>: <案内>` を示します。案内は、理由ごとに決めた対処の種類から作ります（[ADR-084](../../.adaptrace/decisions/adr-084-remedies.md)）。`validate`、`migrate`、`sync`、`assess` も、同じ案内を示します。MCPのツールは、`migrate` の案内をCLIのコマンドのまま示します
   - `content_sha256` がなく、記録が規則に合い、見直しの依頼がなく、項目の `sha256` が今の内容と違うと示さず、バンドル全体の `migrate` でも `content_sha256` が追加されない：次の文を示します
 
@@ -1024,7 +1025,7 @@ unrecorded_exclude:
 - `excluded` は、除いたエントリの数を理由ごとに数えたものです。中に入らなかったディレクトリは1件と数え、その中は数えません
 - 人が読む形では、ファイル、読めなかったもの、件数を示します。`unrecorded_exclude` がなく、20件以上のときは、`unrecorded_exclude` に書けることを案内します
 
-終了コードは、一覧に何があっても0です。除く範囲が分からないときは、一覧を出さずに断り、1で終わります。`adaptrace.yml` がファイルとしてもYAMLのマッピングとしても読めないときと、`unrecorded_exclude` が読めないとき（リストでない、文字列でない要素、閉じていない `[`、キーが2回ある）は `invalid-config` です。メッセージに、何番目のパターンかを示します。`.gitignore` がUTF-8として読めないときは `unreadable-file` です。通常のファイルでない `.gitignore`（シンボリックリンク、ディレクトリ）は、gitの2.32以降と同じく読みません。バンドルがホームディレクトリかファイルシステムのルートで、`--root` がないときは、`root-too-wide`（`fix-command`）で断ります。読む範囲が広すぎて、何を一覧にするかが分からないためです。MCPのツールでは、常に断ることになります。`adaptrace.yml` がないときは、除くパターンがないとみなします。`format` は見ません。`format` が読めない値か新しい版でも、`validate` と `stale` と同じく断りません。
+終了コードは、一覧に何があっても0です。除く範囲が分からないときは、一覧を出さずに断り、1で終わります。`adaptrace.yml` がファイルとしてもYAMLのマッピングとしても読めないときと、`unrecorded_exclude` が読めないとき（リストでない、文字列でない要素、閉じていない `[`、キーが2回ある）は `invalid-config` です。メッセージに、何番目のパターンかを示します。`.gitignore` がUTF-8として読めないときは `unreadable-file` です。通常のファイルでない `.gitignore`（シンボリックリンク、ディレクトリ）は、gitの2.32以降と同じく読みません。バンドルがホームディレクトリかファイルシステムのルートで、`--root` がないときは、`root-too-wide`（`fix-command`）で断ります。読む範囲が広すぎて、何を一覧にするかが分からないためです。MCPのツールでは、常に断ることになります。`adaptrace.yml` がないときは、除くパターンがないとみなします。`format` が読めない値でも、`validate` と `stale` と同じく断りません。`format` がこのバージョンより新しいときは、ほかのコマンドと同じく `newer-format` で断ります（[ADR-141](../../.adaptrace/decisions/adr-141-refuse-newer-format.md)）。
 
 ## バンドルの作成（`adaptrace init [bundle]`）
 

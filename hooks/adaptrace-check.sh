@@ -101,6 +101,12 @@ cd "$project" || exit 0
 out=$(adaptrace validate .adaptrace --strict 2>&1)
 status=$?
 [ "$status" -eq 0 ] && exit 0
+# A bundle of a newer data format is refused whole (ADR-141), with no
+# summary line: Claude is told, so that it does not go on editing.
+if [ "$status" -eq 1 ] && printf '%s\n' "$out" | grep -Eq '^adaptrace: adaptrace\.yml has format [0-9]+, newer than .*update Adaptrace'; then
+  printf '%s\n%s\n' 'adaptrace validate --strict could not check .adaptrace/: adaptrace.yml is newer than this version. Do not edit documents or adaptrace.yml to get past the check; tell the user what its message says.' "$out" >&2
+  exit 2
+fi
 # A result is exit 1 with the summary line. Anything else means adaptrace
 # could not check: it is missing, too old for --strict, or it failed.
 summary='^[0-9]+ errors?, [0-9]+ warnings? in [0-9]+ files?$'
@@ -164,14 +170,14 @@ if has frontmatter; then
 For a frontmatter error in a document that existed before, repair its YAML as it was, keeping its record keys; do not create it again."
 fi
 # A bundle whose adaptrace.yml is missing or older than this version: told
-# in the messages of other codes, not by a code of its own. A newer or
+# in the messages of other codes, not by a code of its own. An
 # unreadable adaptrace.yml is not for migrate: its messages say what to do.
 if [ ! -e .adaptrace/adaptrace.yml ] || printf '%s\n' "$out" | grep -q 'run adaptrace migrate on the whole bundle'; then
   advice="$advice
 When a command refuses a bundle without adaptrace.yml, or a document that does not follow the rules (ADR-082), do not edit it to get past the check: tell the user, who runs adaptrace migrate."
-elif printf '%s\n' "$out" | grep -Eq 'adaptrace\.yml.*(update Adaptrace|fix it by hand)'; then
+elif printf '%s\n' "$out" | grep -Eq 'adaptrace\.yml.*fix it by hand'; then
   advice="$advice
-adaptrace.yml is newer than this version or cannot be read: do not edit documents to get past the check; tell the user what its message says."
+adaptrace.yml cannot be read: do not edit documents to get past the check; tell the user what its message says."
 fi
 if has unknown-hash-method; then
   advice="$advice

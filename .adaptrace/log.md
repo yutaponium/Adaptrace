@@ -9,6 +9,7 @@
 * **Create**: [ADR-138](/decisions/adr-138-versions-and-finalize.md) を作成した。合意した内容を版の文書として残し、`snapshot` で下書きを作り、`finalize` で確定し、`revoke` で取り消す（メンテナーの判断）
 * **Create**: [ADR-139](/decisions/adr-139-requirements-and-changes.md) を作成した。要件定義書は項目に分けて持ち、変更要求の対象、項目への反映、版の作成をつなぐ（メンテナーの判断）
 * **Create**: [ADR-140](/decisions/adr-140-v4-development.md) を作成した。v4.0は専用のブランチで開発し、決まりをモデルで検査し、機能ごとにSpec Kitの仕様を作る。constitutionに原則VIIIとIXを加える（メンテナーの判断）。v3.xで段階的に出す案と、形式仕様記述の言語を使う案は採らなかった
+* **Create**: [ADR-141](/decisions/adr-141-refuse-newer-format.md) を作成した。format がこのバージョンより新しいバンドルを、読み取りだけのコマンドとMCPのツールも newer-format で断る。古い版が、新しい形式を問題なしと示すのを防ぐためである。unrecorded で format を見ないとしたADR-133の決まりは、新しい形式についてだけ改める。警告を出して読み続ける案は採らなかった
 
 ## 2026-12-21
 

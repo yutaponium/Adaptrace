@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- `adaptrace.yml` の `format` がこのバージョンより新しいバンドルを、読み取りだけのコマンド（`validate`、`stale`、`impact`、`progress` など）とMCPのツールも `newer-format` で断るようにした（終了コード1、ADR-141）。これまでは今の決まりで読み、`validate` が問題なしで終わり、`stale` が古い文書を示さないことがあった。`unrecorded` も断る。`info` は断らず、これまでどおり状態を示す。プラグインのhookは、この場合に文書を編集しないようエージェントに伝える
+
 ## [3.3.0] - 2026-12-21
 
 ### Added
