@@ -104,8 +104,8 @@ function reviewed(
   const seen = Object.fromEntries(
     reviewStateOf(lc, path).flatMap((s) => {
       const told = lookOf(lc, s.target, path, s.through.length > 1);
-      if (!told.ok) throw new Error(told.problem.message);
-      const entry = entryOf(told.look, own);
+      // What cannot be told gets no entry.
+      const entry = told.ok ? entryOf(told.look, own) : null;
       return entry === null ? [] : [[`/${s.target}`, entry]];
     }),
   );
@@ -1091,7 +1091,8 @@ describe("found in the review of this change", () => {
 // Documents written by hand or merged, in combinations no command makes: when
 // one changes, a review started from it lists all that it made stale.
 test("a review started from any document reaches all it can change", () => {
-  let seed = 7;
+  let seed = Number(process.env.WALK_SEED ?? 7);
+  const rounds = Number(process.env.WALKS ?? 2500);
   const below = (n: number) => {
     seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff;
     return (seed >>> 8) % n;
@@ -1104,31 +1105,32 @@ test("a review started from any document reaches all it can change", () => {
   const document = (me: string): Frontmatter => {
     const fm: Frontmatter = { type: "Decision", ...recorded(below(3)) };
     if (below(3) === 0) fm.type = "Task";
+    else if (below(4) === 0) fm.snapshot = { version: me };
     if (below(6) === 0) fm.status = "deprecated";
     if (below(2) === 0) fm.depends_on = other(me);
     if (below(3) === 0) fm.supersedes = other(me);
     if (below(3) === 0) fm.amends = other(me);
-    if (fm.type === "Decision" && below(4) > 0)
-      fm.finalized = {
-        ...stamp(0),
-        ...(fm.supersedes ? { supersedes: fm.supersedes } : {}),
-        ...(fm.amends ? { amends: fm.amends } : {}),
-        ...(below(6) === 0 ? { revoked: stamp(1) } : {}),
-      };
+    if (fm.type === "Decision" && below(4) > 0) fm.finalized = agreed(fm);
+    if (fm.finalized && below(6) === 0)
+      fm.finalized = { ...agreed(fm), revoked: stamp(1) };
+    if (fm.finalized && below(8) === 0) fm.finalized = null;
     return fm;
   };
+  const agreed = (fm: Frontmatter) => ({
+    ...stamp(0),
+    ...(fm.supersedes ? { supersedes: fm.supersedes } : {}),
+    ...(fm.amends ? { amends: fm.amends } : {}),
+  });
   const changes: ((fm: Frontmatter) => Frontmatter)[] = [
     (fm) => ({ ...fm, ...recorded(9) }),
     ({ status, ...fm }) => (status ? fm : { ...fm, status: "deprecated" }),
     (fm) => ({ ...fm, decision_state: "rejected" }),
-    (fm) => (fm.finalized ? { ...fm, finalized: null } : fm),
-    (fm) =>
-      fm.finalized
-        ? { ...fm, finalized: { ...fm.finalized, revoked: stamp(2) } }
-        : fm,
+    (fm) => ({ ...fm, finalized: null }),
+    (fm) => ({ ...fm, finalized: agreed(fm) }),
+    (fm) => ({ ...fm, finalized: { ...agreed(fm), revoked: stamp(2) } }),
   ];
   let told = 0;
-  for (let i = 0; i < 2500; i++) {
+  for (let i = 0; i < rounds; i++) {
     let docs: Docs = Object.fromEntries(names.map((n) => [n, document(n)]));
     // What one was reviewed against is no part of how it looks.
     const before = of(docs);
@@ -1136,12 +1138,20 @@ test("a review started from any document reaches all it can change", () => {
     const start = names[below(names.length)] as string;
     const change = changes[below(changes.length)] as (typeof changes)[0];
     const now = of({ ...docs, [start]: change(docs[start] as Frontmatter) });
-    const listed = needsReview(now, start).map((r) => r.path);
-    for (const { path } of needsReview(now)) {
+    // The dependencies that stand otherwise than they did, one by one.
+    const was = of(docs);
+    const listed = new Map(needsReview(now, start).map((x) => [x.path, x]));
+    for (const { path, targets } of needsReview(now)) {
       if (path === start) continue;
-      told++;
-      if (!listed.includes(path))
-        throw new Error(`${path} not from ${start}: ${JSON.stringify(docs)}`);
+      const old = reviewStateOf(was, path).map((x) => [x.target, x.state]);
+      for (const { target, state } of targets) {
+        if (old.some(([t, o]) => t === target && o === state)) continue;
+        told++;
+        if (!listed.get(path)?.targets.some((x) => x.target === target))
+          throw new Error(
+            `${path} on ${target} not from ${start}: ${JSON.stringify(docs)}`,
+          );
+      }
     }
   }
   expect(told).toBeGreaterThan(800);

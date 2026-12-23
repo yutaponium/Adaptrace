@@ -322,14 +322,19 @@ function judgedBy(
     ...(lc.everAmenders.get(at) ?? []),
   ];
   if (closure(through, ever, path).has(start)) return true;
-  const up = (at: string) => lc.facts.get(at)?.amends ?? null;
-  const ends = closure(
-    [through.at(-1) ?? target],
-    (at) => [up(at)].filter((a) => a !== null),
-    path,
-  );
+  // The walk up goes through the viewer as well, as retirement() does.
+  const ends = new Set([through.at(-1) ?? target]);
+  for (const at of ends) {
+    const up = lc.facts.get(at)?.amends;
+    if (up) ends.add(up);
+  }
+  // One that does not read makes what it names untold, however it names it.
+  const broken = lc.problems.get(start)?.path === start;
   return [...ends].some(
-    (at) => at === start || lc.everReplacers.get(at)?.includes(start),
+    (at) =>
+      at === start ||
+      lc.everReplacers.get(at)?.includes(start) ||
+      (broken && lc.everAmenders.get(at)?.includes(start)),
   );
 }
 

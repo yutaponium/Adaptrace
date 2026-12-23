@@ -70,8 +70,9 @@ export const amendedBy = (s: State, id: string): Doc[] =>
 // `trail` superseded is left out.
 function ended(s: State, d: Doc, trail: string[] = []): boolean {
   if (cancelled(d) || d.finalized?.revoked) return true;
-  const by = replacedBy(s, d.id);
-  if (by && !trail.includes(by.id)) return true;
+  // Two may have replaced one, in branches merged: only its own is no news.
+  const by = Object.values(s.docs).filter((x) => replaces(x).includes(d.id));
+  if (by.some((x) => !trail.includes(x.id))) return true;
   const up = amends(d);
   return up !== null && on("ends-with") && ended(s, s.docs[up]!, trail);
 }
@@ -342,7 +343,7 @@ export function blank(id: string, kind: Kind, clock: number): Doc {
     work: null,
   };
 }
-const see = (s: State, d: Doc) => {
+export const readNow = (s: State, d: Doc) => {
   // A version keeps how the one before it looked when it was made.
   const old = d.snapshot ? d.supersedes[0] : undefined;
   const before = old && d.seen[old];
@@ -360,7 +361,7 @@ export function create(s: State, d: Doc): Result {
   const why = misfit(s, d);
   if (why) return no(why);
   // Written by hand: nothing is recorded, not even what it was written against.
-  if (d.generated !== null) see(s, d);
+  if (d.generated !== null) readNow(s, d);
   return ok([[d.id, d]]);
 }
 export function edit(s: State, id: string, body: number): Result {
@@ -380,7 +381,7 @@ export function review(s: State, id: string, meaning: boolean): Result {
   d.recorded = d.body;
   // The first record gives it its version.
   if (meaning || d.generated === null) d.generated = s.clock;
-  see(s, d);
+  readNow(s, d);
   return ok([[id, d]]);
 }
 export function link(s: State, id: string, to: string, remove = false): Result {
@@ -479,7 +480,7 @@ export function snapshot(s: State, id: string, force: boolean): Result {
     const last = current(s)?.id;
     d.supersedes = last ? [last] : [];
     d.deps = requestsOf(s, members);
-    see(s, d);
+    readNow(s, d);
     if (last) d.seen[last] = look(s, last);
   }
   return ok([[id, d]]);

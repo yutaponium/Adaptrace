@@ -180,6 +180,68 @@ test("a review from the documents written reaches all it made stale", () => {
   expect(made).toBeGreaterThan(1000);
 }, 60_000);
 
+// Combinations no command makes, written by hand or merged: any document may
+// replace or amend any other, but for a ring of amendments, which the model
+// does not end.
+test("src/ agrees on 4000 bundles written by hand, before and after a change", () => {
+  let seed = Number(process.env.WALK_SEED ?? 11);
+  const below = (n: number) => {
+    seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff;
+    return (seed >>> 8) % n;
+  };
+  const names = ["a", "b", "c", "d", "e"];
+  const write = (s: M.State, i: number) => {
+    const id = names[i]!;
+    const d = M.blank(id, below(3) === 0 ? "memo" : "decision", 1 + below(3));
+    const others = names.filter((n) => n !== id);
+    const any = () => others[below(others.length)]!;
+    if (below(5) === 0) d.generated = null;
+    if (below(5) === 0) d.deprecated = true;
+    if (below(2) === 0) d.deps = [any()];
+    if (below(2) === 0) d.supersedes = [...new Set([any(), any()])];
+    if (i > 0 && below(2) === 0) d.amends = names[below(i)]!;
+    if (below(5) > 0) {
+      const result = below(6) === 0 ? "rejected" : "accepted";
+      const held = result === "accepted";
+      d.finalized = {
+        at: 1,
+        result,
+        revoked: below(6) === 0,
+        supersedes: held ? d.supersedes : [],
+        amends: held ? d.amends : null,
+        members: {},
+      };
+    }
+    s.docs[id] = d;
+  };
+  let changed = 0;
+  for (let n = 0; n < 4000; n++) {
+    const s: M.State = { docs: {}, clock: 9 };
+    for (const i of names.keys()) write(s, i);
+    const mirror = new Mirror();
+    mirror.next(s);
+    // All reviewed as they are, then one of them written anew.
+    const read = structuredClone(s);
+    for (const d of Object.values(read.docs)) M.readNow(read, d);
+    const first = differs(mirror.next(read), read);
+    if (first) expect(first).toBeNull();
+    const after = structuredClone(read);
+    const i = below(names.length);
+    const { seen, generated } = after.docs[names[i]!]!;
+    write(after, i);
+    // It was reviewed or not as before; only what others see of it changes.
+    const own = after.docs[names[i]!]!;
+    own.seen = seen;
+    if ((own.generated === null) !== (generated === null))
+      own.generated = generated;
+    const then = differs(mirror.next(after), after);
+    if (then) throw new Error(JSON.stringify([then, read.docs, after.docs]));
+    if (Object.values(after.docs).some((d) => M.stale(after, d).length > 0))
+      changed++;
+  }
+  expect(changed).toBeGreaterThan(1500);
+}, 60_000);
+
 // A comparison that notices nothing proves nothing: one change in the
 // documents of a state, and the answers no longer agree.
 const OLD = { by: "human:sato", at: "2000-01-01T00:00:00Z" };
