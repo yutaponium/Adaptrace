@@ -9,8 +9,10 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import pkg from "../package.json";
 import { readBacklogConfig } from "./backlog/backlog-files";
+import { newerFormatRefusal } from "./checks/conformance";
+import { type Failure, refusalsOf } from "./checks/refusal";
 import { loadBundle } from "./core/bundle";
-import type { McpOptions, ToolContext } from "./mcp/shared";
+import { fail, type McpOptions, type ToolContext } from "./mcp/shared";
 import {
   registerBoard,
   registerConflicts,
@@ -49,8 +51,18 @@ import {
 
 export type { McpOptions } from "./mcp/shared";
 
+// A bundle no tool opens (ADR-141): returned as a refusal, with its code.
+class Refused extends Error {
+  readonly failure: Failure;
+  constructor(failure: Failure) {
+    super(failure.error);
+    this.failure = failure;
+  }
+}
+
 export function createServer(options: McpOptions): McpServer {
   const server = new McpServer({ name: "adaptrace", version: pkg.version });
+  returnRefusals(server);
   refuseUnknownArguments(server);
   // The Backlog.md config: a config.yml that cannot be read is left out
   // (on stderr, not stdout).
@@ -82,6 +94,8 @@ export function createServer(options: McpOptions): McpServer {
         `bundle directory '${resolve(options.bundle)}' not found: if the bundle is elsewhere, give its path to adaptrace mcp (with the Claude Code plugin, turn its server off in /mcp and register adaptrace mcp <path> yourself), or create it with adaptrace init`,
       );
     }
+    const newer = newerFormatRefusal(options.bundle);
+    if (newer !== null) throw new Refused(newer);
     return loadBundle(options.bundle);
   };
   const ctx: ToolContext = { options, open, readConfig };
@@ -142,6 +156,25 @@ function refuseUnknownArguments(server: McpServer): void {
     );
   };
   server.registerTool = strict;
+}
+
+// A tool whose bundle was refused returns the refusal as JSON too (ADR-107),
+// as the tools return their own; other errors stay the SDK's to report.
+function returnRefusals(server: McpServer): void {
+  const register = server.registerTool.bind(server);
+  const caught: typeof register = (name, config, cb) => {
+    const run = cb as (...args: unknown[]) => unknown;
+    const wrapped = async (...args: unknown[]) => {
+      try {
+        return await run(...args);
+      } catch (e) {
+        if (!(e instanceof Refused)) throw e;
+        return fail(e.failure.error, refusalsOf(e.failure));
+      }
+    };
+    return register(name, config, wrapped as unknown as typeof cb);
+  };
+  server.registerTool = caught;
 }
 
 // Serves until the client closes stdin.
