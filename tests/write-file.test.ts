@@ -18,7 +18,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { applySync, type SyncPlan } from "../src/backlog/backlog";
 import { writeChanges } from "../src/cli/shared";
-import { replaceFile } from "../src/core/write-file";
+import { keepAccess, replaceFile, retryBusy } from "../src/core/write-file";
 
 const dirs: string[] = [];
 
@@ -126,6 +126,70 @@ test("a file with the longest name can be replaced", async () => {
   await writeFile(file, "old\n");
   await replaceFile(file, "new\n");
   expect(await readFile(file, "utf8")).toBe("new\n");
+});
+
+// A new file of user 2 in group 20, who is also in `groups`, taking the
+// place of a file of user 1 in group 10.
+async function access(mode: number, groups: number[]) {
+  const now = { uid: 2, gid: 20, mode: 0o600 };
+  let changed = 0;
+  await keepAccess(
+    {
+      stat: async () => ({ ...now }),
+      chown: async (uid, gid) => {
+        if (uid !== now.uid || !groups.includes(gid)) throw new Error("EPERM");
+        now.gid = gid;
+      },
+      chmod: async (m) => {
+        changed++;
+        now.mode = m;
+      },
+    },
+    { uid: 1, gid: 10, mode },
+  );
+  return { gid: now.gid, mode: now.mode, changed };
+}
+
+test("another user's file keeps its group", async () => {
+  expect(await access(0o100660, [10, 20])).toEqual({
+    gid: 10,
+    mode: 0o660,
+    changed: 1,
+  });
+});
+
+test("a group that cannot be kept does not pass its access on", async () => {
+  expect(await access(0o100664, [20])).toEqual({
+    gid: 20,
+    mode: 0o644,
+    changed: 1,
+  });
+});
+
+test("permissions already right are not set again", async () => {
+  // Some mounts refuse any chmod.
+  expect((await access(0o100600, [10, 20])).changed).toBe(0);
+});
+
+test("a file open elsewhere is tried again, on Windows only", async () => {
+  const busy = Object.assign(new Error("busy"), { code: "EPERM" });
+  let tries = 0;
+  const replace = async () => {
+    if (++tries < 3) throw busy;
+  };
+  await retryBusy(replace, true);
+  expect(tries).toBe(3);
+  tries = 0;
+  await expect(retryBusy(replace, false)).rejects.toThrow("busy");
+  expect(tries).toBe(1);
+  // Another error is not waited for.
+  let other = 0;
+  const gone = async () => {
+    other++;
+    throw Object.assign(new Error("gone"), { code: "ENOENT" });
+  };
+  await expect(retryBusy(gone, true)).rejects.toThrow("gone");
+  expect(other).toBe(1);
 });
 
 test("writes in the order given, and stops where a write fails", async () => {
