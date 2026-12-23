@@ -10,6 +10,7 @@ import {
   finishedStates,
   readBacklogConfig,
 } from "../backlog/backlog-files";
+import { newerFormatRefusal } from "../checks/conformance";
 import {
   type Failure,
   isUsageError,
@@ -331,6 +332,8 @@ export async function openBundle(dir: string | undefined) {
   const info = await stat(root).catch(() => null);
   if (!info?.isDirectory())
     throw new UsageError(`bundle directory '${root}' not found`);
+  const newer = newerFormatRefusal(root);
+  if (newer !== null) throw failure(newer);
   return loadBundle(root);
 }
 

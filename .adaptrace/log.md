@@ -1,5 +1,9 @@
 # 変更履歴
 
+## 2026-12-23
+
+* **Create**: [ADR-141](/decisions/adr-141-refuse-newer-format.md) を作成した。format がこのバージョンより新しいバンドルを、読み取りだけのコマンドとMCPのツールも newer-format で断る。古い版が、新しい形式を問題なしと示すのを防ぐためである。unrecorded で format を見ないとしたADR-133の決まりは、新しい形式についてだけ改める。警告を出して読み続ける案は採らなかった
+
 ## 2026-12-21
 
 * **Update**: v3.3.0をリリースした。`package.json`、`.claude-plugin/plugin.json` の `version` と、`.claude-plugin/marketplace.json` の `ref` をそろえた（ADR-037）。npmには公開しない

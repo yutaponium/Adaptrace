@@ -441,6 +441,15 @@ export function configRefusalOf(
   return { ...why(problem.code, null, command), error: problem.message };
 }
 
+// The refusal for a bundle of a newer data format, or null: for every
+// command and tool that opens a bundle, reading ones too (ADR-141). This
+// version would read its keys by the wrong rules and show no problem. The
+// other states are left to the commands that write.
+export function newerFormatRefusal(root: string): Failure | null {
+  const config = readConfig(root);
+  return config.state === "newer" ? configRefusalOf(root, config) : null;
+}
+
 // Why no document of the bundle may be written, from its adaptrace.yml,
 // with what to do; or null. For the entry check, and for what tells a
 // command to run (assess, validate), so none points to one that refuses.

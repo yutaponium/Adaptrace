@@ -130,3 +130,4 @@
 * [ADR-131](adr-131-speckit-existing-rules.md) - Spec Kitの仕様と計画で、既存の規則を書き出してから設計する
 * [ADR-132](adr-132-source-layers.md) - ソースの層と依存の向きを決め、循環依存をなくす
 * [ADR-133](adr-133-unrecorded-files.md) - 記録のないファイルを一覧にするコマンドを加える
+* [ADR-141](adr-141-refuse-newer-format.md) - 新しいデータ形式のバンドルは、読み取りのコマンドも断る
