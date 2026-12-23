@@ -29,12 +29,13 @@ const TIMEZONE_COMMENT =
 
 // The settings file as created, with the time zone to write times in when
 // one is given (init gives the machine's, ADR-112).
-export function configText(timezone?: string): string {
+// `format` is another only for migrate, which goes one format at a time.
+export function configText(timezone?: string, format = FORMAT): string {
   const zone =
     timezone === undefined
       ? ""
       : `${TIMEZONE_COMMENT}\ntimezone: ${timezone}\n`;
-  return `# Adaptrace bundle settings (ADR-082)\nformat: ${FORMAT}\n${zone}`;
+  return `# Adaptrace bundle settings (ADR-082)\nformat: ${format}\n${zone}`;
 }
 
 // The time zone of the bundle at `root` (ADR-112), or undefined for UTC:

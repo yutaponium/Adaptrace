@@ -125,6 +125,21 @@ test("layerProblems tells an import of a higher layer, a file in no layer, and c
   expect(problems[2]).toContain("stray.ts: in no layer");
 });
 
+test("layerProblems tells an import of an older format from outside migrate", () => {
+  const old = "records/migrate/format2/seen.ts";
+  const graph = new Map([
+    ["records/migrate/index.ts", [old]],
+    ["records/migrate/format2/record.ts", [old]],
+    ["records/review.ts", [old]],
+    ["cli/commands/migrate.ts", ["records/migrate/index.ts", old]],
+    [old, []],
+  ]);
+  const problems = layerProblems(graph);
+  expect(problems).toHaveLength(2);
+  expect(problems[0]).toContain(`records/review.ts imports ${old}`);
+  expect(problems[1]).toContain(`cli/commands/migrate.ts imports ${old}`);
+});
+
 test("src/ has no import cycle, and the layers hold (ADR-132)", () => {
   const graph = importGraph("src");
   expect(cyclesOf(graph)).toEqual([]);

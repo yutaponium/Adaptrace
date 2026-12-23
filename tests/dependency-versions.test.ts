@@ -15,7 +15,7 @@ import { lastUpdated } from "../src/core/history";
 import { impact, stale } from "../src/core/impact";
 import { entryOf, nextSeen, type SeenEntry } from "../src/core/seen";
 import { ownOf, SEEN_KEY, versionOf } from "../src/core/version";
-import { planMigrate } from "../src/records/migration";
+import { planMigrate } from "../src/records/migrate";
 import { baselined, withEntries } from "./hashed";
 
 const dirs: string[] = [];

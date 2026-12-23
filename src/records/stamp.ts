@@ -1,7 +1,7 @@
 // stamp (ADR-064, ADR-070): records, for a document a person edited by
 // hand, that its content was changed (generated) or reviewed with no
 // change of meaning (verified), with the hash of the content as it is now.
-// Adding the hash to a record without one is migrate's (src/records/backfill.ts).
+// Adding the hash to a record without one is migrate's (src/records/migrate/).
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -116,7 +116,14 @@ export function hiddenError(
   skip: Iterable<string>,
   option = "--ack",
 ): Failure | null {
-  const hidden = hiddenDependencies(bundle, path, skip);
+  return hiddenFailure(path, hiddenDependencies(bundle, path, skip), option);
+}
+
+export function hiddenFailure(
+  path: string,
+  hidden: readonly string[],
+  option = "--ack",
+): Failure | null {
   if (hidden.length === 0) return null;
   return {
     ...why("older-than-dependency", path),
@@ -194,6 +201,51 @@ export function recordStamp(
     };
   }
   return docStamp;
+}
+
+// The document with the record itself written: a new entry of verified, or
+// generated in place of the one there.
+export function withEntry(
+  before: string,
+  path: string,
+  stamp: Stamp,
+  { verified }: { verified: boolean },
+): string | Failure {
+  const record = { ...stamp };
+  if (verified) {
+    return (
+      addVerified(before, record) ?? {
+        ...why("unsafe-edit", path, null),
+        error: `${path}: could not add to verified without losing an earlier entry; edit it by hand`,
+      }
+    );
+  }
+  // A new generated takes the place of the one there, keeping its other
+  // items (as supersede does), and of the legacy timestamp.
+  const parsed = parseDocument(before);
+  const g = parsed.ok ? parsed.frontmatter?.generated : undefined;
+  // Not its sha256: the hash is kept in content_sha256 (ADR-086).
+  const { sha256: _, ...kept } =
+    g !== null && typeof g === "object" && !Array.isArray(g)
+      ? (g as Record<string, unknown>)
+      : {};
+  const text = safeEdit(before, { generated: { ...kept, ...record } }, [
+    "timestamp",
+  ]);
+  if (text !== null && comments(text) < comments(before)) {
+    return {
+      ...why("unsafe-edit", path, null),
+      error: `${path}: writing generated would remove a comment in the frontmatter; edit it by hand`,
+    };
+  }
+  // One generated, as intended, and no timestamp left (a quoted key is not
+  // edited but added again).
+  return (
+    text ?? {
+      ...why("unsafe-edit", path, null),
+      error: `${path}: generated cannot be written safely (a quoted key, for example); edit it by hand`,
+    }
+  );
 }
 
 // generated (or, with `verified`, a new entry of verified) for each of
@@ -301,43 +353,10 @@ export function planStamp(
         error: `${path} cannot be read; fix its frontmatter first`,
       };
     }
-    const record = { ...docStamp };
-    let text: string | null;
-    if (options.verified) {
-      text = addVerified(before, record);
-      if (text === null) {
-        return {
-          ...why("unsafe-edit", path, null),
-          error: `${path}: could not add to verified without losing an earlier entry; edit it by hand`,
-        };
-      }
-    } else {
-      // A new generated takes the place of the one there, keeping its
-      // other items (as supersede does), and of the legacy timestamp.
-      const g = parsed.ok ? parsed.frontmatter?.generated : undefined;
-      // Not its sha256: the hash is kept in content_sha256 (ADR-086).
-      const { sha256: _, ...kept } =
-        g !== null && typeof g === "object" && !Array.isArray(g)
-          ? (g as Record<string, unknown>)
-          : {};
-      text = safeEdit(before, { generated: { ...kept, ...record } }, [
-        "timestamp",
-      ]);
-      if (text !== null && comments(text) < comments(before)) {
-        return {
-          ...why("unsafe-edit", path, null),
-          error: `${path}: writing generated would remove a comment in the frontmatter; edit it by hand`,
-        };
-      }
-      // One generated, as intended, and no timestamp left (a quoted key is
-      // not edited but added again).
-      if (text === null) {
-        return {
-          ...why("unsafe-edit", path, null),
-          error: `${path}: generated cannot be written safely (a quoted key, for example); edit it by hand`,
-        };
-      }
-    }
+    const text = withEntry(before, path, docStamp, {
+      verified: options.verified ?? false,
+    });
+    if (typeof text !== "string") return text;
     // The content recorded, in content_sha256 (ADR-086), and what the
     // dependents compare with (ADR-088).
     const baselined = withRecordedContent(withModified(text, docStamp), path);

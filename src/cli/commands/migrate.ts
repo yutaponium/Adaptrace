@@ -17,7 +17,7 @@ import { git } from "../../core/history";
 import { findConcept } from "../../core/impact";
 import { type MigrateResult, migrateToJson, pushWriteTail } from "../../output";
 import { ackedDocuments } from "../../records/link";
-import { planMigrate } from "../../records/migration";
+import { planMigrate } from "../../records/migrate";
 import { proposeFiles } from "../../records/propose";
 import {
   atOption,
@@ -118,6 +118,20 @@ export async function runMigrate({
   if (values["meaning-changed"] && !reviewed) {
     throw new UsageError("--meaning-changed is for migrate --reviewed");
   }
+  const stamp = values.stamp ?? false;
+  if (values["keep-requests"] && !reviewed) {
+    throw new UsageError("--keep-requests is for migrate --reviewed");
+  }
+  if (stamp && reviewed) {
+    throw new UsageError(
+      "--stamp records a change that is no review: give either --stamp or --reviewed",
+    );
+  }
+  if (stamp && docs.length === 0) {
+    throw new UsageError(
+      "migrate --stamp takes the documents whose content changed without a record",
+    );
+  }
   if (values["no-git"] && docs.length > 0) {
     throw new UsageError("--no-git is for migrate on the whole bundle");
   }
@@ -177,7 +191,7 @@ export async function runMigrate({
   if (named.length > 0) {
     requiredBy(
       values.by,
-      `migrate <document>... needs --by: who ${reviewed ? "reviewed each document" : "checked that each content is as its record records"}`,
+      `migrate <document>... needs --by: who ${reviewed ? "reviewed each document" : stamp ? "records the change of each document" : "checked that each content is as its record records"}`,
     );
   }
   const plan = planMigrate(
@@ -187,6 +201,8 @@ export async function runMigrate({
     {
       ...(named.length > 0 ? { named } : {}),
       reviewed,
+      stamp,
+      keepRequests: values["keep-requests"] ?? false,
       meaningChanged: values["meaning-changed"] ?? false,
       ...(values.ack !== undefined
         ? {
@@ -228,7 +244,7 @@ export async function runMigrate({
       ? JSON.stringify(withRefused(migrateToJson(result), refused), null, 2)
       : formatMigrate(result, values.write ?? false),
   );
-  return errors || writeError !== null ? 1 : 0;
+  return errors || writeError !== null || plan.refused.length > 0 ? 1 : 0;
 }
 
 const STEP_NAMES = {
@@ -236,7 +252,11 @@ const STEP_NAMES = {
   baseline: "hash from the records",
   hash: "hash",
   reviewed: "reviewed",
+  stamped: "recorded",
   dependencies: "dependency versions",
+  state: "state",
+  finalized: "finalized",
+  copies: "superseded_by",
 } as const;
 
 export function formatMigrate(result: MigrateResult, write: boolean): string {
@@ -247,7 +267,9 @@ export function formatMigrate(result: MigrateResult, write: boolean): string {
     plan.changes.length === 0 &&
     plan.config === null &&
     plan.remaining.length === 0 &&
-    plan.notes.length === 0
+    plan.notes.length === 0 &&
+    plan.refused.length === 0 &&
+    plan.confirm.length === 0
   ) {
     lines.push("Nothing to migrate.", "");
   } else if (plan.changes.length === 0 && plan.config === null) {
@@ -311,13 +333,43 @@ export function formatMigrate(result: MigrateResult, write: boolean): string {
       "",
     );
   }
+  if (plan.refused.length > 0) {
+    lines.push(
+      `Not migrated to format ${plan.to}: deal with each of these, then run adaptrace migrate again`,
+      ...plan.refused.flatMap((r) => [
+        `  ${r.message}`,
+        ...r.keys.map(
+          (k) =>
+            `      now, in ${k.path}: ${k.key}: ${JSON.stringify(k.value)}`,
+        ),
+        ...r.choices.flatMap((c) => [
+          `    - ${c.fix}`,
+          ...(c.command === null ? [] : [`      then: ${c.command}`]),
+        ]),
+      ]),
+      "",
+    );
+  }
+  if (plan.confirm.length > 0) {
+    lines.push(
+      `For a person to confirm after the migration to format ${plan.to}`,
+      ...plan.confirm.map((c) => `  ${c.path}  ${c.message}`),
+      "",
+    );
+  }
+  if (plan.next !== null) {
+    lines.push(
+      `This brings the bundle to format ${plan.to}. Once it is written${plan.from === null || plan.from < 2 ? " and what is listed above is dealt with" : ""}, go on with: ${plan.next}`,
+      "",
+    );
+  }
   pushWriteTail(lines, result.newIssues, result.writeError);
   // A write that stopped part way leaves the bundle half migrated, and
   // the next run refuses its changes not committed.
   if (result.writeError !== null && result.written.length > 0) {
     lines.push(
       "",
-      "Some files were written before the error: undo them (in git, with git restore on the bundle; outside git, by hand), fix the cause, then run adaptrace migrate again",
+      "Some files were written before the error: undo them (in git, with git restore on the bundle; outside git, from the copy you made, or by hand), fix the cause, then run adaptrace migrate again",
     );
   }
   return lines.join("\n").trimEnd();
@@ -342,7 +394,9 @@ export const migrateCommand: Command = {
     "write",
     "by",
     "reviewed",
+    "stamp",
     "meaning-changed",
+    "keep-requests",
     "no-git",
     "ack",
   ],

@@ -17,7 +17,7 @@ import { type Bundle, loadBundle, withFiles } from "../src/core/bundle";
 import { parseDocument } from "../src/core/frontmatter";
 import { baselineHash, withBaseline } from "../src/core/hash";
 import { latestRecords } from "../src/core/record-read";
-import { planBackfill, planVouched } from "../src/records/backfill";
+import { planBackfill, planVouched } from "../src/records/migrate/format1";
 
 // withBaseline, for a text the test knows it can take.
 export function baselined(text: string, path: string): string {

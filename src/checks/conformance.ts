@@ -16,6 +16,8 @@ import { buildGraph } from "../core/graph";
 import {
   BASELINE_KEY,
   baselineHash,
+  HASH_METHOD,
+  type HashMethod,
   hashable,
   recordHash,
   safeBaseline,
@@ -70,15 +72,18 @@ export type Remedy =
 // as in a migrated bundle. The sha256 of a record or review request (what
 // versions before ADR-086 wrote) is not read: content_sha256 holds the
 // hash.
-function recordIssue(concept: Concept): FormIssue | null {
-  const issue = recordIssueOf(concept);
+function recordIssue(concept: Concept, method = HASH_METHOD): FormIssue | null {
+  const issue = recordIssueOf(concept, method);
   // Content keys outside the simple forms get no hash (ADR-091): a
   // review or migrate would be refused, so the shape is fixed by hand
   // first, as validate shows. A later version's hash is told as it is.
   if (
     issue !== null &&
     issue.remedy.kind !== "update" &&
-    !hashable([...concept.frontmatterLines, ""].join("\n") + concept.body)
+    !hashable(
+      [...concept.frontmatterLines, ""].join("\n") + concept.body,
+      method,
+    )
   ) {
     return {
       path: concept.path,
@@ -95,10 +100,10 @@ function recordIssue(concept: Concept): FormIssue | null {
   return issue;
 }
 
-function recordIssueOf(concept: Concept): FormIssue | null {
+function recordIssueOf(concept: Concept, method: HashMethod): FormIssue | null {
   const fm = concept.frontmatter;
   const path = concept.path;
-  const base = baselineHash(fm);
+  const base = baselineHash(fm, method);
   // A later version's hash first: nothing here may record over it,
   // whatever else the document has.
   if (base.kind === "unknown-method") {
@@ -192,7 +197,10 @@ function recordIssueOf(concept: Concept): FormIssue | null {
     // content_sha256 from it, with no one's word or review (ADR-086), as
     // planBaselines decides it, where it can be written safely.
     const text = [...concept.frontmatterLines, ""].join("\n") + concept.body;
-    if (legacyBaseline(concept) && safeBaseline(text, path) === null) {
+    if (
+      legacyBaseline(concept, method) &&
+      safeBaseline(text, path, method) === null
+    ) {
       return {
         path,
         reason: `${BASELINE_KEY} cannot be written safely (a comment, a quoted key or another form the edit would change)`,
@@ -202,7 +210,7 @@ function recordIssueOf(concept: Concept): FormIssue | null {
         },
       };
     }
-    if (legacyBaseline(concept)) {
+    if (legacyBaseline(concept, method)) {
       return {
         path,
         reason: `it has no ${BASELINE_KEY}, which the sha256 in its newest record gives`,
@@ -214,7 +222,7 @@ function recordIssueOf(concept: Concept): FormIssue | null {
     return {
       path,
       reason: `it has no ${BASELINE_KEY} (the hash of the content Adaptrace last wrote or recorded)`,
-      remedy: backfillable(concept)
+      remedy: backfillable(concept, method)
         ? { kind: "migrate" }
         : { kind: "reviewed" },
     };
@@ -231,7 +239,12 @@ export function formIssues(
   paths?: readonly string[],
   // migrated: the issues as they are once the bundle is migrated, for
   // migrate's own plan, which declares the format as it writes.
-  options: { errors?: boolean; migrated?: boolean } = {},
+  // method: the one the hashes of the format it reads are written by.
+  options: {
+    errors?: boolean;
+    migrated?: boolean;
+    method?: HashMethod;
+  } = {},
 ): FormIssue[] {
   const wanted = paths === undefined ? null : new Set(paths);
   const errors = new Set(
@@ -266,7 +279,7 @@ export function formIssues(
       });
       continue;
     }
-    const issue = recordIssue(concept);
+    const issue = recordIssue(concept, options.method);
     if (issue !== null)
       issues.push(notMigrated ? beforeMigration(issue) : issue);
   }
@@ -314,7 +327,7 @@ export function entryCheck(
 
 // The code and the action of a document's issue (ADR-107), from its
 // remedy, as its advice is (ADR-084).
-function refusalOf(root: string, issue: FormIssue): Refusal {
+export function refusalOf(root: string, issue: FormIssue): Refusal {
   const { remedy } = issue;
   const message = `${issue.path}: ${issue.reason}: ${adviceOf(issue)}`;
   const { path } = issue;

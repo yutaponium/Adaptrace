@@ -2,7 +2,9 @@
 
 `ok/` は、`format: 2` のバンドルです。移行を断る条件に当てはまる文書はありません。`ok.before.json` は、移行の前に `stale`、`impact`、`progress` が示した結果です。移行の後の結果と比べ、見直しの対象が変わらないことを確認します。
 
-`ok/` と `ok.before.json` は、`format: 3` に書き換えません。
+`refused/` は、移行を断るバンドルです。断る条件ごとに1つあります。
+
+どのバンドルも、`format: 3` に書き換えません。
 
 ## `ok/` の文書
 
@@ -23,6 +25,23 @@
 | `change-requests/cr-1.md` | 承認した変更要求 |
 | `change-requests/cr-2.md` | 完了したが、判断の状況が分からない変更要求 |
 | `tasks/memo.md` | 記録のない文書 |
+
+## `refused/` のバンドル
+
+| バンドル | 断る条件 |
+| --- | --- |
+| `old-in-effect/` | 置き換えられた文書が、廃止されていない |
+| `new-undecided/` | 置き換えた文書が未決で、置き換えられた文書が廃止されている |
+| `new-rejected/` | 置き換えた文書が却下で、置き換えられた文書が廃止されている |
+| `old-undecided/` | 置き換えられた文書が、確定済みとみなせない |
+| `kept-up-to-date/` | 更新を続ける型の文書が、`supersedes` を持つ |
+| `two-replacements/` | 2つの文書が、同じ文書を置き換えている |
+| `unrecorded-change/` | 記録の後に、内容が変わった |
+| `record-without-hash/` | 記録に `content_sha256` がない |
+| `two-states/` | `state` と、移し先の `work_state` がある |
+| `later-key/` | `format: 3` のキー `finalized` がある |
+| `unreadable/` | フロントマターを読めない |
+| `unsafe-edit/` | `state` が引用符付きで、安全に書き換えられない |
 
 ## `ok.before.json` の作り方
 

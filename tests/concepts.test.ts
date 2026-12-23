@@ -2,13 +2,14 @@
 // commands", ADR-063): one test per table, one expectation per row, on
 // tests/fixtures/concepts. Change a row and its expectation together.
 import { afterAll, afterEach, expect, mock, spyOn, test } from "bun:test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { run } from "../src/cli";
-import { loadBundle } from "../src/core/bundle";
+import { type Concept, loadBundle, withFiles } from "../src/core/bundle";
 import { buildGraph } from "../src/core/graph";
 import { createServer } from "../src/mcp";
 import { hashRecords, stampFixture } from "./hashed";
@@ -516,5 +517,31 @@ test("content changes and other changes", async () => {
   } finally {
     await client.close();
     await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("withFiles reads a document as loadBundle does, when its frontmatter alone changed too", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "adaptrace-with-files-"));
+  try {
+    const text = (fm: string, body: string) =>
+      `---\ntype: Task\ntitle: A\n${fm}---\n${body}`;
+    const body =
+      "\n# A\n\nSee [b](/b.md).\n\n- [c](c.md) and [d][d]\n\n[d]: d.md\n";
+    const path = join(dir, "a.md");
+    writeFileSync(path, text("state: to_do\n", body));
+    const bundle = await loadBundle(dir);
+    expect(bundle.concepts.get("a.md")?.links).toHaveLength(3);
+    for (const next of [
+      text("state: to_do\ndue: 2027-01-01\nowner: x\n", body),
+      text("", body),
+      text("", `${body}\n[e](e.md)\n`),
+    ]) {
+      const changed = withFiles(bundle, [{ path: "a.md", text: next }]);
+      writeFileSync(path, next);
+      const loaded = (await loadBundle(dir)).concepts.get("a.md");
+      expect(changed.concepts.get("a.md")).toEqual(loaded as Concept);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });

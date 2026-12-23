@@ -1,24 +1,31 @@
-// The hash step of migrate (ADR-064, ADR-082, ADR-085): in the first
-// migration of a bundle in git, the hash added to a latest record without
-// one where git shows the content was not changed after it; after that,
-// on the word of --by alone. The only part of Adaptrace that reads git
-// history to tell a change: validate does not.
-
+// The steps that bring a bundle to format 2 the first time (ADR-082): dates
+// and hashes taken from git. The only part of Adaptrace that reads git
+// history: once a bundle is migrated, no command does.
 import { existsSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
-import { formIssues, type Remedy, reviewedAdvice } from "../checks/conformance";
-import { type Failure, why } from "../checks/refusal";
-import { type Bundle, type Concept, SKIPPED_DIRS } from "../core/bundle";
-import { DELIMITER, parseDocument } from "../core/frontmatter";
-import { BASELINE_KEY, hashable, safeBaseline } from "../core/hash";
-import { git, verifiedRange } from "../core/history";
-import { backfillable, latestRecords } from "../core/record-read";
+import { formIssues, reviewedAdvice } from "../../checks/conformance";
+import { type Failure, why } from "../../checks/refusal";
+import { type Bundle, type Concept, SKIPPED_DIRS } from "../../core/bundle";
+import {
+  comments,
+  DELIMITER,
+  editFrontmatter,
+  parseDocument,
+} from "../../core/frontmatter";
+import { BASELINE_KEY } from "../../core/hash";
+import {
+  firstGitDate,
+  git,
+  gitDate,
+  hasContentDate,
+  verifiedRange,
+} from "../../core/history";
+import { backfillable, latestRecords } from "../../core/record-read";
 import {
   DATETIME,
   DEPENDENCY_KEY_NAMES,
   RESERVED_FILENAMES,
-} from "../core/schema";
-import { withRefreshedSeen } from "../core/seen";
+} from "../../core/schema";
 import {
   bodyText,
   CONTENT_KEYS,
@@ -26,16 +33,15 @@ import {
   type Stamp,
   timeOf,
   withModified,
-} from "../core/stamps";
-import type { StampChange, StampPlan } from "./stamp";
+} from "../../core/stamps";
+import type { StampChange, StampPlan } from "../stamp";
+import { hashable, safeBaseline, V1 } from "./format2/hash";
+import { withRefreshedSeen } from "./format2/seen";
+import type { Skipped } from "./plan";
 
-// A document the hash step left, with why, and what brings it to the rules
-// (ADR-084): migrate tells it in place of the entry check's remedy.
-export interface Skipped {
-  path: string;
-  reason: string;
-  remedy?: Remedy;
-}
+// The hash step (ADR-064, ADR-085): the hash added to a latest record without
+// one, where git shows the content was not changed after it; or on the word of
+// --by alone.
 
 // What a version records: each date on its own, so moving any one forward
 // counts, even below another (a generated.at newer than before but older
@@ -391,6 +397,54 @@ export function hashLatest(
   };
 }
 
+// The text of a document the dates step just dated, with the hash in the
+// generated it wrote, or null. migrate-dates dates only a document
+// unchanged since its last commit, and dates it with that commit: its
+// content is the one recorded, so no git walk is needed (one would find
+// an older commit that changed the body without a record).
+export function hashDated(
+  root: string,
+  text: string,
+  path: string,
+  commit: string,
+  stamp: Stamp,
+): string | null {
+  // The commit the date was taken from (gitDate): the content at that
+  // commit must be the one now.
+  const then = git(root, [
+    "rev-parse",
+    "-q",
+    "--verify",
+    `${commit}:./${path}`,
+  ]);
+  const now = git(root, ["rev-parse", "-q", "--verify", `HEAD:./${path}`]);
+  if (then === null || now === null || then.trim() !== now.trim()) return null;
+  const parsed = parseDocument(text);
+  if (!parsed.ok || parsed.frontmatter === null) return null;
+  const fm = parsed.frontmatter;
+  // A hash written before, of whatever method, is never written over: it
+  // may be a later version's, or tell of a change after it. A review
+  // request may be a rewrite nobody reviewed: a hash of the content now
+  // would take it as recorded (ADR-070).
+  if (!backfillable({ frontmatter: fm, body: parsed.body, path }, V1))
+    return null;
+  const latest = latestRecords(fm);
+  // A later verified keeps its own record: left to the git check.
+  if (latest.length !== 1 || latest[0] !== fm.generated) return null;
+  if (!hashable(text)) return null;
+  // Entries of dependency_versions move with the content (ADR-092).
+  const hashed = safeBaseline(text, path);
+  const edited = hashed === null ? null : withRefreshedSeen(text, hashed);
+  if (edited === null || comments(edited) < comments(text)) return null;
+  // modified does not go back (an --at in the past).
+  const m = (fm.modified as Record<string, unknown> | null | undefined)?.at;
+  return typeof m === "string" &&
+    DATETIME.test(m) &&
+    new Date(m).getTime() > new Date(stamp.at).getTime()
+    ? edited
+    : withModified(edited, stamp);
+}
+
 // The hash added, in the first migration of a bundle in git (ADR-085), to
 // the latest record of each document that has none yet (ADR-064), where
 // git shows its content was not changed after that record: a hash of a
@@ -405,7 +459,7 @@ export function planBackfill(
   const skipped: Skipped[] = [];
   // As backfillable picks them; the others are listed by the form check.
   const candidates = [...bundle.concepts.values()].filter((c) =>
-    backfillable(c),
+    backfillable(c, V1),
   );
   const checked = gitCheck(bundle, candidates);
   if (checked.refused !== null) {
@@ -457,7 +511,7 @@ export function planVouched(
   for (const path of [...new Set(named)]) {
     const concept = bundle.concepts.get(path);
     if (concept === undefined) continue;
-    const [issue] = formIssues(bundle, [path]);
+    const [issue] = formIssues(bundle, [path], { method: V1 });
     if (issue === undefined) {
       skipped.push({
         path,
@@ -477,4 +531,227 @@ export function planVouched(
     else skipped.push(change);
   }
   return { changes, skipped };
+}
+
+// The date step (ADR-029, ADR-063): a bundle that relied on git dates gets
+// them written into generated once, so it keeps comparing the same way now
+// that the git date is no longer read; and every document gets created and
+// modified, recommended since ADR-063.
+export interface DateChange {
+  path: string;
+  before: string;
+  text: string;
+  // The at written into each key, or null when the key is left as it is.
+  at: string | null;
+  created: string | null;
+  modified: string | null;
+  // The last commit of a document unchanged since, when `at` is its date:
+  // the content is the one that commit holds. Null otherwise.
+  commit: string | null;
+}
+
+export interface DateMigration {
+  // Documents to get generated, created or modified, with the new text.
+  changes: DateChange[];
+  // Documents without a date that git has no commit for (new files), or
+  // with uncommitted changes, whose content is newer than the last commit.
+  uncommitted: string[];
+  // Documents whose generated is there but has no by or no readable at:
+  // fixed by hand, so the person in by is kept, and created and modified
+  // copy it.
+  unreadable: string[];
+  // Documents with only the legacy timestamp: generated is written by hand,
+  // since there is no by to copy into created and modified.
+  timestampOnly: string[];
+  // Why nothing could be taken from git, if so.
+  refused: string | null;
+  // Every document already has its dates.
+  nothingMissing: boolean;
+}
+
+function readable(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    DATETIME.test(value) &&
+    !Number.isNaN(new Date(value).getTime())
+  );
+}
+
+// The latest of `base` (the content's date) and the verified and
+// review_requested entries with a non-empty by and a readable at.
+function lastChange(
+  fm: Record<string, unknown>,
+  base: { by: string; at: string },
+): { by: string; at: string } {
+  let last = { ...base };
+  // Reviews, and rewrites by Adaptrace waiting for one (ADR-065): both
+  // changed the document after its content.
+  const v = fm.verified;
+  const r = fm.review_requested;
+  for (const entry of [
+    ...(Array.isArray(v) ? v : [v]),
+    // A single request written by hand as a mapping is one entry.
+    ...(Array.isArray(r) ? r : [r]),
+  ]) {
+    if (entry === null || typeof entry !== "object") continue;
+    const { by, at } = entry as Record<string, unknown>;
+    if (typeof by !== "string" || by.trim() === "" || !readable(at)) continue;
+    if (new Date(at).getTime() > new Date(last.at).getTime()) {
+      last = { by, at };
+    }
+  }
+  return last;
+}
+
+export function migrateDates(bundle: Bundle): DateMigration {
+  // missing-generated, and the recommended created and modified. A key
+  // written as null or with another value is left to validate.
+  // Outside git, no document has a commit: a content date cannot be
+  // taken, so only created and modified are written, from the records
+  // (migrate --no-git, ADR-085); the others are left to a person.
+  const inGit = git(bundle.root, ["rev-parse", "--git-dir"]) !== null;
+  const missing = [...bundle.concepts.values()]
+    .filter((c) => inGit || hasContentDate(c))
+    .filter(
+      (c) =>
+        !hasContentDate(c) ||
+        c.frontmatter.created === undefined ||
+        c.frontmatter.modified === undefined,
+    );
+  const result: DateMigration = {
+    changes: [],
+    uncommitted: [],
+    unreadable: [],
+    timestampOnly: [],
+    refused: null,
+    nothingMissing: missing.length === 0,
+  };
+  if (missing.length === 0) return result;
+  // A shallow clone dates every file by the one commit it has.
+  if (
+    inGit &&
+    git(bundle.root, ["rev-parse", "--is-shallow-repository"])?.trim() ===
+      "true"
+  ) {
+    result.refused =
+      "a shallow clone, whose commit dates are not each file's own: run it in a full clone";
+    return result;
+  }
+  for (const concept of missing) {
+    const fm = concept.frontmatter;
+    const g = fm.generated as Record<string, unknown> | null | undefined;
+    // The generated to write, if any, and the one created and modified
+    // copy: { by, at } as written, or as this run writes it.
+    let generated: Record<string, unknown> | null = null;
+    let base: { by: string; at: string };
+    let commit: string | null = null;
+    // A path that is not in HEAD (deleted, then written again without a
+    // commit) has no commit of its content: it is dated as one never
+    // committed, and no add of the path before is its own.
+    let headChecked: boolean | undefined;
+    const inHead = () => {
+      headChecked ??=
+        inGit &&
+        git(bundle.root, ["cat-file", "-e", `HEAD:./${concept.path}`]) !== null;
+      return headChecked;
+    };
+    if (!hasContentDate(concept)) {
+      // A generated with by and no at gets an at, keeping its other fields;
+      // any other generated (no by, an at that cannot be read) is fixed by
+      // hand.
+      let fields: Record<string, unknown> = { by: "process:git" };
+      if (g !== undefined) {
+        if (
+          g === null ||
+          typeof g !== "object" ||
+          typeof g.by !== "string" ||
+          g.by.trim() === "" ||
+          g.at !== undefined
+        ) {
+          result.unreadable.push(concept.path);
+          continue;
+        }
+        fields = { ...g };
+      }
+      // The date the last update was taken from until now: the last
+      // commit, or, for a document never committed, its first review
+      // (ADR-021). A document changed since its last commit has no date to
+      // take.
+      const date = inHead() ? gitDate(bundle.root, concept.path) : undefined;
+      const dirty =
+        date !== undefined &&
+        git(bundle.root, ["diff", "--quiet", "HEAD", "--", concept.path]) ===
+          null;
+      const at = dirty
+        ? undefined
+        : (date?.raw ?? verifiedRange(concept)?.earliest.raw);
+      if (at === undefined) {
+        result.uncommitted.push(concept.path);
+        continue;
+      }
+      generated = { ...fields, at };
+      base = { by: String(fields.by), at };
+      commit = date?.commit ?? null;
+    } else if (
+      g !== null &&
+      typeof g === "object" &&
+      !Array.isArray(g) &&
+      typeof g.by === "string" &&
+      g.by.trim() !== "" &&
+      readable(g.at)
+    ) {
+      base = { by: g.by, at: g.at };
+    } else if (g === undefined) {
+      // Only the legacy timestamp: no by to copy.
+      result.timestampOnly.push(concept.path);
+      continue;
+    } else {
+      result.unreadable.push(concept.path);
+      continue;
+    }
+    // modified: the last change written in the document: generated, or a
+    // later review in verified (ADR-063, ADR-068).
+    // A modified written before is kept, unless the generated this run
+    // writes is later: modified is never older than the content.
+    const last = lastChange(fm, base);
+    const m = fm.modified as Record<string, unknown> | null | undefined;
+    const older =
+      generated !== null &&
+      m !== null &&
+      typeof m === "object" &&
+      !Array.isArray(m) &&
+      readable(m.at) &&
+      new Date(m.at).getTime() < new Date(last.at).getTime();
+    const modified = fm.modified === undefined || older ? last : null;
+    // created: the first commit, but never after the content's date (a
+    // document written before it was committed); one never committed is
+    // created when its content was.
+    let created: { by: string; at: string } | null = null;
+    if (fm.created === undefined) {
+      const first = inHead()
+        ? firstGitDate(bundle.root, concept.path)
+        : undefined;
+      created =
+        first !== undefined && first.at.getTime() < new Date(base.at).getTime()
+          ? { by: "process:git", at: first.raw }
+          : { ...base };
+    }
+    const set: Record<string, unknown> = {};
+    if (created !== null) set.created = created;
+    if (modified !== null) set.modified = modified;
+    if (generated !== null) set.generated = generated;
+    const before = readFileSync(join(bundle.root, concept.path), "utf8");
+    // created and modified above generated, as new documents have them.
+    const text = editFrontmatter(before, set, [], undefined, "generated");
+    result.changes.push({
+      path: concept.path,
+      before,
+      text,
+      at: generated === null ? null : String(generated.at),
+      created: created?.at ?? null,
+      modified: modified?.at ?? null,
+      commit,
+    });
+  }
+  return result;
 }

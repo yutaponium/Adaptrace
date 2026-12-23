@@ -1,4 +1,5 @@
 import { expect, spyOn, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import {
   mkdir,
   mkdtemp,
@@ -11,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { formIssues } from "../src/checks/conformance";
 import { run } from "../src/cli";
+import { formatMigrate } from "../src/cli/commands/migrate";
 import { loadBundle } from "../src/core/bundle";
 import {
   CONFIG_FILE,
@@ -20,6 +22,7 @@ import {
 } from "../src/core/config";
 import { documentHash } from "../src/core/hash";
 import { init } from "../src/records/init";
+import { planMigrate } from "../src/records/migrate";
 import { baselined, stampFixture } from "./hashed";
 
 const DOC = (fm: string, body = "body") =>
@@ -2509,6 +2512,105 @@ test("migrate writes no hash for content keys outside the simple forms, from git
       expect(i?.remedy.kind).toBe("hand");
     }
     expect(await r.read("req/a.md")).not.toContain("content_sha256");
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("migrate goes one format at a time, and tells what comes next (ER-015)", async () => {
+  const r = await repo();
+  try {
+    await r.write("req/a.md", DOC(GENERATED));
+    r.commit();
+    for (const config of [null, "format: 1\ntimezone: Asia/Tokyo\n"]) {
+      if (config !== null) await r.write(CONFIG_FILE, config);
+      const ask = async (latest: number) => {
+        const plan = planMigrate(
+          await loadBundle(r.bundle),
+          (p) => readFileSync(join(r.bundle, p), "utf8"),
+          { by: "adaptrace/test", at: "2026-12-24T10:00:00+09:00" },
+          { latest },
+        );
+        if ("error" in plan) throw new Error(plan.error);
+        return plan;
+      };
+      const plan = await ask(3);
+      expect([plan.from, plan.to]).toEqual([config === null ? null : 1, 2]);
+      expect(plan.config?.text).toMatch(/^format: 2$/m);
+      expect(plan.next).toBe(`adaptrace migrate ${r.bundle}`);
+      expect(
+        formatMigrate(
+          { plan, diffs: [], newIssues: [], written: [], writeError: null },
+          false,
+        ),
+      ).toContain(`go on with: adaptrace migrate ${r.bundle}`);
+      // Of the last format, nothing comes next.
+      expect((await ask(2)).next).toBeNull();
+    }
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("migrate --stamp records a change nobody reviewed, and --reviewed --keep-requests leaves the requests (FR-006)", async () => {
+  const r = await repo();
+  const on = (...args: string[]) =>
+    cli(["migrate", ...args, "--bundle", r.bundle]);
+  const BY = ["--by", "human:sato"];
+  try {
+    await r.write(CONFIG_FILE, "format: 2\n");
+    const text = baselined(DOC(GENERATED), "req/a.md");
+    await r.write("req/a.md", text);
+    const same = await on("req/a.md", "--stamp", ...BY);
+    expect(same.code).toBe(1);
+    expect(same.out).toContain("has not changed since its latest record");
+
+    await r.write("req/a.md", text.replace("\nbody\n", "\nchanged\n"));
+    const stamped = await on("req/a.md", "--stamp", ...BY, "--write");
+    expect(stamped.code).toBe(0);
+    expect(stamped.out).toContain("req/a.md  recorded  (written)");
+    const now = await r.read("req/a.md");
+    expect(now).not.toContain("verified:");
+    expect(now).not.toMatch(/generated: .*2026-11-01T10:00:00/);
+    expect(formIssues(await loadBundle(r.bundle))).toEqual([]);
+
+    // The review of a change without a record, in a document that follows
+    // the rules.
+    await r.write(
+      "req/a.md",
+      now
+        .replace("\nchanged\n", "\nworded anew\n")
+        .replace(
+          "\ngenerated:",
+          "\nreview_requested:\n  - { by: adaptrace/supersede, at: 2026-11-01T11:00:00+09:00, because: /req/b.md }\ngenerated:",
+        ),
+    );
+    await r.write("req/b.md", baselined(DOC(GENERATED), "req/b.md"));
+    const kept = await on(
+      "req/a.md",
+      "--reviewed",
+      "--keep-requests",
+      ...BY,
+      "--write",
+    );
+    expect(kept.code).toBe(0);
+    const left = await r.read("req/a.md");
+    expect(left).toContain("review_requested:");
+    expect(left).toMatch(/verified: .*human:sato/);
+
+    const none = await on("req/b.md", "--reviewed", "--keep-requests", ...BY);
+    expect(none.code).toBe(1);
+
+    for (const [args, message] of [
+      [["req/a.md", "--stamp"], "needs --by"],
+      [["--stamp", ...BY], "takes the documents whose content changed"],
+      [["req/a.md", "--stamp", "--reviewed", ...BY], "either --stamp"],
+      [["req/a.md", "--keep-requests", ...BY], "is for migrate --reviewed"],
+    ] as const) {
+      const wrong = await on(...args);
+      expect(wrong.code).toBe(2);
+      expect(wrong.out).toContain(message);
+    }
   } finally {
     await rm(r.dir, { recursive: true, force: true });
   }

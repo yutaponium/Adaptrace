@@ -147,8 +147,14 @@ export function layerOf(file: string): number {
   );
 }
 
+// What reads and writes format 2 (specs/004): only migrate may, or a command
+// would go on by the rules of an older format.
+const OLD_FORMAT = "records/migrate/format2/";
+const MIGRATE = "records/migrate/";
+
 // The problems with the layers: a file in no layer, an import of a higher
-// layer, and an import between cli/ and mcp/.
+// layer, an import between cli/ and mcp/, and one of an older format from
+// outside migrate.
 export function layerProblems(graph: ReadonlyMap<string, string[]>): string[] {
   const problems: string[] = [];
   const entry = (f: string) =>
@@ -166,6 +172,11 @@ export function layerProblems(graph: ReadonlyMap<string, string[]>): string[] {
       if (to > layer) {
         problems.push(
           `${file} (${LAYERS[layer]?.name}) imports ${target} (${LAYERS[to]?.name}), a higher layer`,
+        );
+      }
+      if (target.startsWith(OLD_FORMAT) && !file.startsWith(MIGRATE)) {
+        problems.push(
+          `${file} imports ${target}: only ${MIGRATE} reads an older format`,
         );
       }
       const [a, b] = [entry(file), entry(target)];

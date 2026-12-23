@@ -77,6 +77,7 @@ export const OPTIONS = {
   because: { type: "string", multiple: true },
   "meaning-changed": { type: "boolean" },
   "keep-requests": { type: "boolean" },
+  stamp: { type: "boolean" },
   "expect-sha256": { type: "string" },
   "no-git": { type: "boolean" },
   files: { type: "boolean" },

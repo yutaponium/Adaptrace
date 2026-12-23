@@ -198,6 +198,66 @@ test("propose_migrate proposes what migrate <document> --reviewed writes, for on
   });
   expect(refused.isError).toBe(true);
   expect(refused.text).toBe("meaningChanged is for reviewed: true");
+  const kept = await mcp.call("propose_migrate", {
+    path: "tasks/setup.md",
+    keepRequests: true,
+    by: "human:sato",
+  });
+  expect(kept.text).toBe("keepRequests is for reviewed: true");
+  await mcp.close();
+});
+
+test("propose_migrate proposes what migrate --stamp and --keep-requests write", async () => {
+  const [a, b] = [await hashed(), await hashed()];
+  const path = "tasks/setup.md";
+  for (const dir of [a, b]) {
+    const p = join(dir, path);
+    await writeFile(p, `${await readFile(p, "utf8")}\nEdited by hand.\n`);
+  }
+  const edited = await readFile(join(a, path), "utf8");
+  const mcp = await connect(a);
+  const proposed = async (input: Record<string, unknown>) => {
+    const r = await mcp.call("propose_migrate", {
+      path,
+      by: "human:sato",
+      ...input,
+    });
+    expect(r.isError).not.toBe(true);
+    return (r.value.files as { path: string; content: string }[]).find(
+      (f) => f.path === path,
+    )?.content;
+  };
+  const args = ["migrate", path, "--by", "human:sato", "--write"];
+  expect(await cli(b, [...args, "--stamp"])).toBe(0);
+  expect(withoutTimes((await proposed({ stamp: true })) ?? "")).toBe(
+    withoutTimes(await readFile(join(b, path), "utf8")),
+  );
+  const both = await mcp.call("propose_migrate", {
+    path,
+    by: "human:sato",
+    stamp: true,
+    reviewed: true,
+  });
+  expect(both.isError).toBe(true);
+  expect(both.text).toContain("either stamp or reviewed");
+  expect(await readFile(join(a, path), "utf8")).toBe(edited);
+
+  // A request that waits for its own review.
+  for (const dir of [a, b]) {
+    await writeFile(
+      join(dir, path),
+      edited.replace(
+        "\ngenerated:",
+        "\nreview_requested:\n  - { by: adaptrace/supersede, at: 2026-11-30T11:00:00+09:00, because: /decisions/sns.md }\ngenerated:",
+      ),
+    );
+  }
+  expect(await cli(b, [...args, "--reviewed", "--keep-requests"])).toBe(0);
+  const kept = await proposed({ reviewed: true, keepRequests: true });
+  expect(kept).toContain("review_requested:");
+  expect(withoutTimes(kept ?? "")).toBe(
+    withoutTimes(await readFile(join(b, path), "utf8")),
+  );
   await mcp.close();
 });
 

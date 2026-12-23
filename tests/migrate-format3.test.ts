@@ -1,0 +1,529 @@
+// The migration of a bundle of format 2 to format 3 (specs/004): the plan,
+// asked for by `latest`, as this version still writes format 2.
+import { afterAll, expect, test } from "bun:test";
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { type Bundle, loadBundle } from "../src/core/bundle";
+import {
+  parseConfig,
+  readDecisionStates,
+  readRecordTypes,
+} from "../src/core/config";
+import { parseDocument } from "../src/core/frontmatter";
+import { baselineHash, conceptHash, sameHash, V2 } from "../src/core/hash";
+import { lifecycleOf, phaseOf } from "../src/core/lifecycle";
+import { reviewStateOf } from "../src/core/look";
+import { type MigratePlan, planMigrate } from "../src/records/migrate";
+import { meaningChanges } from "../src/records/migrate/verify";
+import saved from "./fixtures/migrate-3/ok.before.json";
+
+const FIXTURES = join(import.meta.dir, "fixtures/migrate-3");
+const STAMP = { by: "human:tanaka", at: "2026-12-24T10:00:00+09:00" };
+
+const dirs: string[] = [];
+afterAll(() => {
+  for (const d of dirs) rmSync(d, { recursive: true, force: true });
+});
+
+function temp(): string {
+  const dir = mkdtempSync(join(tmpdir(), "adaptrace-format3-"));
+  dirs.push(dir);
+  return dir;
+}
+
+function copy(name: string): string {
+  const dir = temp();
+  cpSync(join(FIXTURES, name), dir, { recursive: true });
+  return dir;
+}
+
+function files(dir: string): Map<string, string> {
+  return new Map(
+    readdirSync(dir, { recursive: true, withFileTypes: true })
+      .filter((e) => e.isFile() && !e.parentPath.includes(".git"))
+      .map((e) => join(e.parentPath, e.name))
+      .sort()
+      .map((p) => [p, readFileSync(p, "utf8")]),
+  );
+}
+
+function put(dir: string, path: string, text: string) {
+  mkdirSync(dirname(join(dir, path)), { recursive: true });
+  writeFileSync(join(dir, path), text);
+}
+
+async function ask(dir: string, options: { noGit?: boolean } = {}) {
+  const bundle = await loadBundle(dir);
+  return planMigrate(
+    bundle,
+    (p) => readFileSync(join(bundle.root, p), "utf8"),
+    STAMP,
+    { latest: 3, noGit: true, ...options },
+  );
+}
+
+async function plan(dir: string, options?: { noGit?: boolean }) {
+  const p = await ask(dir, options);
+  if ("error" in p) throw new Error(p.error);
+  return p;
+}
+
+// Writes a plan as the command does: adaptrace.yml last.
+function write(dir: string, p: MigratePlan, only = Number.POSITIVE_INFINITY) {
+  p.changes.slice(0, only).forEach((c) => {
+    put(dir, c.path, c.text);
+  });
+  if (only >= p.changes.length && p.config !== null) {
+    put(dir, p.config.path, p.config.text);
+  }
+}
+
+const lifecycle = (bundle: Bundle) =>
+  lifecycleOf(
+    bundle,
+    readRecordTypes(bundle.root),
+    readDecisionStates(bundle.root),
+    V2,
+  );
+
+async function migrated(dir: string): Promise<Bundle> {
+  write(dir, await plan(dir));
+  return loadBundle(dir);
+}
+
+test("the migration of a bundle keeps what is to be reviewed, by document and dependency (SC-001)", async () => {
+  const bundle = await migrated(copy("ok"));
+  const lc = lifecycle(bundle);
+  const pairs: string[] = [];
+  for (const path of bundle.concepts.keys()) {
+    const phase = phaseOf(lc, path);
+    expect(phase.ok).toBe(true);
+    if (phase.ok && phase.phase === "retired") continue;
+    for (const s of reviewStateOf(lc, path)) {
+      expect(s.state).not.toBe("unknown");
+      if (s.state === "changed") pairs.push(`${path} ${s.target}`);
+    }
+  }
+  const before = saved.stale.stale.flatMap((d) =>
+    d.reasons.map((r) => `${d.path} ${r.dependency}`),
+  );
+  expect(before.length).toBeGreaterThan(0);
+  expect(pairs.sort()).toEqual(before.sort());
+});
+
+test("the migration writes what format 3 reads, and nothing else (FR-008 to FR-012)", async () => {
+  const dir = copy("ok");
+  const p = await plan(dir);
+  expect(p.refused).toEqual([]);
+  expect([p.from, p.to, p.next]).toEqual([2, 3, null]);
+  const before = await loadBundle(dir);
+  write(dir, p);
+  const bundle = await loadBundle(dir);
+  const fm = (path: string) => bundle.concepts.get(path)?.frontmatter ?? {};
+
+  for (const [path, was] of before.concepts) {
+    const now = bundle.concepts.get(path);
+    expect(now?.body).toBe(was.body);
+    // Every value of state is kept, under one key.
+    const { state, work_state, decision_state } = fm(path);
+    expect(
+      [state, work_state, decision_state].filter((v) => v !== undefined),
+    ).toEqual(
+      was.frontmatter.state === undefined ? [] : [was.frontmatter.state],
+    );
+    if (now === undefined || was.frontmatter.content_sha256 === undefined) {
+      continue;
+    }
+    const base = baselineHash(now.frontmatter, V2);
+    expect(
+      base.kind === "hash" && sameHash(base.hash, conceptHash(now, V2)),
+    ).toBe(true);
+  }
+  expect(fm("tasks/login.md").work_state).toBe("done");
+  expect(fm("issues/bounce.md").work_state).toBe("open");
+  expect(fm("change-requests/cr-1.md").decision_state).toBe("approved");
+  expect(fm("change-requests/cr-2.md").work_state).toBe("done");
+  expect(fm("notes/words.md").state).toBe("translating");
+
+  // Fixed as their generated recorded, by nobody guessed (ER-003).
+  expect(fm("decisions/mail.md").finalized).toEqual({
+    by: "human:sato",
+    at: "2026-11-10T10:00:00+09:00",
+    supersedes: "/decisions/sms.md",
+    migrated: true,
+  });
+  expect(fm("decisions/push.md").finalized).toMatchObject({ migrated: true });
+  expect(fm("meetings/2026-11-09.md").finalized).toMatchObject({
+    migrated: true,
+  });
+  for (const path of ["decisions/queue.md", "requirements/login.md"]) {
+    expect(fm(path).finalized).toBeUndefined();
+  }
+  // The copy, in the one that was replaced alone.
+  expect(fm("decisions/sms.md").superseded_by).toBe("/decisions/mail.md");
+  expect(fm("decisions/sms.md").status).toBe("deprecated");
+  expect(fm("requirements/fax.md").superseded_by).toBeUndefined();
+
+  // Reviewed: moved to the version now. Not reviewed since: as it was.
+  const seen = (path: string, target: string) =>
+    (fm(path).dependency_versions as Record<string, unknown>)?.[target];
+  const old = (path: string, target: string) =>
+    (
+      before.concepts.get(path)?.frontmatter.dependency_versions as Record<
+        string,
+        unknown
+      >
+    )?.[target];
+  expect(seen("tasks/form.md", "/requirements/login.md")).toEqual(
+    old("tasks/form.md", "/requirements/login.md"),
+  );
+  expect(fm("tasks/template.md").dependency_versions).toBeUndefined();
+  expect(seen("tasks/notify.md", "/requirements/notify.md")).toMatchObject({
+    at: "2026-10-01T10:00:00+09:00",
+  });
+  // One that depends on a retired document takes it as it is now.
+  expect(seen("tasks/sms.md", "/decisions/sms.md")).toMatchObject({
+    to: "/decisions/mail.md",
+  });
+  expect(seen("tasks/fax.md", "/requirements/fax.md")).toMatchObject({
+    standing: "retired",
+  });
+});
+
+test("the migration tells what a person confirms (FR-013)", async () => {
+  const { confirm } = await plan(copy("ok"));
+  expect(confirm.map((c) => [c.kind, c.path, c.about ?? null])).toEqual([
+    ["decision-unknown", "change-requests/cr-2.md", null],
+    ["not-finalized", "decisions/queue.md", null],
+    ["state-left", "notes/words.md", null],
+    ["retired-dependency", "tasks/fax.md", ["requirements/fax.md"]],
+    ["retired-dependency", "tasks/sms.md", ["decisions/sms.md"]],
+  ]);
+});
+
+test("adaptrace.yml is only raised, and a bundle of format 3 is not changed again", async () => {
+  const dir = copy("ok");
+  const p = await plan(dir);
+  expect(p.config?.text).toBe(
+    readFileSync(join(dir, "adaptrace.yml"), "utf8").replace(
+      "format: 2",
+      "format: 3",
+    ),
+  );
+  expect(parseConfig(p.config?.text ?? "")).toMatchObject({ format: 3 });
+  write(dir, p);
+  const again = await plan(dir, { noGit: false });
+  expect([again.changes, again.config, again.refused]).toEqual([[], null, []]);
+});
+
+test("a comment, the line and the order of the keys stay", async () => {
+  const dir = copy("ok");
+  const path = "tasks/login.md";
+  const text = readFileSync(join(dir, path), "utf8").replace(
+    "state: done",
+    "state: done # shipped",
+  );
+  put(dir, path, text);
+  const change = (await plan(dir)).changes.find((c) => c.path === path);
+  expect(change?.text).toContain("\nwork_state: done # shipped\n");
+  const keys = (t: string) => {
+    const parsed = parseDocument(t);
+    return Object.keys((parsed.ok && parsed.frontmatter) || {});
+  };
+  expect(keys(change?.text ?? "")).toEqual(
+    keys(text).map((k) => (k === "state" ? "work_state" : k)),
+  );
+});
+
+test("a migration of 1000 documents is planned within 10 seconds (SC-007)", async () => {
+  const dir = temp();
+  put(dir, "adaptrace.yml", "format: 2\n");
+  const source = files(join(FIXTURES, "ok"));
+  let count = 0;
+  for (let n = 0; count < 1000; n++) {
+    for (const [file, text] of source) {
+      const path = file.slice(join(FIXTURES, "ok").length + 1);
+      if (!path.endsWith(".md") || path === "index.md") continue;
+      put(
+        dir,
+        `set-${n}/${path}`,
+        text.replace(
+          /\/(change-requests|decisions|issues|meetings|notes|requirements|tasks)\//g,
+          `/set-${n}/$1/`,
+        ),
+      );
+      count++;
+    }
+  }
+  // The paths are of the content, so the hashes no longer hold.
+  const rehash = await loadBundle(dir);
+  const { safeBaseline } = await import("../src/records/migrate/format2/hash");
+  for (const c of rehash.concepts.values()) {
+    const text = readFileSync(join(dir, c.path), "utf8");
+    if (c.frontmatter.content_sha256 === undefined) continue;
+    put(dir, c.path, safeBaseline(text, c.path) ?? text);
+  }
+  const start = performance.now();
+  const p = await plan(dir);
+  const took = performance.now() - start;
+  expect(p.refused).toEqual([]);
+  expect(p.changes.length).toBeGreaterThanOrEqual(1000);
+  expect(took).toBeLessThan(10_000);
+}, 30_000);
+
+test("meaningChanges tells a retired state, a replacement and a review that differ (R2)", async () => {
+  const before = await loadBundle(copy("ok"));
+  const dir = copy("ok");
+  const bundle = await migrated(dir);
+  expect(meaningChanges(before, lifecycle(bundle))).toEqual([]);
+  const edit = (path: string, from: RegExp | string, to: string) => {
+    const text = readFileSync(join(dir, path), "utf8");
+    const next = text.replace(from, to);
+    expect(next).not.toBe(text);
+    put(dir, path, next);
+  };
+  // As if a step had gone wrong in three ways.
+  edit("requirements/fax.md", "status: deprecated\n", "");
+  edit(
+    "decisions/mail.md",
+    ", supersedes: /decisions/sms.md, migrated",
+    ", migrated",
+  );
+  edit("tasks/login.md", /dependency_versions:\n.*\n/, "");
+  const wrong = meaningChanges(before, lifecycle(await loadBundle(dir)));
+  const told = new Map(wrong.map((w) => [w.path, w.message]));
+  expect(told.get("requirements/fax.md")).toContain("in effect again");
+  expect(told.get("decisions/sms.md")).toContain(
+    "from decisions/mail.md to none",
+  );
+  expect(told.get("tasks/login.md")).toContain(
+    "from none to requirements/login.md",
+  );
+});
+
+// What each bundle of refused/ is refused for: the code, the documents, the
+// keys to look at, and how many ways there are.
+const REFUSED: Record<string, [string, string[], string[], number]> = {
+  "old-in-effect": [
+    "replacement-to-fix",
+    ["decisions/mail.md"],
+    ["supersedes", "status"],
+    2,
+  ],
+  "new-undecided": [
+    "replacement-to-fix",
+    ["decisions/mail.md"],
+    ["supersedes", "state", "status"],
+    2,
+  ],
+  "new-rejected": [
+    "replacement-to-fix",
+    ["decisions/mail.md"],
+    ["supersedes", "status"],
+    2,
+  ],
+  "old-undecided": [
+    "replacement-to-fix",
+    ["decisions/mail.md"],
+    ["supersedes", "state", "status"],
+    2,
+  ],
+  "kept-up-to-date": [
+    "replacement-to-fix",
+    ["requirements/new.md"],
+    ["supersedes", "status"],
+    1,
+  ],
+  "two-replacements": [
+    "replacement-to-fix",
+    ["decisions/mail.md", "decisions/push.md"],
+    ["supersedes", "supersedes"],
+    1,
+  ],
+  "unrecorded-change": ["unrecorded-change", ["requirements/login.md"], [], 2],
+  "record-without-hash": [
+    "record-without-hash",
+    ["requirements/login.md"],
+    [],
+    2,
+  ],
+  "two-states": [
+    "record-to-fix",
+    ["tasks/login.md"],
+    ["state", "work_state"],
+    2,
+  ],
+  "later-key": [
+    "record-to-fix",
+    ["decisions/mail.md"],
+    ["state", "finalized"],
+    2,
+  ],
+  unreadable: ["record-to-fix", ["requirements/login.md"], [], 1],
+  "unsafe-edit": ["unsafe-edit", ["tasks/login.md"], ["state"], 1],
+};
+
+test("every bundle of refused/ has its reason told here", () => {
+  expect(readdirSync(join(FIXTURES, "refused")).sort()).toEqual(
+    Object.keys(REFUSED).sort(),
+  );
+});
+
+test.each(Object.entries(REFUSED))(
+  "%s is refused, with the keys and what to do, and nothing planned (SC-002)",
+  async (name, [code, paths, keys, ways]) => {
+    const dir = copy(join("refused", name));
+    const before = files(dir);
+    const p = await plan(dir);
+    expect(p.changes).toEqual([]);
+    expect(p.config).toBeNull();
+    expect(p.refused.map((r) => [r.code as string, r.path])).toEqual(
+      paths.map((path) => [code, path]),
+    );
+    for (const r of p.refused) {
+      expect(r.keys.map((k) => k.key)).toEqual(keys);
+      expect(r.choices).toHaveLength(ways);
+      expect(r.message).toStartWith(`${r.path}: `);
+      for (const c of r.choices) expect(c.fix).not.toBe("");
+    }
+    expect(files(dir)).toEqual(before);
+  },
+);
+
+test("every reason of every document is told at once", async () => {
+  const dir = temp();
+  put(dir, "adaptrace.yml", "format: 2\n");
+  const names = Object.keys(REFUSED).filter((n) => n !== "unsafe-edit");
+  for (const name of names) {
+    cpSync(join(FIXTURES, "refused", name), join(dir, name), {
+      recursive: true,
+      filter: (p) => !/adaptrace\.yml$|index\.md$/.test(p),
+    });
+    // Its dependencies are by the path from the root of the bundle.
+    for (const [file, text] of files(join(dir, name))) {
+      writeFileSync(
+        file,
+        text.replace(/\/(decisions|requirements)\//g, `/${name}/$1/`),
+      );
+    }
+  }
+  const p = await plan(dir);
+  const told = new Set(p.refused.map((r) => r.path?.split("/")[0]));
+  expect([...told].sort()).toEqual(names.sort());
+  expect(p.changes).toEqual([]);
+});
+
+const git = (dir: string, ...args: string[]) => {
+  const run = Bun.spawnSync(
+    [
+      "git",
+      "-C",
+      dir,
+      "-c",
+      "user.name=t",
+      "-c",
+      "user.email=t@example.com",
+      "-c",
+      "commit.gpgsign=false",
+      "-c",
+      "core.hooksPath=/dev/null",
+      ...args,
+    ],
+    { stderr: "pipe" },
+  );
+  if (run.exitCode !== 0) throw new Error(run.stderr.toString());
+};
+function repository(): string {
+  const dir = copy("ok");
+  git(dir, "init", "-q", "--template=");
+  git(dir, "add", "-A");
+  git(dir, "commit", "-q", "-m", "c");
+  return dir;
+}
+
+test("in git, only what is committed is migrated, and no history is needed", async () => {
+  const dir = repository();
+  expect((await plan(dir, { noGit: false })).refused).toEqual([]);
+  const shallow = join(temp(), "clone");
+  git(dir, "clone", "-q", "--depth", "1", `file://${dir}`, shallow);
+  expect((await plan(shallow, { noGit: false })).refused).toEqual([]);
+  expect((await plan(dir, { noGit: true })).refused.map((r) => r.code)).toEqual(
+    ["no-git-in-git"],
+  );
+  put(dir, "tasks/new.md", "---\ntype: Task\ntitle: New\n---\n\n# New\n");
+  const dirty = await plan(dir, { noGit: false });
+  expect(dirty.refused).toHaveLength(1);
+  expect(dirty.refused[0]?.message).toContain("tasks/new.md");
+  expect(dirty.changes).toEqual([]);
+});
+
+test("outside git, the migration asks for a copy and --no-git", async () => {
+  const p = await plan(copy("ok"), { noGit: false });
+  expect(p.refused.map((r) => r.code)).toEqual(["not-git"]);
+  expect(p.refused[0]?.message).toContain("make a copy of the bundle");
+  expect(p.refused[0]?.message).toContain("--no-git");
+  expect(p.changes).toEqual([]);
+});
+
+test("a migration that stopped part way is refused, with how to go back (FR-004)", async () => {
+  const whole = await plan(copy("ok"));
+  const { length } = whole.changes;
+  expect(length).toBeGreaterThan(2);
+  for (let n = 1; n <= length; n++) {
+    const dir = copy("ok");
+    const original = files(dir);
+    write(dir, { ...whole, config: null }, n);
+    const left = files(dir);
+    const p = await plan(dir);
+    // The settings are written last, so the bundle is still of format 2.
+    expect(
+      parseConfig(readFileSync(join(dir, "adaptrace.yml"), "utf8")),
+    ).toMatchObject({ format: 2 });
+    expect([p.changes, p.config]).toEqual([[], null]);
+    expect(p.refused.length).toBeGreaterThan(0);
+    expect(
+      p.refused.some((r) =>
+        r.choices.some((c) => c.fix.includes("git restore")),
+      ),
+    ).toBe(true);
+    expect(files(dir)).toEqual(left);
+    // Put back as told, it is migrated.
+    for (const [file, text] of original) writeFileSync(file, text);
+    expect((await plan(dir)).changes).toHaveLength(length);
+  }
+}, 60_000);
+
+test("the hashes an earlier version left in the records are taken before the migration (ADR-086)", async () => {
+  const dir = copy("ok");
+  const path = "tasks/login.md";
+  const text = readFileSync(join(dir, path), "utf8");
+  const parsed = parseDocument(text);
+  const hash = (parsed.ok ? parsed.frontmatter?.content_sha256 : null) as {
+    frontmatter: string;
+    body: string;
+  };
+  put(
+    dir,
+    path,
+    text
+      .replace(/^content_sha256: .*\n/m, "")
+      .replace(
+        /^generated: \{ (.*) \}$/m,
+        `generated: { $1, sha256: { frontmatter: "${hash.frontmatter}", body: "${hash.body}" } }`,
+      ),
+  );
+  const p = await plan(dir);
+  expect(p.refused).toEqual([]);
+  const change = p.changes.find((c) => c.path === path);
+  expect(change?.steps).toContain("baseline");
+  expect(change?.text).toContain('content_sha256: { frontmatter: "v2:');
+});
