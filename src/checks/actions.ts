@@ -392,9 +392,10 @@ const RULES: {
   decide(s) {
     if (!isRequest(s.fm)) {
       return refuse(s.path, "is not a Change Request", {
-        next: "finalize a decision, or set the state of another document",
+        next: "finalize a decision, or set the work_state of another document",
       });
     }
+    if (isDraftVersion(s)) return madeFromOthers(s);
     return s.is.phase === "retired" || s.is.phase === "fixed"
       ? tooLate(s, "cannot be decided on")
       : allowed();
@@ -642,7 +643,7 @@ function replaceWith(
 ): Judgement {
   if (s.is.class !== "record") {
     return refuse(s.path, `a ${s.fm.type} cannot have ${key}`, {
-      next: `edit ${target} itself, or write a document that is finalized`,
+      next: "take what it changes to a document that is finalized, or edit the other one if it is edited as it is",
     });
   }
   // With two, the phase could not be told when one of them retires (ADR-143).
@@ -728,7 +729,7 @@ function setStatus(s: Subject, value: unknown): Judgement {
     return usage(
       s,
       `status is one of ${LIFECYCLE_STATUSES.join(", ")}`,
-      "use state for progress",
+      "use work_state for progress",
     );
   }
   // stable is what no status means.
@@ -757,6 +758,10 @@ const LIFECYCLE_KEYS = new Map([
     "type",
     "'type' is given when a document is made: make a new one of the type, and cancel this one if it is no longer needed",
   ],
+  [
+    "state",
+    "'state' is two keys: use work_state for progress, or decision_state for a decision",
+  ],
   ["amends", "'amends' is a dependency key: use adaptrace link"],
   ["supersedes", "'supersedes' is a dependency key: use adaptrace link"],
   ["decisions", "'decisions' is a record: use adaptrace decide"],
@@ -777,6 +782,13 @@ function setKey(s: Subject, d: Details["set"]): Judgement | null {
   if (key === "decision_state" && has(s.fm.finalized)) {
     return tooLate(s, "its decision_state cannot change");
   }
+  // Its approval is its finalize (ADR-136).
+  if (
+    isDraftVersion(s) &&
+    ["title", "sources", "resource", "decision_state"].includes(key)
+  ) {
+    return madeFromOthers(s);
+  }
   if (key === "decision_state" && isRequest(s.fm)) {
     return refuse(s.path, "its decision_state is what was decided on it", {
       next: isReopenable(s) ? "reopen it, then use decide" : "use decide",
@@ -788,9 +800,6 @@ function setKey(s: Subject, d: Details["set"]): Judgement | null {
           : `--decision-state ${typeof value === "string" ? word(value) : "<state>"}`,
       ),
     });
-  }
-  if (isDraftVersion(s) && ["title", "sources", "resource"].includes(key)) {
-    return madeFromOthers(s);
   }
   const late = s.is.phase === "fixed" || s.is.phase === "retired";
   if (late && (key === "title" || key === "resource")) {

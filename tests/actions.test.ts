@@ -231,7 +231,6 @@ describe("the table of ADR-134", () => {
       "cancelled",
       "record draft",
       "record cancelled draft",
-      "version draft",
     ];
     by("set", { key: "decision_state", value: "accepted" }, yes);
   });
@@ -460,6 +459,7 @@ describe("the conditions", () => {
     for (const docs of Object.values(STATES))
       for (const key of [
         "type",
+        "state",
         "depends_on",
         "supersedes",
         "amends",
@@ -550,6 +550,8 @@ describe("the conditions", () => {
     expect(run({ status: "draft" })).toEqual(["yes", "no"]);
     expect(run(off)).toEqual(["no", "no"]);
     expect(short(ask(of(STATES.updating), "decide"))).toBe("no");
+    // A version is approved with its finalize.
+    expect(run({ snapshot: {} })).toEqual(["no", "no"]);
   });
 });
 
@@ -810,6 +812,11 @@ describe("every answer", () => {
     );
     const own = { ...record, ...amends, ...fin(amends) };
     expect(say({ [T]: own })?.message).toContain("document that amends it");
+    const living = ask(of(STATES.updating), "link-add", {
+      key: "supersedes",
+      target: "/d/decision.md",
+    });
+    expect(living.refusal?.message).not.toContain("edit d/decision.md");
     expect(
       ask(of(STATES.updating), "supersede-target").refusal?.message,
     ).toContain("edit it as it is");
