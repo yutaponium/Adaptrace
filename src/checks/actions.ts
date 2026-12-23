@@ -14,11 +14,12 @@ import {
   targetsOf,
 } from "../core/lifecycle";
 import { pathTo } from "../core/links";
-import type { DependencyKey } from "../core/schema";
+import { type DependencyKey, LIFECYCLE_STATUSES } from "../core/schema";
 import { PROPAGATING_KEYS } from "../core/seen";
 import { canonical, recordTime, timeOf } from "../core/stamps";
 import { word } from "./next-command";
 import { type Refusal, type RefusalCode, refusal } from "./refusal";
+import { refusedKey } from "./set-keys";
 
 // amends is not one of DEPENDENCY_KEYS until format 3.
 export type LinkKey = DependencyKey | "amends";
@@ -37,7 +38,9 @@ export interface Details {
   stamp: { bodyChanged: boolean };
   "link-add": { key: LinkKey; target: string };
   "link-remove": { key: LinkKey; target: string };
-  // Without a value, the key is taken out.
+  // Without a value, the key is taken out. The answer without details leaves
+  // out status, which is judged as cancel, reopen-draft or unset-status, and
+  // what set takes in no document (usage).
   set: { key: string; value?: unknown };
   move: { to: string };
   cancel: undefined;
@@ -176,7 +179,7 @@ const RULES: {
       return tooLate(s, "its content cannot change");
     }
     // The first hash of a file is a record of what was finalized.
-    return d.files?.includes("resource") && has(s.fm.resource_sha256)
+    return d.files?.includes("resource") && isFileRecorded(s)
       ? refuse(
           s.path,
           "is finalized, and the file of its resource is a part of it",
@@ -197,10 +200,18 @@ const RULES: {
         { next: `put ${changed} back as finalized.${changed} has it` },
       );
     }
+    // The hash does not tell which key it was.
+    const confirm =
+      "a person confirms its title, dependencies and files as they are now";
     if (d === undefined) {
-      return conditional("only the frontmatter differs from its record");
+      return conditional(
+        "only the frontmatter differs from its record",
+        confirm,
+      );
     }
-    return d.bodyChanged ? tooLate(s, "its content cannot change") : allowed();
+    return d.bodyChanged
+      ? tooLate(s, "its content cannot change")
+      : allowed(confirm);
   },
 
   "link-add"(s, d) {
@@ -214,7 +225,7 @@ const RULES: {
         "the dependency makes no cycle",
         "only supersedes and amends name a version",
         s.is.class === "record"
-          ? "supersedes and amends name a document that can be replaced or amended"
+          ? "supersedes and amends name a document that can be replaced or amended, and amends only one"
           : "the key is not supersedes or amends",
       );
     }
@@ -291,9 +302,12 @@ const RULES: {
     if (s.is.phase === "draft") {
       return refuse(s.path, "is a draft until it is finalized", finalizeIt(s));
     }
-    return refuse(s.path, `is ${told(s.is)} already`, {
-      next: "there is no status to take out",
-    });
+    // One that says nothing (stable) may go.
+    return has(s.fm.status)
+      ? allowed()
+      : refuse(s.path, `is ${told(s.is)} already`, {
+          next: "there is no status to take out",
+        });
   },
 
   finalize(s) {
@@ -320,6 +334,9 @@ const RULES: {
   },
 
   revoke(s) {
+    if (s.is.class === "living" && has(s.fm.finalized)) {
+      return refuse(s.path, `a ${s.fm.type} is not revoked`, byHand(s));
+    }
     const cancelled = s.is.reason === "cancelled" && has(s.fm.finalized);
     if (s.is.phase === "fixed" || cancelled) return allowed();
     if (s.is.phase === "retired") return tooLate(s, "cannot be revoked");
@@ -375,6 +392,13 @@ const isDraftVersion = (s: Subject) => s.is.version && s.is.phase === "draft";
 const finalizedOf = (fm: Frontmatter) =>
   (has(fm.finalized) ? fm.finalized : {}) as Record<string, unknown>;
 
+// Whether its records say what its file was: a copy that snapshot or finalize
+// made has its hash there (ADR-138).
+const isFileRecorded = (s: Subject) =>
+  has(s.fm.resource_sha256) ||
+  has((s.fm.snapshot as Frontmatter | null | undefined)?.sha256) ||
+  has(finalizedOf(s.fm).file);
+
 // Cancelled by a person before anything was finalized.
 const isReopenable = (s: Subject) =>
   (s.is.reason === "cancelled" || s.is.reason === "cancelled-draft") &&
@@ -429,9 +453,7 @@ function instead(s: Subject): Next {
     };
   }
   if (s.is.class === "living") {
-    return {
-      next: `take out its finalized by hand, as a ${s.fm.type} has none`,
-    };
+    return byHand(s);
   }
   return RULES["supersede-target"](s).verdict === "allowed"
     ? { next: "make a new document that supersedes it, or amends a part of it" }
@@ -439,6 +461,10 @@ function instead(s: Subject): Next {
       ? { next: "make a new document that amends it" }
       : { next: "make a new document" };
 }
+
+const byHand = (s: Subject): Next => ({
+  next: `take out its finalized by hand, as a ${s.fm.type} has none`,
+});
 
 const madeFromOthers = (s: Subject): Judgement =>
   refuse(s.path, "is a version, made from other documents", {
@@ -542,6 +568,16 @@ function replaceWith(
       next: `edit ${target} itself, or write a document that is finalized`,
     });
   }
+  // With two, the phase could not be told when one of them retires (ADR-143).
+  const self = s.lc.bundle.concepts.get(s.path);
+  const other =
+    self && targetsOf(s.lc.bundle, self, "amends").find((t) => t !== target);
+  if (key === "amends" && other !== undefined) {
+    return refuse(s.path, `amends ${other} already, and only one can be`, {
+      next: "take that out first",
+      command: command(s, "link", `--remove ${word(`amends=/${other}`)}`),
+    });
+  }
   const no = judge(
     s.lc,
     target,
@@ -582,8 +618,24 @@ function notInForce(s: Subject, what: string): Judgement | null {
     : null;
 }
 
+const usage = (s: Subject, why: string, next: string) =>
+  refuse(s.path, why, { next }, "usage");
+
 function setStatus(s: Subject, value: unknown): Judgement {
   if (value === "deprecated") return RULES.cancel(s);
+  if (
+    has(value) &&
+    !(LIFECYCLE_STATUSES as readonly unknown[]).includes(value)
+  ) {
+    return usage(
+      s,
+      `status is one of ${LIFECYCLE_STATUSES.join(", ")}`,
+      "use state for progress",
+    );
+  }
+  // stable is what no status means.
+  const inUse = s.is.phase === "updating" || s.is.phase === "fixed";
+  if (value === "stable" && inUse) return allowed();
   return value === "draft"
     ? RULES["reopen-draft"](s)
     : RULES["unset-status"](s);
@@ -613,9 +665,21 @@ const isBoundToRecord = (s: Subject) =>
   !has(s.fm.finalized) &&
   (has(s.fm.supersedes) || has(s.fm.amends));
 
+// As refusedKey, for the keys of format 3 (ADR-134, ADR-138).
+const LIFECYCLE_KEYS: Partial<Record<string, string>> = {
+  amends: "'amends' is a dependency key: use adaptrace link",
+  snapshot: "'snapshot' is a record: use adaptrace snapshot",
+  finalized: "'finalized' is a record: use adaptrace finalize",
+  moved: "'moved' is a record: use adaptrace move",
+  superseded_by: "'superseded_by' is a copy: finalize writes it",
+  amended_by: "'amended_by' is a copy: finalize writes it",
+};
+
 // Null when the key may be set.
 function setKey(s: Subject, d: Details["set"]): Judgement | null {
   const { key, value } = d;
+  const why = refusedKey(key) ?? LIFECYCLE_KEYS[key];
+  if (why !== undefined) return usage(s, why, "leave it to that command");
   if (key === "decision_state" && isRequest(s.fm)) {
     return refuse(s.path, "its decision_state is what was decided on it", {
       next: isReopenable(s) ? "reopen it, then use decide" : "use decide",
@@ -694,18 +758,30 @@ function uncircled(s: Subject, key: LinkKey, target: string): Judgement {
 // depends on is a record of its time.
 function circle(s: Subject, added: string | null): Judgement | null {
   const { lc } = s;
-  const next = (at: string): string[] => {
+  const next = (at: string, unknown: boolean): string[] => {
     const is = phaseOf(lc, at);
-    const worked =
-      at === s.path ||
-      (is.ok && (is.phase === "draft" || is.phase === "updating"));
+    const worked = is.ok
+      ? at === s.path || is.phase === "draft" || is.phase === "updating"
+      : unknown;
     if (!worked) return [];
     const out = CYCLE_KEYS.flatMap((k) => cycleTargets(lc, at, k));
     if (at === s.path && added !== null) out.push(added);
     return [...new Set(out)].sort();
   };
-  const path = shortest(s.path, next);
-  if (path === null) return null;
+  const path = shortest(s.path, (at) => next(at, false));
+  if (path === null) {
+    // One that cannot be told may be worked on once it is fixed.
+    const maybe = shortest(s.path, (at) => next(at, true)) ?? [];
+    const problem = maybe.map((p) => lc.problems.get(p)).find(has);
+    return problem === undefined
+      ? null
+      : refuse(
+          s.path,
+          `may be in a cycle, ${maybe.join(" -> ")}: ${problem.message}`,
+          { next: `fix ${problem.path} first` },
+          problem.code,
+        );
+  }
   const removable = path.slice(0, -1).flatMap((from, i) =>
     CYCLE_KEYS.filter((k) =>
       cycleTargets(lc, from, k).includes(path[i + 1] ?? ""),

@@ -319,6 +319,10 @@ describe("the conditions", () => {
       );
     expect(with_({})).toBe("yes");
     expect(with_({ resource_sha256: "a".repeat(64) })).toBe("no");
+    // The hash of a copy is in the record of what made it.
+    expect(with_({ snapshot: { sha256: "a".repeat(64) } })).toBe("no");
+    const file = { file: { name: "x.pdf", sha256: "a".repeat(64) } };
+    expect(with_(fin(file))).toBe("no");
   });
 
   // ER-008.
@@ -329,19 +333,19 @@ describe("the conditions", () => {
       return [short(ask(lc, "stamp")), short(ask(lc, "stamp", only))];
     };
     const a = "/d/decision.md";
-    expect(run(fixed({}))).toEqual(["depends", "yes"]);
+    expect(run(fixed({}))).toEqual(["depends", "warns"]);
     expect(run(fixed({ amends: a }, { amends: a }))).toEqual([
       "depends",
-      "yes",
+      "warns",
     ]);
     expect(run(fixed({ amends: ["decision.md"] }, { amends: a }))).toEqual([
       "depends",
-      "yes",
+      "warns",
     ]);
     expect(run(fixed({ amends: a }))).toEqual(["no", "no"]);
     expect(run(fixed({}, { supersedes: a }))).toEqual(["no", "no"]);
     const rejected = { decision_state: "rejected", amends: a };
-    expect(run(fixed(rejected))).toEqual(["depends", "yes"]);
+    expect(run(fixed(rejected))).toEqual(["depends", "warns"]);
     expect(run(STATES.revoked)).toEqual(["no", "no"]);
   });
 
@@ -396,6 +400,62 @@ describe("the conditions", () => {
       expect(run(STATES[state], "depends_on")).toBe("no");
     expect(run(STATES["record draft"], "amends")).toBe("yes");
     expect(run(STATES["record draft"], "supersedes")).toBe("no");
+  });
+
+  // ADR-143.
+  test("one document is amended at a time", () => {
+    const lc = of({
+      [T]: { ...record, ...amends },
+      "d/b.md": { ...record, ...fin() },
+    });
+    const add = (target: string, key: "amends" | "supersedes" = "amends") =>
+      ask(lc, "link-add", { key, target });
+    expect(add("/d/b.md").refusal?.command).toContain(
+      "link d/t.md --remove amends=/d/decision.md --by",
+    );
+    expect(short(add("/d/decision.md"))).toBe("yes");
+    expect(short(add("/d/b.md", "supersedes"))).toBe("yes");
+  });
+
+  test("a key that another command writes is not set, in any phase", () => {
+    for (const docs of Object.values(STATES))
+      for (const key of [
+        "depends_on",
+        "supersedes",
+        "amends",
+        "snapshot",
+        "finalized",
+        "moved",
+        "superseded_by",
+        "amended_by",
+        "generated",
+        "content_sha256",
+      ])
+        expect(ask(of(docs), "set", { key, value: "x" }).refusal?.code).toBe(
+          "usage",
+        );
+  });
+
+  test("a status that says nothing may be written and taken out", () => {
+    const set = (docs: Docs, value?: string) =>
+      ask(of(docs), "set", { key: "status", value });
+    for (const state of ["updating", "fixed"] as const) {
+      expect(short(set(STATES[state], "stable"))).toBe("yes");
+      const stable = { [T]: { ...STATES[state][T], status: "stable" } };
+      expect(short(set(stable))).toBe("yes");
+      expect(short(set(STATES[state]))).toBe("no");
+    }
+    expect(short(set(STATES.draft, "stable"))).toBe("yes");
+    expect(short(set(STATES["record draft"], "stable"))).toBe("no");
+    expect(short(set(STATES.cancelled, "stable"))).toBe("warns");
+    expect(set(STATES.draft, "approved").refusal?.code).toBe("usage");
+  });
+
+  test("a finalized written by hand is no ground to revoke", () => {
+    for (const more of [{}, off]) {
+      const lc = of({ [T]: { ...item, ...fin(), ...more } });
+      expect(ask(lc, "revoke").refusal?.message).toContain("by hand");
+    }
   });
 
   test("a rejected or amending document is not replaced", () => {
@@ -642,6 +702,21 @@ describe("a cycle", () => {
       { ...on("a.md"), ...off },
     ])
       expect(add({ "a.md": item, "b.md": b }, "b.md").verdict).toBe("allowed");
+  });
+
+  test("that may go through what cannot be told waits for it", () => {
+    const broken = { ...on("a.md"), superseded_by: "/a.md" };
+    const docs = { "a.md": item, "p.md": on("q.md"), "q.md": broken };
+    const j = add(docs, "p.md");
+    expect(j.refusal?.code).toBe("record-to-fix");
+    expect(j.refusal?.message).toContain("a.md -> p.md -> q.md -> a.md");
+    expect(j.refusal?.message).toContain("fix q.md first");
+    // One that leads elsewhere is no matter.
+    const apart = { ...docs, "q.md": { ...item, superseded_by: "/a.md" } };
+    expect(add(apart, "p.md").verdict).toBe("allowed");
+    // A cycle there is comes first.
+    const both = { ...docs, "p.md": on("q.md", "r.md"), "r.md": on("a.md") };
+    expect(add(both, "p.md").refusal?.code).toBe("dependency-cycle");
   });
 
   test("stops a reopening, and never a removal", () => {

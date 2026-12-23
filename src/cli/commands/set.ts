@@ -1,9 +1,10 @@
 import { withRefused } from "../../checks/refusal";
+import { refusedKey } from "../../checks/set-keys";
 import { bundleTimeZone } from "../../core/config";
 import { findConcept } from "../../core/impact";
 import { pushWriteTail, writeState } from "../../output";
 import { proposeFiles } from "../../records/propose";
-import { planSet, refusedKey } from "../../records/set";
+import { planSet } from "../../records/set";
 import {
   atOption,
   type Command,
