@@ -537,7 +537,14 @@ function readSetting(
     (lines.body[from] ?? "").replace(TOP_KEY(key), ""),
     ...(next === -1 ? rest : rest.slice(0, next)),
   ];
-  return { ok: true, value: parsed.frontmatter[key], rows };
+  const value = parsed.frontmatter[key];
+  if (from === -1 && value !== undefined) {
+    return {
+      ok: false,
+      message: `${CONFIG_FILE}: ${key} is not written as a line of its own`,
+    };
+  }
+  return { ok: true, value, rows };
 }
 
 const isText = (v: unknown): v is string =>
@@ -561,6 +568,10 @@ export function readRecordTypes(root: string): Setting<ReadonlySet<string>> {
   return { ok: true, value: new Set(read.value) };
 }
 
+// A name, which begins with nothing that means more to YAML, and a meaning.
+const STATE_ROW =
+  /^\s+(?!<<)[^\s&*!{[|>?%@`#].*:\s+(["']?)(approved|rejected|deferred)\1\s*(#.*)?$/;
+
 // How a decision_state is looked up: without case or surrounding spaces, as
 // the finished values of state are (isDoneState).
 export function decisionStateKey(value: string): string {
@@ -580,33 +591,38 @@ export function readDecisionStates(
     ok: false as const,
     message: `${CONFIG_FILE}: ${DECISION_STATES} ${why}`,
   });
+  const form = `needs one "value: meaning" on each line below it, the meaning being one of ${OUTCOMES.join(", ")}`;
   if (
     read.value === null ||
     typeof read.value !== "object" ||
     Array.isArray(read.value)
   ) {
-    return wrong(`is not a mapping from a value to ${OUTCOMES.join(", ")}`);
+    return wrong(form);
   }
   // YAML keeps the last of two values under one name, without a word. So each
-  // stands on a line of its own, and is read by itself.
+  // stands on a line of its own, in the one form of STATE_ROW, and is read by
+  // itself: whatever else YAML allows there is refused.
   const [first = "", ...rows] = read.rows ?? [];
   const blank = (l: string) => /^\s*(#.*)?$/.test(l);
   const given = new Map<string, DecisionOutcome>();
-  for (const row of [first, ...rows].filter((l) => !blank(l))) {
+  for (const row of rows.filter((l) => !blank(l))) {
     const line = parseDocument(`---\n${row.trim()}\n---\n`);
     const entries = line.ok ? Object.entries(line.frontmatter ?? {}) : [];
     const [name, outcome] = entries[0] ?? [];
-    const alone = row !== first && !/^\s*\{/.test(row);
-    if (!alone || entries.length !== 1 || !isText(name)) {
-      return wrong('is not written as one "value: meaning" on each line');
-    }
-    if (!(OUTCOMES as readonly unknown[]).includes(outcome)) {
-      return wrong(`has ${name} as none of ${OUTCOMES.join(", ")}`);
+    if (
+      !blank(first) ||
+      !STATE_ROW.test(row) ||
+      entries.length !== 1 ||
+      !isText(name) ||
+      !(OUTCOMES as readonly unknown[]).includes(outcome)
+    ) {
+      return wrong(form);
     }
     const key = decisionStateKey(name);
     if (given.has(key)) return wrong(`has ${key} more than once`);
     given.set(key, outcome as DecisionOutcome);
   }
+  if (given.size === 0) return wrong(form);
   for (const [key, outcome] of given) states.set(key, outcome);
   return { ok: true, value: states };
 }
