@@ -39,8 +39,8 @@
 - **V. Tests and Checks Pass**：満たす。検査の方法は [research.md](./research.md) のR6とR7に書いた
 - **VI. Existing Rules Written Out Before Design**：満たす。`spec.md` のER-001〜ER-022と、[research.md](./research.md) の「Existing Rules」に書いた
 - **VII. Layered Sources**：満たす。下の「Project Structure」で層を決めた
-- **VIII. One Place for Lifecycle Rules**：満たす。この機能が、その共通の関数を作る。今のコマンドの中の判定は、機能2で置き換えるまで残る
-- **IX. Fix the Rule Before the Code**：満たす。ADR-088を改める点は、実装と同じPRのADRに書く。モデルとの照合で決まりの不具合が見つかったら、ADRとモデルを先に修正し、メンテナーの確認を取る
+- **VIII. One Place for Lifecycle Rules**：満たす。この機能が、その共通の関数を作る。今のコマンドの中の判定は、機能2で置き換えるまで残る。決まりを変える点（版のない依存先の比較）は、モデルにも加える
+- **IX. Fix the Rule Before the Code**：満たす。ADR-088を改める点は、ADRとモデルを先に変え、その後で実装する。モデルとの照合で決まりの不具合が見つかったら、ADRとモデルを先に修正し、メンテナーの確認を取る
 
 Phase 1の設計の後に再び確認した。違反はない。
 
@@ -77,7 +77,7 @@ src/
 │   ├── lifecycle.ts       # 新規。段階、廃止の理由、効力、行き先、写しのあるべき値
 │   ├── look.ts            # 新規。見え方、前に見た見え方との比較、見直しの対象
 │   ├── write-file.ts      # 新規。1ファイルの置き換え
-│   └── config.ts          # record_types を読む関数を追加（parseConfig とは別）
+│   └── config.ts          # record_types と decision_states を読む関数を追加（parseConfig とは別）
 ├── checks/
 │   ├── actions.ts         # 新規。操作の可否、理由、代わりの方法、循環の経路
 │   └── refusal.ts         # phase-not-allowed と dependency-cycle を追加
@@ -91,6 +91,7 @@ tests/
 ├── lifecycle.test.ts      # 新規。段階、行き先、見え方、性能
 ├── actions.test.ts        # 新規。ADR-134の表の全行
 └── model/
+    ├── lifecycle.ts       # 版のない文書と、その比較を追加
     ├── bundle.ts          # 新規。モデルの状態を文書に変換する
     ├── agree.test.ts      # 新規。モデルと実装の判定の照合
     ├── usecases.ts        # ユースケースの手順を usecases.test.ts から分離
@@ -100,7 +101,7 @@ docs/spec/schema.md（英語版も）、CHANGELOG.md、docs/STATUS.md
 .adaptrace/decisions/（ADR-088の「版のない依存先とは比べない」を、版だけに限るADR）
 ```
 
-**Structure Decision**: 段階と見え方は、分析と記録の両方の機能が使うので `core/` に置く。操作の可否は断る理由のコードを使うので、`refusal.ts` のある `checks/` に置く。`tests/model/` の判定の決まりは変えない。
+**Structure Decision**: 段階と見え方は、分析と記録の両方の機能が使うので `core/` に置く。操作の可否は断る理由のコードを使うので、`refusal.ts` のある `checks/` に置く。`tests/model/` の決まりは、版のない文書を加えるほかは変えない。
 
 ## PRの分け方
 

@@ -6,12 +6,13 @@
 
 | 関数 | 入力 | 結果 |
 | --- | --- | --- |
-| `lifecycleOf` | バンドル、書き換えない型の一覧 | 逆引きを持つ、読み取り専用の値。下の関数に渡す |
+| `lifecycleOf` | バンドル、書き換えない型の一覧、判断の値の対応 | 逆引きを持つ、読み取り専用の値。下の関数に渡す |
 | `phaseOf` | 逆引き、パス | 段階、廃止の理由、クラス、版か。または、判定できない理由 |
 | `standingOf` | 逆引き、パス、除く文書 | `live`、`rejected`、`retired` |
 | `destinationOf` | 逆引き、依存先のパス、依存元のパス | 行き先のパス |
 | `amendedBy` | 逆引き、パス | 効力のある改定をした文書のパス。パスの順 |
 | `copiesOf` | 逆引き、パス | `status`、`superseded_by`、`amended_by` のあるべき値と、今の値との違い |
+| `withCopies` | 逆引き、パス、文書の内容 | 写しをあるべき値にそろえた内容。安全に書き換えられなければ、理由（今の `unsafe-edit`） |
 
 ## `src/core/look.ts`
 
@@ -43,14 +44,14 @@
 | `set` | キーと、新しい値 |
 | `move` | 新しいパス |
 | `cancel`、`reopen-draft`、`unset-status` | なし |
-| `finalize`、`revoke`、`snapshot-source`、`decide` | なし。段階だけで決まる可否を返す |
+| `finalize`、`revoke`、`snapshot-source`、`decide` | なし。段階だけで決まる可否を返す。`decide` は変更要求だけに使える（ER-010a） |
 | `supersede-target`、`amend-target` | なし。この文書を、置き換えや改定の対象にできるか |
 
 守ること：
 
 - `actionsOf` の結果と、内容を渡さない `judge` の結果は、いつも同じである（FR-012）
 - `refused` には、`message` と、次の手順がある（FR-011）。次の手順がコマンドで表せるときは `command` に、表せないときは `message` に書く
-- 段階で断るときのコードは `phase-not-allowed`、循環は `dependency-cycle` とする
+- 段階で断るときのコードは `phase-not-allowed`、循環は `dependency-cycle` とする。判定できない文書では、`record-to-fix`、`unreadable-frontmatter`、`invalid-config` のうち、原因を表すコードを使う
 - 循環の経路は、最も短い1つとする。同じ長さなら、パスの順で最初のものとする
 
 ## `src/core/write-file.ts`
@@ -67,3 +68,4 @@
 | 関数 | 入力 | 結果 |
 | --- | --- | --- |
 | `readRecordTypes` | バンドルのルート | 型の一覧。または、読めない理由 |
+| `readDecisionStates` | バンドルのルート | 判断の値の対応。または、読めない理由 |
