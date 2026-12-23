@@ -392,6 +392,24 @@ export function amendedBy(lc: Lifecycle, path: string): readonly string[] {
   return lc.amenders.get(path) ?? [];
 }
 
+// The documents that end or come back with what is done to `path`, itself
+// first: what it replaced, in effect or not any more, and what amends one of
+// them, which ends with it.
+export function standsWith(lc: Lifecycle, path: string): Set<string> {
+  const fm = lc.bundle.concepts.get(path)?.frontmatter ?? {};
+  const f = isMapping(fm.finalized) ? fm.finalized : {};
+  // Where the finalized does not read, the key tells what it may have replaced.
+  const named = [f.supersedes, lc.problems.has(path) ? fm.supersedes : null];
+  const out = new Set([path]);
+  for (const v of named.flatMap((n) => dependencyTargets(n) ?? [])) {
+    const at = documentAt(lc.bundle, v, path);
+    if (at !== null) out.add(at);
+  }
+  // A set is walked with what is added to it on the way.
+  for (const at of out) for (const by of amendedBy(lc, at)) out.add(by);
+  return out;
+}
+
 // The copies a document should have, for a reader who opens it alone:
 // undefined for a key that should not be there.
 export interface Copies {

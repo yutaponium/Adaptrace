@@ -11,7 +11,7 @@ import {
   type Lifecycle,
   phaseOf,
 } from "../../src/core/lifecycle";
-import { reviewStateOf } from "../../src/core/look";
+import { needsReview, reviewStateOf } from "../../src/core/look";
 import { fileOf, idOf, Mirror, over } from "./bundle";
 import * as M from "./lifecycle";
 import { CASES } from "./usecases";
@@ -143,6 +143,41 @@ test("src/ agrees after every step of 1200 random walks", () => {
       ...["no version", "to review", "stopped"],
     ].sort(),
   );
+}, 60_000);
+
+// Whatever a command changed, asking from the documents it wrote lists all
+// that have to be reviewed because of it.
+test("a review from the documents written reaches all it made stale", () => {
+  let made = 0;
+  let was: M.State = { docs: {}, clock: 0 };
+  walks(1500, (lc, s) => {
+    if (s.clock < was.clock) was = { docs: {}, clock: 0 };
+    const [before, now] = [was, s];
+    was = s;
+    const written = Object.values(now.docs).filter(
+      (d) => !Bun.deepEquals(d, before.docs[d.id]),
+    );
+    const stale = Object.values(now.docs).filter((d) => {
+      const old = before.docs[d.id];
+      if (!old || written.includes(d) || M.phase(now, d) === "retired")
+        return false;
+      const known = M.stale(before, old);
+      return M.stale(now, d).some((t) => !known.includes(t));
+    });
+    if (stale.length === 0) return;
+    made++;
+    const found = new Set(
+      written.flatMap((d) =>
+        needsReview(lc, fileOf(d.id)).map((r) => idOf(r.path)),
+      ),
+    );
+    const missed = stale.map((d) => d.id).filter((id) => !found.has(id));
+    if (missed.length > 0)
+      throw new Error(
+        `${missed} not reached from ${written.map((d) => d.id)}: ${JSON.stringify(now.docs)}`,
+      );
+  });
+  expect(made).toBeGreaterThan(1000);
 }, 60_000);
 
 // A comparison that notices nothing proves nothing: one change in the

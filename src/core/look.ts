@@ -13,6 +13,7 @@ import {
   phaseOf,
   type Standing,
   standingOf,
+  standsWith,
   type Told,
   targetsOf,
 } from "./lifecycle";
@@ -329,8 +330,8 @@ export function needsReview(lc: Lifecycle, start?: string): ToReview[] {
   // The targets of each document that lead to `start`; all without one.
   const reached = new Map<string, Set<string>>();
   if (start !== undefined) {
-    const passed = new Set([start]);
-    const queue = [start];
+    const passed = standsWith(lc, start);
+    const queue = [...passed];
     for (let at = queue.pop(); at !== undefined; at = queue.pop()) {
       for (const [path, targets] of everViewers.get(at) ?? []) {
         if (path === start) continue;

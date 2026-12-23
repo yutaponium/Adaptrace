@@ -1006,6 +1006,27 @@ describe("found in the review of this change", () => {
     expect(needsReview(lc, "c.md").map((r) => r.path)).toEqual(["t.md"]);
   });
 
+  test("an amendment that ends with what it amends leads on", () => {
+    const v = item({ ...finalized(), snapshot: { version: "v1" } });
+    for (const a of [decision(), v]) {
+      const docs = reviewed(
+        {
+          "a.md": a,
+          "b.md": decision({}, { amends: "/a.md" }),
+          "t.md": task({ depends_on: "/b.md" }),
+        },
+        "t.md",
+      );
+      const off = of({ ...docs, "a.md": { ...a, status: "deprecated" } });
+      expect(needsReview(off, "a.md").map((r) => r.path)).toEqual(["t.md"]);
+      const n = { ...a, ...finalized({ supersedes: "/a.md" }) };
+      const replaced = of({ ...docs, "n.md": n });
+      expect(needsReview(replaced, "n.md").map((r) => r.path)).toEqual([
+        "t.md",
+      ]);
+    }
+  });
+
   test("a retired document on the way leads no further", () => {
     let docs: Docs = {
       "d.md": item(),
