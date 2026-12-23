@@ -236,7 +236,7 @@ const RULES: {
     if (d === undefined) {
       return conditional(
         "the dependency makes no cycle",
-        "only supersedes and amends name a version",
+        "only amends names a version",
         s.is.class === "record"
           ? "supersedes and amends name a document that can be replaced or amended, and amends only one"
           : "the key is not supersedes or amends",
