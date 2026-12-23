@@ -90,7 +90,7 @@ export function lookOf(
     look: {
       target,
       to,
-      version: versionOf(lc.bundle.concepts.get(to)?.frontmatter),
+      version: versionOf(lc.bundle.concepts.get(to)?.frontmatter, lc.method),
       standing: standing.standing,
       amended: amended.amended,
     },
@@ -127,7 +127,7 @@ function amendmentsOf(
     if (!standing.ok) return standing;
     const below = amendmentsOf(lc, by, within);
     if (!below.ok) return below;
-    const v = versionOf(lc.bundle.concepts.get(by)?.frontmatter);
+    const v = versionOf(lc.bundle.concepts.get(by)?.frontmatter, lc.method);
     amended[by] = createHash("sha256")
       .update(
         JSON.stringify([
@@ -258,10 +258,14 @@ function viewed(lc: Lifecycle, concept: Written) {
 // What a write does to dependency_versions:
 // - review, created: every dependency is recorded as it looks now, a retired
 //   one too. A review leaves the entry of one that a review request still
-//   there is about: nobody looked at it yet (ADR-094);
+//   there is about, or about what replaced or amended it: nobody looked at
+//   that yet (ADR-094);
 // - edit: nothing was looked at. An entry written for the content before the
 //   write (`before`) is moved to the content after it, by `of` alone
-//   (ADR-092); one for other content stays, and still tells nothing.
+//   (ADR-092); one for other content stays, and still tells nothing. The
+//   first record of a document was written against the dependencies it had
+//   before the write: those without an entry are recorded as they look now
+//   (ADR-090);
 // An entry of what the document no longer depends on is dropped, and one whose
 // look cannot be told is left as it is.
 export type LookMode =
@@ -279,7 +283,7 @@ export function writeLooks(
   const parsed = parseDocument(text);
   if (!parsed.ok || parsed.frontmatter === null) return null;
   const fm = parsed.frontmatter;
-  const own = ownOf(fm);
+  const own = ownOf(fm, lc.method);
   const had = fm[SEEN_KEY];
   const old = isMapping(had) ? had : {};
   const asked = new Set(
@@ -291,6 +295,15 @@ export function writeLooks(
           return at ?? [];
         }),
   );
+  // Those the first record of the document takes.
+  const first = new Set(
+    mode.kind === "edit" &&
+      mode.before !== null &&
+      !hasRecord({ frontmatter: mode.before }) &&
+      hasRecord({ frontmatter: fm })
+      ? reviewedTargets(lc, { path, frontmatter: mode.before })
+      : [],
+  );
   const next: Record<string, object> = {};
   for (const { target, follow, through } of viewed(lc, {
     path,
@@ -298,11 +311,15 @@ export function writeLooks(
   })) {
     const key = seenKey(target);
     const was = Object.hasOwn(old, key) ? old[key] : undefined;
-    const told =
-      mode.kind === "edit" || through.some((at) => asked.has(at))
-        ? null
-        : lookOf(lc, target, path, follow);
-    if (told?.ok) {
+    const taken =
+      mode.kind !== "edit" || (was === undefined && first.has(target));
+    const told = taken ? lookOf(lc, target, path, follow) : null;
+    if (
+      told?.ok &&
+      ![...through, ...Object.keys(told.look.amended)].some((at) =>
+        asked.has(at),
+      )
+    ) {
       const entry = entryOf(told.look, own);
       if (entry !== null) next[key] = entry;
       continue;
@@ -311,7 +328,7 @@ export function writeLooks(
     const entry = mode.kind === "edit" ? readEntry(was) : null;
     if (mode.kind === "edit" && entry !== null) {
       const { of, ...rest } = entry;
-      const moved = (of ?? null) === ownOf(mode.before) ? own : of;
+      const moved = (of ?? null) === ownOf(mode.before, lc.method) ? own : of;
       next[key] = moved == null ? rest : { ...rest, of: moved };
     } else next[key] = was as object;
   }
@@ -338,7 +355,7 @@ export type TargetState = {
 export function reviewStateOf(lc: Lifecycle, path: string): TargetState[] {
   const concept = lc.bundle.concepts.get(path);
   if (concept === undefined) return [];
-  const own = ownOf(concept.frontmatter);
+  const own = ownOf(concept.frontmatter, lc.method);
   const recorded = hasRecord(concept);
   const seen = concept.frontmatter[SEEN_KEY];
   return viewed(lc, concept).map(({ target, follow, through }): TargetState => {

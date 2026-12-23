@@ -834,6 +834,7 @@ describe("every answer", () => {
     ["finalized", "fixed", "finalize", undefined, "nothing-to-do"],
     ["a draft", "draft", "reopen-draft", undefined, "nothing-to-do"],
     ["no status", "updating", "unset-status", undefined, "nothing-to-do"],
+    ["revoked", "revoked", "revoke", undefined, "nothing-to-do"],
     ["never finalized", "cancelled", "revoke", undefined, "nothing-to-do"],
   ];
   test.each(KINDS)("the code tells what to do: %s", (_, docs, op, d, kind) => {

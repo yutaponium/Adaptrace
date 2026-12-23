@@ -2,7 +2,7 @@
 // when, and what it replaces from then on. lifecycle.ts reads it.
 import { type Frontmatter, parseDocument, safeEdit } from "./frontmatter";
 import { dependencyTargets } from "./graph";
-import { resolvePath } from "./links";
+import { pathTo, resolvePath } from "./links";
 import { timeOf } from "./stamps";
 
 export const FINALIZED_KEY = "finalized";
@@ -35,7 +35,7 @@ export function finalizedOf(
     ...new Set(
       named.map((v) => {
         const resolved = resolvePath(v, path);
-        return resolved === null ? v : `/${resolved}`;
+        return resolved === null ? v : pathTo(resolved);
       }),
     ),
   ];

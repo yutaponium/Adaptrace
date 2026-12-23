@@ -10,6 +10,7 @@ import type { Bundle, Concept } from "./bundle";
 import { CONFIG_FILE, type DecisionOutcome, type Setting } from "./config";
 import { comments, parseDocument, safeEdit } from "./frontmatter";
 import { dependencyTargets } from "./graph";
+import { HASH_METHOD, type HashMethod } from "./hash";
 import { pathTo, resolvePath } from "./links";
 import { RESERVED_FILENAMES } from "./schema";
 import { timeOf } from "./stamps";
@@ -69,6 +70,9 @@ export interface Lifecycle {
   readonly settled: boolean;
   // Those nothing is told of, with why.
   readonly problems: ReadonlyMap<string, Problem>;
+  // The method content_sha256 is read by: a document with another one has no
+  // version.
+  readonly method: HashMethod;
 }
 
 // By code unit, on every machine alike.
@@ -190,6 +194,7 @@ export function lifecycleOf(
   bundle: Bundle,
   recordTypes: Setting<ReadonlySet<string>>,
   decisionStates: Setting<ReadonlyMap<string, DecisionOutcome>>,
+  method = HASH_METHOD,
 ): Lifecycle {
   const facts = new Map<string, Facts>();
   const problems = new Map<string, Problem>();
@@ -206,6 +211,7 @@ export function lifecycleOf(
     everAmenders,
     settled: recordTypes.ok && decisionStates.ok,
     problems,
+    method,
   };
   const paths = [...bundle.concepts.keys()].sort(byPath);
 

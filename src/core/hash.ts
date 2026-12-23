@@ -100,8 +100,9 @@ export function hashable(text: string, method = HASH_METHOD): boolean {
 export function contentShapeProblem(
   lines: readonly string[],
   frontmatter: Record<string, unknown> | null,
+  method = HASH_METHOD,
 ): string | null {
-  return contentShape(lines, frontmatter)?.problem ?? null;
+  return contentShape(lines, frontmatter, method)?.problem ?? null;
 }
 
 // contentShapeProblem, with a short line of it (summary): what kinds of
@@ -109,16 +110,13 @@ export function contentShapeProblem(
 export function contentShape(
   lines: readonly string[],
   frontmatter: Record<string, unknown> | null,
+  method = HASH_METHOD,
 ): { problem: string; summary: string } | null {
-  const shape = contentShapeIssues(
-    yamlText(lines),
-    frontmatter,
-    HASH_METHOD.keys,
-  );
+  const shape = contentShapeIssues(yamlText(lines), frontmatter, method.keys);
   if (shape.length === 0) return null;
   const labels = shape.flatMap((s) => shapeLabel(s) ?? []);
   return {
-    problem: `the content keys (${HASH_METHOD.keys.join(", ")}) must be written in the simple forms, without ${shape.map(shapeMessage).join("; ")}`,
+    problem: `the content keys (${method.keys.join(", ")}) must be written in the simple forms, without ${shape.map(shapeMessage).join("; ")}`,
     summary: `the content keys are not in the simple forms${labels.length > 0 ? ` (${labels.join("; ")})` : ""}`,
   };
 }

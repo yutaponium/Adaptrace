@@ -9,6 +9,7 @@ import {
   parseDocument,
   serializeDocument,
 } from "../src/core/frontmatter";
+import { V2 } from "../src/core/hash";
 import {
   amendedBy,
   copiesOf,
@@ -1201,7 +1202,8 @@ describe("writing the entries", () => {
         "/left.md": old,
       },
     };
-    const entries = seen(write(after, { kind: "edit", before: t }));
+    const text = write(after, { kind: "edit", before: t });
+    const entries = seen(text);
     expect(entries).toEqual({
       // One that does not read stays; what is no dependency now goes.
       "/gone.md": { by: "human:sato" },
@@ -1209,9 +1211,67 @@ describe("writing the entries", () => {
       "/told.md": { ...stamp(9), of: ownOf(after) as string },
     });
     // Nothing is taken as looked at.
+    expect(since({ ...docs, "t.md": read(text) }, "t.md")["old.md"]).toEqual([
+      "never",
+    ]);
+  });
+
+  test("edit: the first record takes what the document had before", () => {
+    const { generated: _, content_sha256: __, ...before } = t;
+    const mode = {
+      kind: "edit",
+      before: { ...before, depends_on: ["/old.md", "/told.md"] },
+    } as const;
+    const fm = { ...t, dependency_versions: { "/told.md": old } };
+    // Not one the write adds, nor one that has an entry.
+    expect(seen(write(fm, mode))).toEqual({
+      "/old.md": { ...stamp(0), to: "/new.md", of: own },
+      "/told.md": old,
+    });
+    // A write that leaves it without a record takes none.
+    expect(seen(write(before, { kind: "edit", before }))).toEqual({});
+  });
+
+  test("review: not what a request about its amendment is left for", () => {
+    const fm = {
+      ...t,
+      review_requested: [{ ...stamp(5), because: "/amends.md" }],
+      dependency_versions: { "/live.md": old },
+    };
+    expect(seen(write(fm, { kind: "review" }))["/live.md"]).toEqual(old);
+  });
+
+  test("documents hashed by v2 are told apart as those by v1", () => {
+    const v2 = (fm: Frontmatter) => ({
+      ...fm,
+      content_sha256: {
+        frontmatter: HASH.replace("v1", "v2"),
+        body: HASH.replace("v1", "v2"),
+      },
+    });
+    const at = (told: Frontmatter, tfm: Frontmatter, method?: typeof V2) => {
+      const { bundle } = of({ "told.md": told, "t.md": tfm });
+      return lifecycleOf(
+        bundle,
+        readRecordTypes(root),
+        readDecisionStates(root),
+        method,
+      );
+    };
+    const told = v2(item());
+    const fm = v2(task({ depends_on: "/told.md" }));
+    const text = writeLooks(textOf(fm), "t.md", at(told, fm, V2), {
+      kind: "review",
+    });
+    expect(seen(text)["/told.md"]).toEqual({ ...stamp(0), of: own });
+    const moved = at({ ...told, generated: stamp(3) }, read(text), V2);
+    expect(reviewStateOf(moved, "t.md")).toMatchObject([
+      { state: "changed", since: ["version"] },
+    ]);
+    // Read by v1, they have no version.
     expect(
-      since({ ...docs, "t.md": after }, "t.md")["/old.md".slice(1)],
-    ).toEqual(["never"]);
+      seen(writeLooks(textOf(fm), "t.md", at(told, fm), { kind: "review" })),
+    ).toEqual({});
   });
 
   test("what cannot be told stays as it was", () => {

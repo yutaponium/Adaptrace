@@ -9,7 +9,7 @@ import {
   frontmatterLines,
   parseDocument,
 } from "./frontmatter";
-import { baselineHash } from "./hash";
+import { baselineHash, HASH_METHOD } from "./hash";
 import { updatedOf } from "./history";
 import { DEPENDENCY_KEYS } from "./schema";
 import { timeOf } from "./stamps";
@@ -41,8 +41,11 @@ export const PROPAGATING_KEYS = (
 // first version then. A document with no generated has the version of its
 // earliest verified, as stale took that for the date of its content
 // before; later reviews leave it, and a generated written moves it.
-export function versionOf(fm: Frontmatter | null | undefined): Version | null {
-  if (baselineHash(fm).kind !== "hash") return null;
+export function versionOf(
+  fm: Frontmatter | null | undefined,
+  method = HASH_METHOD,
+): Version | null {
+  if (baselineHash(fm, method).kind !== "hash") return null;
   if (fm?.generated !== undefined) {
     const g = usableRecord(fm.generated);
     return g === null ? null : { by: g.by, at: g.at };
@@ -82,8 +85,11 @@ export function sameVersion(a: Version, b: Version): boolean {
 // The short form of a document's content_sha256, as `of` holds it: the
 // first 8 hexadecimal digits of each side, joined by "/". Null when it has
 // none this version reads.
-export function ownOf(fm: Frontmatter | null | undefined): string | null {
-  const h = baselineHash(fm);
+export function ownOf(
+  fm: Frontmatter | null | undefined,
+  method = HASH_METHOD,
+): string | null {
+  const h = baselineHash(fm, method);
   if (h.kind !== "hash") return null;
   const short = (v: string) => v.slice(v.indexOf(":") + 1, v.indexOf(":") + 9);
   return `${short(h.hash.frontmatter)}/${short(h.hash.body)}`;

@@ -44,6 +44,10 @@ test("finalizedOf names what it supersedes: one path, or several as a list", () 
   for (const none of [undefined, null, []]) {
     expect(supersedes(none)).toBeUndefined();
   }
+  // A name with a #, a ? or a % still leads to its file.
+  for (const path of ["/d/a%23b.md", "/d/a%3Fb.md", "/d/50%25.md"]) {
+    expect(supersedes(path)).toBe(path);
+  }
   // One that was rejected replaces nothing.
   expect(supersedes("/decisions/a.md", true)).toBeUndefined();
 });
