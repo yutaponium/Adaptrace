@@ -1,13 +1,12 @@
 // The commands and the tools tell of the same documents, for the same reason,
 // whatever changed in what they depend on (SC-003).
 import { afterAll, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadBundle } from "../src/core/bundle";
 import { buildGraph } from "../src/core/graph";
 import { lastUpdated } from "../src/core/history";
-import type { Against, Since } from "../src/core/look";
 import { assessContext } from "../src/llm/assess";
 import { buildPrompt } from "../src/llm/llm";
 import { asked, putDocs, tools } from "./ask";
@@ -193,67 +192,63 @@ test("what depends on a cancelled requirement is not reviewed until a person loo
   expect(await suggested()).toContain("deprecated-target");
 });
 
-async function itemsOf(dir: string, path: string) {
+// What assess gives of a dependent, and the prompt for it.
+async function assessed(dir: string, path: string, dependent: string) {
   const bundle = await loadBundle(dir);
-  const ctx = await assessContext(
-    bundle,
-    buildGraph(bundle),
-    lastUpdated(bundle),
-    path,
-    { all: true },
-  );
-  return (dependent: string, since: Since[]) => {
-    const item = ctx.items.find((i) => i.path === dependent);
-    if (item === undefined) throw new Error("no item");
-    const against = { ...(item.against as Against), since };
-    return buildPrompt(ctx, { ...item, change: "", against });
-  };
+  const [graph, dates] = [buildGraph(bundle), lastUpdated(bundle)];
+  const ctx = await assessContext(bundle, graph, dates, path, { all: true });
+  const item = ctx.items.find((i) => i.path === dependent);
+  if (item === undefined) throw new Error(`no ${dependent}`);
+  return { ...item, prompt: buildPrompt(ctx, item) };
 }
+const replacing = (path: string, more = {}) => {
+  const supersedes = { supersedes: path };
+  return { ...decision, ...supersedes, ...fin({ ...supersedes, ...more }) };
+};
+const amending = (path: string) => ({
+  ...record,
+  ...by,
+  amends: path,
+  ...fin({ amends: path }),
+});
 
 test("assess gives what amends the document, and what amends that", async () => {
   const dir = join(root, "assess");
-  const again = { amends: "/d/part.md" };
   putDocs(dir, {
     [target]: decision,
     [DESIGN]: design,
     "d/part.md": amender,
-    "d/part2.md": { ...record, ...by, ...again, ...fin(again) },
+    "d/part2.md": amending("/d/part.md"),
   });
   const { json } = await asked(["assess", target, "--all", "--bundle", dir]);
   const item = json.items.find((i: { path: string }) => i.path === DESIGN);
   expect(item.related).toEqual([
     { path: "d/part.md", relation: "amends", of: target, standing: "live" },
     {
-      path: "d/part2.md",
-      relation: "amends",
-      of: "d/part.md",
+      ...{ path: "d/part2.md", relation: "amends", of: "d/part.md" },
       standing: "live",
     },
   ]);
-  const prompt = (await itemsOf(dir, target))(DESIGN, ["amended"]);
-  expect(prompt).toContain("the documents that amend the one it leads to");
+  const { prompt } = await assessed(dir, target, DESIGN);
   expect(prompt).toContain(`d/part.md amends a part of ${target}`);
   expect(prompt).toContain("d/part2.md amends a part of d/part.md");
 });
 
 test("assess tells of an amendment that was replaced, without its text", async () => {
   const dir = join(root, "assess-retired");
-  const again = { amends: "/d/part.md" };
   const both = { ...amends, supersedes: "/d/part.md" };
   putDocs(dir, {
     [target]: decision,
     [DESIGN]: design,
     "d/part.md": amender,
-    "d/part2.md": { ...record, ...by, ...again, ...fin(again) },
+    "d/part2.md": amending("/d/part.md"),
     "d/part3.md": { ...record, ...by, ...both, ...fin(both) },
   });
-  const { json } = await asked(["assess", target, "--all", "--bundle", dir]);
-  const item = json.items.find((i: { path: string }) => i.path === DESIGN);
-  expect(item.related).toMatchObject([
-    { path: "d/part.md", standing: "retired" },
+  const { related, prompt } = await assessed(dir, target, DESIGN);
+  expect(related).toMatchObject([
+    { path: "d/part.md", standing: "retired", content: null },
     { path: "d/part3.md", standing: "live" },
   ]);
-  const prompt = (await itemsOf(dir, target))(DESIGN, ["amended"]);
   expect(prompt).toContain("but is not in effect now (retired)");
   expect(prompt).not.toContain("title: d/part.md");
   expect(prompt).toContain("title: d/part3.md");
@@ -261,44 +256,86 @@ test("assess tells of an amendment that was replaced, without its text", async (
 
 test("assess tells which document was replaced, from either of the two", async () => {
   const dir = join(root, "assess-replaced");
-  const supersedes = { supersedes: `/${target}` };
-  putDocs(dir, {
-    [target]: decision,
-    [DESIGN]: design,
-    "d/new.md": { ...decision, ...supersedes, ...fin(supersedes) },
-  });
-  const told = `${DESIGN} names ${target}, which was replaced: it leads to d/new.md now. d/new.md is in effect. What differs from its last review: which document that leads to.`;
-  const old = (await itemsOf(dir, target))(DESIGN, ["target"]);
-  expect(old).toContain(told);
-  expect(old).toContain(`d/new.md replaces ${target}, and is in effect`);
-  expect(old).toContain("title: d/new.md");
-  const now = (await itemsOf(dir, "d/new.md"))(DESIGN, ["target"]);
-  expect(now).toContain(told);
-  expect(now.split("title: d/new.md")).toHaveLength(2);
+  const docs = { [target]: decision, [DESIGN]: design };
+  putDocs(dir, { ...docs, "d/new.md": replacing(`/${target}`) });
+  const told = `${DESIGN} names ${target}, which was replaced: it leads to d/new.md now. d/new.md is in effect.`;
+  for (const path of [target, "d/new.md"]) {
+    const { prompt } = await assessed(dir, path, DESIGN);
+    expect(prompt).toContain(told);
+    expect(prompt).toContain(`d/new.md replaces ${target}, and is in effect`);
+    expect(prompt.split("title: d/new.md")).toHaveLength(2);
+  }
   // What replaced it was cancelled since: neither holds.
-  putDocs(dir, {
-    [target]: decision,
-    [DESIGN]: design,
-    "d/new.md": { ...decision, ...supersedes, ...fin(supersedes), ...off },
-  });
-  const none = (await itemsOf(dir, target))(DESIGN, ["standing"]);
-  expect(none).toContain(
+  putDocs(dir, { ...docs, "d/new.md": { ...replacing(`/${target}`), ...off } });
+  expect((await assessed(dir, target, DESIGN)).prompt).toContain(
     "d/new.md is retired, and nothing takes its place: what it replaced does not come back.",
   );
 });
 
-test("assess shows a document as its own replacement of it leaves it", async () => {
-  const dir = join(root, "assess-own");
-  const own = { supersedes: `/${target}` };
+test("assess tells that a replacement was revoked since the review", async () => {
+  const dir = join(root, "assess-revoked");
+  const docs = { [target]: decision, "d/new.md": replacing(`/${target}`) };
+  putDocs(dir, { ...docs, [DESIGN]: design });
+  await seenRecords(dir);
+  const seen = readFileSync(join(dir, DESIGN), "utf8");
+  const revoked = { ...stamp(11), reason: "x" };
+  putDocs(dir, { ...docs, "d/new.md": replacing(`/${target}`, { revoked }) });
+  writeFileSync(join(dir, DESIGN), seen);
+  const { shown, prompt } = await assessed(dir, target, DESIGN);
+  expect(shown).toMatchObject([{ to: target, standing: "live" }]);
+  expect(shown[0]?.since).toContain("target");
+  expect(prompt).toContain(`what had replaced ${target} no longer does`);
+});
+
+test("assess follows no replacement for what only amends the document", async () => {
+  const dir = join(root, "assess-amends");
+  for (const recorded of [by, {}]) {
+    putDocs(dir, {
+      [target]: decision,
+      "d/new.md": replacing(`/${target}`),
+      "d/draft.md": { ...record, ...recorded, ...amends },
+    });
+    const { shown, prompt } = await assessed(dir, target, "d/draft.md");
+    expect(shown).toMatchObject([{ to: target, standing: "retired" }]);
+    expect(prompt).toContain(`${target} was replaced, and d/draft.md still`);
+    expect(prompt).toContain(`d/new.md replaces ${target}, and is in effect`);
+  }
+});
+
+test("assess shows every dependency through which it sees the document", async () => {
+  const dir = join(root, "assess-both");
   putDocs(dir, {
     [target]: decision,
     "d/part.md": amender,
-    "d/new.md": {
-      ...decision,
-      ...own,
-      derived_from: `/${target}`,
-      ...fin(own),
-    },
+    "d/z.md": replacing("/d/part.md"),
+    [DESIGN]: { ...design, depends_on: [`/${target}`, "/d/part.md"] },
+  });
+  const { shown, related } = await assessed(dir, "d/part.md", DESIGN);
+  expect(shown.map((s) => [s.target, s.to])).toEqual([
+    [target, target],
+    ["d/part.md", "d/z.md"],
+  ]);
+  expect(related.map((r) => r.path)).toContain("d/z.md");
+});
+
+test("assess tells no standing past a document nothing is told of", async () => {
+  const dir = join(root, "assess-untold");
+  putDocs(dir, {
+    [target]: { ...decision, superseded_by: ["/d/new.md"] },
+    "d/new.md": replacing(`/${target}`),
+    [DESIGN]: design,
+  });
+  const { shown, prompt } = await assessed(dir, target, DESIGN);
+  expect(shown).toMatchObject([{ standing: null, since: null }]);
+  expect(prompt).toContain("is in effect cannot be told.");
+});
+
+test("assess shows a document as its own replacement of it leaves it", async () => {
+  const dir = join(root, "assess-own");
+  putDocs(dir, {
+    [target]: decision,
+    "d/part.md": amender,
+    "d/new.md": { ...replacing(`/${target}`), derived_from: `/${target}` },
   });
   const mcp = await tools(dir);
   const { json } = await mcp.call("assess_context", {
@@ -306,10 +343,9 @@ test("assess shows a document as its own replacement of it leaves it", async () 
     all: true,
   });
   await mcp.close();
-  const of = (path: string) =>
-    json.items.find((i: { path: string }) => i.path === path);
-  expect(of("d/new.md")).toMatchObject({
-    shown: { target, to: target, standing: "live" },
+  const own = json.items.find((i: { path: string }) => i.path === "d/new.md");
+  expect(own).toMatchObject({
+    shown: [{ target, to: target, standing: "live" }],
     related: [
       {
         path: "d/part.md",
@@ -318,6 +354,40 @@ test("assess shows a document as its own replacement of it leaves it", async () 
       },
     ],
   });
+});
+
+test("impact passes on a review asked for, and tells what rests on the untold", async () => {
+  const dir = join(root, "impact-asked");
+  const docs = {
+    [target]: decision,
+    "t/b.md": { ...record, ...by, depends_on: `/${target}` },
+    "t/c.md": { ...record, ...by, depends_on: "/t/b.md" },
+  };
+  putDocs(dir, docs);
+  await seenRecords(dir);
+  const impact = async () =>
+    (await asked(["impact", target, "--bundle", dir])).json;
+  const needs = (json: {
+    affected: { path: string; needsReview: boolean }[];
+  }) => json.affected.map((a) => [a.path, a.needsReview]);
+  const file = join(dir, "t/b.md");
+  const text = readFileSync(file, "utf8");
+  expect(needs(await impact())).toEqual([
+    ["t/b.md", false],
+    ["t/c.md", false],
+  ]);
+  const request = `review_requested: [{ by: "human:a", at: "2026-01-09T10:00:00+09:00", because: "/${target}" }]`;
+  writeFileSync(file, text.replace("---\n", `---\n${request}\n`));
+  expect(needs(await impact())).toEqual([
+    ["t/b.md", true],
+    ["t/c.md", true],
+  ]);
+  writeFileSync(file, text.replace("---\n", "---\nfinalized: null\n"));
+  const { unknown } = await impact();
+  expect(unknown.map((u: { path: string }) => u.path)).toEqual([
+    "t/b.md",
+    "t/c.md",
+  ]);
 });
 
 test("estimate starts from what replaced a document the request names", async () => {

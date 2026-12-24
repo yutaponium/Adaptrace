@@ -3,7 +3,13 @@ import type { Bundle } from "./bundle";
 import { components } from "./components";
 import { conceptAt, type Edge, type EdgeKind, type Graph } from "./graph";
 import { openReviewRequests, type Updated } from "./history";
-import { isDraft, isRetired, type Lifecycle, lifecycle } from "./lifecycle";
+import {
+  isDraft,
+  isRetired,
+  type Lifecycle,
+  lifecycle,
+  phaseOf,
+} from "./lifecycle";
 import { resolvePath } from "./links";
 import {
   type Against,
@@ -199,8 +205,11 @@ export function impact(
 ): ImpactReport {
   const lc = lifecycle(bundle);
   const { states, viewers } = viewedAll(lc);
-  const review = new Map(needsReview(lc, target).map((r) => [r.path, r]));
   const about = withReplaced(bundle, [target]);
+  const asked = (path: string) => hasRequestsAbout(bundle, path, about);
+  const review = new Map(
+    needsReview(lc, target, asked).map((r) => [r.path, r]),
+  );
   // Those that look at the target only by what it did before (a replacement
   // that was revoked, say) are reached from it too.
   const direct = new Map<string, string>();
@@ -244,7 +253,7 @@ export function impact(
   for (const { edge, depth } of reached) {
     const path = edge.from;
     if (isRetired(bundle, path)) continue;
-    const requested = hasRequestsAbout(bundle, path, about);
+    const requested = asked(path);
     const needs = review.get(path)?.verdict === "review" || requested;
     const state = states.get(path)?.find((s) => s.target === edge.to);
     affected.push({
@@ -257,7 +266,13 @@ export function impact(
       requested,
       against: state === undefined ? null : againstOf(lc, path, state),
     });
-    if (!needs && review.get(path)?.verdict === "unknown") {
+    // A document nothing is told of passes nothing on, so it and what rests on
+    // it may be reached here alone.
+    const untold =
+      review.get(path)?.verdict === "unknown" ||
+      state?.state === "unknown" ||
+      !phaseOf(lc, path).ok;
+    if (!needs && untold) {
       unknown.push({ path, reason: untoldReason(lc, path) ?? "" });
     }
   }

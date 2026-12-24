@@ -156,63 +156,6 @@ function amendmentsOf(
   return { ok: true, amended };
 }
 
-// What lookOf looks at, document by document, for a reader who is to judge
-// what differs: where `target` leads `viewer`, whether that is in effect, and
-// what replaced or amends it on the way. Null for what cannot be told.
-export interface Beside {
-  path: string;
-  relation: "replaces" | "amends";
-  // The document it replaced, or amends.
-  of: string;
-  standing: Standing | null;
-}
-export interface Shown {
-  target: string;
-  to: string;
-  standing: Standing | null;
-  beside: Beside[];
-}
-export function shownTo(
-  lc: Lifecycle,
-  viewer: string,
-  target: string,
-  follow: boolean,
-): Shown {
-  const through = follow ? followed(lc, target, viewer) : [target];
-  const to = through.at(-1) ?? target;
-  const except = ownActs(lc, viewer);
-  const standingIn = (path: string, without: readonly string[]) => {
-    const told = standingOf(lc, path, without);
-    return told.ok && unread(lc, path) === null ? told.standing : null;
-  };
-  // What amends one that is not in effect ended with it.
-  const amendments = (path: string, above: readonly string[]): Beside[] => {
-    const within = [...above, path];
-    return amendedBy(lc, path).flatMap((by) => {
-      if (within.includes(by)) return [];
-      const standing = standingIn(by, within);
-      return [
-        { path: by, relation: "amends" as const, of: path, standing },
-        ...(standing === "retired" ? [] : amendments(by, within)),
-      ];
-    });
-  };
-  return {
-    target,
-    to,
-    standing: standingIn(to, except),
-    beside: [
-      ...through.slice(1).map((path, i) => ({
-        path,
-        relation: "replaces" as const,
-        of: through[i] ?? target,
-        standing: standingIn(path, except),
-      })),
-      ...amendments(to, except),
-    ],
-  };
-}
-
 // What `viewer` has in effect, left out of how a document looks to it: itself.
 // Without that, a target looks the same to every viewer.
 function ownActs(lc: Lifecycle, viewer: string | undefined): string[] {
@@ -602,6 +545,81 @@ export function againstOf(
   };
 }
 
+// What a state was judged from, document by document, for a reader who is to
+// judge what differs: where the dependency leads the viewer, whether that is in
+// effect, and what replaced or amends it. Null for what cannot be told.
+export interface Beside {
+  path: string;
+  relation: "replaces" | "amends";
+  // The document it replaced, or amends.
+  of: string;
+  standing: Standing | null;
+}
+export interface Shown {
+  target: string;
+  to: string;
+  standing: Standing | null;
+  // What differs from the last review; empty when nothing does, null when it
+  // is not compared, or cannot be told.
+  since: Since[] | null;
+  beside: Beside[];
+}
+
+// Of each dependency through which the document at `path` sees `start`.
+export function shownThrough(
+  lc: Lifecycle,
+  path: string,
+  start: string,
+): Shown[] {
+  const { states, viewers } = viewedAll(lc);
+  const seen = viewers.get(start)?.get(path);
+  return (states.get(path) ?? [])
+    .filter((s) => seen?.has(s.target) || judgedBy(lc, path, s, start))
+    .map((s) => shownOf(lc, path, s));
+}
+
+function shownOf(lc: Lifecycle, viewer: string, s: TargetState): Shown {
+  const { target, through } = s;
+  const to = through.at(-1) ?? target;
+  const except = ownActs(lc, viewer);
+  const standingIn = (path: string, without: readonly string[]) => {
+    const told = standingOf(lc, path, without);
+    return told.ok && unread(lc, path) === null ? told.standing : null;
+  };
+  const replaces = (path: string, of: string): Beside => ({
+    path,
+    relation: "replaces",
+    of,
+    standing: standingIn(path, except),
+  });
+  // What amends one that is not in effect ended with it.
+  const amendments = (path: string, above: readonly string[]): Beside[] => {
+    const within = [...above, path];
+    return amendedBy(lc, path).flatMap((by) => {
+      if (within.includes(by)) return [];
+      const standing = standingIn(by, within);
+      return [
+        { path: by, relation: "amends" as const, of: path, standing },
+        ...(standing === "retired" ? [] : amendments(by, within)),
+      ];
+    });
+  };
+  // One it amends is not followed to what replaced it, which is told too.
+  const on = (lc.replacers.get(to) ?? []).filter((p) => p !== viewer);
+  return {
+    target,
+    to,
+    // Where it leads cannot be told past a document nothing is told of.
+    standing: s.state === "unknown" ? null : standingIn(to, except),
+    since: s.state === "changed" ? s.since : s.state === "same" ? [] : null,
+    beside: [
+      ...through.slice(1).map((p, i) => replaces(p, through[i] ?? target)),
+      ...on.map((p) => replaces(p, to)),
+      ...amendments(to, except),
+    ],
+  };
+}
+
 // Why a document cannot be told to need a review or not, or null: its own
 // phase, no record to compare from, or what it depends on.
 export function untoldReason(lc: Lifecycle, path: string): string | null {
@@ -624,8 +642,13 @@ export function untoldReason(lc: Lifecycle, path: string): string | null {
 // dependents of the document it amends (ADR-135); that document itself is
 // not listed for it. A retired document is not reviewed, so it passes
 // nothing on but its own look. By path; the order of the walk changes
-// nothing, as a document only ever turns to needing a review.
-export function needsReview(lc: Lifecycle, start?: string): ToReview[] {
+// nothing, as a document only ever turns to needing a review. `asked` tells
+// those a review was asked of, whatever they look at.
+export function needsReview(
+  lc: Lifecycle,
+  start?: string,
+  asked: (path: string) => boolean = () => false,
+): ToReview[] {
   const { states, viewers } = viewedAll(lc);
   // The targets of each document that `start` leads to; all without one.
   const reached = new Map<string, Set<string>>();
@@ -686,8 +709,12 @@ export function needsReview(lc: Lifecycle, start?: string): ToReview[] {
     const own = all.filter(
       (s) => start === undefined || reached.get(path)?.has(s.target),
     );
-    if (own.some((s) => s.state === "changed")) mark(path, "review");
-    else if (own.some((s) => s.state !== "same") || unread(lc, path) !== null) {
+    if (asked(path) || own.some((s) => s.state === "changed")) {
+      mark(path, "review");
+    } else if (
+      own.some((s) => s.state !== "same") ||
+      unread(lc, path) !== null
+    ) {
       mark(path, "unknown");
     }
   }

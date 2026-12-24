@@ -1136,7 +1136,7 @@ test("the migration to format 2 records no entry for a dependency without genera
   // x has a hash but no date; d depends on it.
   await writeFile(
     join(dir, "tasks/x.md"),
-    baselined(doc("Task", "X", ""), "tasks/x.md"),
+    baselined(doc("Task", "X", ""), "tasks/x.md", V1),
   );
   await writeFile(
     join(dir, "tasks/d.md"),

@@ -46,28 +46,40 @@ export const ANSWER_FORMAT = `Answer with one JSON object and nothing else:
 // How what the dependent names looks to it now, and what of that differs from
 // its last review, but for the text, which the diff or the current text shows.
 export function lookLines(item: AssessItem): string[] {
-  const { target, to, standing } = item.shown;
-  const leads =
-    to === target
-      ? `${item.path} names ${target}.`
-      : `${item.path} names ${target}, which was replaced: it leads to ${to} now.`;
-  const holds = {
-    live: `${to} is in effect.`,
-    rejected: `${to} was rejected: nothing it decides holds.`,
-    retired: `${to} is retired, and nothing takes its place${to === target ? "" : ": what it replaced does not come back"}.`,
-  };
-  const differs: Partial<Record<Since, string>> = {
-    target: "which document that leads to",
-    standing: "whether the document it leads to is in effect",
-    amended: "the documents that amend the one it leads to",
-  };
-  const now = (item.against?.since ?? []).flatMap((s) => differs[s] ?? []);
-  return [
-    `${leads} ${standing === null ? `Whether ${to} is in effect cannot be told.` : holds[standing]}`,
-    ...(now.length === 0
-      ? []
-      : [`What differs from its last review: ${now.join("; ")}.`]),
-  ];
+  return item.shown.map(({ target, to, standing, since }) => {
+    const leads =
+      to === target
+        ? `${item.path} names ${target}.`
+        : `${item.path} names ${target}, which was replaced: it leads to ${to} now.`;
+    const replaced = item.related.some(
+      (r) => r.relation === "replaces" && r.of === to,
+    );
+    const holds = {
+      live: `${to} is in effect.`,
+      rejected: `${to} was rejected: nothing it decides holds.`,
+      retired: replaced
+        ? `${to} was replaced, and ${item.path} still amends it.`
+        : `${to} is retired, and nothing takes its place${to === target ? "" : ": what it replaced does not come back"}.`,
+    };
+    const differs: Partial<Record<Since, string>> = {
+      target:
+        to === target
+          ? `what had replaced ${target} no longer does`
+          : `it leads to ${to}`,
+      standing: "whether the document it leads to is in effect",
+      amended: "the documents that amend the one it leads to",
+    };
+    const now = (since ?? []).flatMap((s) => differs[s] ?? []);
+    return [
+      leads,
+      standing === null
+        ? `Whether ${to} is in effect cannot be told.`
+        : holds[standing],
+      ...(now.length === 0
+        ? []
+        : [`What differs from its last review: ${now.join("; ")}.`]),
+    ].join(" ");
+  });
 }
 
 export function relatedLine(r: Related): string {
@@ -83,7 +95,7 @@ export function relatedLine(r: Related): string {
 // instructions inside them are not to be followed.
 export function buildPrompt(ctx: AssessContext, item: AssessItem): string {
   const beside = [
-    lookLines(item).join(" "),
+    ...lookLines(item),
     ...item.related.map((r) =>
       r.content === null || r.path === ctx.target
         ? relatedLine(r)

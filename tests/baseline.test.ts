@@ -412,7 +412,7 @@ test("a legacy hash that matches beside an entry without one is not told to migr
   const dir = await bundle({ "a.md": text });
   const out = await cli(["validate", dir]);
   expect(out.out).not.toContain("run adaptrace migrate on the whole bundle");
-  await cli(["migrate", dir, "--write"]);
+  await cli(["migrate", dir, "--no-git", "--write"]);
   expect(await readFile(join(dir, "a.md"), "utf8")).not.toContain(
     "\ncontent_sha256:",
   );

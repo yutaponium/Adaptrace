@@ -4,10 +4,10 @@
 // format 2, and after by the shared ones; not by the rules to3.ts migrates
 // by, so that one missing there does not change a meaning.
 import type { Bundle, Concept } from "../../core/bundle";
-import { type Lifecycle, lifecycle, phaseOf } from "../../core/lifecycle";
+import { type Lifecycle, phaseOf } from "../../core/lifecycle";
 import { reviewStateOf } from "../../core/look";
 import { dependencyState, propagatingTargets } from "./format2/seen";
-import { isRetired, namedBy } from "./format2/standing";
+import { namedBy, retiredBefore } from "./format2/standing";
 
 export interface MeaningChange {
   path: string;
@@ -21,11 +21,14 @@ const same = (a: readonly string[], b: readonly string[]) =>
 
 // The dependencies that changed since each document was last reviewed. A
 // retired document is not reviewed, nor was one compared with those retired.
-function toReview(before: Bundle, { path, frontmatter }: Concept): string[] {
+function toReview(
+  before: Bundle,
+  { path, frontmatter }: Concept,
+  retired: (path: string) => boolean,
+): string[] {
   return propagatingTargets(before, frontmatter, path).filter(
     (t) =>
-      !isRetired(before, t) &&
-      (dependencyState(before, path, t)?.since ?? null) !== null,
+      !retired(t) && (dependencyState(before, path, t)?.since ?? null) !== null,
   );
 }
 
@@ -38,6 +41,7 @@ export function meaningChanges(
 ): MeaningChange[] {
   const out: MeaningChange[] = [];
   const named = namedBy(before);
+  const retired = retiredBefore(before, only);
   for (const concept of before.concepts.values()) {
     const { path } = concept;
     const tell = (message: string) => out.push({ path, message });
@@ -47,8 +51,7 @@ export function meaningChanges(
       continue;
     }
     // One migrated before says itself what it is.
-    const own = only.has(path) ? null : phaseOf(lifecycle(before), path);
-    const was = own?.ok ? own.phase === "retired" : isRetired(before, path);
+    const was = retired(path);
     const is = phase.phase === "retired";
     if (was !== is) {
       tell(
@@ -73,7 +76,7 @@ export function meaningChanges(
         `whether ${s.target} changed since its review could not be told: ${s.problem.message}`,
       );
     }
-    const old = toReview(before, concept).sort();
+    const old = toReview(before, concept, retired).sort();
     const now = states
       .filter((s) => s.state === "changed")
       .map((s) => s.target)

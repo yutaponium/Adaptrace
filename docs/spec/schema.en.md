@@ -166,7 +166,7 @@ Links are read as the CommonMark specification reads them ([ADR-121](../../.adap
 | warning | `missing-recommended` | A recommended key of the type is missing (see "Recommended keys" below). Checked only with `--strict` |
 | warning | `invalid-dependency-versions` | `dependency_versions` is not a mapping from paths starting with `/` to entries of `by`, `at`, `verified`, `standing`, `to`, `amended` and `of` ("Dependency review record" below) |
 | warning | `invalid-health-kept` | `health_kept` is not a list of `{ code, kind, to, reason, by, at }` ("Recording the suggestions kept" below). `health` does not read it |
-| warning | `invalid-content-hash` | `content_sha256` is not a mapping with the two keys `frontmatter` and `body`, or a `v1:` or `v2:` value is not followed by 64 lowercase hexadecimal digits, or no value starts with a method name ("Content hash" below) |
+| warning | `invalid-content-hash` | `content_sha256` is not a mapping with the two keys `frontmatter` and `body`, or a `v1:` or `v2:` value is not followed by 64 lowercase hexadecimal digits, or a value does not start with a method name ("Content hash" below) |
 | warning | `unknown-hash-method` | `content_sha256` uses a method this version does not know (`v3:` and so on). That document is not checked. It does not change the exit code, even with `--strict`. That document is shown as `missing-content-hash` too |
 | warning | `missing-content-hash` | A document with a record (`generated`, `verified`) or a review request has no `content_sha256`. Also shown when `content_sha256` uses an unknown method (with `unknown-hash-method`). A change without a record is not checked in this document (no `stale-generated`). `adaptrace migrate` adds it ("Migrating a bundle" below). The commands that write refuse this document ("The entry check" below). Up to v2.x, it was shown only with `--strict`, and the document was checked with git |
 
@@ -375,10 +375,10 @@ dependency_versions:
 - Versions are compared for the equality of `by`, `at` and `verified` alone, never by date, so a merge that swaps the order of dates changes nothing
 - Writing `generated` moves the version even when the content is as recorded before. A record given with `--at` the same `by` and `at` as the `generated` now is refused, as it would not move the version. A change by hand without a record is found by `content_sha256` (`stale-generated`), not by the version
 - A document with a record (`generated`, `timestamp`, `verified`) is compared with each dependency. Why one counts as changed is given as a list in `since`
-  - `never`: there is no entry. One that cannot be read counts as none. A dependency with no version that was not retired, replaced or amended does not count as changed without an entry
+  - `never`: there is no entry. One that cannot be read counts as none. A dependency with no version that was not rejected, retired, replaced or amended does not count as changed without an entry
   - `content`: the entry's `of` differs from the short form of the document's `content_sha256` now. The entry was written for other content, so it tells no review of the content now ([ADR-092](../../.adaptrace/decisions/adr-092-dependency-versions.md))
   - `version`: another version
-  - `standing`: it went out of effect, or came back in effect
+  - `standing`: it was rejected or retired, or came back in effect
   - `amended`: other documents amend it, or one of them looks different
   - `target`: it leads to another document
 - `never` and `content` stand alone. Of the others, all that apply are given
@@ -389,7 +389,7 @@ dependency_versions:
   - `to`: the document the dependency leads to now
   - `version`: the version of that document now (`by`, `at`, `verified`)
   - `reviewedVersion`: the entry's version, or `null` when there is no entry. It is not the `reviewed` in `updated`, the time of the last review
-  - `since`: the list of why it counts as changed
+  - `since`: the list of why it counts as changed, empty when it does not
 - A document without a record is not compared. A dependency has no version without `content_sha256`, with a `generated` that cannot be used, or with no `generated` and no usable `verified`. A usable record has a non-empty `by` and an `at` with a time and a UTC offset
 - The commands that write decide what goes in `dependency_versions` by the kind of thing the person did. The version dependents compare with follows from whether the write writes `generated`. The table is in one place (`src/core/record-kind.ts`), and every command follows it
 
@@ -415,7 +415,7 @@ dependency_versions:
     - A dependent gets only the entry and `modified`; its `generated` and `content_sha256` do not change. A dependent recorded in the same `stamp` gets it too when it is left without an entry
     - None is written for a dependency with a review request open, one that had a date before the write, or one with an entry this version does not read. A dependent that does not follow the rules of the data format is left as it is. The entries a dependent has stay, the ones not read included
     - When an entry of a dependent cannot be written safely, the whole record is refused
-  - Every command removes the entries for documents no longer depended on, and writes none for a dependency that has no version and was not retired, replaced or amended. When no entry is left, the key is removed
+  - Every command removes the entries for documents no longer depended on, and writes none for a dependency that has no version and was not rejected, retired, replaced or amended. When no entry is left, the key is removed
 - Do not write it by hand. `validate` warns about a value of another shape with `invalid-dependency-versions`. An entry that cannot be read counts as missing
 - `progress` also compares the starting documents and the change request by the datetime of `received_at` ("Review progress" below)
 
@@ -1037,8 +1037,8 @@ For each direct dependent (`depends_on`, `derived_from`, `satisfies`) of the cha
 - Indirect dependents are not covered. Update the direct dependents first, then run `assess` on those documents
 - For each dependent, it shows the diff of the target. It compares the target at the git commit that last changed the dependent with the target in the current working tree. If the dependent has no commit, or the target does not exist in that commit, the previous version is "unknown"
 - Whether the target changed is told by the version in `dependency_versions`, as `stale` tells it. The git diff only shows what changed ([ADR-101](../../.adaptrace/decisions/adr-101-assess-versions.md)). When the version changed and the target in the commit that last changed the dependent is not the version the dependent was reviewed against, the previous version is "unknown", as the diff would show only a part of the change, or none; for example, when the change of the target and that of the dependent were committed together
-- `shown` is how the dependency looks to the dependent now: `target`, the document it names; `to`, the one that leads to; and `standing`, whether that is in effect: `live`, `rejected`, `retired`, or `null` when it cannot be told
-- The documents that replaced it on the way, and those that amend it, are in `related`, with `path`, `relation` (`replaces` or `amends`), `of` (the document it replaced or amends) and `standing`. The prompt for the LLM and the MCP `assess_context` have the text of those in effect alone
+- `shown` is a list of how each dependency through which the dependent sees the changed document looks to it now: `target`, the document it names; `to`, the one that leads to; `standing`, whether that is in effect: `live`, `rejected`, `retired`, or `null` when it cannot be told; and `since`, what differs from the last review
+- The documents that replaced those, and those that amend them, are in `related`, with `path`, `relation` (`replaces` or `amends`), `of` (the document it replaced or amends) and `standing`. The prompt for the LLM and the MCP `assess_context` have the text of those in effect alone
 - Each item in JSON has `to`, `version`, `reviewedVersion` and `since`, as in `impact`
 
 ### Judgment by an LLM

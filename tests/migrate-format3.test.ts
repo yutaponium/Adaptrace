@@ -19,14 +19,16 @@ import {
   readRecordTypes,
 } from "../src/core/config";
 import { parseDocument } from "../src/core/frontmatter";
-import { baselineHash, conceptHash, sameHash, V2 } from "../src/core/hash";
+import { baselineHash, conceptHash, sameHash, V1, V2 } from "../src/core/hash";
 import { lifecycleOf, phaseOf } from "../src/core/lifecycle";
 import { reviewStateOf } from "../src/core/look";
+import { ownOf } from "../src/core/version";
 import { type MigratePlan, planMigrate } from "../src/records/migrate";
 import { safeBaseline } from "../src/records/migrate/format2/hash";
 import { meaningChanges } from "../src/records/migrate/verify";
 import { asked } from "./ask";
 import saved from "./fixtures/migrate-3/ok.before.json";
+import { baselined } from "./hashed";
 
 const FIXTURES = join(import.meta.dir, "fixtures/migrate-3");
 const STAMP = { by: "human:tanaka", at: "2026-12-24T10:00:00+09:00" };
@@ -772,4 +774,114 @@ describe("a document of format 2 in a bundle of format 3", () => {
       expect.objectContaining({ path: LOGIN }),
     );
   });
+});
+
+// Two documents a merge brought in, one of which depends on the other.
+describe("documents of format 2 that depend on each other, in a bundle of format 3", () => {
+  const [A, B] = ["requirements/a.md", "tasks/b.md"];
+  const at = (day: string) =>
+    `{ by: "human:sato", at: "2026-01-${day}T10:00:00+09:00" }`;
+  const doc = (type: string, lines: string) =>
+    `---\ntype: ${type}\ntitle: X\n${lines}\n---\n\n# x\n`;
+  const hashed = (text: string, path: string) => baselined(text, path, V1);
+  const reviewed = async (dir: string) => {
+    const bundle = await loadBundle(dir);
+    return reviewStateOf(lifecycle(bundle), B).map((s) => s.state);
+  };
+  function dependent(more = "") {
+    return hashed(
+      doc(
+        "Task",
+        `satisfies: /${A}\ngenerated: ${at("02")}\nverified: [${at("05")}]${more}`,
+      ),
+      B,
+    );
+  }
+
+  test("one with the hashes of an earlier version alone stays reviewed against", async () => {
+    const dir = await merged3();
+    const text = hashed(doc("Requirement", `generated: ${at("01")}`), A);
+    const parsed = parseDocument(text);
+    const hash = JSON.stringify(
+      parsed.ok ? parsed.frontmatter?.content_sha256 : null,
+    );
+    put(
+      dir,
+      A,
+      text
+        .replace(/^content_sha256: .*\n/m, "")
+        .replace(/^(generated: \{ .*) \}$/m, `$1, sha256: ${hash} }`),
+    );
+    put(dir, B, dependent());
+    const p = await plan(dir);
+    expect(p.refused).toEqual([]);
+    write(dir, p);
+    expect(await reviewed(dir)).toEqual(["same"]);
+  });
+
+  test("one whose version a review moves stays reviewed against", async () => {
+    const dir = await merged3();
+    put(dir, A, hashed(doc("Requirement", `verified: [${at("03")}]`), A));
+    // B was reviewed against A by its verified alone.
+    const own = versionOfText(dependent());
+    put(
+      dir,
+      B,
+      dependent(
+        `\ndependency_versions:\n  /${A}: { by: "human:sato", at: "2026-01-03T10:00:00+09:00", verified: true, of: "${own}" }`,
+      ),
+    );
+    const bundle = await loadBundle(dir);
+    const review = planMigrate(
+      bundle,
+      (p) => readFileSync(join(bundle.root, p), "utf8"),
+      STAMP,
+      { latest: 3, named: [A], reviewed: true },
+    );
+    if ("error" in review) throw new Error(review.error);
+    write(dir, review);
+    write(dir, await plan(dir));
+    expect(await reviewed(dir)).toEqual(["same"]);
+  });
+
+  test("one retired by what replaced it is told to a person", async () => {
+    const dir = await merged3();
+    const v2 = (text: string, path: string) => baselined(text, path, V2);
+    const fin = (more = "") =>
+      `finalized: { by: "human:sato", at: "2026-01-01T10:00:00+09:00"${more} }`;
+    const decision = (lines: string) =>
+      doc(
+        "Decision",
+        `decision_state: accepted\ngenerated: ${at("01")}\n${lines}`,
+      );
+    put(dir, "d/old.md", v2(decision(fin()), "d/old.md"));
+    put(
+      dir,
+      "d/new.md",
+      v2(
+        decision(`supersedes: /d/old.md\n${fin(', supersedes: "/d/old.md"')}`),
+        "d/new.md",
+      ),
+    );
+    put(
+      dir,
+      B,
+      hashed(doc("Task", `depends_on: /d/old.md\ngenerated: ${at("02")}`), B),
+    );
+    const p = await plan(dir);
+    expect([p.refused, p.confirm]).toMatchObject([
+      [],
+      [{ kind: "retired-dependency", path: B, about: ["d/old.md"] }],
+    ]);
+  });
+
+  async function merged3(): Promise<string> {
+    const dir = copy("ok");
+    write(dir, await plan(dir));
+    return dir;
+  }
+  function versionOfText(text: string): string {
+    const parsed = parseDocument(text);
+    return ownOf(parsed.ok ? parsed.frontmatter : null, V1) ?? "";
+  }
 });

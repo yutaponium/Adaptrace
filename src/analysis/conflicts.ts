@@ -133,10 +133,13 @@ export function conflicts(
 ): ConflictReport {
   const states = readDecisionStates(bundle.root);
   const named = settled?.map((v) => v.trim().toLowerCase());
-  const isDecided = (value: unknown) =>
-    named === undefined
-      ? states.ok && outcomeOf(value, states.value) !== "undecided"
-      : named.includes((stateText(value) ?? "").toLowerCase());
+  const isDecided = (value: unknown) => {
+    if (named === undefined) {
+      return states.ok && outcomeOf(value, states.value) !== "undecided";
+    }
+    const state = stateText(value);
+    return state !== null && named.includes(state.toLowerCase());
+  };
   const requests: OpenRequest[] = [];
   const unlinked: string[] = [];
   const noChanges: string[] = [];

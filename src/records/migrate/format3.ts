@@ -23,8 +23,9 @@ import {
 import { copied, permitted } from "../permit";
 import { hiddenDependencies } from "../stamp";
 import { planVouched } from "./format1";
+import { versionOf as versionOf2 } from "./format2/hash";
 import { planStamped, RULES as RULES2 } from "./format2/record";
-import { gathering, leftOver } from "./named";
+import { dependentsKept, gathering, leftOver } from "./named";
 import {
   type MigrateOptions,
   type MigratePlan,
@@ -170,6 +171,20 @@ export function planNamed3(
     if ("error" in change) return change;
     merge(changes, [{ path, ...change }], "reviewed");
     if (change.kind === "reviewed") kept.add(path);
+    if (older.length > 0) {
+      const after = current();
+      merge(
+        changes,
+        dependentsKept(bundle, after, readNow, notes, named, kept).filter(
+          // Not the entries of format 2 in one of format 3.
+          (c) =>
+            versionOf2(bundle.concepts.get(path)?.frontmatter) !== null ||
+            baselineHash(after.concepts.get(c.path)?.frontmatter, V2).kind !==
+              "hash",
+        ),
+        "dependencies",
+      );
+    }
   } else {
     // Those of format 2 have a hash, but for one their entries give: the
     // migration of the whole bundle takes both.

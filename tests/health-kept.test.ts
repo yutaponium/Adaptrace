@@ -164,12 +164,10 @@ test("orphan is kept with no dependency named", async () => {
   expect(
     json.find((f) => f.file === "risks/lonely.md" && f.code === "orphan")?.kept,
   ).toBeDefined();
-  // Another suggestion about the same document is not kept by it.
-  expect(
-    json.find(
-      (f) => f.file === "risks/lonely.md" && f.code === "deprecated-target",
-    )?.kept,
-  ).toBeUndefined();
+  // The same suggestion about another document is not kept by it.
+  const other = json.find((f) => f.file === "stakeholders/nobody.md");
+  expect(other).toMatchObject({ code: "orphan" });
+  expect(other?.kept).toBeUndefined();
 });
 
 test("--keep refuses a suggestion health does not make, and one kept already", async () => {

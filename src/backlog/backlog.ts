@@ -1213,7 +1213,9 @@ function leaveOutRefused(bundle: Bundle, plan: SyncPlan): void {
       plan.errors.push({ path: w.path, message: `not imported: ${no.error}` });
     }
   }
-  plan.writes = plan.writes.filter((w) => !refused.has(w.path));
+  plan.writes = plan.writes.filter(
+    (w) => w.side !== "adaptrace" || !refused.has(w.path),
+  );
   plan.actions = plan.actions.filter(
     (a) => a.kind !== "import" || !refused.has(a.adaptrace),
   );
@@ -1257,11 +1259,12 @@ function withSeenWrites(bundle: Bundle, plan: SyncPlan): void {
   if (unsafe.size === 0) return;
   // Both sides of one are left as they are.
   const gone = plan.actions.filter((a) => unsafe.has(a.adaptrace));
-  const files = new Set([
-    ...unsafe,
-    ...gone.flatMap((a) => ("backlogPath" in a ? [a.backlogPath] : [])),
-  ]);
-  plan.writes = plan.writes.filter((w) => !files.has(w.path));
+  const files = new Set(
+    gone.flatMap((a) => ("backlogPath" in a ? [a.backlogPath] : [])),
+  );
+  plan.writes = plan.writes.filter(
+    (w) => !(w.side === "adaptrace" ? unsafe : files).has(w.path),
+  );
   plan.actions = plan.actions.filter((a) => !unsafe.has(a.adaptrace));
 }
 

@@ -18,7 +18,7 @@ import { targetsOf } from "../../core/lifecycle";
 import { outcomeOf } from "../../core/state";
 import { SEEN_KEY } from "../../core/version";
 import { asRecorded, V1 } from "./format2/hash";
-import { isRetired, namedBy } from "./format2/standing";
+import { namedBy, retiredBefore } from "./format2/standing";
 import type { Choice, KeyNow, MigrateRefusal } from "./plan";
 
 export interface Settings {
@@ -258,18 +258,20 @@ export function replacementRefusals(
     const concept = bundle.concepts.get(path);
     if (concept === undefined) return "living";
     const f = fateOf(concept, settings);
-    // One migrated before is finalized when it says so.
-    return only.has(path) || f === "living" || f === "rejected"
-      ? f
-      : Object.hasOwn(concept.frontmatter, FINALIZED_KEY)
-        ? "approved"
-        : "draft";
+    if (only.has(path) || f === "living") return f;
+    // One migrated before is finalized when it says so, whatever its state.
+    return !Object.hasOwn(concept.frontmatter, FINALIZED_KEY)
+      ? "draft"
+      : f === "rejected"
+        ? f
+        : "approved";
   };
   const settled = (path: string) =>
     ["approved", "rejected"].includes(fate(path));
   const recorded = (path: string) =>
     Object.hasOwn(bundle.concepts.get(path)?.frontmatter ?? {}, BASELINE_KEY);
   const named = namedBy(bundle);
+  const retired = retiredBefore(bundle, only);
 
   // A document whose records do not follow the rules is refused for that, with
   // how to record it: --stamp does not take it, and no second way is told here.
@@ -319,7 +321,7 @@ export function replacementRefusals(
     if (!only.has(path)) continue;
     for (const old of targetsOf(bundle, concept, "supersedes")) {
       const target = bundle.concepts.get(old);
-      const gone = isRetired(bundle, old);
+      const gone = retired(old);
       const without = `remove ${old} from supersedes of ${path} by hand, and leave in its body what it follows, by a link such as [${String(target?.frontmatter.title ?? old)}](/${old})${gone ? `; ${old} stays retired, as one a person cancelled` : ""}${recorded(path) ? `. Once that is recorded, the documents that depend on ${path} are to be reviewed` : ""}`;
       const remove: Choice = recorded(path)
         ? thenRecord(path, without)

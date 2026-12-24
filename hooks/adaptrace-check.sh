@@ -173,7 +173,8 @@ fi
 if has older-hash-method; then
   advice="$advice
 Do not edit documents for older-hash-method: tell the user, who runs adaptrace migrate."
-elif printf '%s\n' "$out" | grep -Eq 'adaptrace\.yml.*fix it by hand'; then
+fi
+if printf '%s\n' "$out" | grep -Eq 'adaptrace\.yml.*fix it by hand'; then
   advice="$advice
 adaptrace.yml cannot be read: do not edit documents to get past the check; tell the user what its message says."
 fi

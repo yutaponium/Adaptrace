@@ -171,7 +171,7 @@ finalized: { by: human:sato, at: 2026-11-20T10:00:00+09:00, supersedes: /decisio
 | warning | `missing-recommended` | 型の推奨キーがない（下の「推奨キー」）。`--strict` のときだけ調べる |
 | warning | `invalid-dependency-versions` | `dependency_versions` が、`/` で始まるパスから、`by`、`at`、`verified`、`standing`、`to`、`amended`、`of` を持つ項目への写像でない（下の「依存先の見直しの記録」） |
 | warning | `invalid-health-kept` | `health_kept` が、`{ code, kind, to, reason, by, at }` のリストでない（下の「残すと決めた提案の記録」）。`health` はその値を読まない |
-| warning | `invalid-content-hash` | `content_sha256` が、`frontmatter` と `body` の2つのキーを持つマッピングでない。または、`v1:` か `v2:` の値が小文字の16進数64桁でない。どの値も方式名で始まらない場合も含む（下の「内容のハッシュ」） |
+| warning | `invalid-content-hash` | `content_sha256` が、`frontmatter` と `body` の2つのキーを持つマッピングでない。または、`v1:` か `v2:` の値が小文字の16進数64桁でない。方式名で始まらない値がある場合も含む（下の「内容のハッシュ」） |
 | warning | `unknown-hash-method` | `content_sha256` が、このバージョンが知らない方式（`v3:` など）。その文書は調べない。`--strict` でも終了コードを変えない。その文書は、`missing-content-hash` でも示す |
 | warning | `missing-content-hash` | 記録（`generated`、`verified`）か見直しの依頼がある文書に、`content_sha256` がない。`content_sha256` が知らない方式の場合も示す（`unknown-hash-method` と重ねて示す）。この文書は、記録のない変更を調べない（`stale-generated` を示さない）。`adaptrace migrate` で追加する（下の「バンドルの移行」）。書き込むコマンドは、この文書を断る（下の「共通の検査」）。v2.xまでは `--strict` のときだけ示し、gitで調べていた |
 
@@ -380,10 +380,10 @@ dependency_versions:
 - 版は、`by`、`at`、`verified` が等しいかどうかだけで比べます。日時の前後は使いません。そのため、マージで日時の前後が入れ替わっても、結果は変わりません
 - 内容が前の記録と同じでも、`generated` を書けば版は変わります。ただし、今の `generated` と同じ `by` と `at` を `--at` で渡した記録は、版が変わらないので断ります。記録のない手での変更は、版ではなく `content_sha256` の `stale-generated` で検出します
 - 記録（`generated`、`timestamp`、`verified`）のある文書を、依存先ごとに比べます。変わったとみなす理由は、`since` のリストで示します
-  - `never`：項目がない。読めない項目も同じに扱います。版がなく、廃止、置き換え、一部の改定のどれもない依存先は、項目がなくても、変わったとみなしません
+  - `never`：項目がない。読めない項目も同じに扱います。版がなく、却下、廃止、置き換え、一部の改定のどれもない依存先は、項目がなくても、変わったとみなしません
   - `content`：項目の `of` が、文書の今の `content_sha256` の短縮形と違う。項目は、別の内容について書かれたものなので、今の内容の見直しを示さないためです（[ADR-092](../../.adaptrace/decisions/adr-092-dependency-versions.md)）
   - `version`：版が違う
-  - `standing`：効力が違う。依存先が廃止になった場合と、有効に戻った場合です
+  - `standing`：効力が違う。依存先が却下か廃止になった場合と、有効に戻った場合です
   - `amended`：改めた文書か、その見え方が違う
   - `target`：たどった先の文書が違う
 - `never` と `content` は単独で示します。ほかの理由は、当てはまるものをすべて示します
@@ -394,7 +394,7 @@ dependency_versions:
   - `to`：依存先をたどった先の、今の文書
   - `version`：その文書の今の版（`by`、`at`、`verified`）
   - `reviewedVersion`：項目の版。項目がなければ `null`。`updated` の `reviewed`（最後に見直した日時）とは別のものです
-  - `since`：変わったとみなす理由のリスト
+  - `since`：変わったとみなす理由のリスト。変わっていなければ、空のリスト
 - 記録のない文書は比べません。`content_sha256` のない依存先、`generated` が使えない依存先、`generated` がなく使える `verified` もない依存先には、版がありません。使える記録とは、空でない `by` と、時刻とUTCオフセットのある `at` を持つものです
 - 書くコマンドは、利用者がしたことの種類で、`dependency_versions` に書く値を決めます。依存元が比べる版は、その書き込みが `generated` を書くかで決まります。表は1か所（`src/core/record-kind.ts`）にあり、どのコマンドもこれに従います
 
@@ -420,7 +420,7 @@ dependency_versions:
     - 依存元には項目と `modified` だけを書き、`generated` と `content_sha256` は変えません。同じ `stamp` で記録する依存元にも、記録の後に項目がなければ書きます
     - 次の依存先には書きません。見直しの依頼が残っている依存先、書き込みの前に日時のあった依存先、読めない項目がある依存先です。規則に合わない依存元も変えません。依存元の今の項目は、読めない項目も含めて残します
     - 依存元の項目を安全に書けないときは、記録全体を断ります
-  - どのコマンドも、依存しなくなった依存先の項目を削除します。版がなく、廃止、置き換え、一部の改定のどれもない依存先の項目は書きません。項目が残らなければ、キーを削除します
+  - どのコマンドも、依存しなくなった依存先の項目を削除します。版がなく、却下、廃止、置き換え、一部の改定のどれもない依存先の項目は書きません。項目が残らなければ、キーを削除します
 - 手で書かないでください。`validate` は、形の違う値を `invalid-dependency-versions` で警告します。読めない項目は、ないものとして扱います
 - `progress` の起点と変更要求の比較は、`received_at` の日時でも行います（下の「見直しの状況」）
 
@@ -1042,8 +1042,8 @@ adaptrace health --unkeep tasks/a.md:redundant-dependency=depends_on:/tasks/c.md
 - 間接の依存元は対象にしません。直接の依存元を更新してから、その文書について `assess` を実行します
 - 依存元ごとに、依存先の差分を示します。比較するのは、その依存元を最後に変えたgitのコミットでの依存先と、今の作業ツリーの依存先です。依存元にコミットがないか、そのコミットに依存先がなければ、前の版は「不明」です
 - 依存先が変わったかは、`stale` と同じく `dependency_versions` の版で判定します。gitの差分は、何が変わったかを示す材料にだけ使います（[ADR-101](../../.adaptrace/decisions/adr-101-assess-versions.md)）。版が変わっていて、依存元を最後に変えたコミットの依存先が、依存元が見直したときの版でなければ、前の版を「不明」とします。差分が変更の一部しか示さないか、何も示さないためです。依存先の変更と依存元の変更を、1つのコミットに入れた場合などです
-- 依存元から見た依存先の今の状態を、`shown` に示します。`target` は依存元が指す文書、`to` は行き着く文書、`standing` はその効力です。`standing` は `live`（有効）、`rejected`、`retired`、`null`（判定できない）のどれかです
-- 途中の置き換えた文書と、改めた文書は、`related` に示します。`path`、`relation`（`replaces` か `amends`）、相手の `of`、`standing` を持ちます。LLMに渡す指示と、MCPの `assess_context` には、有効な文書の内容だけを含めます
+- 依存元から見た依存先の今の状態を、`shown` のリストに示します。変わった文書を見ている依存先ごとに1つです。`target` は依存元が指す文書、`to` は行き着く文書、`standing` はその効力、`since` は前の見直しから変わった理由です。`standing` は `live`（有効）、`rejected`、`retired`、`null`（判定できない）のどれかです
+- それらを置き換えた文書と、改めた文書は、`related` に示します。`path`、`relation`（`replaces` か `amends`）、相手の `of`、`standing` を持ちます。LLMに渡す指示と、MCPの `assess_context` には、有効な文書の内容だけを含めます
 - JSONの各要素には、`impact` と同じ `to`、`version`、`reviewedVersion`、`since` を示します
 
 ### LLMによる判定

@@ -11,7 +11,12 @@ import type { EdgeKind, Graph } from "../core/graph";
 import { git, type Updated } from "../core/history";
 import { impact, propagates } from "../core/impact";
 import { lifecycle } from "../core/lifecycle";
-import { type Against, type Beside, type Shown, shownTo } from "../core/look";
+import {
+  type Against,
+  type Beside,
+  type Shown,
+  shownThrough,
+} from "../core/look";
 import { sameVersion, versionOf } from "../core/version";
 
 export interface Baseline {
@@ -45,11 +50,10 @@ export interface AssessItem {
   // that is not the version reviewed (both changes in one commit, for one:
   // the diff would show only a part of the change, or none; ADR-101).
   change: string | null;
-  // How what it depends on looks to it now, as stale and impact compare it:
-  // the document it names, where that leads, and whether that is in effect.
-  shown: Omit<Shown, "beside">;
-  // What replaced or amends that, on the way. The diff of the target shows
-  // none of these.
+  // How each dependency through which it sees the target looks to it now, as
+  // stale and impact compare it.
+  shown: Omit<Shown, "beside">[];
+  // What replaced or amends those. The diff of the target shows none of these.
   related: Related[];
   content: string;
 }
@@ -137,12 +141,11 @@ export async function assessContext(
     const whole =
       !changed ||
       (reviewed !== null && from !== null && sameVersion(from, reviewed));
-    const named = a.against?.target ?? a.edge.to;
-    const { beside, ...shown } = shownTo(
-      lc,
-      a.path,
-      named,
-      a.against?.to !== named,
+    const shown = shownThrough(lc, a.path, target);
+    const beside = new Map(
+      shown.flatMap((s) =>
+        s.beside.map((b) => [`${b.path}\n${b.relation}\n${b.of}`, b] as const),
+      ),
     );
     items.push({
       path: a.path,
@@ -155,9 +158,9 @@ export async function assessContext(
       against: a.against,
       unchanged: since?.length === 0 && !a.requested && diff === "",
       change: whole ? diff : null,
-      shown,
+      shown: shown.map(({ beside: _, ...s }) => s),
       related: await Promise.all(
-        beside.map(async (r) => ({
+        [...beside.values()].map(async (r) => ({
           ...r,
           content:
             r.standing === "live"

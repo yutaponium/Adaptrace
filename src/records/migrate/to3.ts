@@ -39,7 +39,7 @@ import { raisedConfig } from "./config";
 import { planBaselines, planSeen } from "./format2/baselines";
 import * as format2 from "./format2/hash";
 import { dependencyState, propagatingTargets, seenOf } from "./format2/seen";
-import { isRetired } from "./format2/standing";
+import { isRetired, retiredBefore } from "./format2/standing";
 import { planKept } from "./format3";
 import { gitReady } from "./git";
 import { leftOver } from "./named";
@@ -130,21 +130,24 @@ export function planFormat3(
   const readNow = (path: string) => changes.get(path)?.text ?? read(path);
   const baselines = planBaselines(bundle, read, stamp);
   merge(changes, baselines, "baseline");
+  // In a bundle of format 3, the documents of format 2 that a merge brought in,
+  // and no other (ADR-149).
+  const mine = (concept: Concept | undefined) =>
+    from === 2 ||
+    baselineHash(concept?.frontmatter, V2).kind === "older-method";
   if (baselines.length > 0) {
     const hashed = new Set(baselines.map((c) => c.path));
-    const seen = planSeen(current(), readNow, notes, hashed);
+    const now = current();
     merge(
       changes,
-      // Those that depend on them have the entries of format 3 already.
-      from === 3 ? seen.filter((c) => hashed.has(c.path)) : seen,
+      // The others have the entries of format 3 already: planKept, below.
+      planSeen(now, readNow, notes, hashed).filter((c) =>
+        mine(now.concepts.get(c.path)),
+      ),
       "dependencies",
     );
   }
   const before = current();
-  // In a bundle of format 3, the documents of format 2 that a merge brought in,
-  // and no other (ADR-149).
-  const mine = (concept: Concept) =>
-    from === 2 || baselineHash(concept.frontmatter, V2).kind === "older-method";
   const only = new Set(
     [...before.concepts.values()].filter(mine).map((c) => c.path),
   );
@@ -167,7 +170,8 @@ export function planFormat3(
     decisionStates: decisionStates.value,
   };
   refused.push(...replacementRefusals(before, settings, only));
-  plan.confirm = toConfirm(before, settings, only);
+  const retired = retiredBefore(before, only);
+  plan.confirm = toConfirm(before, settings, only, retired);
   // The steps are tried even so, for the texts that cannot be written: they are
   // told with the rest. What they plan is not used then.
   const told = refused.length > 0;
@@ -262,7 +266,7 @@ export function planFormat3(
     // Not a mapping: refused already.
     const was = frontmatter[SEEN_KEY] ?? {};
     if (typeof was !== "object" || Array.isArray(was)) return text;
-    const next = seenAfter(before, lc, path);
+    const next = seenAfter(before, lc, path, retired);
     // How a dependency looks may not be told for a reason told before.
     if (next === null) return told ? text : null;
     return writeSeen(text, next, frontmatter[SEEN_KEY] ?? undefined);
@@ -393,6 +397,7 @@ function seenAfter(
   before: Bundle,
   lc: Lifecycle,
   path: string,
+  retired: (path: string) => boolean,
 ): Record<string, object> | null {
   const concept = before.concepts.get(path) as Concept;
   const { frontmatter: fm } = concept;
@@ -407,7 +412,7 @@ function seenAfter(
     // Reviewed, or not compared: as it looks now. One retired is taken so
     // too, whatever its entry says, as v3.x never told of its changes; a
     // person confirms those (ADR-149).
-    if (hasRecord(concept) && (since === null || isRetired(before, target))) {
+    if (hasRecord(concept) && (since === null || retired(target))) {
       const told = lookOf(lc, target, path);
       if (!told.ok) return null;
       const entry = entryOf(told.look, own);
@@ -460,6 +465,7 @@ function toConfirm(
   bundle: Bundle,
   settings: Settings,
   only: ReadonlySet<string>,
+  retired: (path: string) => boolean,
 ): Confirm[] {
   const out: Confirm[] = [];
   for (const concept of bundle.concepts.values()) {
@@ -502,10 +508,8 @@ function toConfirm(
         "it has no generated with by and at, so by whom and when it was finalized is not known: it becomes a draft",
       );
     }
-    if (isRetired(bundle, path)) continue;
-    const gone = propagatingTargets(bundle, fm, path).filter((t) =>
-      isRetired(bundle, t),
-    );
+    if (retired(path)) continue;
+    const gone = propagatingTargets(bundle, fm, path).filter(retired);
     if (gone.length > 0) {
       tell(
         "retired-dependency",

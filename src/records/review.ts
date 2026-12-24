@@ -127,7 +127,11 @@ function planReviewed(
   // The keys whose files are not what was last recorded.
   const filesChanged = options.files
     ? localResources(bundle, doc)
-        .filter((r) => fileSha256(r.file) !== r.recorded)
+        // One that cannot be read is refused below, for that.
+        .filter((r) => {
+          const now = fileSha256(r.file);
+          return now !== null && now !== r.recorded;
+        })
         .map((r) => r.key)
     : [];
   const judged = permitted(bundle, path, "review", {

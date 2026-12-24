@@ -82,7 +82,9 @@ test("a document whose phase cannot be told is shown with why", async () => {
 });
 
 test("show needs a document of the bundle", async () => {
-  expect((await asked(["show", "d/none.md", "--bundle", root])).code).not.toBe(
-    0,
-  );
+  const dir = join(root, "none");
+  putDocs(dir, { [T]: { type: "Decision" } });
+  const { code, err } = await asked(["show", "d/none.md", "--bundle", dir]);
+  expect(code).not.toBe(0);
+  expect(err).toContain("d/none.md");
 });
