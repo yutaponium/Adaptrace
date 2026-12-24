@@ -1,19 +1,20 @@
 ---
 type: Decision
 title: 最終更新にgitの日時を使わず、gitは更新漏れの検出と移行にだけ使う
-state: accepted
+decision_state: accepted
 created: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00 }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, migrated: true }
 generated: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, sha256: { frontmatter: "v1:c9485ac71c57871f66d7d68a3fa18369ae18847dc40130e7ac625137b2a72667", body: "v1:0365270aac81cb60e400e0107d03e06ff7c92b3790709ed2aa5973f8f850d2b4" } }
 depends_on:
   - /decisions/adr-010-last-updated.md
   - /decisions/adr-021-verified-review-followup.md
   - /decisions/adr-028-review-skill.md
-content_sha256: { frontmatter: "v1:c9485ac71c57871f66d7d68a3fa18369ae18847dc40130e7ac625137b2a72667", body: "v1:0365270aac81cb60e400e0107d03e06ff7c92b3790709ed2aa5973f8f850d2b4" }
+content_sha256: { frontmatter: "v2:f96006e7be3d28ee4fcaf9ccfc4e6060df83d9c4856e5997f27581d9ce103d24", body: "v2:0365270aac81cb60e400e0107d03e06ff7c92b3790709ed2aa5973f8f850d2b4" }
 dependency_versions:
-  /decisions/adr-010-last-updated.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: c9485ac7/0365270a }
-  /decisions/adr-021-verified-review-followup.md: { by: claude-code/opus-5.5, at: 2026-11-25T21:00:00+09:00, of: c9485ac7/0365270a }
-  /decisions/adr-028-review-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:58:00+09:00, of: c9485ac7/0365270a }
+  /decisions/adr-010-last-updated.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: f96006e7/0365270a }
+  /decisions/adr-021-verified-review-followup.md: { by: claude-code/opus-5.5, at: 2026-11-25T21:00:00+09:00, of: f96006e7/0365270a }
+  /decisions/adr-028-review-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:58:00+09:00, of: f96006e7/0365270a }
 ---
 
 # 最終更新にgitの日時を使わず、gitは更新漏れの検出と移行にだけ使う

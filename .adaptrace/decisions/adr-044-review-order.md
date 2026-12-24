@@ -1,15 +1,16 @@
 ---
 type: Decision
 title: 重い指摘があるうちはClaudeのレビューだけを繰り返し、なくなってからGeminiのレビューを実行する
-state: accepted
+decision_state: accepted
 created: { by: claude-code/claude-opus-5-5, at: 2026-11-26T19:31:44+09:00 }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-11-26T19:31:44+09:00, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T19:31:44+09:00, sha256: { frontmatter: "v1:2e8394c8cb1fe52ee429daa07624e7e557d2f4167949917dab81606e49338610", body: "v1:6d1569797c97f974a27f3e02a28532d00c92788e0e850a8a3caedb295913d2e0" } }
 depends_on:
   - /decisions/adr-017-gemini-review.md
-content_sha256: { frontmatter: "v1:2e8394c8cb1fe52ee429daa07624e7e557d2f4167949917dab81606e49338610", body: "v1:6d1569797c97f974a27f3e02a28532d00c92788e0e850a8a3caedb295913d2e0" }
+content_sha256: { frontmatter: "v2:1a7c7cf40d036f6ff3da24e084c74221bb775092d5168df7105028259f4211de", body: "v2:6d1569797c97f974a27f3e02a28532d00c92788e0e850a8a3caedb295913d2e0" }
 dependency_versions:
-  /decisions/adr-017-gemini-review.md: { by: claude-code/opus-5.5, at: 2026-11-06T03:50:00+09:00, of: 2e8394c8/6d156979 }
+  /decisions/adr-017-gemini-review.md: { by: claude-code/opus-5.5, at: 2026-11-06T03:50:00+09:00, of: 1a7c7cf4/6d156979 }
 ---
 
 # 重い指摘があるうちはClaudeのレビューだけを繰り返し、なくなってからGeminiのレビューを実行する

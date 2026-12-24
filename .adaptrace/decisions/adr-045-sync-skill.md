@@ -1,17 +1,18 @@
 ---
 type: Decision
 title: Backlog.mdとの同期は、skillが `sync` の計画を項目ごとに示し、衝突や問題の扱いを利用者と決めてから書き込む
-state: accepted
+decision_state: accepted
 created: { by: process:git, at: 2026-11-26T22:19:55+09:00 }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-11-26T22:27:02+09:00, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T22:27:02+09:00, sha256: { frontmatter: "v1:9a79c24642f7af696d90da0cfce1790744b23f31861e8977522eb8577d61f678", body: "v1:7a6909ac898d5b626e24854f3c0feb51ebd1b01f33d1da524381f248b5bfe37a" } }
 depends_on:
   - /decisions/adr-011-backlog-sync.md
   - /decisions/adr-026-adopt-skill.md
-content_sha256: { frontmatter: "v1:9a79c24642f7af696d90da0cfce1790744b23f31861e8977522eb8577d61f678", body: "v1:7a6909ac898d5b626e24854f3c0feb51ebd1b01f33d1da524381f248b5bfe37a" }
+content_sha256: { frontmatter: "v2:f98c4ff77ad9efdb7a1f8e97dee440043520a4596a4fc7c55c9a03e9c9e48eaa", body: "v2:7a6909ac898d5b626e24854f3c0feb51ebd1b01f33d1da524381f248b5bfe37a" }
 dependency_versions:
-  /decisions/adr-011-backlog-sync.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: 9a79c246/7a6909ac }
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 9a79c246/7a6909ac }
+  /decisions/adr-011-backlog-sync.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: f98c4ff7/7a6909ac }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: f98c4ff7/7a6909ac }
 ---
 
 # Backlog.mdとの同期は、skillが `sync` の計画を項目ごとに示し、衝突や問題の扱いを利用者と決めてから書き込む

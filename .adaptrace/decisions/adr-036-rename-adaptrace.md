@@ -1,15 +1,16 @@
 ---
 type: Decision
 title: 名前をAccordantからAdaptraceに変え、柔軟な意思決定と硬い開発プロセスをつなぐツールと説明する
-state: accepted
+decision_state: accepted
 sources:
   - title: Microsoftの「Accordant」（.NETのモデルベーステストのフレームワーク）
   - title: 名前の調査（npm、GitHub、Web検索、J-PlatPat。2026-11-26）
 created: { by: claude-code/opus-5.5, at: 2026-11-26T11:46:22+09:00 }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/opus-5.5, at: 2026-11-26T11:46:22+09:00, migrated: true }
 generated: { by: claude-code/opus-5.5, at: 2026-11-26T11:46:22+09:00 }
 verified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T09:00:00+09:00, sha256: { frontmatter: "v1:86045823d873e5b7cde4f0b0dd8dd388422df69e2e8943edb046a09a9e738c5f", body: "v1:6d346a3365e2ce595dd297402872581390cc429365996429bf75123d06119d4c" } }
-content_sha256: { frontmatter: "v1:86045823d873e5b7cde4f0b0dd8dd388422df69e2e8943edb046a09a9e738c5f", body: "v1:6d346a3365e2ce595dd297402872581390cc429365996429bf75123d06119d4c" }
+content_sha256: { frontmatter: "v2:66d75184e5098e6e4c976b02739aa222d45a8e1cf467380a8ab4bee9c22a9ed8", body: "v2:6d346a3365e2ce595dd297402872581390cc429365996429bf75123d06119d4c" }
 ---
 
 # 名前をAccordantからAdaptraceに変え、柔軟な意思決定と硬い開発プロセスをつなぐツールと説明する

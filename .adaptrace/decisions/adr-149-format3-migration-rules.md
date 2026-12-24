@@ -1,19 +1,20 @@
 ---
 type: Decision
 title: format 3への移行の細則を決める
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-082-entry-check.md
   - /decisions/adr-135-amends-and-record-types.md
   - /decisions/adr-136-records-and-analysis.md
 created: { by: claude-code/claude-opus-5-6, at: 2026-12-23T15:38:06Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-23T15:38:06Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-6, at: 2026-12-23T15:38:06Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-6, at: 2026-12-23T15:38:06Z }
-content_sha256: { frontmatter: "v1:bf513fcf2004a17d68414613c58b47b58458c7e8ebd54280b8a901b74f05f65e", body: "v1:c074d598b4d8a067be891a7c978356d760a7f4a7914577379e7d5148f730e83a" }
+content_sha256: { frontmatter: "v2:e7eec0c5c6fb5740ae50a8981c645a314a0b3b68448c6fa9ca4fda73ffcdf0d7", body: "v2:c074d598b4d8a067be891a7c978356d760a7f4a7914577379e7d5148f730e83a" }
 dependency_versions:
-  /decisions/adr-082-entry-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, of: bf513fcf/c074d598 }
-  /decisions/adr-135-amends-and-record-types.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:04Z, of: bf513fcf/c074d598 }
-  /decisions/adr-136-records-and-analysis.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:05Z, of: bf513fcf/c074d598 }
+  /decisions/adr-082-entry-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, of: e7eec0c5/c074d598 }
+  /decisions/adr-135-amends-and-record-types.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:04Z, of: e7eec0c5/c074d598 }
+  /decisions/adr-136-records-and-analysis.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:05Z, of: e7eec0c5/c074d598 }
 ---
 
 # ADR-149: format 3への移行の細則を決める

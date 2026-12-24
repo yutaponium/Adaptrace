@@ -1,21 +1,22 @@
 ---
 type: Decision
 title: 複数の文書を1つで置き換えられるようにし、人の中止を写しで消さない
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-053-supersede-command.md
   - /decisions/adr-134-document-lifecycle.md
   - /decisions/adr-138-versions-and-finalize.md
   - /decisions/adr-140-v4-development.md
 created: { by: claude-code/claude-opus-5-6, at: 2026-12-23T07:01:46Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-23T10:31:47Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-6, at: 2026-12-23T10:31:47Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-6, at: 2026-12-23T10:31:47Z }
-content_sha256: { frontmatter: "v1:4f6a2a308269daeb953b28846c4da0d41f5d652b2a83c4fada654bc100838dc8", body: "v1:7d3e25a1d384e5c292b9c69ca8dc2a3c46a28a507f7615ac9c4922c2fdf89284" }
+content_sha256: { frontmatter: "v2:8d61ff606e388e9f2122d294b70020ce624f999ccd83c4769198243a63482f11", body: "v2:7d3e25a1d384e5c292b9c69ca8dc2a3c46a28a507f7615ac9c4922c2fdf89284" }
 dependency_versions:
-  /decisions/adr-053-supersede-command.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T00:30:03+09:00, of: 4f6a2a30/7d3e25a1 }
-  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: 4f6a2a30/7d3e25a1 }
-  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: 4f6a2a30/7d3e25a1 }
-  /decisions/adr-140-v4-development.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:07Z, of: 4f6a2a30/7d3e25a1 }
+  /decisions/adr-053-supersede-command.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T00:30:03+09:00, of: 8d61ff60/7d3e25a1 }
+  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: 8d61ff60/7d3e25a1 }
+  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: 8d61ff60/7d3e25a1 }
+  /decisions/adr-140-v4-development.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:07Z, of: 8d61ff60/7d3e25a1 }
 ---
 
 # ADR-143: 複数の文書を1つで置き換えられるようにし、人の中止を写しで消さない

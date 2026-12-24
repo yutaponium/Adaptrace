@@ -1,20 +1,21 @@
 ---
 type: Decision
 title: ソースの層と依存の向きを決め、循環依存をなくす
-state: accepted
+decision_state: accepted
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-18T19:22:37Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-18T19:22:51Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
 depends_on:
   - /decisions/adr-012-mcp-server.md
   - /decisions/adr-026-adopt-skill.md
   - /decisions/adr-125-vscode-extension.md
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-18T19:22:37Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-18T19:22:37Z }
-content_sha256: { frontmatter: "v1:0124939d39cf4789045371adc7fa4ca633a9dfb3126a6bcfe90d15f6477c3a0a", body: "v1:9dca6b43743bde48b3f8c62a533b944a30b533c340cd219d59139dde4243b856" }
+content_sha256: { frontmatter: "v2:e75aadfb192d7741b9d463bcd792e504c0dabe93d8a04dc7232972e35ba7d99d", body: "v2:9dca6b43743bde48b3f8c62a533b944a30b533c340cd219d59139dde4243b856" }
 verified: { by: claude-code/claude-opus-5-5, at: 2026-12-18T19:22:51Z }
 dependency_versions:
-  /decisions/adr-012-mcp-server.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: 0124939d/9dca6b43 }
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 0124939d/9dca6b43 }
-  /decisions/adr-125-vscode-extension.md: { by: claude-code/claude-opus-5-5, at: 2026-12-17T04:39:40Z, of: 0124939d/9dca6b43 }
+  /decisions/adr-012-mcp-server.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: e75aadfb/9dca6b43 }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: e75aadfb/9dca6b43 }
+  /decisions/adr-125-vscode-extension.md: { by: claude-code/claude-opus-5-5, at: 2026-12-17T04:39:40Z, of: e75aadfb/9dca6b43 }
 ---
 
 # ADR-132: ソースの層と依存の向きを決め、循環依存をなくす

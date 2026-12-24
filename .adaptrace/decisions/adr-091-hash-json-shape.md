@@ -1,19 +1,20 @@
 ---
 type: Decision
 title: content_sha256 の v1 の内容のキーを、単純な書き方に限る
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-064-content-hash.md
   - /decisions/adr-070-content-hash-split.md
   - /decisions/adr-086-content-baseline.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-10T16:59:39Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-11T00:26:19Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-11T00:26:19Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T00:26:19Z }
-content_sha256: { frontmatter: "v1:749559ed8b531c0981021d47efc7ae5bafad4b8253000ca05b3499b63437c013", body: "v1:a8a861a8a681be4975069537153503ea3aaf2603389ea4a5e78e2bd62b95ad17" }
+content_sha256: { frontmatter: "v2:a4cbbb975cffe22dc2379f69ca3c725cb038f042f57f393ee9af7f576b40b55b", body: "v2:a8a861a8a681be4975069537153503ea3aaf2603389ea4a5e78e2bd62b95ad17" }
 dependency_versions:
-  /decisions/adr-064-content-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, of: 749559ed/a8a861a8 }
-  /decisions/adr-070-content-hash-split.md: { by: claude-code/claude-opus-5-5, at: 2026-12-03T23:40:00+09:00, of: 749559ed/a8a861a8 }
-  /decisions/adr-086-content-baseline.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z, of: 749559ed/a8a861a8 }
+  /decisions/adr-064-content-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, of: a4cbbb97/a8a861a8 }
+  /decisions/adr-070-content-hash-split.md: { by: claude-code/claude-opus-5-5, at: 2026-12-03T23:40:00+09:00, of: a4cbbb97/a8a861a8 }
+  /decisions/adr-086-content-baseline.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z, of: a4cbbb97/a8a861a8 }
 ---
 
 # content_sha256 の v1 の内容のキーを、単純な書き方に限る

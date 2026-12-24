@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: 記録のない変更を、Adaptraceが最後に書いた内容のハッシュ1つで判定する
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-064-content-hash.md
   - /decisions/adr-070-content-hash-split.md
@@ -9,15 +9,16 @@ depends_on:
   - /decisions/adr-082-entry-check.md
   - /decisions/adr-085-git-first-migration.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-09T17:30:13Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z }
-content_sha256: { frontmatter: "v1:f7984b54181cbc050ba203408131529cc679e160367f98dcf2261a13b34c76b7", body: "v1:9d056121dbeb184f5029562a026a79dfa9e184dfea2246e7459b4632d0c018ae" }
+content_sha256: { frontmatter: "v2:cfe693ffbcad001ab6ea538db405f9bf158fc4b9c46c49efbfbc364ed81c6212", body: "v2:9d056121dbeb184f5029562a026a79dfa9e184dfea2246e7459b4632d0c018ae" }
 dependency_versions:
-  /decisions/adr-064-content-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, of: f7984b54/9d056121 }
-  /decisions/adr-067-review-request-removal.md: { by: claude-code/claude-opus-5-5, at: 2026-12-02T09:43:21+09:00, of: f7984b54/9d056121 }
-  /decisions/adr-070-content-hash-split.md: { by: claude-code/claude-opus-5-5, at: 2026-12-03T23:40:00+09:00, of: f7984b54/9d056121 }
-  /decisions/adr-082-entry-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, of: f7984b54/9d056121 }
-  /decisions/adr-085-git-first-migration.md: { by: claude-code/claude-opus-5-5, at: 2026-12-09T06:32:18Z, of: f7984b54/9d056121 }
+  /decisions/adr-064-content-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, of: cfe693ff/9d056121 }
+  /decisions/adr-067-review-request-removal.md: { by: claude-code/claude-opus-5-5, at: 2026-12-02T09:43:21+09:00, of: cfe693ff/9d056121 }
+  /decisions/adr-070-content-hash-split.md: { by: claude-code/claude-opus-5-5, at: 2026-12-03T23:40:00+09:00, of: cfe693ff/9d056121 }
+  /decisions/adr-082-entry-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, of: cfe693ff/9d056121 }
+  /decisions/adr-085-git-first-migration.md: { by: claude-code/claude-opus-5-5, at: 2026-12-09T06:32:18Z, of: cfe693ff/9d056121 }
 ---
 
 # 記録のない変更を、Adaptraceが最後に書いた内容のハッシュ1つで判定する

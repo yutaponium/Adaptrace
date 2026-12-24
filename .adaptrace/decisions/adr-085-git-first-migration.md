@@ -1,19 +1,20 @@
 ---
 type: Decision
 title: gitは初回の移行だけで使い、移行した後はgitの状態でコマンドの動作を変えない
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-082-entry-check.md
   - /decisions/adr-084-remedies.md
   - /decisions/adr-079-backfill-named-documents.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-09T05:58:02Z }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-09T06:32:18Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T06:32:18Z, sha256: { frontmatter: "v1:db0ba5415b6cd9d8defb85d7aef7ee397c590e5b8f56decdeb29340eabc3dacf", body: "v1:899454c0e1e95dd140645942c1b266078c4014893bf561e0f2b8096e18ee8cd3" } }
-content_sha256: { frontmatter: "v1:db0ba5415b6cd9d8defb85d7aef7ee397c590e5b8f56decdeb29340eabc3dacf", body: "v1:899454c0e1e95dd140645942c1b266078c4014893bf561e0f2b8096e18ee8cd3" }
+content_sha256: { frontmatter: "v2:272f3c57eb883447ad83cfd7cce61217e90fbc66d6f2197ee2fa990f7a4982f9", body: "v2:899454c0e1e95dd140645942c1b266078c4014893bf561e0f2b8096e18ee8cd3" }
 dependency_versions:
-  /decisions/adr-079-backfill-named-documents.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T14:17:17Z, of: db0ba541/899454c0 }
-  /decisions/adr-082-entry-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, of: db0ba541/899454c0 }
-  /decisions/adr-084-remedies.md: { by: claude-code/claude-opus-5-5, at: 2026-12-09T05:07:18Z, of: db0ba541/899454c0 }
+  /decisions/adr-079-backfill-named-documents.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T14:17:17Z, of: 272f3c57/899454c0 }
+  /decisions/adr-082-entry-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, of: 272f3c57/899454c0 }
+  /decisions/adr-084-remedies.md: { by: claude-code/claude-opus-5-5, at: 2026-12-09T05:07:18Z, of: 272f3c57/899454c0 }
 ---
 
 # gitは初回の移行だけで使い、移行した後はgitの状態でコマンドの動作を変えない

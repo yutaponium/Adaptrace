@@ -1,19 +1,20 @@
 ---
 type: Decision
 title: 断るときに、理由のコードと対処の種類をJSONで出す
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-084-remedies.md
   - /decisions/adr-095-refusal-exit-code.md
   - /decisions/adr-026-adopt-skill.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-13T18:15:44Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-13T19:50:40Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-13T19:50:40Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T19:50:40Z }
-content_sha256: { frontmatter: "v1:2f9df87bda511792965a5069dacc4c591edf3f3e3ab555695ed17782bfc52326", body: "v1:5477c31f4fef595d7c54a4f76aaf72926a8e94176468ee4813694debc7ac9455" }
+content_sha256: { frontmatter: "v2:7880a7fab82f52bb452892d1835e5f3bbad9ea3a1cc1369e9018279c9aa56693", body: "v2:5477c31f4fef595d7c54a4f76aaf72926a8e94176468ee4813694debc7ac9455" }
 dependency_versions:
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 2f9df87b/5477c31f }
-  /decisions/adr-084-remedies.md: { by: claude-code/claude-opus-5-5, at: 2026-12-09T05:07:18Z, of: 2f9df87b/5477c31f }
-  /decisions/adr-095-refusal-exit-code.md: { by: claude-code/claude-opus-5-5, at: 2026-12-11T07:54:37Z, of: 2f9df87b/5477c31f }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 7880a7fa/5477c31f }
+  /decisions/adr-084-remedies.md: { by: claude-code/claude-opus-5-5, at: 2026-12-09T05:07:18Z, of: 7880a7fa/5477c31f }
+  /decisions/adr-095-refusal-exit-code.md: { by: claude-code/claude-opus-5-5, at: 2026-12-11T07:54:37Z, of: 7880a7fa/5477c31f }
 ---
 
 # 断るときに、理由のコードと対処の種類をJSONで出す

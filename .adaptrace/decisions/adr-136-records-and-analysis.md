@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: 作業と判断の状態を分け、作業の経過を work_events に記録する
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-008-okf-alignment.md
   - /decisions/adr-029-no-git-dates.md
@@ -11,17 +11,18 @@ depends_on:
   - /decisions/adr-134-document-lifecycle.md
   - /decisions/adr-138-versions-and-finalize.md
 created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:05Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:05Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:05Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:05Z }
-content_sha256: { frontmatter: "v1:60a55392423c2fe5690112850f6ca91b19fda2728c4e947e9b286c60f279a450", body: "v1:c6b04491ec8f40e3062a033b8998bc9ae86bb1f6ca2d282003c71e6cf2d6026d" }
+content_sha256: { frontmatter: "v2:ae4ba6ac13a71a3db8cfc6aa8276ed509bc78b36bb3b3e4e9c53c66a116b7091", body: "v2:c6b04491ec8f40e3062a033b8998bc9ae86bb1f6ca2d282003c71e6cf2d6026d" }
 dependency_versions:
-  /decisions/adr-008-okf-alignment.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: 60a55392/c6b04491 }
-  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: 60a55392/c6b04491 }
-  /decisions/adr-063-semantics.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, of: 60a55392/c6b04491 }
-  /decisions/adr-073-finished-states.md: { by: claude-code/claude-opus-5-5, at: 2026-12-04T09:06:39Z, of: 60a55392/c6b04491 }
-  /decisions/adr-078-frontmatter-by-tools.md: { by: claude-code/claude-opus-5-5, at: 2026-12-07T18:41:55Z, of: 60a55392/c6b04491 }
-  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: 60a55392/c6b04491 }
-  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: 60a55392/c6b04491 }
+  /decisions/adr-008-okf-alignment.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: ae4ba6ac/c6b04491 }
+  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: ae4ba6ac/c6b04491 }
+  /decisions/adr-063-semantics.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, of: ae4ba6ac/c6b04491 }
+  /decisions/adr-073-finished-states.md: { by: claude-code/claude-opus-5-5, at: 2026-12-04T09:06:39Z, of: ae4ba6ac/c6b04491 }
+  /decisions/adr-078-frontmatter-by-tools.md: { by: claude-code/claude-opus-5-5, at: 2026-12-07T18:41:55Z, of: ae4ba6ac/c6b04491 }
+  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: ae4ba6ac/c6b04491 }
+  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: ae4ba6ac/c6b04491 }
 ---
 
 # ADR-136: 作業と判断の状態を分け、作業の経過を `work_events` に記録する

@@ -1,17 +1,18 @@
 ---
 type: Decision
 title: 置き換えられない文書に写しがあれば、エラーにして修正を求める
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-134-document-lifecycle.md
   - /decisions/adr-144-copy-of-unreadable.md
 created: { by: claude-code/claude-opus-5-6, at: 2026-12-23T09:26:00Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-23T10:33:08Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-6, at: 2026-12-23T10:31:50Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-6, at: 2026-12-23T10:31:50Z }
-content_sha256: { frontmatter: "v1:53a2a78ad0ec0079ebd3c04ca033161f3cd40d8f65be5ce918cb214f74486e84", body: "v1:2bd52b4b563bd5570973beb6ba0217b046f9583e8254a3278af61b75b53d8155" }
+content_sha256: { frontmatter: "v2:19ad3f54f100763a26b8a3eb512b6666435242c17cf4f75f185e6a442cd21445", body: "v2:2bd52b4b563bd5570973beb6ba0217b046f9583e8254a3278af61b75b53d8155" }
 dependency_versions:
-  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: 53a2a78a/2bd52b4b }
-  /decisions/adr-144-copy-of-unreadable.md: { by: claude-code/claude-opus-5-6, at: 2026-12-23T10:31:48Z, of: 53a2a78a/2bd52b4b }
+  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: 19ad3f54/2bd52b4b }
+  /decisions/adr-144-copy-of-unreadable.md: { by: claude-code/claude-opus-5-6, at: 2026-12-23T10:31:48Z, of: 19ad3f54/2bd52b4b }
 verified: { by: claude-code/claude-opus-5-6, at: 2026-12-23T10:33:08Z }
 ---
 

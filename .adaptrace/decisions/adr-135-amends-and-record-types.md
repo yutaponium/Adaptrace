@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: 一部の改定を amends で表し、書き換えない型を決める
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-008-okf-alignment.md
   - /decisions/adr-061-basis-for-old-adrs.md
@@ -11,17 +11,18 @@ depends_on:
   - /decisions/adr-134-document-lifecycle.md
   - /decisions/adr-138-versions-and-finalize.md
 created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:04Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:04Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:04Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:04Z }
-content_sha256: { frontmatter: "v1:fb59ec8d724fe1f06287e6f6418aa5cf5b8d5618de68b305f2ee8ffe3189c248", body: "v1:2514a3b2fc9379c0b586f5a0d953917ac7c8474a5e4c24810c2595f28ad09a0e" }
+content_sha256: { frontmatter: "v2:f6b5f06e36178a2d460dbfa29732d8bc0334366ddc6b25524b33dada6165a700", body: "v2:2514a3b2fc9379c0b586f5a0d953917ac7c8474a5e4c24810c2595f28ad09a0e" }
 dependency_versions:
-  /decisions/adr-008-okf-alignment.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: fb59ec8d/2514a3b2 }
-  /decisions/adr-061-basis-for-old-adrs.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T19:36:35+09:00, of: fb59ec8d/2514a3b2 }
-  /decisions/adr-082-entry-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, of: fb59ec8d/2514a3b2 }
-  /decisions/adr-086-content-baseline.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z, of: fb59ec8d/2514a3b2 }
-  /decisions/adr-092-dependency-versions.md: { by: claude-code/claude-opus-5-5, at: 2026-12-11T02:48:05Z, of: fb59ec8d/2514a3b2 }
-  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: fb59ec8d/2514a3b2 }
-  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: fb59ec8d/2514a3b2 }
+  /decisions/adr-008-okf-alignment.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: f6b5f06e/2514a3b2 }
+  /decisions/adr-061-basis-for-old-adrs.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T19:36:35+09:00, of: f6b5f06e/2514a3b2 }
+  /decisions/adr-082-entry-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, of: f6b5f06e/2514a3b2 }
+  /decisions/adr-086-content-baseline.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z, of: f6b5f06e/2514a3b2 }
+  /decisions/adr-092-dependency-versions.md: { by: claude-code/claude-opus-5-5, at: 2026-12-11T02:48:05Z, of: f6b5f06e/2514a3b2 }
+  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: f6b5f06e/2514a3b2 }
+  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: f6b5f06e/2514a3b2 }
 ---
 
 # ADR-135: 一部の改定を `amends` で表し、書き換えない型を決める

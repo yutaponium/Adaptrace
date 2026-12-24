@@ -1,17 +1,18 @@
 ---
 type: Decision
 title: 段階を理由に断るコードを、対処の種類ごとに分ける
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-107-refusal-json.md
   - /decisions/adr-134-document-lifecycle.md
 created: { by: claude-code/claude-opus-5-6, at: 2026-12-23T14:36:49Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-23T14:36:49Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-6, at: 2026-12-23T14:36:49Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-6, at: 2026-12-23T14:36:49Z }
-content_sha256: { frontmatter: "v1:f75a1dbf13c65838011ff28dbb8d1ef0d031b0c71cef4daa8bc6e64473cbb551", body: "v1:cd5d1fcfc109154d295965b4f7787fb34c665b9267c06ac44f633dd44ef15e53" }
+content_sha256: { frontmatter: "v2:41d0402fd2c064c48015a0272246019ddcdaab6acc32e10c380d3416287da80b", body: "v2:cd5d1fcfc109154d295965b4f7787fb34c665b9267c06ac44f633dd44ef15e53" }
 dependency_versions:
-  /decisions/adr-107-refusal-json.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T19:50:40Z, of: f75a1dbf/cd5d1fcf }
-  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: f75a1dbf/cd5d1fcf }
+  /decisions/adr-107-refusal-json.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T19:50:40Z, of: 41d0402f/cd5d1fcf }
+  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: 41d0402f/cd5d1fcf }
 ---
 
 # ADR-148: 段階を理由に断るコードを、対処の種類ごとに分ける

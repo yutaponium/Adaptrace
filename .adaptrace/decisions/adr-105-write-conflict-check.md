@@ -1,17 +1,18 @@
 ---
 type: Decision
 title: 書き込む直前に、読んだときから変わったファイルがあれば何も書かずに断る
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-095-refusal-exit-code.md
   - /decisions/adr-082-entry-check.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-13T17:20:54Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-13T17:24:34Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-13T17:21:07Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T17:21:07Z }
-content_sha256: { frontmatter: "v1:bf0aa94adaa9afe41ea31925312f5a0c14547e8531aa126647eb3f9da956c743", body: "v1:95d73e16e6b4b749fa1be8f156a06a10ee515a5ebb0cf49a0599c3f559e48f11" }
+content_sha256: { frontmatter: "v2:697207419ddde439b400c95400feb0c47149bb88061fd10e68b122841e8c11fd", body: "v2:95d73e16e6b4b749fa1be8f156a06a10ee515a5ebb0cf49a0599c3f559e48f11" }
 dependency_versions:
-  /decisions/adr-082-entry-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, of: bf0aa94a/95d73e16 }
-  /decisions/adr-095-refusal-exit-code.md: { by: claude-code/claude-opus-5-5, at: 2026-12-11T07:54:37Z, of: bf0aa94a/95d73e16 }
+  /decisions/adr-082-entry-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, of: 69720741/95d73e16 }
+  /decisions/adr-095-refusal-exit-code.md: { by: claude-code/claude-opus-5-5, at: 2026-12-11T07:54:37Z, of: 69720741/95d73e16 }
 ---
 
 # 書き込む直前に、読んだときから変わったファイルがあれば何も書かずに断る

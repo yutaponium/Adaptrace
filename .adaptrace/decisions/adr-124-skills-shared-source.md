@@ -1,17 +1,18 @@
 ---
 type: Decision
 title: skillの共通の部分は、1つの元のファイルから生成する
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-117-skill-reference.md
   - /decisions/adr-037-plugin.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-16T01:55:44Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-16T01:55:44Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-16T01:55:44Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-16T01:55:44Z }
-content_sha256: { frontmatter: "v1:03f2ab331070881b9c27b292b0456cea0655185e00a696c9dc48398c558406f2", body: "v1:5686280ca3e55d13b8fe86d26b2b1f6632d7ccee04dad00d7d91f4b31f85b0ed" }
+content_sha256: { frontmatter: "v2:e35db79666293f4cacaeab17f11085a877327a432097ebe0ac26d22539535018", body: "v2:5686280ca3e55d13b8fe86d26b2b1f6632d7ccee04dad00d7d91f4b31f85b0ed" }
 dependency_versions:
-  /decisions/adr-037-plugin.md: { by: claude-code/claude-opus-5-5, at: 2026-11-26T12:41:24+09:00, of: 03f2ab33/5686280c }
-  /decisions/adr-117-skill-reference.md: { by: claude-code/claude-opus-5-5, at: 2026-12-15T07:45:52Z, of: 03f2ab33/5686280c }
+  /decisions/adr-037-plugin.md: { by: claude-code/claude-opus-5-5, at: 2026-11-26T12:41:24+09:00, of: e35db796/5686280c }
+  /decisions/adr-117-skill-reference.md: { by: claude-code/claude-opus-5-5, at: 2026-12-15T07:45:52Z, of: e35db796/5686280c }
 ---
 
 # ADR-124: skillの共通の部分は、1つの元のファイルから生成する

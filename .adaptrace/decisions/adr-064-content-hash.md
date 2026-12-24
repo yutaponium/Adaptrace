@@ -1,21 +1,22 @@
 ---
 type: Decision
 title: 内容のハッシュを記録し、更新漏れの検出をgitに頼らないようにする
-state: accepted
+decision_state: accepted
 created: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00 }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, sha256: { frontmatter: "v1:8f601895dd65c362fd8b584c48ce0dfbaa6c11631fb8042c70b80e962d68d02b", body: "v1:cec64f01dd9dd05879a19ff2e91254b85b8b9406b605fa7a5c4c0702a5a92100" } }
 depends_on:
   - /decisions/adr-020-verified-review.md
   - /decisions/adr-022-resource-freshness.md
   - /decisions/adr-029-no-git-dates.md
   - /decisions/adr-063-semantics.md
-content_sha256: { frontmatter: "v1:8f601895dd65c362fd8b584c48ce0dfbaa6c11631fb8042c70b80e962d68d02b", body: "v1:cec64f01dd9dd05879a19ff2e91254b85b8b9406b605fa7a5c4c0702a5a92100" }
+content_sha256: { frontmatter: "v2:57aec3dda05a8e04c82e18aa7746b06db1cb3e76dcecc3b965d7b1b0d18ed4da", body: "v2:cec64f01dd9dd05879a19ff2e91254b85b8b9406b605fa7a5c4c0702a5a92100" }
 dependency_versions:
-  /decisions/adr-020-verified-review.md: { by: claude-code/opus-5.5, at: 2026-11-25T20:00:00+09:00, of: 8f601895/cec64f01 }
-  /decisions/adr-022-resource-freshness.md: { by: claude-code/opus-5.5, at: 2026-11-25T22:00:00+09:00, of: 8f601895/cec64f01 }
-  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: 8f601895/cec64f01 }
-  /decisions/adr-063-semantics.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, of: 8f601895/cec64f01 }
+  /decisions/adr-020-verified-review.md: { by: claude-code/opus-5.5, at: 2026-11-25T20:00:00+09:00, of: 57aec3dd/cec64f01 }
+  /decisions/adr-022-resource-freshness.md: { by: claude-code/opus-5.5, at: 2026-11-25T22:00:00+09:00, of: 57aec3dd/cec64f01 }
+  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: 57aec3dd/cec64f01 }
+  /decisions/adr-063-semantics.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, of: 57aec3dd/cec64f01 }
 ---
 
 # 内容のハッシュを記録し、更新漏れの検出をgitに頼らないようにする

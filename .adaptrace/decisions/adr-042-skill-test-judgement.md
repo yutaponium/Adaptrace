@@ -1,15 +1,16 @@
 ---
 type: Decision
 title: skillの試験は変更の内容から必要度を判断し、根拠と推奨案を示してメンテナーの確認を取る
-state: accepted
+decision_state: accepted
 created: { by: claude-code/claude-opus-5-5, at: 2026-11-26T19:19:44+09:00 }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-11-26T19:19:44+09:00, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T19:19:44+09:00, sha256: { frontmatter: "v1:8a147f4b2360cc54a8d76509037251727a3cfae6c7c73a3bed98ac9a6b34edab", body: "v1:de56978017aecf58252b09ccbcfe085a9f57d1872e32a961c97bc1c5df628af3" } }
 depends_on:
   - /decisions/adr-026-adopt-skill.md
-content_sha256: { frontmatter: "v1:8a147f4b2360cc54a8d76509037251727a3cfae6c7c73a3bed98ac9a6b34edab", body: "v1:de56978017aecf58252b09ccbcfe085a9f57d1872e32a961c97bc1c5df628af3" }
+content_sha256: { frontmatter: "v2:62affb362d03dde22bbcb2aec6018d47de56e7c9cf1f6b04400935d1a039f9ec", body: "v2:de56978017aecf58252b09ccbcfe085a9f57d1872e32a961c97bc1c5df628af3" }
 dependency_versions:
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 8a147f4b/de569780 }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 62affb36/de569780 }
 ---
 
 # skillの試験は変更の内容から必要度を判断し、根拠と推奨案を示してメンテナーの確認を取る

@@ -1,19 +1,20 @@
 ---
 type: Decision
 title: 依存先の版を読める形で記録し、文書自身の内容と結び付ける
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-086-content-baseline.md
   - /decisions/adr-088-dependency-hash.md
   - /decisions/adr-090-link-remove-edit.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-11T02:48:05Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-11T02:48:05Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-11T02:48:05Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T02:48:05Z }
-content_sha256: { frontmatter: "v1:94c1cd10304da87dedf592cd4af228052b3eb794cf40bc73f8db329a2031438a", body: "v1:5d2975225ebcf6e9b21484f0cfbe25a7198490fcb3ac92477e3ba19cad08e949" }
+content_sha256: { frontmatter: "v2:b83a0e5c91b875d2c82c53022bac3ddd8533b2b610ac3879f035ec32b1107b16", body: "v2:5d2975225ebcf6e9b21484f0cfbe25a7198490fcb3ac92477e3ba19cad08e949" }
 dependency_versions:
-  /decisions/adr-086-content-baseline.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z, of: 94c1cd10/5d297522 }
-  /decisions/adr-088-dependency-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T06:26:46Z, of: 94c1cd10/5d297522 }
-  /decisions/adr-090-link-remove-edit.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:47:46Z, of: 94c1cd10/5d297522 }
+  /decisions/adr-086-content-baseline.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z, of: b83a0e5c/5d297522 }
+  /decisions/adr-088-dependency-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T06:26:46Z, of: b83a0e5c/5d297522 }
+  /decisions/adr-090-link-remove-edit.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:47:46Z, of: b83a0e5c/5d297522 }
 ---
 
 # 依存先の版を読める形で記録し、文書自身の内容と結び付ける

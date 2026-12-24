@@ -1,19 +1,20 @@
 ---
 type: Decision
 title: 見直しの依頼は、見直した人が項目を削除して済ませる
-state: accepted
+decision_state: accepted
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-02T09:43:21+09:00 }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-02T09:43:21+09:00, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-02T09:43:21+09:00, sha256: { frontmatter: "v1:8c30511dc5318277d583190bf1355a70a51c49e329d8e2379c550e69be48e619", body: "v1:a90157f771b1be5000183a352616da736dea831a170a3a9e2f1761d1b307710a" } }
 depends_on:
   - /decisions/adr-020-verified-review.md
   - /decisions/adr-065-review-requested.md
   - /decisions/adr-066-review-request-not-record.md
-content_sha256: { frontmatter: "v1:8c30511dc5318277d583190bf1355a70a51c49e329d8e2379c550e69be48e619", body: "v1:a90157f771b1be5000183a352616da736dea831a170a3a9e2f1761d1b307710a" }
+content_sha256: { frontmatter: "v2:cb7bd9113d2fbe5ed8fdd0dc3005127fee2fdde3e8a7ba2a09d216568bb6ddd5", body: "v2:a90157f771b1be5000183a352616da736dea831a170a3a9e2f1761d1b307710a" }
 dependency_versions:
-  /decisions/adr-020-verified-review.md: { by: claude-code/opus-5.5, at: 2026-11-25T20:00:00+09:00, of: 8c30511d/a90157f7 }
-  /decisions/adr-065-review-requested.md: { by: claude-code/claude-opus-5-5, at: 2026-12-01T22:25:39+09:00, of: 8c30511d/a90157f7 }
-  /decisions/adr-066-review-request-not-record.md: { by: claude-code/claude-opus-5-5, at: 2026-12-01T23:45:06+09:00, of: 8c30511d/a90157f7 }
+  /decisions/adr-020-verified-review.md: { by: claude-code/opus-5.5, at: 2026-11-25T20:00:00+09:00, of: cb7bd911/a90157f7 }
+  /decisions/adr-065-review-requested.md: { by: claude-code/claude-opus-5-5, at: 2026-12-01T22:25:39+09:00, of: cb7bd911/a90157f7 }
+  /decisions/adr-066-review-request-not-record.md: { by: claude-code/claude-opus-5-5, at: 2026-12-01T23:45:06+09:00, of: cb7bd911/a90157f7 }
 ---
 
 # 見直しの依頼は、見直した人が項目を削除して済ませる

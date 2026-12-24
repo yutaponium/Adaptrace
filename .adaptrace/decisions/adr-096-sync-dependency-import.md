@@ -1,21 +1,22 @@
 ---
 type: Decision
 title: sync の取り込みで依存関係だけが変わったときは、link と同じく記録する
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-011-backlog-sync.md
   - /decisions/adr-072-link-and-settle.md
   - /decisions/adr-087-sync-import-drift.md
   - /decisions/adr-090-link-remove-edit.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-13T06:28:52Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-13T06:28:58Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-13T06:28:58Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T06:28:58Z }
-content_sha256: { frontmatter: "v1:298f9cd5dba067740e9204a3a376177fe1cffc612f0e4c8b36d27fa63cf77baa", body: "v1:fefd83a4220aa8d4d54efb533c661fb88e9bcf8a15c5be563f5a94c90b54416b" }
+content_sha256: { frontmatter: "v2:9b5ac75f18a2c62fe84a21adf766d651da0ecdb20475233fd45bd67b1f19ea45", body: "v2:fefd83a4220aa8d4d54efb533c661fb88e9bcf8a15c5be563f5a94c90b54416b" }
 dependency_versions:
-  /decisions/adr-011-backlog-sync.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: 298f9cd5/fefd83a4 }
-  /decisions/adr-072-link-and-settle.md: { by: claude-code/claude-opus-5-5, at: 2026-12-04T03:19:37Z, of: 298f9cd5/fefd83a4 }
-  /decisions/adr-087-sync-import-drift.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T02:14:57Z, of: 298f9cd5/fefd83a4 }
-  /decisions/adr-090-link-remove-edit.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:47:46Z, of: 298f9cd5/fefd83a4 }
+  /decisions/adr-011-backlog-sync.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: 9b5ac75f/fefd83a4 }
+  /decisions/adr-072-link-and-settle.md: { by: claude-code/claude-opus-5-5, at: 2026-12-04T03:19:37Z, of: 9b5ac75f/fefd83a4 }
+  /decisions/adr-087-sync-import-drift.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T02:14:57Z, of: 9b5ac75f/fefd83a4 }
+  /decisions/adr-090-link-remove-edit.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:47:46Z, of: 9b5ac75f/fefd83a4 }
 ---
 
 # sync の取り込みで依存関係だけが変わったときは、link と同じく記録する

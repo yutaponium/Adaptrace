@@ -1,15 +1,16 @@
 ---
 type: Decision
 title: 会議以外のやり取りは、型 `Communication` に、日時、手段、参加者を書いて記録する
-state: accepted
+decision_state: accepted
 created: { by: claude-code/claude-opus-5-5, at: 2026-11-28T21:35:11+09:00 }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-11-28T21:35:11+09:00, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T21:35:11+09:00, sha256: { frontmatter: "v1:e13b24763c981a7ea47da84c9268e8cf357bd12ac2561601eb3172ea8c060302", body: "v1:75a942a43f65eeb17673b3eef459b8b939f1418d2f4e9b0f0d4db8b24f9fba54" } }
 depends_on:
   - /decisions/adr-008-okf-alignment.md
-content_sha256: { frontmatter: "v1:e13b24763c981a7ea47da84c9268e8cf357bd12ac2561601eb3172ea8c060302", body: "v1:75a942a43f65eeb17673b3eef459b8b939f1418d2f4e9b0f0d4db8b24f9fba54" }
+content_sha256: { frontmatter: "v2:caadbf061ba28987c85f87f1cec0fc55a6a0fac76f4c427bd5779b7d8a048f6c", body: "v2:75a942a43f65eeb17673b3eef459b8b939f1418d2f4e9b0f0d4db8b24f9fba54" }
 dependency_versions:
-  /decisions/adr-008-okf-alignment.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: e13b2476/75a942a4 }
+  /decisions/adr-008-okf-alignment.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: caadbf06/75a942a4 }
 ---
 
 # 会議以外のやり取りは、型 `Communication` に、日時、手段、参加者を書いて記録する

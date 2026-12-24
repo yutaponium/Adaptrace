@@ -1,16 +1,17 @@
 ---
 type: Decision
 title: 文書の一覧は、フロントマターのキーを列にした表として出力する
-state: accepted
+decision_state: accepted
 created: { by: claude-code/opus-5.5, at: 2026-11-25T18:00:00+09:00 }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/opus-5.5, at: 2026-11-25T18:00:00+09:00, migrated: true }
 generated: { by: claude-code/opus-5.5, at: 2026-11-25T18:00:00+09:00 }
 depends_on:
   - /decisions/adr-010-last-updated.md
 verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00, sha256: { frontmatter: "v1:b0046e2c0de424a45b40767ef201d1f7b599ba719bd2cbcac8cbc3bc0bfd3ffe", body: "v1:7b898fb22862e29a37dd36c82d3f41eade75e0edae7a49ca75ac3693d11bdb79" } }
-content_sha256: { frontmatter: "v1:b0046e2c0de424a45b40767ef201d1f7b599ba719bd2cbcac8cbc3bc0bfd3ffe", body: "v1:7b898fb22862e29a37dd36c82d3f41eade75e0edae7a49ca75ac3693d11bdb79" }
+content_sha256: { frontmatter: "v2:f616e4ddfa18632fa8e8ca04cd917bb9630134a295c6a70bf95b1fc5b72ec519", body: "v2:7b898fb22862e29a37dd36c82d3f41eade75e0edae7a49ca75ac3693d11bdb79" }
 dependency_versions:
-  /decisions/adr-010-last-updated.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: b0046e2c/7b898fb2 }
+  /decisions/adr-010-last-updated.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: f616e4dd/7b898fb2 }
 ---
 
 # 文書の一覧は、フロントマターのキーを列にした表として出力する

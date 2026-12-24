@@ -1,15 +1,16 @@
 ---
 type: Decision
 title: LLMによる影響の判定は、ユーザーが指定するコマンドを呼んで行う
-state: accepted
+decision_state: accepted
 created: { by: claude-code/opus-5.5, at: 2026-10-29T12:00:00+09:00 }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/opus-5.5, at: 2026-10-29T12:00:00+09:00, migrated: true }
 generated: { by: claude-code/opus-5.5, at: 2026-10-29T12:00:00+09:00 }
 depends_on: /decisions/adr-012-mcp-server.md
 verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00, sha256: { frontmatter: "v1:33bc0486c3926e4dc4f6fe7f8fd1ba486ff3186d03a22517803c159f2bc71bf3", body: "v1:06f38ad569cca1ddeee70caacf2055021d1208e50a73b1408bb440f89043a68f" } }
-content_sha256: { frontmatter: "v1:33bc0486c3926e4dc4f6fe7f8fd1ba486ff3186d03a22517803c159f2bc71bf3", body: "v1:06f38ad569cca1ddeee70caacf2055021d1208e50a73b1408bb440f89043a68f" }
+content_sha256: { frontmatter: "v2:c406ab72133a2a0a13791d6e394bc59eae8c3cdc7563369794b56e0d397a38d2", body: "v2:06f38ad569cca1ddeee70caacf2055021d1208e50a73b1408bb440f89043a68f" }
 dependency_versions:
-  /decisions/adr-012-mcp-server.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: 33bc0486/06f38ad5 }
+  /decisions/adr-012-mcp-server.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: c406ab72/06f38ad5 }
 ---
 
 # LLMによる影響の判定は、ユーザーが指定するコマンドを呼んで行う

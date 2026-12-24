@@ -1,18 +1,19 @@
 ---
 type: Decision
 title: 重なる変更要求が両立できるかは、LLMに4つに分けて判定させ、協議の材料にする
-state: accepted
+decision_state: accepted
 created: { by: claude-code/opus-5.5, at: 2026-11-25T20:30:00+09:00 }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/opus-5.5, at: 2026-11-25T20:30:00+09:00, migrated: true }
 generated: { by: claude-code/opus-5.5, at: 2026-11-25T20:30:00+09:00 }
 depends_on:
   - /decisions/adr-013-llm-assess.md
   - /decisions/adr-023-changes-key.md
 verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00, sha256: { frontmatter: "v1:7d4466d2ec1db2f842dbcd32befc474c7e166779875a66ccdbc9188c63918b66", body: "v1:f8e11bd39ddbaec073aec3dbd78267916b5a84ca46965b61ab5a244dc64ba36e" } }
-content_sha256: { frontmatter: "v1:7d4466d2ec1db2f842dbcd32befc474c7e166779875a66ccdbc9188c63918b66", body: "v1:f8e11bd39ddbaec073aec3dbd78267916b5a84ca46965b61ab5a244dc64ba36e" }
+content_sha256: { frontmatter: "v2:3381e9ee33a0a28402a759f3d5abe0aa4341beee56d80224ab18210cd656651d", body: "v2:f8e11bd39ddbaec073aec3dbd78267916b5a84ca46965b61ab5a244dc64ba36e" }
 dependency_versions:
-  /decisions/adr-013-llm-assess.md: { by: claude-code/opus-5.5, at: 2026-10-29T12:00:00+09:00, of: 7d4466d2/f8e11bd3 }
-  /decisions/adr-023-changes-key.md: { by: claude-code/opus-5.5, at: 2026-11-25T18:30:00+09:00, of: 7d4466d2/f8e11bd3 }
+  /decisions/adr-013-llm-assess.md: { by: claude-code/opus-5.5, at: 2026-10-29T12:00:00+09:00, of: 3381e9ee/f8e11bd3 }
+  /decisions/adr-023-changes-key.md: { by: claude-code/opus-5.5, at: 2026-11-25T18:30:00+09:00, of: 3381e9ee/f8e11bd3 }
 ---
 
 # 重なる変更要求が両立できるかは、LLMに4つに分けて判定させ、協議の材料にする

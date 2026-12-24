@@ -1,17 +1,18 @@
 ---
 type: Decision
 title: 今日の日付は、adaptrace todayでCLIが出す
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-112-time-zone.md
   - /decisions/adr-113-link-dedupe.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-15T05:19:28Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-15T05:30:42Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-15T05:30:42Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T05:30:42Z }
-content_sha256: { frontmatter: "v1:d8bdc1d740393850587536ac33fb5d39ebe82a2918a3785147ecd2fe8b03036f", body: "v1:3ec76f6ab30c005727c70098855bdd8ca0a7f84f8fe5cd70b16fcaa5d011fd56" }
+content_sha256: { frontmatter: "v2:a260d620dba69271b7f58591283bbe50496607875b3f845f8203334cea6595b0", body: "v2:3ec76f6ab30c005727c70098855bdd8ca0a7f84f8fe5cd70b16fcaa5d011fd56" }
 dependency_versions:
-  /decisions/adr-112-time-zone.md: { by: claude-code/claude-opus-5-5, at: 2026-12-15T03:50:04Z, of: d8bdc1d7/3ec76f6a }
-  /decisions/adr-113-link-dedupe.md: { by: claude-code/claude-opus-5-5, at: 2026-12-15T04:42:30Z, of: d8bdc1d7/3ec76f6a }
+  /decisions/adr-112-time-zone.md: { by: claude-code/claude-opus-5-5, at: 2026-12-15T03:50:04Z, of: a260d620/3ec76f6a }
+  /decisions/adr-113-link-dedupe.md: { by: claude-code/claude-opus-5-5, at: 2026-12-15T04:42:30Z, of: a260d620/3ec76f6a }
 ---
 
 # ADR-114: 今日の日付は、adaptrace todayでCLIが出す

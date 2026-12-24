@@ -1,17 +1,18 @@
 ---
 type: Decision
 title: Markdownのリンクは、CommonMarkのパーサー（mdast-util-from-markdown）で読む
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-012-mcp-server.md
   - /decisions/adr-120-index.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:06:00Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-15T18:50:29Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-15T18:50:29Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T18:50:29Z }
-content_sha256: { frontmatter: "v1:8fdddbff5318adc2596211ec516656540a8d01698da57b569977903877e3dafa", body: "v1:d470600d7705dc20df1118cde6430249215b83f199aadbdb0ebcfebe6ca67d34" }
+content_sha256: { frontmatter: "v2:ece2443be2b4045e1fb7aa47eeb75e5f73cf489dc5040974efbfedf38d71af65", body: "v2:d470600d7705dc20df1118cde6430249215b83f199aadbdb0ebcfebe6ca67d34" }
 dependency_versions:
-  /decisions/adr-012-mcp-server.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: 8fdddbff/d470600d }
-  /decisions/adr-120-index.md: { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:40:15Z, of: 8fdddbff/d470600d }
+  /decisions/adr-012-mcp-server.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: ece2443b/d470600d }
+  /decisions/adr-120-index.md: { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:40:15Z, of: ece2443b/d470600d }
 verified:
   - { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:06:26Z }
   - { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:38:23Z }

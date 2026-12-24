@@ -1,18 +1,19 @@
 ---
 type: Decision
 title: 既存のファイルの取り込みと依存関係の作成は、Claude Codeのskillで対話しながら支援し、リポジトリで配布する
-state: accepted
+decision_state: accepted
 created: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00 }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, migrated: true }
 generated: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00 }
 depends_on:
   - /decisions/adr-012-mcp-server.md
   - /decisions/adr-022-resource-freshness.md
 verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00, sha256: { frontmatter: "v1:4b4f31e216298eab1f08ae667698f58ca9446ea2b9df6c8cafec31dd31e6f472", body: "v1:f413b00f18d37271b2894d71f6a47ed1b6f570cd07b5bcb65dcc4ac3eabc1d63" } }
-content_sha256: { frontmatter: "v1:4b4f31e216298eab1f08ae667698f58ca9446ea2b9df6c8cafec31dd31e6f472", body: "v1:f413b00f18d37271b2894d71f6a47ed1b6f570cd07b5bcb65dcc4ac3eabc1d63" }
+content_sha256: { frontmatter: "v2:737fb23ab0ccf8034771206dde55ab3f22eab8a387d55b05af207d9e7142f380", body: "v2:f413b00f18d37271b2894d71f6a47ed1b6f570cd07b5bcb65dcc4ac3eabc1d63" }
 dependency_versions:
-  /decisions/adr-012-mcp-server.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: 4b4f31e2/f413b00f }
-  /decisions/adr-022-resource-freshness.md: { by: claude-code/opus-5.5, at: 2026-11-25T22:00:00+09:00, of: 4b4f31e2/f413b00f }
+  /decisions/adr-012-mcp-server.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: 737fb23a/f413b00f }
+  /decisions/adr-022-resource-freshness.md: { by: claude-code/opus-5.5, at: 2026-11-25T22:00:00+09:00, of: 737fb23a/f413b00f }
 ---
 
 # 既存のファイルの取り込みと依存関係の作成は、Claude Codeのskillで対話しながら支援し、リポジトリで配布する

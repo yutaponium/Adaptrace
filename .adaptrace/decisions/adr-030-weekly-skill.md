@@ -1,17 +1,18 @@
 ---
 type: Decision
 title: 定例の会議の準備は、skillで状況を集めて議題の案を示し、文書は変えない
-state: accepted
+decision_state: accepted
 created: { by: claude-code/opus-5.5, at: 2026-11-26T01:45:36+09:00 }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/opus-5.5, at: 2026-11-26T01:45:36+09:00, migrated: true }
 generated: { by: claude-code/opus-5.5, at: 2026-11-26T01:45:36+09:00, sha256: { frontmatter: "v1:0fd8f2c4bb1f4ab78eb028358af822df2f1222540a4f16feef17d04ce9c060c3", body: "v1:f1d857422962bc17cb39710dbea0214ce0e9cae606352d56ea84379cf1f5c50a" } }
 depends_on:
   - /decisions/adr-026-adopt-skill.md
   - /decisions/adr-029-no-git-dates.md
-content_sha256: { frontmatter: "v1:0fd8f2c4bb1f4ab78eb028358af822df2f1222540a4f16feef17d04ce9c060c3", body: "v1:f1d857422962bc17cb39710dbea0214ce0e9cae606352d56ea84379cf1f5c50a" }
+content_sha256: { frontmatter: "v2:2069a84271ccb986db69f5e946989573aa2739f30acaaf8b5f3fb924b8b29178", body: "v2:f1d857422962bc17cb39710dbea0214ce0e9cae606352d56ea84379cf1f5c50a" }
 dependency_versions:
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 0fd8f2c4/f1d85742 }
-  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: 0fd8f2c4/f1d85742 }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 2069a842/f1d85742 }
+  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: 2069a842/f1d85742 }
 ---
 
 # 定例の会議の準備は、skillで状況を集めて議題の案を示し、文書は変えない

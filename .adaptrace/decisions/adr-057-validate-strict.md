@@ -1,17 +1,18 @@
 ---
 type: Decision
 title: エージェントが直接書いた文書は、作成の機能へ誘導し、書いた後に `validate --strict` で検出する
-state: accepted
+decision_state: accepted
 created: { by: process:git, at: 2026-11-30T18:15:49+09:00 }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-11-30T18:44:09+09:00, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T18:44:09+09:00, sha256: { frontmatter: "v1:87713e42afc939d80e32f5da051d5132feea230bd5fb872d7cbb3f4e697497c1", body: "v1:577c8cbc0e5199c44a469158dbd673cf9aff0eba2dcfda9f61f5b7203dac0600" } }
 depends_on:
   - /decisions/adr-049-recommended-keys.md
   - /decisions/adr-050-new-command.md
-content_sha256: { frontmatter: "v1:87713e42afc939d80e32f5da051d5132feea230bd5fb872d7cbb3f4e697497c1", body: "v1:577c8cbc0e5199c44a469158dbd673cf9aff0eba2dcfda9f61f5b7203dac0600" }
+content_sha256: { frontmatter: "v2:707b4df919eeb4f6c31b5161380dbba7a26f4f5ba71a27ac05bb66e1e0d8d3aa", body: "v2:577c8cbc0e5199c44a469158dbd673cf9aff0eba2dcfda9f61f5b7203dac0600" }
 dependency_versions:
-  /decisions/adr-049-recommended-keys.md: { by: claude-code/claude-opus-5-5, at: 2026-11-28T21:35:11+09:00, of: 87713e42/577c8cbc }
-  /decisions/adr-050-new-command.md: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:56:06+09:00, of: 87713e42/577c8cbc }
+  /decisions/adr-049-recommended-keys.md: { by: claude-code/claude-opus-5-5, at: 2026-11-28T21:35:11+09:00, of: 707b4df9/577c8cbc }
+  /decisions/adr-050-new-command.md: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:56:06+09:00, of: 707b4df9/577c8cbc }
 ---
 
 # エージェントが直接書いた文書は、作成の機能へ誘導し、書いた後に `validate --strict` で検出する

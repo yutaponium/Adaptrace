@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: 内容のハッシュをフロントマター側と本文側の2つにし、見直しの依頼にも記録する
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-064-content-hash.md
   - /decisions/adr-065-review-requested.md
@@ -9,15 +9,16 @@ depends_on:
   - /decisions/adr-067-review-request-removal.md
   - /decisions/adr-069-stale-generated-before-supersede.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-03T23:40:00+09:00 }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-03T23:40:00+09:00, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T23:40:00+09:00, sha256: { frontmatter: "v1:8e74a0636ff6dd0fcfd58b07284243891533442a0170753e7c397e0a2fd47f0a", body: "v1:5f30f507878e6dc52a3f22094a29e5a917f6131c2b7724b8b29e194fbc5a009a" } }
-content_sha256: { frontmatter: "v1:8e74a0636ff6dd0fcfd58b07284243891533442a0170753e7c397e0a2fd47f0a", body: "v1:5f30f507878e6dc52a3f22094a29e5a917f6131c2b7724b8b29e194fbc5a009a" }
+content_sha256: { frontmatter: "v2:39540c179373cf13a4bf843fd675469d787896f10a44a3d012ef2a9b0bd76d0e", body: "v2:5f30f507878e6dc52a3f22094a29e5a917f6131c2b7724b8b29e194fbc5a009a" }
 dependency_versions:
-  /decisions/adr-064-content-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, of: 8e74a063/5f30f507 }
-  /decisions/adr-065-review-requested.md: { by: claude-code/claude-opus-5-5, at: 2026-12-01T22:25:39+09:00, of: 8e74a063/5f30f507 }
-  /decisions/adr-066-review-request-not-record.md: { by: claude-code/claude-opus-5-5, at: 2026-12-01T23:45:06+09:00, of: 8e74a063/5f30f507 }
-  /decisions/adr-067-review-request-removal.md: { by: claude-code/claude-opus-5-5, at: 2026-12-02T09:43:21+09:00, of: 8e74a063/5f30f507 }
-  /decisions/adr-069-stale-generated-before-supersede.md: { by: claude-code/claude-opus-5-5, at: 2026-12-03T23:15:26+09:00, of: 8e74a063/5f30f507 }
+  /decisions/adr-064-content-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, of: 39540c17/5f30f507 }
+  /decisions/adr-065-review-requested.md: { by: claude-code/claude-opus-5-5, at: 2026-12-01T22:25:39+09:00, of: 39540c17/5f30f507 }
+  /decisions/adr-066-review-request-not-record.md: { by: claude-code/claude-opus-5-5, at: 2026-12-01T23:45:06+09:00, of: 39540c17/5f30f507 }
+  /decisions/adr-067-review-request-removal.md: { by: claude-code/claude-opus-5-5, at: 2026-12-02T09:43:21+09:00, of: 39540c17/5f30f507 }
+  /decisions/adr-069-stale-generated-before-supersede.md: { by: claude-code/claude-opus-5-5, at: 2026-12-03T23:15:26+09:00, of: 39540c17/5f30f507 }
 ---
 
 # 内容のハッシュをフロントマター側と本文側の2つにし、見直しの依頼にも記録する

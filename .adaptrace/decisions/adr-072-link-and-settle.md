@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: 依存関係を変える `link` と、見直しの依頼を済ませる `settle` をCLIに追加する
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-026-adopt-skill.md
   - /decisions/adr-063-semantics.md
@@ -9,15 +9,16 @@ depends_on:
   - /decisions/adr-067-review-request-removal.md
   - /decisions/adr-070-content-hash-split.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-04T01:54:53Z }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-04T03:19:37Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-04T03:19:37Z, sha256: { frontmatter: "v1:19dcded0caacc4fe5556c019be7e802f354782f06b48379377053a80916a6fd1", body: "v1:ac0c2b64d44c21429b6f12ceb98750e785bd9faf6544e47c449b8398460933a9" } }
-content_sha256: { frontmatter: "v1:19dcded0caacc4fe5556c019be7e802f354782f06b48379377053a80916a6fd1", body: "v1:ac0c2b64d44c21429b6f12ceb98750e785bd9faf6544e47c449b8398460933a9" }
+content_sha256: { frontmatter: "v2:51fe0d7e35b9e6c70b8db164c6fbbd0ee5071d758a7a6bcce1acdcd5e5480a55", body: "v2:ac0c2b64d44c21429b6f12ceb98750e785bd9faf6544e47c449b8398460933a9" }
 dependency_versions:
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 19dcded0/ac0c2b64 }
-  /decisions/adr-063-semantics.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, of: 19dcded0/ac0c2b64 }
-  /decisions/adr-065-review-requested.md: { by: claude-code/claude-opus-5-5, at: 2026-12-01T22:25:39+09:00, of: 19dcded0/ac0c2b64 }
-  /decisions/adr-067-review-request-removal.md: { by: claude-code/claude-opus-5-5, at: 2026-12-02T09:43:21+09:00, of: 19dcded0/ac0c2b64 }
-  /decisions/adr-070-content-hash-split.md: { by: claude-code/claude-opus-5-5, at: 2026-12-03T23:40:00+09:00, of: 19dcded0/ac0c2b64 }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 51fe0d7e/ac0c2b64 }
+  /decisions/adr-063-semantics.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, of: 51fe0d7e/ac0c2b64 }
+  /decisions/adr-065-review-requested.md: { by: claude-code/claude-opus-5-5, at: 2026-12-01T22:25:39+09:00, of: 51fe0d7e/ac0c2b64 }
+  /decisions/adr-067-review-request-removal.md: { by: claude-code/claude-opus-5-5, at: 2026-12-02T09:43:21+09:00, of: 51fe0d7e/ac0c2b64 }
+  /decisions/adr-070-content-hash-split.md: { by: claude-code/claude-opus-5-5, at: 2026-12-03T23:40:00+09:00, of: 51fe0d7e/ac0c2b64 }
 ---
 
 # 依存関係を変える `link` と、見直しの依頼を済ませる `settle` をCLIに追加する

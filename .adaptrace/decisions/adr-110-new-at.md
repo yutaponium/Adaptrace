@@ -1,19 +1,20 @@
 ---
 type: Decision
 title: 新しい文書は、すべてadaptrace newで作る。newで記録の日時と本文をまとめて書く
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-050-new-command.md
   - /decisions/adr-063-semantics.md
   - /decisions/adr-026-adopt-skill.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-13T23:19:55Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-13T23:48:28Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-13T23:48:28Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T23:48:28Z }
-content_sha256: { frontmatter: "v1:0d0c1878562cf478fc451d08a591effa6b72f4b08a412bddf2a79f8f4de47a2c", body: "v1:ca63bb5420d791cecb1d5df2748f835ebae44c3cb9dfcb6490b1c94d4f39b369" }
+content_sha256: { frontmatter: "v2:e14bfa96e76ffcee8efd00fe138abc522bf6e1f41658f24f5a97d1b964cd4233", body: "v2:ca63bb5420d791cecb1d5df2748f835ebae44c3cb9dfcb6490b1c94d4f39b369" }
 dependency_versions:
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 0d0c1878/ca63bb54 }
-  /decisions/adr-050-new-command.md: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:56:06+09:00, of: 0d0c1878/ca63bb54 }
-  /decisions/adr-063-semantics.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, of: 0d0c1878/ca63bb54 }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: e14bfa96/ca63bb54 }
+  /decisions/adr-050-new-command.md: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:56:06+09:00, of: e14bfa96/ca63bb54 }
+  /decisions/adr-063-semantics.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, of: e14bfa96/ca63bb54 }
 ---
 
 # 新しい文書は、すべてadaptrace newで作る。newで記録の日時と本文をまとめて書く

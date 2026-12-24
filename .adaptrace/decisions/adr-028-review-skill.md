@@ -1,19 +1,20 @@
 ---
 type: Decision
 title: 見直しの実施は、skillでステップごとに判断の材料と差分を示し、利用者が決める
-state: accepted
+decision_state: accepted
 created: { by: claude-code/opus-5.5, at: 2026-11-25T23:58:00+09:00 }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/opus-5.5, at: 2026-11-25T23:58:00+09:00, migrated: true }
 generated: { by: claude-code/opus-5.5, at: 2026-11-25T23:58:00+09:00, sha256: { frontmatter: "v1:eca21b20182f7c4e141bba00a2a1a4ef9da24daefc7e8fd927b79d0f3d897fbd", body: "v1:3bead129c7a307c4bc4be00256aa13bf2ce48d1ea0315feafa441feeafc1a39d" } }
 depends_on:
   - /decisions/adr-018-progress.md
   - /decisions/adr-020-verified-review.md
   - /decisions/adr-026-adopt-skill.md
-content_sha256: { frontmatter: "v1:eca21b20182f7c4e141bba00a2a1a4ef9da24daefc7e8fd927b79d0f3d897fbd", body: "v1:3bead129c7a307c4bc4be00256aa13bf2ce48d1ea0315feafa441feeafc1a39d" }
+content_sha256: { frontmatter: "v2:5ef37d43a7236dcfe9a7312987bfa997471fb62d4e23d3b20258a4122999757c", body: "v2:3bead129c7a307c4bc4be00256aa13bf2ce48d1ea0315feafa441feeafc1a39d" }
 dependency_versions:
-  /decisions/adr-018-progress.md: { by: claude-code/opus-5.5, at: 2026-11-25T16:00:00+09:00, of: eca21b20/3bead129 }
-  /decisions/adr-020-verified-review.md: { by: claude-code/opus-5.5, at: 2026-11-25T20:00:00+09:00, of: eca21b20/3bead129 }
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: eca21b20/3bead129 }
+  /decisions/adr-018-progress.md: { by: claude-code/opus-5.5, at: 2026-11-25T16:00:00+09:00, of: 5ef37d43/3bead129 }
+  /decisions/adr-020-verified-review.md: { by: claude-code/opus-5.5, at: 2026-11-25T20:00:00+09:00, of: 5ef37d43/3bead129 }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 5ef37d43/3bead129 }
 ---
 
 # 見直しの実施は、skillでステップごとに判断の材料と差分を示し、利用者が決める

@@ -1,19 +1,20 @@
 ---
 type: Decision
 title: 記録のない変更があるタスクには、内容を変える取り込みをしない
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-086-content-baseline.md
   - /decisions/adr-011-backlog-sync.md
   - /decisions/adr-082-entry-check.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-10T02:14:57Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-10T02:14:57Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-10T02:14:57Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T02:14:57Z }
-content_sha256: { frontmatter: "v1:f9cb8f051e4a7a6b4ca8a45f45dc243dee7bf631956e6d8a4a271550b3af4192", body: "v1:da33150cc46cb66f85364fc41359737c7a56596dcb06fe404a488f167b90c2ce" }
+content_sha256: { frontmatter: "v2:5c4253bf17c9054901e8475c871a0c36281bd85820344ab10ca3cb77bba0ef55", body: "v2:da33150cc46cb66f85364fc41359737c7a56596dcb06fe404a488f167b90c2ce" }
 dependency_versions:
-  /decisions/adr-011-backlog-sync.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: f9cb8f05/da33150c }
-  /decisions/adr-082-entry-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, of: f9cb8f05/da33150c }
-  /decisions/adr-086-content-baseline.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z, of: f9cb8f05/da33150c }
+  /decisions/adr-011-backlog-sync.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: 5c4253bf/da33150c }
+  /decisions/adr-082-entry-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, of: 5c4253bf/da33150c }
+  /decisions/adr-086-content-baseline.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z, of: 5c4253bf/da33150c }
 ---
 
 # 記録のない変更があるタスクには、内容を変える取り込みをしない

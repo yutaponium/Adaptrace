@@ -1,21 +1,22 @@
 ---
 type: Decision
 title: 最終更新はgenerated.atを基本にし、なければgitから取る
-state: accepted
+decision_state: accepted
 derived_from:
   - /decisions/adr-008-okf-alignment.md
 sources:
   - title: OKF 0.2（generated.atの定義）
     resource: https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md
 created: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00 }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, migrated: true }
 generated: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00 }
 verified:
   - { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00 }
   - { by: claude-code/claude-opus-5-5, at: 2026-12-03T09:00:00+09:00, sha256: { frontmatter: "v1:080ef98cdf3de01b9b140ebf62d4ac373414dccb089d9a1e7ce5a588fd0a8c12", body: "v1:16e25354d98889951b002d26b2230402743530cb2def88f2461613f0660c57ad" } }
-content_sha256: { frontmatter: "v1:080ef98cdf3de01b9b140ebf62d4ac373414dccb089d9a1e7ce5a588fd0a8c12", body: "v1:16e25354d98889951b002d26b2230402743530cb2def88f2461613f0660c57ad" }
+content_sha256: { frontmatter: "v2:2f2efe336b2676df55412c8583c057c1d8dd343145fbb4af83bdf9eab48960a2", body: "v2:16e25354d98889951b002d26b2230402743530cb2def88f2461613f0660c57ad" }
 dependency_versions:
-  /decisions/adr-008-okf-alignment.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: 080ef98c/16e25354 }
+  /decisions/adr-008-okf-alignment.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: 2f2efe33/16e25354 }
 ---
 
 # 最終更新はgenerated.atを基本にし、なければgitから取る

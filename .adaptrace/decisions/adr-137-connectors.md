@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: ほかの水準の文書とは、正本と履歴の扱いを決めたコネクタでつなぐ
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-002-backlog-md-format-only.md
   - /decisions/adr-008-okf-alignment.md
@@ -11,17 +11,18 @@ depends_on:
   - /decisions/adr-136-records-and-analysis.md
   - /decisions/adr-134-document-lifecycle.md
 created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:06Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:06Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:06Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:06Z }
-content_sha256: { frontmatter: "v1:f975279807b7f690593f3b4988646023d353da265678c74c419497db491ab256", body: "v1:7cd98bccb052bb90314de60df339c8bde79ea5c1f3ef0a1cefefd6e2dc6cf3b7" }
+content_sha256: { frontmatter: "v2:9ecb1bd17863c3fff2bd450fd0e519d6fc67df1cce1814b29706d7a157842f7d", body: "v2:7cd98bccb052bb90314de60df339c8bde79ea5c1f3ef0a1cefefd6e2dc6cf3b7" }
 dependency_versions:
-  /decisions/adr-002-backlog-md-format-only.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: f9752798/7cd98bcc }
-  /decisions/adr-008-okf-alignment.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: f9752798/7cd98bcc }
-  /decisions/adr-011-backlog-sync.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: f9752798/7cd98bcc }
-  /decisions/adr-022-resource-freshness.md: { by: claude-code/opus-5.5, at: 2026-11-25T22:00:00+09:00, of: f9752798/7cd98bcc }
-  /decisions/adr-133-unrecorded-files.md: { by: claude-code/claude-opus-5-5, at: 2026-12-19T20:11:37Z, of: f9752798/7cd98bcc }
-  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: f9752798/7cd98bcc }
-  /decisions/adr-136-records-and-analysis.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:05Z, of: f9752798/7cd98bcc }
+  /decisions/adr-002-backlog-md-format-only.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: 9ecb1bd1/7cd98bcc }
+  /decisions/adr-008-okf-alignment.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: 9ecb1bd1/7cd98bcc }
+  /decisions/adr-011-backlog-sync.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: 9ecb1bd1/7cd98bcc }
+  /decisions/adr-022-resource-freshness.md: { by: claude-code/opus-5.5, at: 2026-11-25T22:00:00+09:00, of: 9ecb1bd1/7cd98bcc }
+  /decisions/adr-133-unrecorded-files.md: { by: claude-code/claude-opus-5-5, at: 2026-12-19T20:11:37Z, of: 9ecb1bd1/7cd98bcc }
+  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: 9ecb1bd1/7cd98bcc }
+  /decisions/adr-136-records-and-analysis.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:05Z, of: 9ecb1bd1/7cd98bcc }
 ---
 
 # ADR-137: ほかの水準の文書とは、正本と履歴の扱いを決めたコネクタでつなぐ

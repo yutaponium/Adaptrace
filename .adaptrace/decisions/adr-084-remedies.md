@@ -1,15 +1,16 @@
 ---
 type: Decision
 title: "規則に合わない文書の対処は理由ごとに1か所で決め、修正するコマンドは `migrate` だけとする"
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-082-entry-check.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-09T02:39:34Z }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-09T05:07:18Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T05:07:18Z, sha256: { frontmatter: "v1:9694f71a6db86829b8cb4bec70c97c541f2225983d5e114cdc9ce2e74aae471f", body: "v1:a13533c8b1f2c703fcd042a700dde4d7774d83bee0d045481fb7e3bd5a3b81fe" } }
-content_sha256: { frontmatter: "v1:9694f71a6db86829b8cb4bec70c97c541f2225983d5e114cdc9ce2e74aae471f", body: "v1:a13533c8b1f2c703fcd042a700dde4d7774d83bee0d045481fb7e3bd5a3b81fe" }
+content_sha256: { frontmatter: "v2:7fdfb3361bcce0263bd3296ab4c0e3afe24a97a4abc33693fe4b62a5d5f32af8", body: "v2:a13533c8b1f2c703fcd042a700dde4d7774d83bee0d045481fb7e3bd5a3b81fe" }
 dependency_versions:
-  /decisions/adr-082-entry-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, of: 9694f71a/a13533c8 }
+  /decisions/adr-082-entry-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, of: 7fdfb336/a13533c8 }
 ---
 
 # 規則に合わない文書の対処は理由ごとに1か所で決め、修正するコマンドは `migrate` だけとする

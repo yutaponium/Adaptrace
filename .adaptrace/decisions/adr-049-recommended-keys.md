@@ -1,17 +1,18 @@
 ---
 type: Decision
 title: 型ごとに推奨キーを決め、新しい文書を作るときだけ、ないキーを知らせる
-state: accepted
+decision_state: accepted
 created: { by: claude-code/claude-opus-5-5, at: 2026-11-28T21:35:11+09:00 }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-11-28T21:35:11+09:00, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T21:35:11+09:00, sha256: { frontmatter: "v1:7f7867acf8f493d5c0390ec136ae306572769fb6edce2c6abba29fd803d26c8f", body: "v1:ff86c97ffcc193f602bb71f229c6cfe1f92ff1fc5422fb7c943021b7bb966b8d" } }
 depends_on:
   - /decisions/adr-047-key-spelling.md
   - /decisions/adr-048-communication-type.md
-content_sha256: { frontmatter: "v1:7f7867acf8f493d5c0390ec136ae306572769fb6edce2c6abba29fd803d26c8f", body: "v1:ff86c97ffcc193f602bb71f229c6cfe1f92ff1fc5422fb7c943021b7bb966b8d" }
+content_sha256: { frontmatter: "v2:4e8af0bd2eaf2d570784444a2a4ed95366066919c3c50c656fa6a796e90110d3", body: "v2:ff86c97ffcc193f602bb71f229c6cfe1f92ff1fc5422fb7c943021b7bb966b8d" }
 dependency_versions:
-  /decisions/adr-047-key-spelling.md: { by: claude-code/claude-opus-5-5, at: 2026-11-28T19:56:13+09:00, of: 7f7867ac/ff86c97f }
-  /decisions/adr-048-communication-type.md: { by: claude-code/claude-opus-5-5, at: 2026-11-28T21:35:11+09:00, of: 7f7867ac/ff86c97f }
+  /decisions/adr-047-key-spelling.md: { by: claude-code/claude-opus-5-5, at: 2026-11-28T19:56:13+09:00, of: 4e8af0bd/ff86c97f }
+  /decisions/adr-048-communication-type.md: { by: claude-code/claude-opus-5-5, at: 2026-11-28T21:35:11+09:00, of: 4e8af0bd/ff86c97f }
 ---
 
 # 型ごとに推奨キーを決め、新しい文書を作るときだけ、ないキーを知らせる

@@ -1,14 +1,15 @@
 ---
 type: Decision
 title: 重い指摘の修正は、修正したコミットだけをmediumでレビューし、重い指摘がなくなってから全体をhighでレビューする
-state: accepted
+decision_state: accepted
 depends_on: /decisions/adr-044-review-order.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-13T18:18:49Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-13T18:18:50Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-13T18:18:50Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T18:18:50Z }
-content_sha256: { frontmatter: "v1:53c41f24f8b578787803b1cd472c99f5952b75631dff153bd53c2afa00b9fd51", body: "v1:f29b92bc6ea58a84e6e90fd4e032e1c0feed925b069ab9ddf0aa971d1d25e03d" }
+content_sha256: { frontmatter: "v2:f6244098bc08434baba93b984b4db84c4a6be6db4627b3ff387cc1212fd56172", body: "v2:f29b92bc6ea58a84e6e90fd4e032e1c0feed925b069ab9ddf0aa971d1d25e03d" }
 dependency_versions:
-  /decisions/adr-044-review-order.md: { by: claude-code/claude-opus-5-5, at: 2026-11-26T19:31:44+09:00, of: 53c41f24/f29b92bc }
+  /decisions/adr-044-review-order.md: { by: claude-code/claude-opus-5-5, at: 2026-11-26T19:31:44+09:00, of: f6244098/f29b92bc }
 ---
 
 # 重い指摘の修正は、修正したコミットだけをmediumでレビューし、重い指摘がなくなってから全体をhighでレビューする

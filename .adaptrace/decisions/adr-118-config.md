@@ -1,19 +1,20 @@
 ---
 type: Decision
 title: adaptrace.ymlのtimezoneは、adaptrace configで書く
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-026-adopt-skill.md
   - /decisions/adr-112-time-zone.md
   - /decisions/adr-115-info.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-15T12:20:31Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-15T12:24:15Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-15T12:24:15Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T12:24:15Z }
-content_sha256: { frontmatter: "v1:fe53a6a2c711e984681b911d652b546392b80dd5eed57b95ea30f81314d80fbb", body: "v1:694643d6bf4a760621e25732558dc827823be112702b5b20ae9d564b0bff133a" }
+content_sha256: { frontmatter: "v2:b7b705ded4a6a25e46440edbb200b15b29c3af95c25e9be183647c3f9e6c55d5", body: "v2:694643d6bf4a760621e25732558dc827823be112702b5b20ae9d564b0bff133a" }
 dependency_versions:
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: fe53a6a2/694643d6 }
-  /decisions/adr-112-time-zone.md: { by: claude-code/claude-opus-5-5, at: 2026-12-15T03:50:04Z, of: fe53a6a2/694643d6 }
-  /decisions/adr-115-info.md: { by: claude-code/claude-opus-5-5, at: 2026-12-15T06:22:44Z, of: fe53a6a2/694643d6 }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: b7b705de/694643d6 }
+  /decisions/adr-112-time-zone.md: { by: claude-code/claude-opus-5-5, at: 2026-12-15T03:50:04Z, of: b7b705de/694643d6 }
+  /decisions/adr-115-info.md: { by: claude-code/claude-opus-5-5, at: 2026-12-15T06:22:44Z, of: b7b705de/694643d6 }
 ---
 
 # ADR-118: adaptrace.ymlのtimezoneは、adaptrace configで書く

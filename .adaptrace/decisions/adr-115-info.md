@@ -1,17 +1,18 @@
 ---
 type: Decision
 title: 作業の初めの確認は、adaptrace infoの1回の実行で行う
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-026-adopt-skill.md
   - /decisions/adr-114-today.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-15T06:20:23Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-15T06:22:44Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-15T06:22:44Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T06:22:44Z }
-content_sha256: { frontmatter: "v1:103479536346127314287a48f73920724a572f1a5ca39eba996805960820b28c", body: "v1:87f09fdc3248284c7a1241a6b005de32adcebc2f5a534279970861c298e6d8a5" }
+content_sha256: { frontmatter: "v2:28a5af848d909c048ee47bc7fb757e9860c5c3f7f6814a0540fdf41b80772f9d", body: "v2:87f09fdc3248284c7a1241a6b005de32adcebc2f5a534279970861c298e6d8a5" }
 dependency_versions:
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 10347953/87f09fdc }
-  /decisions/adr-114-today.md: { by: claude-code/claude-opus-5-5, at: 2026-12-15T05:30:42Z, of: 10347953/87f09fdc }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 28a5af84/87f09fdc }
+  /decisions/adr-114-today.md: { by: claude-code/claude-opus-5-5, at: 2026-12-15T05:30:42Z, of: 28a5af84/87f09fdc }
 ---
 
 # ADR-115: 作業の初めの確認は、adaptrace infoの1回の実行で行う

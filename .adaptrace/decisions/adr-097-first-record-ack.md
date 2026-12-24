@@ -1,19 +1,20 @@
 ---
 type: Decision
 title: 記録のない文書に初めて記録するときは、見直しでも --ack を求めない
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-072-link-and-settle.md
   - /decisions/adr-088-dependency-hash.md
   - /decisions/adr-090-link-remove-edit.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-13T06:45:49Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-13T06:45:49Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-13T06:45:49Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T06:45:49Z }
-content_sha256: { frontmatter: "v1:ec28228445eb45d4c2ff95077d50d5331dbe65dec4ced943687868f79c911494", body: "v1:9f032f972134efe09b40f4802d95b151737a3ab229318c5a86bb06cbb8cfe208" }
+content_sha256: { frontmatter: "v2:6d1076eb85c903f6387769e96c1b106f40bc7aca35dbf3533a055d6cb559c548", body: "v2:9f032f972134efe09b40f4802d95b151737a3ab229318c5a86bb06cbb8cfe208" }
 dependency_versions:
-  /decisions/adr-072-link-and-settle.md: { by: claude-code/claude-opus-5-5, at: 2026-12-04T03:19:37Z, of: ec282284/9f032f97 }
-  /decisions/adr-088-dependency-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T06:26:46Z, of: ec282284/9f032f97 }
-  /decisions/adr-090-link-remove-edit.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:47:46Z, of: ec282284/9f032f97 }
+  /decisions/adr-072-link-and-settle.md: { by: claude-code/claude-opus-5-5, at: 2026-12-04T03:19:37Z, of: 6d1076eb/9f032f97 }
+  /decisions/adr-088-dependency-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T06:26:46Z, of: 6d1076eb/9f032f97 }
+  /decisions/adr-090-link-remove-edit.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:47:46Z, of: 6d1076eb/9f032f97 }
 ---
 
 # 記録のない文書に初めて記録するときは、見直しでも --ack を求めない

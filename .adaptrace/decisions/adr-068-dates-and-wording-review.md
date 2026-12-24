@@ -1,19 +1,20 @@
 ---
 type: Decision
 title: ADRに日時のキーを追加してよい。言い回しの修正は、見直しの記録と一緒に提案できる
-state: accepted
+decision_state: accepted
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-03T01:23:01+09:00 }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-03T01:59:33+09:00, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T01:59:33+09:00, sha256: { frontmatter: "v1:0eea3ea79cbd75619463ddbf26b366c106e6c2e38d53cefa6a487d9873c30586", body: "v1:6050e1489f7fe9bf9b6fa0dc333eeb4649575c1bd6509861a8d4f942ed4bd920" } }
 depends_on:
   - /decisions/adr-029-no-git-dates.md
   - /decisions/adr-061-basis-for-old-adrs.md
   - /decisions/adr-063-semantics.md
-content_sha256: { frontmatter: "v1:0eea3ea79cbd75619463ddbf26b366c106e6c2e38d53cefa6a487d9873c30586", body: "v1:6050e1489f7fe9bf9b6fa0dc333eeb4649575c1bd6509861a8d4f942ed4bd920" }
+content_sha256: { frontmatter: "v2:eb509361ef0b7d1c0bb11efca5384da25baf4ac6588bf66b3e5ed71007522f41", body: "v2:6050e1489f7fe9bf9b6fa0dc333eeb4649575c1bd6509861a8d4f942ed4bd920" }
 dependency_versions:
-  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: 0eea3ea7/6050e148 }
-  /decisions/adr-061-basis-for-old-adrs.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T19:36:35+09:00, of: 0eea3ea7/6050e148 }
-  /decisions/adr-063-semantics.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, of: 0eea3ea7/6050e148 }
+  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: eb509361/6050e148 }
+  /decisions/adr-061-basis-for-old-adrs.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T19:36:35+09:00, of: eb509361/6050e148 }
+  /decisions/adr-063-semantics.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, of: eb509361/6050e148 }
 ---
 
 # ADRに日時のキーを追加してよい。言い回しの修正は、見直しの記録と一緒に提案できる

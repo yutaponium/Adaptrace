@@ -1,17 +1,18 @@
 ---
 type: Decision
 title: "完了の判定を、`stale`、`coverage`、`board`、`estimate` でそろえ、Backlog.mdのステータスを加える"
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-063-semantics.md
   - /decisions/adr-011-backlog-sync.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-04T08:40:12Z }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-04T09:06:39Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-04T09:06:39Z, sha256: { frontmatter: "v1:3892be4f5db7afd83683795d85634c28443c0a3732979bd5fef002ac0814c331", body: "v1:8af9e63656d6c433086218cd86eeedb31de38904eaf20e5039cae5e8ba7619fa" } }
-content_sha256: { frontmatter: "v1:3892be4f5db7afd83683795d85634c28443c0a3732979bd5fef002ac0814c331", body: "v1:8af9e63656d6c433086218cd86eeedb31de38904eaf20e5039cae5e8ba7619fa" }
+content_sha256: { frontmatter: "v2:a391c542b57ce3622389e00be8c3c95313ac5fb3109a5fb2fb2d776f17a52881", body: "v2:8af9e63656d6c433086218cd86eeedb31de38904eaf20e5039cae5e8ba7619fa" }
 dependency_versions:
-  /decisions/adr-011-backlog-sync.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: 3892be4f/8af9e636 }
-  /decisions/adr-063-semantics.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, of: 3892be4f/8af9e636 }
+  /decisions/adr-011-backlog-sync.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: a391c542/8af9e636 }
+  /decisions/adr-063-semantics.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, of: a391c542/8af9e636 }
 ---
 
 # 完了の判定を、`stale`、`coverage`、`board`、`estimate` でそろえ、Backlog.mdのステータスを加える

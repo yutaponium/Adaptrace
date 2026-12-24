@@ -1,19 +1,20 @@
 ---
 type: Decision
 title: 議事録を取り込むとき、`Meeting` に会議の日時と出席者を書く。会議の前に作る下書きには書かない
-state: accepted
+decision_state: accepted
 created: { by: process:git, at: 2026-11-29T02:47:43+09:00 }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-11-29T02:58:31+09:00, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T02:58:31+09:00, sha256: { frontmatter: "v1:6552425e6fa6330253cb3ec68cdb89e52ebd755bc33df1430b63fff991e46af0", body: "v1:d368124b6476a40837440385626b78391160a98b9a39cb8ff86af05d596a9ba8" } }
 depends_on:
   - /decisions/adr-031-minutes-skill.md
   - /decisions/adr-048-communication-type.md
   - /decisions/adr-049-recommended-keys.md
-content_sha256: { frontmatter: "v1:6552425e6fa6330253cb3ec68cdb89e52ebd755bc33df1430b63fff991e46af0", body: "v1:d368124b6476a40837440385626b78391160a98b9a39cb8ff86af05d596a9ba8" }
+content_sha256: { frontmatter: "v2:5ac68bf5bc75c5ec274685528fe318652a0723f76681dbdb8ea8075b3efa8a22", body: "v2:d368124b6476a40837440385626b78391160a98b9a39cb8ff86af05d596a9ba8" }
 dependency_versions:
-  /decisions/adr-031-minutes-skill.md: { by: claude-code/opus-5.5, at: 2026-11-26T02:12:39+09:00, of: 6552425e/d368124b }
-  /decisions/adr-048-communication-type.md: { by: claude-code/claude-opus-5-5, at: 2026-11-28T21:35:11+09:00, of: 6552425e/d368124b }
-  /decisions/adr-049-recommended-keys.md: { by: claude-code/claude-opus-5-5, at: 2026-11-28T21:35:11+09:00, of: 6552425e/d368124b }
+  /decisions/adr-031-minutes-skill.md: { by: claude-code/opus-5.5, at: 2026-11-26T02:12:39+09:00, of: 5ac68bf5/d368124b }
+  /decisions/adr-048-communication-type.md: { by: claude-code/claude-opus-5-5, at: 2026-11-28T21:35:11+09:00, of: 5ac68bf5/d368124b }
+  /decisions/adr-049-recommended-keys.md: { by: claude-code/claude-opus-5-5, at: 2026-11-28T21:35:11+09:00, of: 5ac68bf5/d368124b }
 ---
 
 # 議事録を取り込むとき、`Meeting` に会議の日時と出席者を書く。会議の前に作る下書きには書かない

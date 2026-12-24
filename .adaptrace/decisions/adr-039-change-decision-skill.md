@@ -1,21 +1,22 @@
 ---
 type: Decision
 title: 変更要求の判断は、skillが変更要求の文書に記録し、次の手順と影響を受ける変更要求を示す
-state: accepted
+decision_state: accepted
 created: { by: process:git, at: 2026-11-26T16:45:49+09:00 }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-11-26T17:13:04+09:00, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T17:13:04+09:00, sha256: { frontmatter: "v1:bfabde3cfb62293eff2289c1090f71916b8ca8c0c3954c73b78aa2ab14c2d4e4", body: "v1:d06cba810d5e3e4a3e42c0d46529eb8419c50eb5d968ae9bb576e1bc194ef317" } }
 depends_on:
   - /decisions/adr-023-changes-key.md
   - /decisions/adr-026-adopt-skill.md
   - /decisions/adr-027-change-request-skill.md
   - /decisions/adr-028-review-skill.md
-content_sha256: { frontmatter: "v1:bfabde3cfb62293eff2289c1090f71916b8ca8c0c3954c73b78aa2ab14c2d4e4", body: "v1:d06cba810d5e3e4a3e42c0d46529eb8419c50eb5d968ae9bb576e1bc194ef317" }
+content_sha256: { frontmatter: "v2:5716aa6c1178574d0e7fb1cc3f0bc233af867dd9ff1be1b9d6c377a29fdcd537", body: "v2:d06cba810d5e3e4a3e42c0d46529eb8419c50eb5d968ae9bb576e1bc194ef317" }
 dependency_versions:
-  /decisions/adr-023-changes-key.md: { by: claude-code/opus-5.5, at: 2026-11-25T18:30:00+09:00, of: bfabde3c/d06cba81 }
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: bfabde3c/d06cba81 }
-  /decisions/adr-027-change-request-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:59:00+09:00, of: bfabde3c/d06cba81 }
-  /decisions/adr-028-review-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:58:00+09:00, of: bfabde3c/d06cba81 }
+  /decisions/adr-023-changes-key.md: { by: claude-code/opus-5.5, at: 2026-11-25T18:30:00+09:00, of: 5716aa6c/d06cba81 }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 5716aa6c/d06cba81 }
+  /decisions/adr-027-change-request-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:59:00+09:00, of: 5716aa6c/d06cba81 }
+  /decisions/adr-028-review-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:58:00+09:00, of: 5716aa6c/d06cba81 }
 ---
 
 # 変更要求の判断は、skillが変更要求の文書に記録し、次の手順と影響を受ける変更要求を示す

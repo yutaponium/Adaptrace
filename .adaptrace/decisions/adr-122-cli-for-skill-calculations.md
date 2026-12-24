@@ -1,17 +1,18 @@
 ---
 type: Decision
 title: skillの計算のうち、resource_sha256の記録とBacklog.mdのステータスの対応をCLIに移す
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-026-adopt-skill.md
   - /decisions/adr-085-git-first-migration.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-15T19:28:56Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-15T19:33:11Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-15T19:33:11Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T19:33:11Z }
-content_sha256: { frontmatter: "v1:adecd4fe7ce306027d12e74b56e989b0e0aecc9b541e33a59159847d5974303b", body: "v1:c5fa4b3d8f402cdc3f587010af3df7ce158f93dd5fc69f6f97d36c08ef2e63f6" }
+content_sha256: { frontmatter: "v2:0f672dffb07eb3591692982828083b327212fafa5759300b1da651f0bd53eb98", body: "v2:c5fa4b3d8f402cdc3f587010af3df7ce158f93dd5fc69f6f97d36c08ef2e63f6" }
 dependency_versions:
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: adecd4fe/c5fa4b3d }
-  /decisions/adr-085-git-first-migration.md: { by: claude-code/claude-opus-5-5, at: 2026-12-09T06:32:18Z, of: adecd4fe/c5fa4b3d }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 0f672dff/c5fa4b3d }
+  /decisions/adr-085-git-first-migration.md: { by: claude-code/claude-opus-5-5, at: 2026-12-09T06:32:18Z, of: 0f672dff/c5fa4b3d }
 ---
 
 # ADR-122: skillの計算のうち、resource_sha256の記録とBacklog.mdのステータスの対応をCLIに移す

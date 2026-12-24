@@ -1,17 +1,18 @@
 ---
 type: Decision
 title: assess は、依存先が変わったかを版で判定する
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-013-llm-assess.md
   - /decisions/adr-092-dependency-versions.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-13T09:23:11Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-13T09:28:49Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-13T09:28:49Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T09:28:49Z }
-content_sha256: { frontmatter: "v1:9ed96a775c932f5b2ddd3e858381669ab8f6abc5a39ce953b981965be806d34d", body: "v1:d5e4977b3d66b9b3ba22fb96c3f0b60520c97eb564697e18b160df44afeeea5a" }
+content_sha256: { frontmatter: "v2:e25cf9d14c0ea61e6ce204ac085139b31fd742647817b5500f3da44a897b1887", body: "v2:d5e4977b3d66b9b3ba22fb96c3f0b60520c97eb564697e18b160df44afeeea5a" }
 dependency_versions:
-  /decisions/adr-013-llm-assess.md: { by: claude-code/opus-5.5, at: 2026-10-29T12:00:00+09:00, of: 9ed96a77/d5e4977b }
-  /decisions/adr-092-dependency-versions.md: { by: claude-code/claude-opus-5-5, at: 2026-12-11T02:48:05Z, of: 9ed96a77/d5e4977b }
+  /decisions/adr-013-llm-assess.md: { by: claude-code/opus-5.5, at: 2026-10-29T12:00:00+09:00, of: e25cf9d1/d5e4977b }
+  /decisions/adr-092-dependency-versions.md: { by: claude-code/claude-opus-5-5, at: 2026-12-11T02:48:05Z, of: e25cf9d1/d5e4977b }
 ---
 
 # assess は、依存先が変わったかを版で判定する

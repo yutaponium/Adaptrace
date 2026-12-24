@@ -1,17 +1,18 @@
 ---
 type: Decision
 title: setでは文書の型を変えられない
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-134-document-lifecycle.md
   - /decisions/adr-135-amends-and-record-types.md
 created: { by: claude-code/claude-opus-5-6, at: 2026-12-23T11:59:42Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-23T11:59:44Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-6, at: 2026-12-23T11:59:43Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-6, at: 2026-12-23T11:59:43Z }
-content_sha256: { frontmatter: "v1:011d05a52397e05edc7c08307a3376fbc01b8dbc46ef52c693b62b39585037c5", body: "v1:162159d5731a642b4d74992ed589d56be0cc3c9bd5f73c62581ca56de3e2153c" }
+content_sha256: { frontmatter: "v2:16fb55a0cc699906d87a159af01aa8ec02fbdf44f022ffc970fdd17dc824d37d", body: "v2:162159d5731a642b4d74992ed589d56be0cc3c9bd5f73c62581ca56de3e2153c" }
 dependency_versions:
-  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: 011d05a5/162159d5 }
-  /decisions/adr-135-amends-and-record-types.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:04Z, of: 011d05a5/162159d5 }
+  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: 16fb55a0/162159d5 }
+  /decisions/adr-135-amends-and-record-types.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:04Z, of: 16fb55a0/162159d5 }
 verified: { by: claude-code/claude-opus-5-6, at: 2026-12-23T11:59:44Z }
 ---
 

@@ -1,17 +1,18 @@
 ---
 type: Decision
 title: 要件の充足は、CLIの `coverage` で依存関係から計算し、マイルストーンの範囲は待っている文書をたどって決める
-state: accepted
+decision_state: accepted
 created: { by: process:git, at: 2026-11-26T17:28:39+09:00 }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-11-26T18:38:34+09:00, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T18:38:34+09:00, sha256: { frontmatter: "v1:b0dc2cb66de329f9f47ffb822e981d98adb9c60bbb75d5d3ea34a78b4bc4524a", body: "v1:03df39010b47644cf19db3ed6043c16e7cbd98d4e4f47eb91d1e767c5f22a59d" } }
 depends_on:
   - /decisions/adr-026-adopt-skill.md
   - /decisions/adr-033-health.md
-content_sha256: { frontmatter: "v1:b0dc2cb66de329f9f47ffb822e981d98adb9c60bbb75d5d3ea34a78b4bc4524a", body: "v1:03df39010b47644cf19db3ed6043c16e7cbd98d4e4f47eb91d1e767c5f22a59d" }
+content_sha256: { frontmatter: "v2:dd75c84c12f3579bb34dfbcad67d576a99960f0ce9f86e2bb86bd74a4658ce8d", body: "v2:03df39010b47644cf19db3ed6043c16e7cbd98d4e4f47eb91d1e767c5f22a59d" }
 dependency_versions:
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: b0dc2cb6/03df3901 }
-  /decisions/adr-033-health.md: { by: claude-code/opus-5.5, at: 2026-11-26T09:50:45+09:00, of: b0dc2cb6/03df3901 }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: dd75c84c/03df3901 }
+  /decisions/adr-033-health.md: { by: claude-code/opus-5.5, at: 2026-11-26T09:50:45+09:00, of: dd75c84c/03df3901 }
 ---
 
 # 要件の充足は、CLIの `coverage` で依存関係から計算し、マイルストーンの範囲は待っている文書をたどって決める

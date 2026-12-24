@@ -1,15 +1,16 @@
 ---
 type: Decision
 title: skillをClaude Codeのプラグインとして配布し、skillに共通の書き方を各skillに置く
-state: accepted
+decision_state: accepted
 created: { by: claude-code/claude-opus-5-5, at: 2026-11-26T12:41:24+09:00 }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-11-26T12:41:24+09:00, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T12:41:24+09:00, sha256: { frontmatter: "v1:bd1e20eb22918f16e7966f4448be5ce8a1ab519eac20cfa35ff3b980002eca5a", body: "v1:ec51e33825699f27280a0e6dad31e027c3270fbbf4ce62b3b349491ae270a41a" } }
 depends_on:
   - /decisions/adr-026-adopt-skill.md
-content_sha256: { frontmatter: "v1:bd1e20eb22918f16e7966f4448be5ce8a1ab519eac20cfa35ff3b980002eca5a", body: "v1:ec51e33825699f27280a0e6dad31e027c3270fbbf4ce62b3b349491ae270a41a" }
+content_sha256: { frontmatter: "v2:80f9f85cccc8355a09ede4849fa76cbb5e78ebae711f4bc82ae6868d2774ccd2", body: "v2:ec51e33825699f27280a0e6dad31e027c3270fbbf4ce62b3b349491ae270a41a" }
 dependency_versions:
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: bd1e20eb/ec51e338 }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 80f9f85c/ec51e338 }
 ---
 
 # skillをClaude Codeのプラグインとして配布し、skillに共通の書き方を各skillに置く

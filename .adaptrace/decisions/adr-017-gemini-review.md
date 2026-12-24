@@ -1,14 +1,15 @@
 ---
 type: Decision
 title: PRの前に、/code-reviewと同時にGeminiのレビューも実行する
-state: accepted
+decision_state: accepted
 derived_from: null
 created: { by: claude-code/opus-5.5, at: 2026-11-06T03:50:00+09:00 }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/opus-5.5, at: 2026-11-06T03:50:00+09:00, supersedes: /decisions/adr-007-review-before-pr.md, migrated: true }
 generated: { by: claude-code/opus-5.5, at: 2026-11-06T03:50:00+09:00 }
 supersedes: /decisions/adr-007-review-before-pr.md
 verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00, sha256: { frontmatter: "v1:bd6eabdfd984c79ba60a84ebe06e7ae9577f388ceb54bba05fa38cd32f7d7d3b", body: "v1:b94d35a37f2a0c1cd5501588f027d4cbb3eb1817754d15d6291391284c50778f" } }
-content_sha256: { frontmatter: "v1:bd6eabdfd984c79ba60a84ebe06e7ae9577f388ceb54bba05fa38cd32f7d7d3b", body: "v1:b94d35a37f2a0c1cd5501588f027d4cbb3eb1817754d15d6291391284c50778f" }
+content_sha256: { frontmatter: "v2:bcd9aeb82e371d10297a4e875097f061cfbefec1ffd55e089b60d25196535ca2", body: "v2:b94d35a37f2a0c1cd5501588f027d4cbb3eb1817754d15d6291391284c50778f" }
 ---
 
 # PRの前に、/code-reviewと同時にGeminiのレビューも実行する

@@ -1,19 +1,20 @@
 ---
 type: Decision
 title: 新しいデータ形式のバンドルは、読み取りのコマンドも断る
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-082-entry-check.md
   - /decisions/adr-107-refusal-json.md
   - /decisions/adr-133-unrecorded-files.md
 created: { by: claude-code/claude-opus-5-6, at: 2026-12-23T00:50:49Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-23T00:50:49Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-6, at: 2026-12-23T00:50:49Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-6, at: 2026-12-23T00:50:49Z }
-content_sha256: { frontmatter: "v1:7a3abcc340682cb5ae3deed76151c5f994f4068d247364b273e4f5c3a539e3b3", body: "v1:38fd7bda9ef6bcce08f4f8f2d43b4d87d738651bd8480535c8b187ed2cc21510" }
+content_sha256: { frontmatter: "v2:63de3108a45fef495421ddcde2be21a23b90824c9eee57319068c9d3611f8204", body: "v2:38fd7bda9ef6bcce08f4f8f2d43b4d87d738651bd8480535c8b187ed2cc21510" }
 dependency_versions:
-  /decisions/adr-082-entry-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, of: 7a3abcc3/38fd7bda }
-  /decisions/adr-107-refusal-json.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T19:50:40Z, of: 7a3abcc3/38fd7bda }
-  /decisions/adr-133-unrecorded-files.md: { by: claude-code/claude-opus-5-5, at: 2026-12-19T20:11:37Z, of: 7a3abcc3/38fd7bda }
+  /decisions/adr-082-entry-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, of: 63de3108/38fd7bda }
+  /decisions/adr-107-refusal-json.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T19:50:40Z, of: 63de3108/38fd7bda }
+  /decisions/adr-133-unrecorded-files.md: { by: claude-code/claude-opus-5-5, at: 2026-12-19T20:11:37Z, of: 63de3108/38fd7bda }
 ---
 
 # ADR-141: 新しいデータ形式のバンドルは、読み取りのコマンドも断る
