@@ -1033,7 +1033,7 @@ Arranges `type: Task` documents in columns by `work_state`, which is also the ke
 
 For each direct dependent (`depends_on`, `derived_from`, `satisfies`) of the changed document, and each document that `amends` it, shows the material for judging whether a review is needed. If an LLM is available, it also gives a judgment and a draft update ([ADR-013](../../.adaptrace/decisions/adr-013-llm-assess.md)). It does not write files.
 
-- The targets of this command are the direct dependents that `impact` marks `needs review`, and those that cannot be told to need one or not. With `--all`, unmarked ones are included too
+- The targets of this command are the direct dependents that `impact` marks `needs review`, and those that cannot be told to need one against the changed document or not. With `--all`, unmarked ones are included too
 - Indirect dependents are not covered. Update the direct dependents first, then run `assess` on those documents
 - For each dependent, it shows the diff of the target. It compares the target at the git commit that last changed the dependent with the target in the current working tree. If the dependent has no commit, or the target does not exist in that commit, the previous version is "unknown"
 - Whether the target changed is told by the version in `dependency_versions`, as `stale` tells it. The git diff only shows what changed ([ADR-101](../../.adaptrace/decisions/adr-101-assess-versions.md)). When the version changed and the target in the commit that last changed the dependent is not the version the dependent was reviewed against, the previous version is "unknown", as the diff would show only a part of the change, or none; for example, when the change of the target and that of the dependent were committed together

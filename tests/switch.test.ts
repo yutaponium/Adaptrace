@@ -362,6 +362,19 @@ test("assess tells that the record of the dependent itself is of format 2", asyn
   expect(json.items[0].askPerson).toMatch(/^d\/b\.md: .*adaptrace migrate/);
 });
 
+test("assess lists no dependent for another dependency that cannot be told", async () => {
+  const dir = join(root, "assess-other");
+  const both = { ...design, depends_on: [`/${target}`, "/d/b.md"] };
+  const b = { ...record, ...by, depends_on: `/${target}` };
+  putDocs(dir, { [target]: decision, "d/b.md": b, [DESIGN]: both });
+  await seenRecords(dir);
+  const file = join(dir, "d/b.md");
+  const text = readFileSync(file, "utf8");
+  writeFileSync(file, text.replace("---\n", "---\nfinalized: null\n"));
+  const { json } = await asked(["assess", target, "--bundle", dir]);
+  expect(json.items.map((i: { path: string }) => i.path)).toEqual(["d/b.md"]);
+});
+
 test("assess shows a document as its own replacement of it leaves it", async () => {
   const dir = join(root, "assess-own");
   putDocs(dir, {

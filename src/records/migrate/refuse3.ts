@@ -14,7 +14,7 @@ import type { Bundle, Concept } from "../../core/bundle";
 import type { DecisionOutcome } from "../../core/config";
 import { FINALIZED_KEY, finalizedOf } from "../../core/finalized";
 import { BASELINE_KEY, baselineHash, V2 } from "../../core/hash";
-import { targetsOf } from "../../core/lifecycle";
+import { lifecycle, targetsOf } from "../../core/lifecycle";
 import { outcomeOf } from "../../core/state";
 import { SEEN_KEY } from "../../core/version";
 import { asRecorded, V1 } from "./format2/hash";
@@ -272,6 +272,7 @@ export function replacementRefusals(
     Object.hasOwn(bundle.concepts.get(path)?.frontmatter ?? {}, BASELINE_KEY);
   const named = namedBy(bundle);
   const retired = retiredBefore(bundle, only);
+  const { replacers } = lifecycle(bundle);
 
   // A document whose records do not follow the rules is refused for that, with
   // how to record it: --stamp does not take it, and no second way is told here.
@@ -321,7 +322,7 @@ export function replacementRefusals(
     if (!only.has(path)) continue;
     for (const old of targetsOf(bundle, concept, "supersedes")) {
       const target = bundle.concepts.get(old);
-      const gone = retired(old);
+      const gone = isRetired(bundle, old);
       const without = `remove ${old} from supersedes of ${path} by hand, and leave in its body what it follows, by a link such as [${String(target?.frontmatter.title ?? old)}](/${old})${gone ? `; ${old} stays retired, as one a person cancelled` : ""}${recorded(path) ? `. Once that is recorded, the documents that depend on ${path} are to be reviewed` : ""}`;
       const remove: Choice = recorded(path)
         ? thenRecord(path, without)
@@ -409,6 +410,16 @@ export function replacementRefusals(
           [keyNow(target, CAUSE[theirs]), status],
           [settle(old), remove],
         );
+      } else if (!gone && retired(old)) {
+        // One of format 3, retired by what it says itself.
+        if (replacers.has(old)) twice();
+        else {
+          tell(
+            `it names ${old} in supersedes, which was revoked, or ended with what it amended, so that nothing can replace it`,
+            [keyNow(target, FINALIZED_KEY)],
+            [remove],
+          );
+        }
       } else if (!gone) {
         tell(
           `it names ${old} in supersedes, which is still in effect and would be retired`,
@@ -417,13 +428,6 @@ export function replacementRefusals(
         );
       } else if (others.length > 0) {
         twice();
-      } else if (!isRetired(bundle, old)) {
-        // One of format 3, revoked or ended with what it amended.
-        tell(
-          `it names ${old} in supersedes, which is retired already, and not by a replacement or a person who cancelled it, so that nothing can replace it`,
-          [keyNow(target, FINALIZED_KEY)],
-          [remove],
-        );
       }
     }
   }

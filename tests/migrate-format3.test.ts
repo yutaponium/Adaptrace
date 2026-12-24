@@ -844,28 +844,51 @@ describe("documents of format 2 that depend on each other, in a bundle of format
     expect(await reviewed(dir)).toEqual(["changed"]);
   });
 
-  test.each(["accepted", "proposed", "rejected"])(
-    "one revoked is not replaced by a merge of one %s",
-    async (state) => {
-      const dir = await merged3();
-      const at1 = 'by: "human:sato", at: "2026-01-01T10:00:00+09:00"';
-      const decision = (lines: string) =>
-        doc("Decision", `generated: ${at("01")}\n${lines}`);
-      const old = decision(
-        `decision_state: accepted\nfinalized: { ${at1}, revoked: { ${at1}, reason: "x" } }`,
+  // Of one not accepted, supersedes has no effect before nor after.
+  test.each([
+    ["accepted", "revoked", "nothing can replace it"],
+    ["accepted", "replaced", "only one can be what replaced it"],
+    ["proposed", "revoked", null],
+    ["rejected", "revoked", null],
+    ["rejected", "replaced", null],
+  ])("one %s that names one %s", async (state, how, told) => {
+    const dir = await merged3();
+    const at1 = 'by: "human:sato", at: "2026-01-01T10:00:00+09:00"';
+    const v2 = (path: string, more: string, lines = "") =>
+      put(
+        dir,
+        path,
+        baselined(
+          doc(
+            "Decision",
+            `decision_state: accepted\ngenerated: ${at("01")}\n${lines}finalized: { ${at1}${more} }`,
+          ),
+          path,
+          V2,
+        ),
       );
-      put(dir, "d/old.md", baselined(old, "d/old.md", V2));
-      const next = decision(`state: ${state}\nsupersedes: /d/old.md`);
-      put(dir, "d/new.md", hashed(next, "d/new.md"));
-      const { changes, refused } = await plan(dir);
-      expect(changes).toEqual([]);
-      expect(refused).toMatchObject([
-        { code: "replacement-to-fix", path: "d/new.md" },
-      ]);
-      expect(refused[0]?.message).toContain("retired");
-      expect(refused[0]?.message).not.toContain("in effect");
-    },
-  );
+    if (how === "revoked") {
+      v2("d/old.md", `, revoked: { ${at1}, reason: "x" }`);
+    } else {
+      v2("d/old.md", "");
+      v2("d/x.md", ', supersedes: "/d/old.md"', "supersedes: /d/old.md\n");
+    }
+    const next = doc(
+      "Decision",
+      `generated: ${at("01")}\nstate: ${state}\nsupersedes: /d/old.md`,
+    );
+    put(dir, "d/new.md", hashed(next, "d/new.md"));
+    const { changes, refused } = await plan(dir);
+    if (told === null) {
+      expect(refused).toEqual([]);
+      expect(changes.map((c) => c.path)).toContain("d/new.md");
+      return;
+    }
+    expect(refused).toMatchObject([
+      { code: "replacement-to-fix", path: "d/new.md" },
+    ]);
+    expect(refused[0]?.message).toContain(told);
+  });
 
   test("one retired by what replaced it is told to a person", async () => {
     const dir = await merged3();

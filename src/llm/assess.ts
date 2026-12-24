@@ -10,7 +10,7 @@ import { parseDocument } from "../core/frontmatter";
 import type { EdgeKind, Graph } from "../core/graph";
 import { git, type Updated } from "../core/history";
 import { impact, propagates } from "../core/impact";
-import { type Lifecycle, lifecycle, phaseOf } from "../core/lifecycle";
+import { lifecycle, phaseOf } from "../core/lifecycle";
 import {
   type Against,
   type Beside,
@@ -63,31 +63,28 @@ export interface AssessItem {
 }
 
 function askPersonOf(
-  lc: Lifecycle,
   path: string,
+  problems: readonly string[],
   shown: readonly Omit<Shown, "beside">[],
   beside: readonly Beside[],
 ): string | null {
   const untold = (at: string) => `whether ${at} is in effect cannot be told`;
-  const phase = phaseOf(lc, path);
-  const why = new Set([
-    ...(phase.ok ? [] : [phase.problem.message]),
-    ...shown.flatMap(({ to, standing, problem }) =>
-      standing === "live"
-        ? []
-        : [
-            problem ??
-              (standing === null ? untold(to) : `${to} is ${standing}`),
-          ],
-    ),
-    // Told by the problem of what it amends, where that is compared.
-    ...(shown.some((s) => s.problem !== null)
-      ? []
-      : beside.filter((b) => b.standing === null).map((b) => untold(b.path))),
-  ]);
-  return why.size === 0
+  const why =
+    problems.length > 0
+      ? problems
+      : [
+          ...shown.flatMap(({ to, standing }) =>
+            standing === "live"
+              ? []
+              : [standing === null ? untold(to) : `${to} is ${standing}`],
+          ),
+          ...beside
+            .filter((b) => b.standing === null)
+            .map((b) => untold(b.path)),
+        ];
+  return why.length === 0
     ? null
-    : `${[...why].join("; ")}: a person decides what that means for ${path}`;
+    : `${[...new Set(why)].join("; ")}: a person decides what that means for ${path}`;
 }
 
 export interface Related extends Beside {
@@ -150,11 +147,17 @@ export async function assessContext(
   const current = await readFile(join(bundle.root, target), "utf8");
   const items: AssessItem[] = [];
   const lc = lifecycle(bundle);
-  const untold = new Set(report.unknown.map((u) => u.path));
   for (const a of report.affected) {
-    // One that cannot be told is not left out unseen.
-    const listed = a.needsReview || untold.has(a.path) || options.all;
-    if (a.depth !== 1 || !listed) continue;
+    if (a.depth !== 1) continue;
+    const shown = shownThrough(lc, a.path, target);
+    // What keeps it from being told whether it is to be reviewed against the
+    // target. Such a one is not left out unseen.
+    const phase = phaseOf(lc, a.path);
+    const problems = [
+      ...(phase.ok ? [] : [phase.problem.message]),
+      ...shown.flatMap((s) => s.problem ?? []),
+    ];
+    if (!a.needsReview && problems.length === 0 && !options.all) continue;
     const kinds = graph.edges
       .filter((e) => e.from === a.path && e.to === target && propagates(e))
       .map((e) => e.kind);
@@ -176,14 +179,16 @@ export async function assessContext(
     const whole =
       !changed ||
       (reviewed !== null && from !== null && sameVersion(from, reviewed));
-    const shown = shownThrough(lc, a.path, target);
     const beside = new Map(
       shown.flatMap((s) =>
         s.beside.map((b) => [`${b.path}\n${b.relation}\n${b.of}`, b] as const),
       ),
     );
     const unchanged =
-      since?.length === 0 && !a.requested && diff === "" && !untold.has(a.path);
+      since?.length === 0 &&
+      !a.requested &&
+      diff === "" &&
+      problems.length === 0;
     items.push({
       path: a.path,
       // None of its own: it named a document the target replaced.
@@ -197,7 +202,7 @@ export async function assessContext(
       change: whole ? diff : null,
       askPerson: unchanged
         ? null
-        : askPersonOf(lc, a.path, shown, [...beside.values()]),
+        : askPersonOf(a.path, problems, shown, [...beside.values()]),
       shown: shown.map(({ beside: _, ...s }) => s),
       related: await Promise.all(
         [...beside.values()].map(async (r) => ({
