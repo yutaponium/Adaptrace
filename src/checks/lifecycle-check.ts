@@ -5,6 +5,7 @@
 import { type Bundle, type Concept, findLine } from "../core/bundle";
 import {
   CONFIG_FILE,
+  decisionStateKey,
   notMigrated,
   readConfig,
   readDecisionStates,
@@ -22,7 +23,12 @@ import {
 import { pathTo, resolvePath } from "../core/links";
 import { stateKeysOf } from "../core/schema";
 import { recordTime } from "../core/stamps";
-import { type Decided, decisionsOf, outcomeOf } from "../core/state";
+import {
+  type Decided,
+  decisionsOf,
+  lastDecided,
+  outcomeOf,
+} from "../core/state";
 import { ownOf } from "../core/version";
 import type { Issue } from "./issue";
 import { migrateBundleCommand } from "./next-command";
@@ -243,7 +249,7 @@ function lastDecision(lc: Lifecycle, { path, frontmatter: fm }: Concept) {
   if (fm.type !== "Change Request") return undefined;
   const phase = phaseOf(lc, path);
   if (!phase.ok || phase.phase === "retired") return undefined;
-  return decisionsOf(fm)?.at(-1);
+  return lastDecided(decisionsOf(fm));
 }
 
 // Whether a request is no longer what `last` approved (ADR-136): a change of
@@ -275,8 +281,7 @@ export function changedSinceApproval(
 
 function checkApproval(lc: Lifecycle, concept: Concept, tell: Tell) {
   const { frontmatter: fm } = concept;
-  const all = decisionsOf(fm);
-  if (fm.type === "Change Request" && all === null) {
+  if (fm.type === "Change Request" && decisionsOf(fm) === null) {
     tell(
       "warning",
       "invalid-decisions",
@@ -288,19 +293,16 @@ function checkApproval(lc: Lifecycle, concept: Concept, tell: Tell) {
   }
   const last = lastDecision(lc, concept);
   if (last === undefined) return;
-  // decide writes both, the latest last: a merge or an edit by hand did this.
-  const late = all?.some((d) => recordTime(d) > recordTime(last)) ?? false;
-  if (late || String(fm.decision_state ?? "").trim() !== last.state) {
+  // decide writes both: a merge or an edit by hand did this.
+  const said = (value: unknown) => decisionStateKey(String(value ?? ""));
+  if (said(fm.decision_state) !== said(last.state)) {
     tell(
       "warning",
       "invalid-decisions",
       "decisions",
-      late
-        ? "the last entry of decisions is not the latest one, so what was decided is not clear"
-        : `decision_state is not what the last entry of decisions tells ('${last.state}')`,
-      "put the entries in the order of at, and decision_state to the state of the last one, or record what was decided with adaptrace decide",
+      `decision_state is not what the last decision tells ('${last.state}', ${last.at})`,
+      "correct decision_state by hand, or record what was decided with adaptrace decide",
     );
-    return;
   }
   const states = readDecisionStates(lc.bundle.root);
   if (!states.ok || !changedSinceApproval(fm, last, states.value)) return;

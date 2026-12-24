@@ -18,7 +18,12 @@ import { findConcept } from "../core/impact";
 import { pathTo } from "../core/links";
 import { isNullText } from "../core/schema";
 import { type Stamp, withModified, wrongTime } from "../core/stamps";
-import { type Decided, decisionsOf, outcomeOf } from "../core/state";
+import {
+  type Decided,
+  decisionsOf,
+  lastDecided,
+  outcomeOf,
+} from "../core/state";
 import { realDay, zonedDate } from "../core/time";
 import { ownOf } from "../core/version";
 import { copied, permitted, toldOf } from "./permit";
@@ -174,7 +179,7 @@ export function planDecide(
   }
   const confirm = toldOf([allowed]);
   const states = readDecisionStates(bundle.root);
-  const last = had.at(-1);
+  const last = lastDecided(had);
   // The new entry ends the warning of validate (changed-after-approval).
   if (
     states.ok &&

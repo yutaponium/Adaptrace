@@ -124,7 +124,7 @@ finalized: { by: human:sato, at: 2026-11-20T10:00:00+09:00, supersedes: /decisio
 - `occurred_at` の `missing-recommended`：会議ややり取りの時刻が分からないことがあり、推測した時刻を書くよりよいからです（[ADR-059](../../.adaptrace/decisions/adr-059-occurred-at-warning.md)）
 - 日付だけの `occurred_at` の `invalid-datetime`：同じ理由です。時刻が分からなければ、日付だけを残してよいとしているからです（[ADR-052](../../.adaptrace/decisions/adr-052-meeting-keys.md)、[ADR-062](../../.adaptrace/decisions/adr-062-occurred-at-date-only.md)）
 
-推奨キーを調べるのは、下書きでも廃止でもない文書だけです。`changed-after-approval`、`missing-agreement` と、`invalid-decisions` の項目の順序と `decision_state` は、廃止した変更要求では調べません。ほかの警告は、すべての文書を調べます。エージェントがファイルを直接書いた後の確認や、CIでの検査に使います。MCPの `validate` では、`strict: true` で同じ警告を返します。
+推奨キーを調べるのは、下書きでも廃止でもない文書だけです。`changed-after-approval`、`missing-agreement` と、`invalid-decisions` の `decision_state` との違いは、廃止した変更要求では調べません。ほかの警告は、すべての文書を調べます。エージェントがファイルを直接書いた後の確認や、CIでの検査に使います。MCPの `validate` では、`strict: true` で同じ警告を返します。
 
 `--format json` は、指摘ごとに `severity`、`code`、`file`、`line`、`message` を返します。`message` に対処の方法を含む指摘は、`summary`（何が問題かを示す短い1行）と `advice`（対処の方法）も返します。今は `stale-generated`、`missing-generated`、`missing-content-hash`、`non-json-content`、`dependency-deadlock` と、下の表で「段階の検査」と書いたコードが該当します。`message` は従来どおり全文です。エディターの一覧などには `summary` を表示し、`advice` は別に示す使い方を想定しています。MCPの `validate` も同じです。
 
@@ -151,7 +151,7 @@ finalized: { by: human:sato, at: 2026-11-20T10:00:00+09:00, supersedes: /decisio
 | warning | `copy-mismatch` | `status`、`superseded_by`、`amended_by` の写しが、正本から求めた値と違う（段階の検査） |
 | warning | `legacy-state` | v3.xの `state` が残っている（段階の検査） |
 | warning | `decision-state-mismatch` | 下書きの `decision_state` が承認か却下を示している。または、確定した文書の `decision_state` がどちらも示していない（段階の検査） |
-| warning | `invalid-decisions` | 変更要求の `decisions` が、`state`、`by`、`at`、`content` を持つ項目のリストでない。または、最後の項目が最新でないか、`decision_state` と違う（段階の検査）。判断の後の変更は調べない |
+| warning | `invalid-decisions` | 変更要求の `decisions` が、`state`、`by`、`at`、`content` を持つ項目のリストでない。この場合は、判断の後の変更を調べない。または、`decision_state` が最後の判断と違う（段階の検査） |
 | warning | `changed-after-approval` | 変更要求の最後の判断が承認で、その後に意味か依存関係（`changes` を含む）が変わった（段階の検査） |
 | warning | `older-hash-method` | `content_sha256` が前の方式（`v1`）である。前の形式のブランチをマージしたときに起こる。バンドル全体の `adaptrace migrate` で移す（段階の検査） |
 | warning | `okf-version` | `okf_version` が0.2でない |
@@ -842,6 +842,7 @@ decisions:
 | `by`、`at` | はい | 記録した人（`--by`）と日時（`--at`。既定は今） |
 | `content` | はい | 判断した時点の `content_sha256` の短縮形。形は `dependency_versions` の `of` と同じ |
 
+- 最後の判断は、`at` が最も新しい項目です。マージで項目の順序が変わっても、同じ判断になります
 - `--decision-state` の値は制限しません。承認、却下、保留のどれも意味しない値では、未決の変更要求として扱うことを `confirm` で示します。値の意味は、`adaptrace.yml` の `decision_states` で決めます
 - 承認の後に変わった変更要求をもう一度承認するときは、今の内容についての承認かを確認するよう `confirm` で示します。記録すると `changed-after-approval` が消えるためです
 - `content` は、`resource` と `sources` のファイルの内容を含みません。ファイルの変更は `stale` が示し、`decide` と `changed-after-approval` は調べません。内容を `resource` のファイルに置く変更要求では、判断を記録する前に `stale` を確認し、変わっていれば `review --files` で先に記録してください。意味が変わった場合は `--meaning-changed` も付けます。承認の後のファイルの変更を `--meaning-changed` なしで記録すると、`stale` にも `validate` にも示されなくなります

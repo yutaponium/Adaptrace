@@ -40,7 +40,7 @@ import {
   type Stamp,
   withModified,
 } from "../core/stamps";
-import { decisionsOf } from "../core/state";
+import { decisionsOf, lastDecided } from "../core/state";
 import { isoSeconds } from "../core/time";
 import { UNSAFE_SEEN } from "../core/version";
 import { firstVersionDependents } from "./first-version";
@@ -187,7 +187,7 @@ export function recordStamp(
   }
   // Told from a wording fix by its time alone (changed-after-approval), so a
   // change of meaning is recorded after the last decision (ADR-136).
-  const decided = recordTime(decisionsOf(fm)?.at(-1));
+  const decided = recordTime(lastDecided(decisionsOf(fm)));
   if (given && writesGenerated && decided >= Date.parse(docStamp.at)) {
     return {
       ...why("at-before-record", path, null),

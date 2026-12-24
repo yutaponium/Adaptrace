@@ -78,3 +78,15 @@ export function decisionsOf(
   );
   return read ? (list as Decided[]) : null;
 }
+
+// The last decision: the latest one, as a merge may leave the entries in
+// another order. Of two at the same time, the one written after.
+export function lastDecided(
+  decisions: readonly Decided[] | null,
+): Decided | undefined {
+  return decisions?.reduce<Decided | undefined>(
+    (last, d) =>
+      last === undefined || recordTime(d) >= recordTime(last) ? d : last,
+    undefined,
+  );
+}
