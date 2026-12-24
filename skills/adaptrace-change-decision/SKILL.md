@@ -108,14 +108,14 @@ Adaptraceのskillに共通の決まり。場面を限って使う決まりは、
 1. 「共通の書き方」の「準備」を行う。今日の日付は、`log.md` のほか、年のない日付の補完にも使う
 2. 今の状態を調べる
    - `adaptrace validate`：判断の記録の前からあるエラーと警告を把握しておく
-   - `adaptrace list --format json --columns type,decision_state`：文書の一覧。変更要求と議事録の型の名前（`Change Request`、`Meeting` など）を、ここで確認する。`list` は `status: deprecated` の文書を含めない。変更要求の型が見つからなければ、`--status deprecated` を付けて同じコマンドを実行する。変更要求の型の名前が `Change Request` と1文字でも違えば（`change request` など）、`decide` が断るので、このskillでは判断を記録できない。`validate` の `type-spelling` の警告を利用者に示し、何も書かずに終える。型の名前は、このskillでは変えない
+   - `adaptrace list --format json --columns type,decision_state`：文書の一覧。変更要求と議事録の型の名前（`Change Request`、`Meeting` など）を、ここで確認する。`list` は `status: deprecated` の文書を含めない。変更要求の型が見つからなければ、`--status deprecated` を付けて同じコマンドを実行する
    - `adaptrace list --type "<変更要求の型>" --format json --columns decision_state,work_state,requested_by,received_at,changes`：変更要求の一覧。却下した変更要求も、ここに出る
    - 同じコマンドに `--status deprecated` を付けて、廃止した変更要求の一覧も取る。中止した変更要求と、v3.xのskillで却下した変更要求が入る。`decide` は、廃止した変更要求を断る。これらを判断するよう頼まれたら、先に再開するかを利用者に決めてもらう（手順1の1）
    - バンドルの `adaptrace.yml` を読み、`decision_states` があれば、値と意味の対応を控える。手順2で使う
 
 ## 1. 判断の内容を確認する
 
-1. 判断を記録する変更要求を特定する。利用者が番号や題で言ったときは、手順0の一覧からパスを確認する。見つからなければ、推測せずに尋ねる。廃止した変更要求（`status: deprecated`）が含まれるときは、判断の内容を尋ねる前に、再開するかを尋ねる。再開するなら、`--unset status`（使う変更要求にする）と `--set status=draft`（承認していない下書きに戻す）のどちらにするかも尋ねる。`adaptrace set <変更要求> <選んだオプション> --by human:<ID>` のプレビューを示し、再開だけの承認を得て `--write` で書く。以降は、廃止していない変更要求と同じく進める。再開しないなら、その変更要求の判断は記録せず、手順6で報告する。再開した後に判断を記録しないことになったら、`status: deprecated` に戻すかを尋ねる。戻すなら、`--set status=deprecated` を付けた `set` のプレビューで承認を得て書き、結果を手順6で報告する
+1. 判断を記録する変更要求を特定する。利用者が番号や題で言ったときは、手順0の一覧からパスを確認する。見つからなければ、推測せずに尋ねる。型の名前が `Change Request` と1文字でも違う変更要求（`change request` など）は、`decide` が断るので、判断を記録しない。`decide` が `Change Request` だけを受け付けることを利用者に伝え（`validate` に `type-spelling` の警告があれば示す）、手順6で報告する。型の名前は、このskillでは変えない。ほかの変更要求は、そのまま進める。廃止した変更要求（`status: deprecated`）が含まれるときは、判断の内容を尋ねる前に、再開するかを尋ねる。再開するなら、`--unset status`（使う変更要求にする）と `--set status=draft`（承認していない下書きに戻す）のどちらにするかも尋ねる。`adaptrace set <変更要求> <選んだオプション> --by human:<ID>` のプレビューを示し、再開だけの承認を得て `--write` で書く。以降は、廃止していない変更要求と同じく進める。再開しないなら、その変更要求の判断は記録せず、手順6で報告する。再開した後に判断を記録しないことになったら、`status: deprecated` に戻すかを尋ねる。戻すなら、`--set status=deprecated` を付けた `set` のプレビューで承認を得て書き、結果を手順6で報告する
 2. 変更要求の本文を読む
 3. 変更要求ごとに、次を確認する。利用者の依頼に書いてあれば、尋ねずに使う。足りない項目だけを、まとめて尋ねる。手順2の `decision_state` の値が分からなければ、同じ質問にまとめてよい。手順4の `--by` のIDは、利用者が依頼で示していなければ、この質問で必ず確認する。案があれば示し、利用者の確認を得る（「共通の書き方」の「判断する人のID」）
    - 結果：承認、却下、保留のどれか。条件付きの承認なら、その条件

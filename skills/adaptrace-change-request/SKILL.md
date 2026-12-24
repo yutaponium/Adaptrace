@@ -107,7 +107,7 @@ Adaptraceのskillに共通の決まり。場面を限って使う決まりは、
 1. 「共通の書き方」の「準備」を行う。バンドルがなければ、先に既存の文書を取り込む必要があると伝える（skill `adaptrace-adopt` か、ガイド「既存のリポジトリにAdaptraceを導入する」）
 2. 今の状態を調べる
    - `adaptrace validate`：受け付けの前からあるエラーを把握しておく
-   - `adaptrace list --type "Change Request" --format json --columns decision_state,requested_by,received_at,changes`：既存の変更要求。型の名前は、バンドルで使っている名前にそろえる
+   - `adaptrace list --type "Change Request" --format json --columns decision_state,requested_by,received_at,changes`：既存の変更要求。別の名前（`change request` など）の変更要求がバンドルにあれば、その名前でも実行する
    - 同じコマンドに `--status deprecated` を付けて、中止した変更要求の一覧も取る。却下した変更要求は、廃止にしないので上の一覧に出る。番号を決めるときと、同じ依頼がないかを確認するときは、この一覧も使う
    - 既存の変更要求で、`decision_state` に使っている値を確認する。決着を表すように見える値（承認、却下など）が、既定（`accepted`、`approved`、`rejected`、`deferred`）にも、`adaptrace.yml` の `decision_states` にもなければ、`conflicts` は未決として扱う。意味を利用者に確認して、手順6の `conflicts` に `--settled <値,...>` を付ける。`--settled` は既定と `decision_states` を置き換えるので、決着の値をすべて並べる
    - `adaptrace list --format json --columns type,side,role`：ステークホルダーの文書（`type` が `Stakeholder` か、`side` を持つ文書）と、起点の候補になる文書
@@ -161,7 +161,7 @@ adaptrace new stakeholders/b-corp.md --type Stakeholder --title '顧客B社 経�
 ここまでの内容で、変更要求の文書を `adaptrace new` で作る（「共通の書き方」の「日時の記録とフロントマターの変更」）。本文を `.adaptrace/change-requests/<ファイル名>.md.body` に書き、`--write` を付けずに実行した出力を差分として示す。承認を得てから `--write` を付けて実行する。
 
 - パスは `change-requests/<番号>-<内容>.md`。番号は、既存の変更要求にそろえる（`cr-010` まであれば、次は `cr-011`）。`<内容>` は、英小文字、数字、`-` で短く書く
-- `type` は、既存の変更要求と同じ名前にする（既定は `Change Request`）
+- `type` は `Change Request` にする。判断を記録する `decide` が、この名前だけを受け付けるためである。既存の変更要求が別の名前なら、そのことを利用者に伝え、報告にも書く。既存の文書の名前は、このskillでは変えない
 - `decision_state` は、受け付けを表す値にする。既存の変更要求で使っている値にそろえる。なければ `submitted` を勧める
 - `--by <エージェント>/<モデルのID>` を付ける
 

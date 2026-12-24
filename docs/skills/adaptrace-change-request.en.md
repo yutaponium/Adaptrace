@@ -112,7 +112,7 @@ Shared rules of the Adaptrace skills. The rules used only in some situations are
 1. Do "Preparation" in "Shared conventions". If there is no bundle, tell the user that existing documents must be brought in first (the skill `adaptrace-adopt`, or the guide "Bringing Adaptrace into an existing repository")
 2. Check the current state
    - `adaptrace validate`: note the errors that exist before taking in the request
-   - `adaptrace list --type "Change Request" --format json --columns decision_state,requested_by,received_at,changes`: the existing change requests. Use the type name the bundle uses
+   - `adaptrace list --type "Change Request" --format json --columns decision_state,requested_by,received_at,changes`: the existing change requests. If the bundle has change requests under another name (such as `change request`), run it with that name too
    - Also get the list of cancelled change requests with the same command and `--status deprecated`. A rejected change request is not deprecated, so it is in the list above. Use this list too when you choose the number and when you check for the same request
    - Check the values used for `decision_state` in existing change requests. `conflicts` treats a value that looks settled (approved, rejected and so on) as undecided when it is neither a default (`accepted`, `approved`, `rejected`, `deferred`) nor in `decision_states` of `adaptrace.yml`. Confirm its meaning with the user and add `--settled <value,...>` to `conflicts` in step 6. `--settled` replaces the defaults and `decision_states`, so list every settled value
    - `adaptrace list --format json --columns type,side,role`: stakeholder documents (documents whose `type` is `Stakeholder` or that have `side`) and documents that are candidates for starting documents
@@ -166,7 +166,7 @@ adaptrace new stakeholders/b-corp.md --type Stakeholder --title 'Customer B Corp
 From what has been decided so far, create the change request document with `adaptrace new` ("Recording dates and times, and changing the frontmatter" in "Shared conventions"). Write the body to `.adaptrace/change-requests/<file name>.md.body`, and show the output of running it without `--write` as the diff. Run it with `--write` only after approval.
 
 - The path is `change-requests/<number>-<summary>.md`. Number it in line with the existing change requests (if they go up to `cr-010`, the next is `cr-011`). Write `<summary>` briefly with lowercase Latin letters, digits and `-`
-- Use the same `type` name as the existing change requests (`Change Request` by default)
+- Use `Change Request` as the `type`: `decide`, which records the decision, accepts this name only. If the existing change requests use another name, tell the user, and write it in the report. This skill does not change the name in existing documents
 - Set `decision_state` to the value that means "received". Use the value the existing change requests use. If there is none, recommend `submitted`
 - Give `--by <agent>/<model ID>`
 

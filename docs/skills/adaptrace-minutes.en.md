@@ -141,7 +141,7 @@ Whether the minutes are in the bundle or not, first look for a document of the s
 
    If the minutes being taken in are already a document in the bundle, leave that document itself out of the candidates. Some documents write `type` differently, such as `meeting`, so also look in the `list` result of step 0 for documents whose type is `Meeting` in any case. That result also has `deprecated` documents; do not take them as candidates
 3. Show the candidates and ask whether one is the document of the same meeting as these minutes. With one, confirm that it may be used. With several, have the user pick. With none, or if the user says none of them is the same meeting, ask whether a draft was made before the meeting, because a draft named by the day it was made, such as one from `meeting --write` in v1.1.0, cannot be found by name.
-4. Handle each result as follows. Minutes already taken in keep `status: draft` too, so read the body to tell them apart. If there is content under the heading of the decisions ("決まったこと", or "Decisions" in a draft of `meeting --write`) or of the minutes ("議事録", or "Minutes"), follow the rows for "A document without `status: draft`", even with `status: draft`.
+4. Handle each result as follows. Minutes already taken in keep `status: draft` too, so read the body to tell them apart. If there is content under the heading of the decisions ("決まったこと", or "Decisions" in a draft of `meeting --write`) or of the minutes ("議事録", or "Minutes"), follow the rows for "A document without `status: draft`", even with `status: draft`. If another heading has what looks like the content of the meeting, ask the user whether the minutes were already taken in.
 
 | Minutes | Document of the same meeting | Handling |
 | --- | --- | --- |
