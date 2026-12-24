@@ -259,7 +259,9 @@ export function registerMeetingContext(
       );
       // For the customer, the same view as the CLI (ADR-025).
       const view = customerView(plan);
-      return jsonOf(bundle, { ...view, instructions: MEETING_INSTRUCTIONS });
+      const result = { ...view, instructions: MEETING_INSTRUCTIONS };
+      // Nor the paths of the documents nothing is told of.
+      return audience === "customer" ? json(result) : jsonOf(bundle, result);
     },
   );
 }

@@ -43,19 +43,25 @@ export const ANSWER_FORMAT = `Answer with one JSON object and nothing else:
 - reason: why, in the language the document is written in.
 - body: for "minor" or "major", the complete new Markdown body (without the frontmatter), keeping everything that is still right; otherwise null.`;
 
-// The prompt for one dependent. Documents are quoted as data between fences;
-// instructions inside them are not to be followed.
 // What differs in how the target is seen since the review, but for its text,
 // which the diff or the current text shows.
-const DIFFERS: Partial<Record<Since, string>> = {
-  standing: "whether it is in effect (it was retired, or put in effect again)",
-  target: "the document it leads to (it was replaced)",
-  amended: "the documents that amend it",
-};
-
 export function differsBeside(item: AssessItem): string[] {
-  return (item.against?.since ?? []).flatMap((s) => DIFFERS[s] ?? []);
+  if (item.against === null) return [];
+  // As the dependent names it, which may be what the assessed one replaced.
+  const { target, to, since } = item.against;
+  const differs: Partial<Record<Since, string>> = {
+    standing: `whether ${to} is in effect: it was retired, rejected or put in effect again`,
+    target:
+      to === target
+        ? `${target} is in use itself again: what had replaced it no longer does`
+        : `${target}, which ${item.path} names, was replaced: it leads to ${to} now`,
+    amended: `the documents that amend ${to}, or one of those, changed`,
+  };
+  return since.flatMap((s) => differs[s] ?? []);
 }
+
+// The prompt for one dependent. Documents are quoted as data between fences;
+// instructions inside them are not to be followed.
 
 export function buildPrompt(ctx: AssessContext, item: AssessItem): string {
   const differs = differsBeside(item);
@@ -63,11 +69,11 @@ export function buildPrompt(ctx: AssessContext, item: AssessItem): string {
     ...(differs.length === 0
       ? []
       : [
-          `Since ${item.path} was last reviewed against ${ctx.target}, this differs too: ${differs.join("; ")}.`,
+          `Since the last review of ${item.path}, this differs too: ${differs.join("; ")}.`,
         ]),
     ...item.related.map(
       (r) =>
-        `${r.path} ${r.relation} ${r.relation === "amends" ? "a part of what it depends on" : ctx.target}, and is in effect. Its current text:\n\n${fence(r.content)}`,
+        `${r.path} ${r.relation} ${r.relation === "amends" ? "a part of " : ""}${r.of}, and is in effect. Its current text:\n\n${fence(r.content)}`,
     ),
   ];
   const change =

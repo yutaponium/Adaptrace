@@ -841,7 +841,7 @@ Lists documents that match any of the following. The exit code is 0 even if old 
 
 Retired documents are not listed. A dependency on a retired document is compared like any other.
 If the same target is pointed to by several keys, the reasons are merged into one.
-`coverage`, `list`, `board`, `health`, `conflicts`, `estimate` and `meeting` warn on standard error about the documents whose phase cannot be told, as their results take them for ones not retired. The matching MCP tools tell it in another text after the result.
+`coverage`, `list`, `board`, `health`, `conflicts`, `estimate` and `meeting` warn on standard error about the documents whose phase cannot be told, as their results take them for ones not retired. The matching MCP tools tell it in another text after the result, except `meeting_context` for the `customer` audience.
 
 Documents that cannot be compared with their dependencies are in `unknown` with the reason (`path` and `reason` in JSON): one without a record, one whose phase cannot be told, and one whose `content_sha256` is of `v1`.
 
@@ -1037,7 +1037,7 @@ For each direct dependent (`depends_on`, `derived_from`, `satisfies`) of the cha
 - Indirect dependents are not covered. Update the direct dependents first, then run `assess` on those documents
 - For each dependent, it shows the diff of the target. It compares the target at the git commit that last changed the dependent with the target in the current working tree. If the dependent has no commit, or the target does not exist in that commit, the previous version is "unknown"
 - Whether the target changed is told by the version in `dependency_versions`, as `stale` tells it. The git diff only shows what changed ([ADR-101](../../.adaptrace/decisions/adr-101-assess-versions.md)). When the version changed and the target in the commit that last changed the dependent is not the version the dependent was reviewed against, the previous version is "unknown", as the diff would show only a part of the change, or none; for example, when the change of the target and that of the dependent were committed together
-- The documents that replaced the changed document, and those that amend a part of it, are in `related`, with `path` and `relation` (`replaces` or `amends`). The prompt for the LLM has their text too, and what differs from the last review
+- The documents that replaced the changed document, and those that amend a part of it, are in `related`, with `path`, `relation` (`replaces` or `amends`) and `of`, the document it replaced or amends. Amendments of an amending document are included. The prompt for the LLM has their text too, and what differs from the last review
 - Each item in JSON has `to`, `version`, `reviewedVersion` and `since`, as in `impact`
 
 ### Judgment by an LLM

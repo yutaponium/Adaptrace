@@ -1316,8 +1316,7 @@ test("link judges each --add with those before it: amends names one document", a
     "--add",
     "amends=/d/b.md",
   );
-  expect(both.code).toBe(1);
-  expect(both.json.refused).toMatchObject([{ code: "phase-not-allowed" }]);
+  expect(both.code).toBe(2);
   expect(both.err).toContain("amends only one");
   // Changed for another in one command.
   const other = await link(

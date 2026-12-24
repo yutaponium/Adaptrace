@@ -846,7 +846,7 @@ adaptrace review tasks/sender.md --keep-requests --by human:sato                
 
 廃止した文書は列挙しません。廃止した文書への依存は、ほかの依存と同じく比べます。
 同じ依存先を複数のキーで指していても、理由は1つにまとめます。
-`coverage`、`list`、`board`、`health`、`conflicts`、`estimate`、`meeting` は、段階を判定できない文書を、標準エラー出力の警告で示します。結果では、廃止していないものとして扱うためです。対応するMCPのツールは、結果の後に別のテキストで示します。
+`coverage`、`list`、`board`、`health`、`conflicts`、`estimate`、`meeting` は、段階を判定できない文書を、標準エラー出力の警告で示します。結果では、廃止していないものとして扱うためです。対応するMCPのツールは、結果の後に別のテキストで示します。ただし、`meeting_context` の `audience` が `customer` のときは示しません。
 
 依存先と比べられない文書は、理由とともに `unknown` に示します。JSONでは `path` と `reason` です。記録のない文書、段階を判定できない文書、`content_sha256` が `v1` の文書です。
 
@@ -1042,7 +1042,7 @@ adaptrace health --unkeep tasks/a.md:redundant-dependency=depends_on:/tasks/c.md
 - 間接の依存元は対象にしません。直接の依存元を更新してから、その文書について `assess` を実行します
 - 依存元ごとに、依存先の差分を示します。比較するのは、その依存元を最後に変えたgitのコミットでの依存先と、今の作業ツリーの依存先です。依存元にコミットがないか、そのコミットに依存先がなければ、前の版は「不明」です
 - 依存先が変わったかは、`stale` と同じく `dependency_versions` の版で判定します。gitの差分は、何が変わったかを示す材料にだけ使います（[ADR-101](../../.adaptrace/decisions/adr-101-assess-versions.md)）。版が変わっていて、依存元を最後に変えたコミットの依存先が、依存元が見直したときの版でなければ、前の版を「不明」とします。差分が変更の一部しか示さないか、何も示さないためです。依存先の変更と依存元の変更を、1つのコミットに入れた場合などです
-- 変わった文書を置き換えた文書と、その一部を改めた文書があれば、`related` に `path` と `relation`（`replaces` か `amends`）で示します。LLMに渡す指示にも、その内容と、前の見直しから変わった点を含めます
+- 変わった文書を置き換えた文書と、その一部を改めた文書があれば、`related` に `path`、`relation`（`replaces` か `amends`）、相手の `of` で示します。改めた文書をさらに改めた文書も含みます。LLMに渡す指示にも、その内容と、前の見直しから変わった点を含めます
 - JSONの各要素には、`impact` と同じ `to`、`version`、`reviewedVersion`、`since` を示します
 
 ### LLMによる判定

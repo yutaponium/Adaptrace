@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { loadBundle } from "../src/core/bundle";
 import { buildGraph } from "../src/core/graph";
 import { lastUpdated } from "../src/core/history";
-import type { Against } from "../src/core/look";
+import type { Against, Since } from "../src/core/look";
 import { assessContext } from "../src/llm/assess";
 import { buildPrompt } from "../src/llm/llm";
 import { asked, putDocs, tools } from "./ask";
@@ -193,31 +193,59 @@ test("what depends on a cancelled requirement is not reviewed until a person loo
   expect(await suggested()).toContain("deprecated-target");
 });
 
-test("assess gives what replaced or amends the document, and what differs", async () => {
-  const dir = join(root, "assess");
-  putDocs(dir, { [target]: decision, [DESIGN]: design, "d/part.md": amender });
-  const { json } = await asked(["assess", target, "--all", "--bundle", dir]);
-  expect(json.items).toMatchObject([
-    { path: "d/part.md", related: [] },
-    { path: DESIGN, related: [{ path: "d/part.md", relation: "amends" }] },
-  ]);
+async function itemsOf(dir: string, path: string) {
   const bundle = await loadBundle(dir);
   const ctx = await assessContext(
     bundle,
     buildGraph(bundle),
     lastUpdated(bundle),
-    target,
+    path,
     { all: true },
   );
-  const one = ctx.items.find((i) => i.path === DESIGN);
-  if (one === undefined) throw new Error("no item");
-  const prompt = buildPrompt(ctx, {
-    ...one,
-    change: "",
-    against: { ...(one.against as Against), since: ["amended"] },
+  return (dependent: string, since: Since[]) => {
+    const item = ctx.items.find((i) => i.path === dependent);
+    if (item === undefined) throw new Error("no item");
+    const against = { ...(item.against as Against), since };
+    return buildPrompt(ctx, { ...item, change: "", against });
+  };
+}
+
+test("assess gives what amends the document, and what amends that", async () => {
+  const dir = join(root, "assess");
+  const again = { amends: "/d/part.md" };
+  putDocs(dir, {
+    [target]: decision,
+    [DESIGN]: design,
+    "d/part.md": amender,
+    "d/part2.md": { ...record, ...by, ...again, ...fin(again) },
   });
-  expect(prompt).toContain("the documents that amend it");
-  expect(prompt).toContain("d/part.md amends a part of what it depends on");
+  const { json } = await asked(["assess", target, "--all", "--bundle", dir]);
+  const item = json.items.find((i: { path: string }) => i.path === DESIGN);
+  expect(item.related).toEqual([
+    { path: "d/part.md", relation: "amends", of: target },
+    { path: "d/part2.md", relation: "amends", of: "d/part.md" },
+  ]);
+  const prompt = (await itemsOf(dir, target))(DESIGN, ["amended"]);
+  expect(prompt).toContain(`the documents that amend ${target}`);
+  expect(prompt).toContain(`d/part.md amends a part of ${target}`);
+  expect(prompt).toContain("d/part2.md amends a part of d/part.md");
+});
+
+test("assess tells which document was replaced, from either of the two", async () => {
+  const dir = join(root, "assess-replaced");
+  const supersedes = { supersedes: `/${target}` };
+  putDocs(dir, {
+    [target]: decision,
+    [DESIGN]: design,
+    "d/new.md": { ...decision, ...supersedes, ...fin(supersedes) },
+  });
+  const told = `${target}, which ${DESIGN} names, was replaced: it leads to d/new.md now`;
+  const old = (await itemsOf(dir, target))(DESIGN, ["target"]);
+  expect(old).toContain(told);
+  expect(old).toContain(`d/new.md replaces ${target}, and is in effect`);
+  const now = (await itemsOf(dir, "d/new.md"))(DESIGN, ["target"]);
+  expect(now).toContain(told);
+  expect(now).not.toContain("and is in effect");
 });
 
 test("estimate starts from what replaced a document the request names", async () => {
@@ -248,6 +276,7 @@ test("a document whose phase cannot be told is told of, and satisfies nothing", 
   const dir = join(root, "untold");
   putDocs(dir, {
     "r/need.md": { ...item, ...by },
+    "changes/cr.md": { type: "Change Request", ...by, changes: "/r/need.md" },
     "d/bad.md": {
       ...decision,
       ...off,
@@ -271,6 +300,17 @@ test("a document whose phase cannot be told is told of, and satisfies nothing", 
     ]);
     const more = (await mcp.call(tool)).more;
     expect([tool, more]).toEqual([tool, expect.stringContaining("d/bad.md")]);
+  }
+  // Paths stay out of what the customer is given (ADR-025).
+  for (const [audience, told] of [
+    ["internal", true],
+    ["customer", false],
+  ] as const) {
+    const { more } = await mcp.call("meeting_context", {
+      requests: ["changes/cr.md"],
+      audience,
+    });
+    expect([audience, more.includes("d/bad.md")]).toEqual([audience, told]);
   }
   const { json } = await asked(["coverage", "--bundle", dir]);
   expect(json.requirements).toMatchObject([

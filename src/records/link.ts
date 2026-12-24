@@ -242,6 +242,11 @@ export function planLink(
       return usageError(`link adds ${LINK_KEYS.join(", ")}, not '${key}'`);
     }
   }
+  if (add.filter((o) => o.key === "amends").length > 1) {
+    return usageError(
+      "a document amends only one: give one --add amends, and make another document for each of the others",
+    );
+  }
   for (const { key } of remove) {
     if (!isLinkKey(key)) {
       return usageError(`link removes ${LINK_KEYS.join(", ")}, not '${key}'`);
