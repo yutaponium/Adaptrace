@@ -10,15 +10,8 @@ import { parseDocument } from "../core/frontmatter";
 import type { EdgeKind, Graph } from "../core/graph";
 import { git, type Updated } from "../core/history";
 import { impact, propagates } from "../core/impact";
-import {
-  amendedBy,
-  followed,
-  type Lifecycle,
-  lifecycle,
-  type Standing,
-  standingOf,
-} from "../core/lifecycle";
-import type { Against } from "../core/look";
+import { lifecycle } from "../core/lifecycle";
+import { type Against, type Beside, type Shown, shownTo } from "../core/look";
 import { sameVersion, versionOf } from "../core/version";
 
 export interface Baseline {
@@ -52,44 +45,18 @@ export interface AssessItem {
   // that is not the version reviewed (both changes in one commit, for one:
   // the diff would show only a part of the change, or none; ADR-101).
   change: string | null;
-  // The documents that tell what the target says now, beside it:
-  // what replaced it, in order, and what amends the last of them, with the
-  // amendments of those in effect. The diff of the target shows none of these.
+  // How what it depends on looks to it now, as stale and impact compare it:
+  // the document it names, where that leads, and whether that is in effect.
+  shown: Omit<Shown, "beside">;
+  // What replaced or amends that, on the way. The diff of the target shows
+  // none of these.
   related: Related[];
   content: string;
 }
 
-export interface Related {
-  path: string;
-  relation: "replaces" | "amends";
-  // The document it replaced, or amends.
-  of: string;
-  // Whether it is in effect: one that was replaced or retired is not. Null
-  // when that cannot be told.
-  standing: Standing | null;
-  content: string;
-}
-
-// What amends `path`, and what amends those in effect: what amends one that is
-// not ended with it.
-function amendments(
-  lc: Lifecycle,
-  path: string,
-  within: readonly string[],
-): Omit<Related, "content">[] {
-  return amendedBy(lc, path).flatMap((by) => {
-    if (within.includes(by)) return [];
-    const standing = standingIn(lc, by);
-    return [
-      { path: by, relation: "amends" as const, of: path, standing },
-      ...(standing === "retired" ? [] : amendments(lc, by, [...within, by])),
-    ];
-  });
-}
-
-function standingIn(lc: Lifecycle, path: string): Standing | null {
-  const told = standingOf(lc, path);
-  return told.ok ? told.standing : null;
+export interface Related extends Beside {
+  // Null for one that is not in effect: it does not tell what holds.
+  content: string | null;
 }
 
 export interface AssessContext {
@@ -170,17 +137,13 @@ export async function assessContext(
     const whole =
       !changed ||
       (reviewed !== null && from !== null && sameVersion(from, reviewed));
-    const led = followed(lc, target, a.path);
-    const last = led.at(-1) ?? target;
-    const related = [
-      ...led.slice(1).map((path, i) => ({
-        path,
-        relation: "replaces" as const,
-        of: led[i] ?? target,
-        standing: standingIn(lc, path),
-      })),
-      ...amendments(lc, last, [a.path, last]),
-    ];
+    const named = a.against?.target ?? a.edge.to;
+    const { beside, ...shown } = shownTo(
+      lc,
+      a.path,
+      named,
+      a.against?.to !== named,
+    );
     items.push({
       path: a.path,
       // None of its own: it named a document the target replaced.
@@ -192,10 +155,14 @@ export async function assessContext(
       against: a.against,
       unchanged: since?.length === 0 && !a.requested && diff === "",
       change: whole ? diff : null,
+      shown,
       related: await Promise.all(
-        related.map(async (r) => ({
+        beside.map(async (r) => ({
           ...r,
-          content: await readFile(join(bundle.root, r.path), "utf8"),
+          content:
+            r.standing === "live"
+              ? await readFile(join(bundle.root, r.path), "utf8")
+              : null,
         })),
       ),
       content: await readFile(join(bundle.root, a.path), "utf8"),

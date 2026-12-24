@@ -13,7 +13,7 @@
 - 依存関係のキー `amends`（一部の改定）と、確定の記録 `finalized` を加えた。`adaptrace.yml` に、書き換えない型の一覧 `record_types` と、判断の値の意味 `decision_states` を書けるようにした（ADR-135、ADR-136）。文書を確定する `finalize` は、後の版で加える
 - `validate` に、`invalid-finalized`、`phase-unknown`、`invalid-replacement`、`target-not-finalized`、`finalized-mismatch`（エラー）と、`copy-mismatch`、`legacy-state`、`decision-state-mismatch`、`older-hash-method`（警告）を加えた。`extract` が作る承認済みの決定の下書きは、`decision-state-mismatch` で警告する
 - `stale`、`impact`、`progress` が、見直しが要るかを判定できない文書を、理由とともに `unknown` に示すようにした。`coverage`、`list`、`board`、`health`、`conflicts`、`estimate`、`meeting` は、段階を判定できない文書を標準エラー出力の警告で示す。対応するMCPのツールは、結果の後に別のテキストで示す
-- `assess` の出力に、変わった文書を置き換えた文書と改めた文書（`related`）を加えた。LLMへの指示にも、その内容を含める
+- `assess` とMCPの `assess_context` の出力に、依存先が行き着く文書とその効力（`shown`）、置き換えた文書と改めた文書（`related`）を加えた。LLMへの指示にも、有効な文書の内容を含める
 - `link` の出力に、外した依存先のうち見直していない変更があったもの（`unreviewed`）と、人が確認すること（`confirm`）を加えた。`set` と `stamp` の出力にも `confirm` を加えた
 - `info` の `features` に `show` と `split-state` を加えた
 - `migrate <文書>... --stamp --by <actor>` を加えた。記録のない内容の変更を、見直しとせずに記録する。`migrate <文書> --reviewed` には、見直しの依頼を残す `--keep-requests` を加えた。MCPの `propose_migrate` にも `stamp` と `keepRequests` を加えた。`format: 3` への移行の前に、記録のない変更を記録するために使う（ADR-149）

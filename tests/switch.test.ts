@@ -231,7 +231,7 @@ test("assess gives what amends the document, and what amends that", async () => 
     },
   ]);
   const prompt = (await itemsOf(dir, target))(DESIGN, ["amended"]);
-  expect(prompt).toContain("the documents that amend it");
+  expect(prompt).toContain("the documents that amend the one it leads to");
   expect(prompt).toContain(`d/part.md amends a part of ${target}`);
   expect(prompt).toContain("d/part2.md amends a part of d/part.md");
 });
@@ -267,13 +267,57 @@ test("assess tells which document was replaced, from either of the two", async (
     [DESIGN]: design,
     "d/new.md": { ...decision, ...supersedes, ...fin(supersedes) },
   });
-  const told = `${DESIGN} names ${target}. Since its last review, this differs too: which document that is: it was replaced, and leads to d/new.md now`;
+  const told = `${DESIGN} names ${target}, which was replaced: it leads to d/new.md now. d/new.md is in effect. What differs from its last review: which document that leads to.`;
   const old = (await itemsOf(dir, target))(DESIGN, ["target"]);
   expect(old).toContain(told);
   expect(old).toContain(`d/new.md replaces ${target}, and is in effect`);
+  expect(old).toContain("title: d/new.md");
   const now = (await itemsOf(dir, "d/new.md"))(DESIGN, ["target"]);
   expect(now).toContain(told);
-  expect(now).not.toContain("and is in effect");
+  expect(now.split("title: d/new.md")).toHaveLength(2);
+  // What replaced it was cancelled since: neither holds.
+  putDocs(dir, {
+    [target]: decision,
+    [DESIGN]: design,
+    "d/new.md": { ...decision, ...supersedes, ...fin(supersedes), ...off },
+  });
+  const none = (await itemsOf(dir, target))(DESIGN, ["standing"]);
+  expect(none).toContain(
+    "d/new.md is retired, and nothing takes its place: what it replaced does not come back.",
+  );
+});
+
+test("assess shows a document as its own replacement of it leaves it", async () => {
+  const dir = join(root, "assess-own");
+  const own = { supersedes: `/${target}` };
+  putDocs(dir, {
+    [target]: decision,
+    "d/part.md": amender,
+    "d/new.md": {
+      ...decision,
+      ...own,
+      derived_from: `/${target}`,
+      ...fin(own),
+    },
+  });
+  const mcp = await tools(dir);
+  const { json } = await mcp.call("assess_context", {
+    document: target,
+    all: true,
+  });
+  await mcp.close();
+  const of = (path: string) =>
+    json.items.find((i: { path: string }) => i.path === path);
+  expect(of("d/new.md")).toMatchObject({
+    shown: { target, to: target, standing: "live" },
+    related: [
+      {
+        path: "d/part.md",
+        standing: "live",
+        content: expect.stringContaining("title: d/part.md"),
+      },
+    ],
+  });
 });
 
 test("estimate starts from what replaced a document the request names", async () => {

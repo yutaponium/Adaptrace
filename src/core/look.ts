@@ -91,11 +91,7 @@ export function lookOf(
   const to = through.at(-1) ?? target;
   const older = unread(lc, to);
   if (older !== null) return { ok: false, problem: older };
-  // Only what the viewer has in effect is left out: without that, a target
-  // looks the same to every viewer.
-  const own = viewer === undefined ? undefined : lc.facts.get(viewer);
-  const acts = own !== undefined && (own.supersedes.length > 0 || own.amends);
-  const except = viewer !== undefined && acts ? [viewer] : [];
+  const except = ownActs(lc, viewer);
   const standing = standingOf(lc, to, except);
   if (!standing.ok) return standing;
   const amended =
@@ -158,6 +154,71 @@ function amendmentsOf(
       .slice(0, 8);
   }
   return { ok: true, amended };
+}
+
+// What lookOf looks at, document by document, for a reader who is to judge
+// what differs: where `target` leads `viewer`, whether that is in effect, and
+// what replaced or amends it on the way. Null for what cannot be told.
+export interface Beside {
+  path: string;
+  relation: "replaces" | "amends";
+  // The document it replaced, or amends.
+  of: string;
+  standing: Standing | null;
+}
+export interface Shown {
+  target: string;
+  to: string;
+  standing: Standing | null;
+  beside: Beside[];
+}
+export function shownTo(
+  lc: Lifecycle,
+  viewer: string,
+  target: string,
+  follow: boolean,
+): Shown {
+  const through = follow ? followed(lc, target, viewer) : [target];
+  const to = through.at(-1) ?? target;
+  const except = ownActs(lc, viewer);
+  const standingIn = (path: string, without: readonly string[]) => {
+    const told = standingOf(lc, path, without);
+    return told.ok && unread(lc, path) === null ? told.standing : null;
+  };
+  // What amends one that is not in effect ended with it.
+  const amendments = (path: string, above: readonly string[]): Beside[] => {
+    const within = [...above, path];
+    return amendedBy(lc, path).flatMap((by) => {
+      if (within.includes(by)) return [];
+      const standing = standingIn(by, within);
+      return [
+        { path: by, relation: "amends" as const, of: path, standing },
+        ...(standing === "retired" ? [] : amendments(by, within)),
+      ];
+    });
+  };
+  return {
+    target,
+    to,
+    standing: standingIn(to, except),
+    beside: [
+      ...through.slice(1).map((path, i) => ({
+        path,
+        relation: "replaces" as const,
+        of: through[i] ?? target,
+        standing: standingIn(path, except),
+      })),
+      ...amendments(to, except),
+    ],
+  };
+}
+
+// What `viewer` has in effect, left out of how a document looks to it: itself.
+// Without that, a target looks the same to every viewer.
+function ownActs(lc: Lifecycle, viewer: string | undefined): string[] {
+  const own = viewer === undefined ? undefined : lc.facts.get(viewer);
+  const acts = own !== undefined && (own.supersedes.length > 0 || own.amends);
+  return viewer !== undefined && acts ? [viewer] : [];
 }
 
 // The entry a review writes for `look`, in a document whose content is `own`

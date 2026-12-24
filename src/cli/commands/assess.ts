@@ -8,7 +8,8 @@ import { assessContext } from "../../llm/assess";
 import {
   type Assessment,
   assess,
-  differsBeside,
+  lookLines,
+  relatedLine,
   withoutFrontmatter,
 } from "../../llm/llm";
 import { assessToJson, day, indent, plural } from "../../output";
@@ -111,14 +112,8 @@ export function formatAssess(
         );
         lines.push(...indent(item.change, "    "));
       }
-      for (const what of differsBeside(item)) {
-        lines.push(`  Differs since the review: ${what}`);
-      }
-      for (const r of item.related) {
-        lines.push(
-          `  ${r.of} is ${r.relation === "amends" ? "amended" : "replaced"} by ${r.path}${r.standing === "live" ? "" : ` (${r.standing ?? "cannot be told"})`}`,
-        );
-      }
+      for (const line of lookLines(item)) lines.push(`  ${line}`);
+      for (const r of item.related) lines.push(`  ${relatedLine(r)}`);
       continue;
     }
     if (a.judgment === null) {

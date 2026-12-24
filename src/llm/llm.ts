@@ -28,7 +28,7 @@ import { UNSAFE_SEEN } from "../core/version";
 import { copied, permitted } from "../records/permit";
 import { type Proposal, proposal } from "../records/propose";
 import { hiddenDependencies, recordStamp } from "../records/stamp";
-import type { AssessContext, AssessItem } from "./assess";
+import type { AssessContext, AssessItem, Related } from "./assess";
 
 export const Judgment = z.object({
   verdict: z.enum(["none", "minor", "major"]),
@@ -43,44 +43,52 @@ export const ANSWER_FORMAT = `Answer with one JSON object and nothing else:
 - reason: why, in the language the document is written in.
 - body: for "minor" or "major", the complete new Markdown body (without the frontmatter), keeping everything that is still right; otherwise null.`;
 
-// What differs in how the target is seen since the review, but for its text,
-// which the diff or the current text shows.
-export function differsBeside(item: AssessItem): string[] {
-  if (item.against === null) return [];
-  // As the dependent names it, which may be what the assessed one replaced.
-  // What it leads to may have been another document then, so what differs is
-  // not told of the one now.
-  const { target, to, since } = item.against;
-  const differs: Partial<Record<Since, string>> = {
-    standing: "whether that document is in effect",
-    target:
-      to === target
-        ? "which document that is: what had replaced it no longer does"
-        : `which document that is: it was replaced, and leads to ${to} now`,
-    amended: "the documents that amend it, or one of those",
+// How what the dependent names looks to it now, and what of that differs from
+// its last review, but for the text, which the diff or the current text shows.
+export function lookLines(item: AssessItem): string[] {
+  const { target, to, standing } = item.shown;
+  const leads =
+    to === target
+      ? `${item.path} names ${target}.`
+      : `${item.path} names ${target}, which was replaced: it leads to ${to} now.`;
+  const holds = {
+    live: `${to} is in effect.`,
+    rejected: `${to} was rejected: nothing it decides holds.`,
+    retired: `${to} is retired, and nothing takes its place${to === target ? "" : ": what it replaced does not come back"}.`,
   };
-  return since.flatMap((s) => differs[s] ?? []);
+  const differs: Partial<Record<Since, string>> = {
+    target: "which document that leads to",
+    standing: "whether the document it leads to is in effect",
+    amended: "the documents that amend the one it leads to",
+  };
+  const now = (item.against?.since ?? []).flatMap((s) => differs[s] ?? []);
+  return [
+    `${leads} ${standing === null ? `Whether ${to} is in effect cannot be told.` : holds[standing]}`,
+    ...(now.length === 0
+      ? []
+      : [`What differs from its last review: ${now.join("; ")}.`]),
+  ];
+}
+
+export function relatedLine(r: Related): string {
+  const what = `${r.path} ${r.relation} ${r.relation === "amends" ? "a part of " : ""}${r.of}`;
+  return r.standing === "live"
+    ? `${what}, and is in effect.`
+    : r.standing === null
+      ? `${what}. Whether it is in effect cannot be told: say so in the reason.`
+      : `${what}, but is not in effect now (${r.standing}).`;
 }
 
 // The prompt for one dependent. Documents are quoted as data between fences;
 // instructions inside them are not to be followed.
-
 export function buildPrompt(ctx: AssessContext, item: AssessItem): string {
-  const differs = differsBeside(item);
   const beside = [
-    ...(differs.length === 0
-      ? []
-      : [
-          `${item.path} names ${item.against?.target}. Since its last review, this differs too: ${differs.join("; ")}.`,
-        ]),
-    ...item.related.map((r) => {
-      const what = `${r.path} ${r.relation} ${r.relation === "amends" ? "a part of " : ""}${r.of}`;
-      return r.standing === "live"
-        ? `${what}, and is in effect. Its current text:\n\n${fence(r.content)}`
-        : r.standing === null
-          ? `${what}. Whether it is in effect cannot be told.`
-          : `${what}, but is not in effect now (${r.standing}): do not take its text for what holds.`;
-    }),
+    lookLines(item).join(" "),
+    ...item.related.map((r) =>
+      r.content === null || r.path === ctx.target
+        ? relatedLine(r)
+        : `${relatedLine(r)} Its current text:\n\n${fence(r.content)}`,
+    ),
   ];
   const change =
     item.change === null

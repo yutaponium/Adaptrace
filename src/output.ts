@@ -267,7 +267,9 @@ export function assessToJson(
       ...againstJson(item.against),
       baseline: item.baseline,
       change: item.change,
-      // What replaced the target or amends it, in effect.
+      // What it names, where that leads, whether that is in effect, and what
+      // replaced or amends it.
+      shown: item.shown,
       related: item.related.map(({ path, relation, of, standing }) => ({
         path,
         relation,
