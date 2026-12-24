@@ -44,7 +44,7 @@ import {
 import { USAGE } from "./cli/usage";
 
 // In the order of --help: the lists of commands in messages follow it.
-const COMMANDS: readonly Command[] = [
+export const COMMANDS: readonly Command[] = [
   initCommand,
   validateCommand,
   migrateCommand,

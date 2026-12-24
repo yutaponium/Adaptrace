@@ -16,6 +16,8 @@ test("misspelled dependency keys and types are warned with the meant name", asyn
     "warning key-spelling tasks/login.md:7 key 'blocked_by' is not read as a dependency. Adaptrace records this relation on the other document: write 'blocks' there, or 'depends_on' here",
     "warning key-spelling tasks/login.md:8 key 'recieved_at' looks like 'received_at'; as written, Adaptrace does not read it",
     "warning key-spelling tasks/other.md:4 key 'dependencies' looks like 'depends_on'; as written, it is not read as a dependency",
+    // Not a misspelling: a copy, out of its place (ADR-145).
+    "error phase-unknown tasks/other.md:5 superseded_by is only for a document that is finalized; to retire this one, leave status: deprecated alone: fix it by hand",
     "warning key-spelling tasks/other.md:8 key 'satisifes' looks like 'satisfies'; as written, it is not read as a dependency",
   ]);
 });

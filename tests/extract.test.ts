@@ -115,7 +115,10 @@ test("drafts derive from the meeting, link to each other and get free paths", as
   expect(task).toContain("owner: tanaka");
   expect(task).toContain("by: test/1");
   // Validated together: the link between two new drafts resolves.
-  expect(out.newIssues).toEqual([]);
+  // A decision is a draft until it is finalized, whatever was decided.
+  expect(out.newIssues.map((i: { code: string }) => i.code)).toEqual([
+    "decision-state-mismatch",
+  ]);
   expect(out.written).toEqual([]);
   expect(await readdir(join(dir, "decisions")).catch(() => [])).toEqual([]);
 });

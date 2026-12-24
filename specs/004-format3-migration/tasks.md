@@ -91,9 +91,9 @@ description: "format: 3 への移行と、共通の判定への切り替えの�
 
 ### Tests for User Story 2
 
-- [ ] T028 [US2] `tests/switch.test.ts` に、8種類の変化ごとに、`stale`、`impact`、`progress` と対応するMCPのツールの対象と理由が一致するテストを書く（SC-003）
-- [ ] T029 [US2] `tests/progress.test.ts` に、中止した要件に依存する設計が見直し済みにならないテストを書く。見直しを記録すると対象から外れ、`health` は示し続けることも確認する（SC-004）
-- [ ] T030 [P] [US2] `tests/older-format.test.ts` に、移行の前のバンドルで、R6の表のとおりに動くか断るかのテストを書く（FR-026）
+- [X] T028 [US2] `tests/switch.test.ts` に、8種類の変化ごとに、`stale`、`impact`、`progress` と対応するMCPのツールの対象と理由が一致するテストを書く（SC-003）
+- [X] T029 [US2] `tests/progress.test.ts` に、中止した要件に依存する設計が見直し済みにならないテストを書く。見直しを記録すると対象から外れ、`health` は示し続けることも確認する（SC-004）
+- [X] T030 [P] [US2] `tests/older-format.test.ts` に、移行の前のバンドルで、R6の表のとおりに動くか断るかのテストを書く（FR-026）
 
 ### Implementation for User Story 2
 
@@ -118,7 +118,7 @@ description: "format: 3 への移行と、共通の判定への切り替えの�
 
 ### 状態の分割（切り替えのPRに含める）
 
-- [ ] T039 [US3] `tests/list.test.ts`、`tests/coverage.test.ts`、`tests/conflicts.test.ts`、`tests/board.test.ts`、`tests/backlog.test.ts` の期待値を、2つのキーに変える。`list --state` が使い方の誤りになるテストも加える
+- [X] T039 [US3] `tests/list.test.ts`、`tests/coverage.test.ts`、`tests/conflicts.test.ts`、`tests/board.test.ts`、`tests/backlog.test.ts` の期待値を、2つのキーに変える。`list --state` が使い方の誤りになるテストも加える
 - [X] T040 [US3] `src/analysis/list.ts`、`src/cli/commands/list.ts`、`src/output.ts`、`src/mcp/tools/read.ts` で、`work_state` と `decision_state` による絞り込みと出力を作る。`src/features.ts` に、状態の分割を示す名前を加える（FR-019）
 - [X] T041 [US3] `src/analysis/coverage.ts`、`src/analysis/estimate.ts`、`src/analysis/conflicts.ts`、`src/analysis/meeting.ts`、`src/backlog/board.ts`、`src/core/impact.ts` の完了と判断の判定を、`src/core/state.ts` に置き換える（FR-014）
 - [X] T042 [US3] `src/backlog/backlog.ts` と `src/cli/commands/sync.ts` で、`work_state` を読み書きする。`backlog` キーは変えない。書く文書の写しは `withCopies` でそろえる（FR-025、FR-030）
@@ -144,8 +144,8 @@ description: "format: 3 への移行と、共通の判定への切り替えの�
 
 ### Tests for User Story 4
 
-- [ ] T049 [US4] `tests/commands-agree.test.ts` に、段階と操作のすべての組み合わせで、`review`、`stamp`、`link`、`set` とMCPのツールの可否とコードが `judge` と一致するテストを書く（SC-005）
-- [ ] T050 [US4] `tests/model/agree.test.ts` で、モデルの `review`、`stamp`、`link`、`set` にあたる操作を実際の計画の関数で実行し、結果の段階と見直しの対象をモデルと比べる（R10の4）
+- [X] T049 [US4] `tests/commands-agree.test.ts` に、段階と操作のすべての組み合わせで、`review`、`stamp`、`link`、`set` とMCPのツールの可否とコードが `judge` と一致するテストを書く（SC-005）
+- [X] T050 [US4] `tests/model/agree.test.ts` で、モデルの `review`、`stamp`、`link`、`set` にあたる操作を実際の計画の関数で実行し、結果の段階と見直しの対象をモデルと比べる（R10の4）
 
 ### Implementation for User Story 4
 
@@ -153,9 +153,9 @@ description: "format: 3 への移行と、共通の判定への切り替えの�
 - [X] T052 [US4] `src/records/link.ts` と `src/records/first-version.ts` を切り替える。`amends` を扱い、外す依存先の見直していない変化を示し、循環の経路と候補を返す。`judge` を先に呼び、`withCopies` と `writeLooks` を使う（FR-021、FR-024、FR-025、ER-012）
 - [X] T053 [US4] `src/records/set.ts`、`src/checks/set-keys.ts`、`src/mcp/tools/propose.ts` を切り替える。`type`、`state`、記録と写しのキー、変更要求の `decision_state` を断る。`judge` を先に呼び、`withCopies` を使う（FR-018、FR-021、FR-025）
 - [X] T054 [US4] `src/records/supersede.ts`、`src/cli/commands/supersede.ts`、`src/mcp/tools/records.ts` で、いつも断って代わりの方法を示す。使わなくなった処理とテストは削除する（FR-029）
-- [ ] T055 [US4] `src/backlog/backlog.ts` の書き込みは、変えるキーごとに `judge` の `set` の判定を先に使う。`src/cli/commands/health.ts` の `--keep` と `--unkeep` は、内容に含めないキーだけを書くので、どの段階でも断らず、写しだけを `withCopies` でそろえる（ADR-134の操作の表）。`tests/commands-agree.test.ts` に2つを加える（FR-021、FR-025）
+- [X] T055 [US4] `src/backlog/backlog.ts` の書き込みは、変えるキーごとに `judge` の `set` の判定を先に使う。`src/cli/commands/health.ts` の `--keep` と `--unkeep` は、内容に含めないキーだけを書くので、どの段階でも断らず、写しだけを `withCopies` でそろえる（ADR-134の操作の表）。`tests/commands-agree.test.ts` に2つを加える（FR-021、FR-025）
 - [X] T056 [US4] `src/core/seen.ts` を削除し、残っている読み込みを `src/core/version.ts` と `src/core/look.ts` に変える。`tests/dependency-versions.test.ts`、`tests/impact.test.ts`、`tests/lifecycle.test.ts`、`tests/hashed.ts`、`tests/model/bundle.ts` の読み込みも変え、`format: 2` だけのテストは `src/records/migrate/format2/` を対象にする。T051〜T055の後に行う
-- [ ] T057 [US4] `src/records/show.ts` と `src/cli/commands/show.ts` を作り、`src/mcp/tools/read.ts` の `read_document` も同じ関数を使う。`src/features.ts` にも登録する。`tests/show.test.ts` で、両方の結果が一致し、まだコマンドのない操作が `actions` に出ないことを確認する（FR-027、`contracts/cli.md` の `show`）
+- [X] T057 [US4] `src/records/show.ts` と `src/cli/commands/show.ts` を作り、`src/mcp/tools/read.ts` の `read_document` も同じ関数を使う。`src/features.ts` にも登録する。`tests/show.test.ts` で、両方の結果が一致し、まだコマンドのない操作が `actions` に出ないことを確認する（FR-027、`contracts/cli.md` の `show`）
 
 **Checkpoint**: どのコマンドも、同じ文書と操作に同じ答えを返す
 
@@ -167,13 +167,13 @@ description: "format: 3 への移行と、共通の判定への切り替えの�
 
 **Independent Test**: 違反を1つだけ含むバンドルごとに、該当する指摘が1件だけ出る
 
-- [ ] T058 [US5] `tests/lifecycle-check.test.ts` と `tests/fixtures/lifecycle-check/` に、`contracts/cli.md` の `validate` の表の、`changed-after-approval` と `missing-agreement` を除く全行のテストを書く。却下した文書を `finalized-mismatch` にしないことも確認する
-- [ ] T059 [US5] `src/checks/lifecycle-check.ts` に、エラーの5行を作り、`src/checks/validate.ts` から呼ぶ。段階は `phaseOf` の結果を使う（FR-031）
+- [X] T058 [US5] `tests/lifecycle-check.test.ts` と `tests/fixtures/lifecycle-check/` に、`contracts/cli.md` の `validate` の表の、`changed-after-approval` と `missing-agreement` を除く全行のテストを書く。却下した文書を `finalized-mismatch` にしないことも確認する
+- [X] T059 [US5] `src/checks/lifecycle-check.ts` に、エラーの5行を作り、`src/checks/validate.ts` から呼ぶ。段階は `phaseOf` の結果を使う（FR-031）
 - [X] T060 [US5] `tests/model/lifecycle.ts` に、古い方式のハッシュを持つ文書を加える。記録する操作を断り、その文書と、それに依存する文書の関係を判定できないとする。`tests/model/walk.ts`、`tests/model/mutants.ts`、`tests/model/bundle.ts`、`tests/model/agree.test.ts`、`tests/model/README.md` も合わせて変え、`bun test tests/model` のモデルだけの検査が合格することを確認する。実装との照合は、T061で合格させる（原則VIII、IX、R6）
 - [X] T061 [US5] `src/core/hash.ts` で `v1` を古い方式と見分け、`src/checks/conformance.ts` で、その文書への記録を `older-hash-method` で断る。コードは `src/checks/refusal.ts` に加える。`src/core/look.ts` と照会のコマンドは、その文書を `unknown` に示す。`tests/migrate-format3.test.ts` で、記録を断ることと `unknown` に示すことを確認する（FR-026、R6）
-- [ ] T062 [US5] `src/checks/lifecycle-check.ts` に、警告の `copy-mismatch`、`legacy-state`、`older-hash-method`、`decision-state-mismatch` を加える（FR-032）
+- [X] T062 [US5] `src/checks/lifecycle-check.ts` に、警告の `copy-mismatch`、`legacy-state`、`older-hash-method`、`decision-state-mismatch` を加える（FR-032）
 - [X] T063 [P] [US5] `src/core/spelling.ts` から、`superseded_by` を書き間違いとする警告を外し、`tests/spelling.test.ts` を更新する（FR-034）
-- [ ] T064 [US5] `src/records/migrate/index.ts` で、`format: 3` のバンドルにある `v1` の文書だけを移せるようにする。`tests/migrate-format3.test.ts` に、マージで入った場合と、記録のない変更がある `v1` の文書を `migrate <文書> --stamp` で記録してから移す場合のテストを加える（ER-014）
+- [X] T064 [US5] `src/records/migrate/index.ts` で、`format: 3` のバンドルにある `v1` の文書だけを移せるようにする。`tests/migrate-format3.test.ts` に、マージで入った場合と、記録のない変更がある `v1` の文書を `migrate <文書> --stamp` で記録してから移す場合のテストを加える（ER-014）
 - [ ] T065 [US5] `src/checks/lifecycle-check.ts` に `changed-after-approval` と、`--strict` の `missing-agreement` を加え、`tests/decide.test.ts` で確認する。条件はR8に従う。T045の後に行い、判断の記録のPRに含める（FR-032、FR-033）
 
 **Checkpoint**: 移行の後に生じた誤りも、検証で見つかる

@@ -742,7 +742,7 @@ test("round 3: a request stays while another key still names the dependency; cyc
     path,
     (await readFile(path, "utf8")).replace(
       "depends_on: ../decisions/mail.md",
-      'depends_on:\n  - ../decisions/mail.md\n  - /decisions/gate.md\nderived_from: /decisions/gate.md\nreview_requested:\n  - { by: adaptrace/link, at: 2026-11-05T12:00:00+09:00, because: /decisions/gate.md, sha256: { frontmatter: "v1:0000000000000000000000000000000000000000000000000000000000000000", body: "v1:0000000000000000000000000000000000000000000000000000000000000000" } }',
+      'depends_on:\n  - ../decisions/mail.md\n  - /decisions/gate.md\nderived_from: /decisions/gate.md\nsatisfies: /tasks/setup.md\nreview_requested:\n  - { by: adaptrace/link, at: 2026-11-05T12:00:00+09:00, because: /decisions/gate.md, sha256: { frontmatter: "v1:0000000000000000000000000000000000000000000000000000000000000000", body: "v1:0000000000000000000000000000000000000000000000000000000000000000" } }',
     ),
   );
   await stamped(dir, "tasks/account.md", "2026-11-06T10:00:00+09:00");
@@ -764,14 +764,15 @@ test("round 3: a request stays while another key still names the dependency; cyc
   expect(
     ((await fm(dir, "tasks/account.md")).review_requested as unknown[]).length,
   ).toBe(1);
-  // decisions/mail.md -> tasks/account.md would close a cycle. gate's
-  // record gets a hash first, which link needs (v3.0.0).
+  // Of two documents still worked on: what a finalized decision depends on is
+  // a record of its time, and makes no cycle (ADR-134).
+  await stamped(dir, "tasks/setup.md", "2026-11-06T10:00:00+09:00");
   await hashRecords(dir);
   const io = capture();
   expect(
     await run([
       "link",
-      "decisions/gate.md",
+      "tasks/setup.md",
       "--add",
       "depends_on=/tasks/account.md",
       "--reviewed",
@@ -781,7 +782,7 @@ test("round 3: a request stays while another key still names the dependency; cyc
       dir,
     ]),
   ).toBe(1);
-  expect(io.err()).toContain("validate reports errors");
+  expect(io.err()).toContain("would be in a cycle");
 });
 
 test("round 4: blocks does not keep a removed dependency checked; --reviewed on a draft is refused", async () => {

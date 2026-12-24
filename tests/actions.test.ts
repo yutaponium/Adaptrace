@@ -13,53 +13,22 @@ import {
 import type { Frontmatter } from "../src/core/frontmatter";
 import { type Lifecycle, lifecycleOf, phaseOf } from "../src/core/lifecycle";
 import { over } from "./model/bundle";
+import {
+  amends,
+  DAY,
+  type Docs,
+  fin,
+  item,
+  OTHERS,
+  off,
+  record,
+  request,
+  STATES,
+  type State,
+  stamp,
+  version,
+} from "./states";
 
-type Docs = Record<string, Frontmatter>;
-const stamp = (day: number) => ({
-  by: "human:sato",
-  at: `2026-01-${String(day).padStart(2, "0")}T10:00:00+09:00`,
-});
-const DAY = 10;
-const fin = (more: Frontmatter = {}) => ({
-  finalized: { ...stamp(DAY), ...more },
-});
-const off = { status: "deprecated" };
-const item: Frontmatter = { type: "Requirement" };
-const record: Frontmatter = { type: "Decision" };
-const version: Frontmatter = { type: "Requirement", snapshot: {} };
-const request: Frontmatter = { type: "Change Request" };
-
-// A document t.md in every state there is, among others it may name.
-const OTHERS: Docs = {
-  "d/item.md": item,
-  "d/decision.md": { ...record, ...fin(), created: stamp(1) },
-  "d/version.md": { ...version, ...fin() },
-};
-const amends = { amends: "/d/decision.md" };
-const STATES = {
-  draft: { "d/t.md": { ...item, status: "draft" } },
-  updating: { "d/t.md": item },
-  cancelled: { "d/t.md": { ...item, ...off } },
-  "record draft": { "d/t.md": record },
-  fixed: { "d/t.md": { ...record, ...fin() } },
-  "record cancelled draft": { "d/t.md": { ...record, ...off } },
-  "record cancelled": { "d/t.md": { ...record, ...fin(), ...off } },
-  superseded: {
-    "d/t.md": { ...record, ...fin() },
-    "n.md": { ...record, ...fin({ supersedes: "/d/t.md" }) },
-  },
-  ended: {
-    "d/t.md": { ...record, ...amends, ...fin(amends) },
-    "d/decision.md": { ...record, ...fin(), ...off },
-  },
-  revoked: {
-    "d/t.md": { ...record, ...fin({ revoked: { ...stamp(11), reason: "x" } }) },
-  },
-  "version draft": { "d/t.md": version },
-  "version fixed": { "d/t.md": { ...version, ...fin() } },
-  "version cancelled": { "d/t.md": { ...version, ...fin(), ...off } },
-} satisfies Record<string, Docs>;
-type State = keyof typeof STATES;
 const of = (docs: Docs) => over({ ...OTHERS, ...docs });
 const T = "d/t.md";
 

@@ -149,13 +149,6 @@ export function planSet(
   if (typeof start !== "string") return start;
   const ready = parseDocument(start);
   const fm = (ready.ok ? ready.frontmatter : null) ?? parsed.frontmatter;
-  const missing = unset.find((k) => !Object.hasOwn(fm, k));
-  if (missing !== undefined) {
-    return {
-      ...why("no-such-key", path, null),
-      error: `${path} has no '${missing}' to remove`,
-    };
-  }
   // A source already there with the same title keeps what it records
   // (a resource and its sha256, a url): only the list is replaced.
   if (Array.isArray(set.sources) && Array.isArray(fm.sources)) {
@@ -200,6 +193,13 @@ export function planSet(
   for (const j of judged) {
     if ("error" in j) return j;
     allowed.push(j);
+  }
+  const missing = unset.find((k) => !Object.hasOwn(fm, k));
+  if (missing !== undefined) {
+    return {
+      ...why("no-such-key", path, null),
+      error: `${path} has no '${missing}' to remove`,
+    };
   }
   // The hash of the file at its last review goes with the file it was of:
   // resource removed, or naming another file (the same file written

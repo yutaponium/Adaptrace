@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { validate } from "../src/checks/validate";
-import { loadBundle } from "../src/core/bundle";
+import { loadBundle, withFiles } from "../src/core/bundle";
 
 test("a valid bundle has no issues", async () => {
   expect(validate(await loadBundle("tests/fixtures/valid"))).toEqual([]);
@@ -133,7 +133,13 @@ test("a self loop inside a larger cycle does not hide the real cycle", async () 
 
 test("cycle messages name the rest of the tangle and use the right wording", async () => {
   const { validate: run } = await import("../src/checks/validate");
-  const bundle = await loadBundle("tests/fixtures/edge");
+  const bundle = withFiles(
+    await loadBundle("tests/fixtures/edge"),
+    ["A.md", "B.md", "C.md", "S.md"].map((path) => ({
+      path,
+      text: "---\ntype: Task\ntitle: x\n---\n\nx\n",
+    })),
+  );
   const graph = {
     edges: [
       edge("A.md", "depends_on", "B.md"),

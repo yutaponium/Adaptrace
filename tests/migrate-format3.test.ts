@@ -1,6 +1,6 @@
 // The migration of a bundle of format 2 to format 3 (specs/004): the plan,
 // and of the documents of format 2 that a merge brings into one of format 3.
-import { afterAll, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
 import {
   cpSync,
   mkdirSync,
@@ -25,6 +25,7 @@ import { reviewStateOf } from "../src/core/look";
 import { type MigratePlan, planMigrate } from "../src/records/migrate";
 import { safeBaseline } from "../src/records/migrate/format2/hash";
 import { meaningChanges } from "../src/records/migrate/verify";
+import { asked } from "./ask";
 import saved from "./fixtures/migrate-3/ok.before.json";
 
 const FIXTURES = join(import.meta.dir, "fixtures/migrate-3");
@@ -696,4 +697,79 @@ test("the hashes an earlier version left in the records are taken before the mig
   const change = p.changes.find((c) => c.path === path);
   expect(change?.steps).toContain("baseline");
   expect(change?.text).toContain('content_sha256: { frontmatter: "v2:');
+});
+
+// A branch made before the migration, merged after it (ER-014).
+describe("a document of format 2 in a bundle of format 3", () => {
+  const LOGIN = "tasks/login.md";
+  const NAMED = [LOGIN, "--by", "human:sato"];
+  async function merged(edit = (text: string) => text): Promise<string> {
+    const dir = copy("ok");
+    const old = readFileSync(join(dir, LOGIN), "utf8");
+    write(dir, await plan(dir));
+    put(dir, LOGIN, edit(old));
+    return dir;
+  }
+
+  test("is migrated alone, by the whole bundle", async () => {
+    const dir = await merged();
+    const before = files(dir);
+    const p = await plan(dir);
+    expect([p.from, p.to, p.config, p.refused]).toEqual([3, 3, null, []]);
+    expect(p.changes.map((c) => c.path)).toEqual([LOGIN]);
+    write(dir, p);
+    const text = readFileSync(join(dir, LOGIN), "utf8");
+    expect(text).toContain("\nwork_state: done\n");
+    expect(text).toContain('content_sha256: { frontmatter: "v2:');
+    for (const [path, was] of before) {
+      if (!path.endsWith(LOGIN)) expect(files(dir).get(path)).toBe(was);
+    }
+    expect((await plan(dir, { noGit: false })).changes).toEqual([]);
+  });
+
+  test("is not recorded before that, and no query judges it", async () => {
+    const dir = await merged();
+    for (const args of [
+      ["review", ...NAMED],
+      ["stamp", ...NAMED],
+      ["set", ...NAMED, "--set", "owner=sato"],
+      ["link", ...NAMED, "--remove", "satisfies=/requirements/login.md"],
+    ]) {
+      const { code, json } = await asked([...args, "--bundle", dir]);
+      expect([args[0], code, json.refused[0]]).toMatchObject([
+        args[0],
+        1,
+        { code: "older-hash-method", action: "migrate-bundle", path: LOGIN },
+      ]);
+    }
+    const { json } = await asked(["stale", dir]);
+    const unknown = json.unknown as { path: string; reason: string }[];
+    const own = unknown.find((u) => u.path === LOGIN);
+    expect(own?.reason).toContain("run adaptrace migrate on the whole bundle");
+    const issues = (await asked(["validate", dir])).json as {
+      code: string;
+      file: string;
+    }[];
+    const told = issues.filter((i) => i.file === LOGIN).map((i) => i.code);
+    expect(told.sort()).toEqual(["legacy-state", "older-hash-method"]);
+  });
+
+  test("changed without a record, it is recorded with migrate --stamp first", async () => {
+    const dir = await merged((t) => t.replace("見直し済み。", "書き直した。"));
+    const p = await plan(dir);
+    expect(p.changes).toEqual([]);
+    expect(p.refused.map((r) => [r.code, r.path])).toEqual([
+      ["unrecorded-change", LOGIN],
+    ]);
+    const at = ["--bundle", dir, "--stamp", "--write"];
+    const { code, err } = await asked(["migrate", ...NAMED, ...at]);
+    expect([code, err]).toEqual([0, ""]);
+    write(dir, await plan(dir));
+    const now = readFileSync(join(dir, LOGIN), "utf8");
+    expect(now).toContain("書き直した。");
+    expect(now).toContain('content_sha256: { frontmatter: "v2:');
+    expect((await asked(["stale", dir])).json.unknown).not.toContainEqual(
+      expect.objectContaining({ path: LOGIN }),
+    );
+  });
 });

@@ -211,7 +211,14 @@ interface Arc {
 
 type Adjacency = Map<string, Arc[]>;
 
-function arcsFor(graph: Graph, group: CycleGroup): Adjacency {
+const propagates = (edge: Edge) =>
+  edge.kind !== "references" && DEPENDENCY_KEYS[edge.kind].propagates;
+
+function arcsFor(
+  graph: Graph,
+  group: CycleGroup,
+  counts: (edge: Edge) => boolean,
+): Adjacency {
   const adjacency: Adjacency = new Map();
   const add = (from: string, to: string, edge: Edge) => {
     const arcs = adjacency.get(from) ?? [];
@@ -220,7 +227,7 @@ function arcsFor(graph: Graph, group: CycleGroup): Adjacency {
   };
   for (const edge of graph.edges) {
     if (edge.kind === "references") continue;
-    if (group === "review" && DEPENDENCY_KEYS[edge.kind].propagates) {
+    if (group === "review" && counts(edge)) {
       add(edge.from, edge.to, edge);
     } else if (group === "supersedes" && edge.kind === "supersedes") {
       add(edge.from, edge.to, edge);
@@ -355,10 +362,15 @@ function cycleThrough(
   return null;
 }
 
-export function findCycles(graph: Graph): Cycle[] {
+// `counts` tells the dependencies a cycle of reviews is made of: those a
+// change goes along, when nothing is known of the documents.
+export function findCycles(
+  graph: Graph,
+  counts: (edge: Edge) => boolean = propagates,
+): Cycle[] {
   const cycles: Cycle[] = [];
   for (const group of ["review", "supersedes", "deadlock"] as const) {
-    const adjacency = arcsFor(graph, group);
+    const adjacency = arcsFor(graph, group, counts);
     for (const nodes of components(adjacency)) {
       const edges = cycleThrough(adjacency, nodes, group);
       if (edges !== null) cycles.push({ group, nodes, edges });

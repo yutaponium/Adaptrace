@@ -179,6 +179,9 @@ test("the CLI: formats, options and usage errors", async () => {
   expect(messages[4]).toContain("'state' is given twice");
   expect(messages[5]).toContain("'title' is always shown");
   expect(messages[6]).toContain("--state is only for list");
+  // One option was two states (ADR-136): the message names both.
+  expect(await run(["list", BUNDLE, "--state", "open"])).toBe(2);
+  expect(String(error.mock.calls.at(-1)?.[0])).toContain("--work-state");
 });
 
 test("sorting: datetimes by the instant, and one order for mixed values", async () => {

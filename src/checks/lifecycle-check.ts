@@ -1,0 +1,223 @@
+// What validate tells of the records of the lifecycle (FR-031, FR-032). An
+// edit by hand or a merge breaks them, and no command does. Each cause is told
+// once, at the file to fix: what else it leaves untold is in the results of
+// stale, impact and progress.
+import { type Bundle, type Concept, findLine } from "../core/bundle";
+import {
+  CONFIG_FILE,
+  notMigrated,
+  readConfig,
+  readDecisionStates,
+} from "../core/config";
+import { dependencyTargets } from "../core/graph";
+import { baselineHash, OLDER_METHOD } from "../core/hash";
+import {
+  copiesOf,
+  documentAt,
+  type Lifecycle,
+  lifecycle,
+  phaseOf,
+} from "../core/lifecycle";
+import { pathTo, resolvePath } from "../core/links";
+import { stateKeysOf } from "../core/schema";
+import { outcomeOf } from "../core/state";
+import type { Issue } from "./issue";
+import { migrateBundleCommand } from "./next-command";
+
+type Tell = (
+  severity: Issue["severity"],
+  code: string,
+  key: string,
+  summary: string,
+  advice: string,
+) => void;
+
+export function lifecycleIssues(bundle: Bundle): Issue[] {
+  const issues: Issue[] = [];
+  // Before the migration a document holds none of these: migrate checks what
+  // it is to write, and calls validate for the rest.
+  if (notMigrated(readConfig(bundle.root))) return issues;
+  const lc = lifecycle(bundle);
+  // Nothing is told of any document by settings that do not read.
+  if (!lc.settled) {
+    const [problem] = lc.problems.values();
+    return problem === undefined
+      ? []
+      : [
+          {
+            severity: "error",
+            code: "phase-unknown",
+            file: CONFIG_FILE,
+            message: problem.message,
+          },
+        ];
+  }
+  for (const concept of bundle.concepts.values()) {
+    const tell: Tell = (severity, code, key, summary, advice) =>
+      issues.push({
+        severity,
+        code,
+        file: concept.path,
+        line: findLine(concept, new RegExp(`^["']?${key}["']?\\s*:`)),
+        message: `${summary}: ${advice}`,
+        summary,
+        advice,
+      });
+    const problem = lc.problems.get(concept.path);
+    const facts = lc.facts.get(concept.path);
+    // The file is told beside it.
+    const wrong = problem?.message.replace(`${concept.path}: `, "");
+    if (facts === undefined) {
+      tell(
+        "error",
+        "invalid-finalized",
+        "finalized",
+        wrong ?? "finalized cannot be read",
+        "fix it by hand, or restore it from git",
+      );
+    } else if (problem?.path === concept.path) {
+      tell(
+        "error",
+        "phase-unknown",
+        "(superseded_by|amended_by)",
+        wrong ?? "",
+        "fix it by hand",
+      );
+    }
+    checkReplacements(lc, concept, tell);
+    checkCopies(lc, concept, tell);
+    checkStates(lc, concept, tell);
+    if (baselineHash(concept.frontmatter).kind === "older-method") {
+      tell(
+        "warning",
+        "older-hash-method",
+        "content_sha256",
+        OLDER_METHOD,
+        `run ${migrateBundleCommand(bundle.root)}`,
+      );
+    }
+  }
+  return issues;
+}
+
+const KEYS = ["supersedes", "amends"] as const;
+
+// What a document replaces or amends: by its keys what it is to do, and by
+// its finalized what it did.
+function checkReplacements(lc: Lifecycle, concept: Concept, tell: Tell) {
+  const { path, frontmatter: fm } = concept;
+  const facts = lc.facts.get(path);
+  if (facts === undefined) return;
+  // As documents where there are any, so that one written another way is the
+  // same; a file that is not there as its path.
+  const named = (value: unknown) =>
+    new Set(
+      (dependencyTargets(value) ?? []).map(
+        (v) => documentAt(lc.bundle, v, path) ?? resolvePath(v, path) ?? v,
+      ),
+    );
+  const finalized = (fm.finalized ?? {}) as Record<string, unknown>;
+  for (const key of KEYS) {
+    const now = named(fm[key]);
+    const did = named(finalized[key]);
+    const all = [...new Set([...now, ...did])];
+    const living = facts.record
+      ? all.filter((p) => lc.facts.get(p)?.record === false)
+      : all;
+    if (living.length > 0) {
+      tell(
+        "error",
+        "invalid-replacement",
+        key,
+        facts.record
+          ? `${key} names ${living.map(pathTo).join(", ")}, which is edited as it is and never finalized`
+          : `${key} is for a document that is finalized, and a ${String(fm.type)} is edited as it is`,
+        `it has no effect; remove it${facts.record ? "" : ", or take what it changes to a document that is finalized"}`,
+      );
+    }
+    const open = [...did].filter((p) => {
+      const target = lc.facts.get(p);
+      return target?.record === true && !target.finalized;
+    });
+    if (facts.record && open.length > 0) {
+      tell(
+        "error",
+        "target-not-finalized",
+        "finalized",
+        `finalized.${key} names ${open.map(pathTo).join(", ")}, which has no finalized`,
+        "a merge or an edit by hand may have lost it: restore it from git",
+      );
+    }
+    // One that was rejected replaced nothing, so its keys stay as they were
+    // proposed (ADR-136).
+    if (!facts.finalized || facts.rejected) continue;
+    if (now.size !== did.size || [...now].some((p) => !did.has(p))) {
+      tell(
+        "error",
+        "finalized-mismatch",
+        key,
+        `${key} is not what finalized.${key} records`,
+        `finalized tells what is in effect; put ${key} back to ${did.size === 0 ? "none" : [...did].map(pathTo).join(", ")}`,
+      );
+    }
+  }
+}
+
+function checkCopies(lc: Lifecycle, { path }: Concept, tell: Tell) {
+  const copies = copiesOf(lc, path);
+  if (!copies.ok || copies.differences.length === 0) return;
+  const should = copies.differences.map((d) =>
+    d.should === undefined
+      ? `no ${d.key}`
+      : `${d.key}: ${[d.should].flat().join(", ")}`,
+  );
+  tell(
+    "warning",
+    "copy-mismatch",
+    copies.differences[0]?.key ?? "status",
+    `${copies.differences.map((d) => d.key).join(", ")} is not what the documents that replace or amend this one tell`,
+    `it should have ${should.join("; ")}; the next command that writes this document puts it right`,
+  );
+}
+
+function checkStates(lc: Lifecycle, concept: Concept, tell: Tell) {
+  const { path, frontmatter: fm } = concept;
+  if (Object.hasOwn(fm, "state")) {
+    const keys = stateKeysOf(fm.type);
+    tell(
+      "warning",
+      "legacy-state",
+      "state",
+      "'state' is no longer read",
+      keys.length === 0
+        ? `a ${String(fm.type)} has no state in Adaptrace: remove it, or rename it to a key of your own`
+        : `rename it by hand to ${keys.join(" (how far the work is) or ")}${keys.length > 1 ? " (what was decided)" : ""}`,
+    );
+  }
+  if (fm.type !== "Decision" && fm.type !== "Approval") return;
+  if (fm.decision_state === undefined || fm.decision_state === null) return;
+  const phase = phaseOf(lc, path);
+  if (!phase.ok) return;
+  const states = readDecisionStates(lc.bundle.root);
+  if (!states.ok) return;
+  const decided = outcomeOf(fm.decision_state, states.value);
+  const value = String(fm.decision_state);
+  if (phase.phase === "draft" && ["approved", "rejected"].includes(decided)) {
+    tell(
+      "warning",
+      "decision-state-mismatch",
+      "decision_state",
+      `decision_state is '${value}', but the document is a draft`,
+      "it takes effect when it is finalized, which a later version of Adaptrace adds",
+    );
+  }
+  if (phase.phase === "fixed" && !["approved", "rejected"].includes(decided)) {
+    tell(
+      "warning",
+      "decision-state-mismatch",
+      "decision_state",
+      `decision_state is '${value}', but the document is finalized`,
+      "if the value means that it was approved or rejected, list it in decision_states of adaptrace.yml; if not, correct it by hand",
+    );
+  }
+}

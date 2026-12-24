@@ -19,8 +19,8 @@ const pathOf = (id: string) => `/${fileOf(id)}`;
 // Several as a list, one as it is.
 const pathsOf = (ids: string[]) =>
   ids.length > 1 ? ids.map(pathOf) : pathOf(ids[0]!);
-const at = (clock: number) => new Date(clock * 1000).toISOString();
-const by = (clock: number) => ({ by: "human:sato", at: at(clock) });
+export const atOf = (clock: number) => new Date(clock * 1000).toISOString();
+const by = (clock: number) => ({ by: "human:sato", at: atOf(clock) });
 
 const TYPES: Record<M.Kind, string> = {
   item: "Requirement",

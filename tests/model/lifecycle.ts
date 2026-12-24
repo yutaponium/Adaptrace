@@ -445,7 +445,8 @@ export function link(s: State, id: string, to: string, remove = false): Result {
   if (d.kind === "version") return no("edit-the-source");
   if (remove) {
     d.deps = d.deps.filter((t) => t !== to);
-    delete d.seen[to];
+    // Still what it amends, it was reviewed as that too.
+    if (!reviewed(s, d).includes(to)) delete d.seen[to];
     return ok([[id, d]]);
   }
   if (!d.deps.includes(to)) d.deps.push(to); // not seen yet: to review
