@@ -411,7 +411,7 @@ const RULES: {
   decide(s) {
     if (!isRequest(s.fm)) {
       return refuse(s.path, "is not a Change Request", {
-        next: "finalize a decision, or set the work_state of another document",
+        next: "a decision takes effect when it is finalized, which a later version of Adaptrace adds; of another document, set the work_state",
       });
     }
     if (isDraftVersion(s)) return madeFromOthers(s);

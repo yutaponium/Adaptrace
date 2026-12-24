@@ -845,7 +845,7 @@ decisions:
 - 最後の判断は、`at` が最も新しい項目です。`at` が同じ項目があれば、後に書かれた方です
 - `--decision-state` の値は制限しません。承認、却下、保留のどれも意味しない値では、未決の変更要求として扱うことを `confirm` で示します。値の意味は、`adaptrace.yml` の `decision_states` で決めます
 - 承認の後に変わった変更要求をもう一度承認するときは、今の内容についての承認かを確認するよう `confirm` で示します。記録すると `changed-after-approval` が消えるためです
-- `content` は、`resource` と `sources` のファイルの内容を含みません。ファイルの変更は `stale` が示し、`decide` と `changed-after-approval` は調べません。内容を `resource` のファイルに置く変更要求では、判断を記録する前に `stale` を確認し、変わっていれば `review --files` で先に記録してください。意味が変わった場合は `--meaning-changed` も付けます。承認した後にファイルが変わり、その変更を `--meaning-changed` なしで記録すると、`stale` にも `validate` にも示されなくなります
+- `content` は、`resource` の値と、`resource` と `sources` のファイルの内容を含みません。承認の後に `resource` を別のファイルやURLに変えても、`changed-after-approval` では警告しません。変えた場合は、判断を求めて `decide` でもう一度記録してください。ファイルの変更は `stale` が示し、`decide` と `changed-after-approval` は調べません。内容を `resource` のファイルに置く変更要求では、判断を記録する前に `stale` を確認し、変わっていれば `review --files` で先に記録してください。意味が変わった場合は `--meaning-changed` も付けます。承認した後にファイルが変わり、その変更を `--meaning-changed` なしで記録すると、`stale` にも `validate` にも示されなくなります
 - 次の場合は断ります
   - 変更要求（`Change Request`）でない文書と、廃止した変更要求。廃止した変更要求は、先に再開します
   - 記録のない変更がある文書（`unrecorded-change`）と、内容の記録がない文書（`no-content-record`）。どの内容を判断したかを確定できないためです

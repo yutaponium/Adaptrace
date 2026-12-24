@@ -389,7 +389,9 @@ export function registerProposeDecide(
         const given = (m: string) =>
           at === undefined
             ? m
-            : m.replaceAll("; give a later --at", "; give a later at");
+            : m
+                .replaceAll("; give a later --at", "; give a later at")
+                .replaceAll("(--at ", "(at ");
         return failed({
           ...change,
           error: given(change.error),

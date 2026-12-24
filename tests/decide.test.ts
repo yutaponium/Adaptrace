@@ -601,6 +601,9 @@ test("propose_decide proposes what decide writes, and writes nothing", async () 
   const tooEarly = await server.call("propose_decide", early);
   expect(tooEarly.text).toEndWith("; give a later at");
   expect(tooEarly.json.refused[0].message).toBe(tooEarly.text);
+  const after = { ...given, at: stamp(3).at, agreed_at: "2026-01-09" };
+  const wrongDay = await server.call("propose_decide", after);
+  expect(wrongDay.text).toContain(`(at ${stamp(3).at})`);
   const set = await server.call("propose_update", {
     ...{ path: CR, by: "human:sato", set: { decision_state: "approved" } },
   });
