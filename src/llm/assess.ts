@@ -157,7 +157,9 @@ export async function assessContext(
       ...(phase.ok ? [] : [phase.problem.message]),
       ...shown.flatMap((s) => s.problem ?? []),
     ];
-    if (!a.needsReview && problems.length === 0 && !options.all) continue;
+    // Nor is one without a record, which cannot be compared either.
+    const told = problems.length === 0 && shown.every((s) => s.since !== null);
+    if (!a.needsReview && told && !options.all) continue;
     const kinds = graph.edges
       .filter((e) => e.from === a.path && e.to === target && propagates(e))
       .map((e) => e.kind);

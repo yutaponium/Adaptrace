@@ -362,6 +362,18 @@ test("assess tells that the record of the dependent itself is of format 2", asyn
   expect(json.items[0].askPerson).toMatch(/^d\/b\.md: .*adaptrace migrate/);
 });
 
+test("assess lists a dependent without a record, for the LLM to judge", async () => {
+  const dir = join(root, "assess-unrecorded");
+  putDocs(dir, {
+    [target]: decision,
+    "d/b.md": { type: "Task", depends_on: `/${target}` },
+  });
+  const { json } = await asked(["assess", target, "--bundle", dir]);
+  expect(json.items).toMatchObject([{ path: "d/b.md", askPerson: null }]);
+  const { prompt } = await assessed(dir, target, "d/b.md");
+  expect(prompt).toContain("d/b.md has no record of a review to compare from.");
+});
+
 test("assess lists no dependent for another dependency that cannot be told", async () => {
   const dir = join(root, "assess-other");
   const both = { ...design, depends_on: [`/${target}`, "/d/b.md"] };

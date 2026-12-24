@@ -72,6 +72,9 @@ export function lookLines(item: AssessItem): string[] {
           ? `Whether ${to} is in effect cannot be told.`
           : `It cannot be told: ${problem}.`
         : holds[standing],
+      ...(since === null && problem === null
+        ? [`${item.path} has no record of a review to compare from.`]
+        : []),
       ...(now.length === 0
         ? []
         : [`What differs from its last review: ${now.join("; ")}.`]),
@@ -103,7 +106,7 @@ export function buildPrompt(ctx: AssessContext, item: AssessItem): string {
     item.change === null
       ? `The earlier version of ${ctx.target} is not known. Its current text:\n\n${fence(ctx.content)}`
       : item.change === ""
-        ? `The text of ${ctx.target} has not changed since ${item.path} was last committed, but ${item.path} is listed to review against it (a review request, or a change not recorded against it). Its current text:\n\n${fence(ctx.content)}`
+        ? `The text of ${ctx.target} has not changed since ${item.path} was last committed, but ${item.path} is listed to review against it. Its current text:\n\n${fence(ctx.content)}`
         : `What changed in ${ctx.target} since ${item.path} was last committed (unified diff):\n\n${fence(item.change)}`;
   return `You review project documents (requirements, decisions, tasks, risks) kept as Markdown with YAML frontmatter.
 

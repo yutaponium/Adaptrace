@@ -851,6 +851,8 @@ describe("documents of format 2 that depend on each other, in a bundle of format
     ["proposed", "revoked", null],
     ["rejected", "revoked", null],
     ["rejected", "replaced", null],
+    // The copies of a replacement that a merge took away.
+    ["accepted", "left alone", "still in effect"],
   ])("one %s that names one %s", async (state, how, told) => {
     const dir = await merged3();
     const at1 = 'by: "human:sato", at: "2026-01-01T10:00:00+09:00"';
@@ -867,11 +869,21 @@ describe("documents of format 2 that depend on each other, in a bundle of format
           V2,
         ),
       );
-    if (how === "revoked") {
+    v2("d/old.md", "");
+    if (how === "left alone") {
+      const text = readFileSync(join(dir, "d/old.md"), "utf8");
+      put(
+        dir,
+        "d/old.md",
+        text.replace(
+          "---\n",
+          "---\nstatus: deprecated\nsuperseded_by: /d/x.md\n",
+        ),
+      );
+    } else if (how === "revoked") {
       v2("d/old.md", `, revoked: { ${at1}, reason: "x" }`);
     } else {
-      v2("d/old.md", "");
-      v2("d/x.md", ', supersedes: "/d/old.md"', "supersedes: /d/old.md\n");
+      v2("d/x.md", ', supersedes: "/d/old.md"');
     }
     const next = doc(
       "Decision",
@@ -888,6 +900,24 @@ describe("documents of format 2 that depend on each other, in a bundle of format
       { code: "replacement-to-fix", path: "d/new.md" },
     ]);
     expect(refused[0]?.message).toContain(told);
+    expect(refused[0]?.choices).not.toEqual([]);
+    if (how === "replaced") expect(refused[0]?.message).toContain("d/x.md");
+  });
+
+  test("a task that names one revoked is not told that it is in effect", async () => {
+    const dir = await merged3();
+    const at1 = 'by: "human:sato", at: "2026-01-01T10:00:00+09:00"';
+    const old = doc(
+      "Decision",
+      `generated: ${at("01")}\nfinalized: { ${at1}, revoked: { ${at1}, reason: "x" } }`,
+    );
+    put(dir, "d/old.md", baselined(old, "d/old.md", V2));
+    const task = doc("Task", `generated: ${at("01")}\nsupersedes: /d/old.md`);
+    put(dir, "d/new.md", hashed(task, "d/new.md"));
+    const { refused } = await plan(dir);
+    const told = refused.find((r) => r.code === "replacement-to-fix");
+    expect(told?.path).toBe("d/new.md");
+    expect(JSON.stringify(told?.choices)).not.toContain("is in effect");
   });
 
   test("one retired by what replaced it is told to a person", async () => {

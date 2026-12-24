@@ -246,7 +246,8 @@ export function documentRefusals(
 
 // The replacements that would not mean in format 3 what they mean now, by the
 // table of ADR-149. One that has no effect before nor after is no reason: a
-// document not decided, or rejected, that names one still in effect.
+// document not decided, or rejected, that names one still in effect, or one of
+// format 3, which says itself what it is.
 export function replacementRefusals(
   bundle: Bundle,
   settings: Settings,
@@ -322,8 +323,8 @@ export function replacementRefusals(
     if (!only.has(path)) continue;
     for (const old of targetsOf(bundle, concept, "supersedes")) {
       const target = bundle.concepts.get(old);
-      const gone = isRetired(bundle, old);
-      const without = `remove ${old} from supersedes of ${path} by hand, and leave in its body what it follows, by a link such as [${String(target?.frontmatter.title ?? old)}](/${old})${gone ? `; ${old} stays retired, as one a person cancelled` : ""}${recorded(path) ? `. Once that is recorded, the documents that depend on ${path} are to be reviewed` : ""}`;
+      const gone = retired(old);
+      const without = `remove ${old} from supersedes of ${path} by hand, and leave in its body what it follows, by a link such as [${String(target?.frontmatter.title ?? old)}](/${old})${gone ? `; ${old} stays retired${isRetired(bundle, old) ? ", as one a person cancelled" : ""}` : ""}${recorded(path) ? `. Once that is recorded, the documents that depend on ${path} are to be reviewed` : ""}`;
       const remove: Choice = recorded(path)
         ? thenRecord(path, without)
         : { fix: without, command: null };
@@ -344,9 +345,13 @@ export function replacementRefusals(
       const status = keyNow(target, "status");
       const mine = fate(path);
       const theirs = fate(old);
-      const others = (named.get(old) ?? []).filter(
-        (p) => p !== path && fate(p) === "approved",
-      );
+      const others = [
+        ...new Set([
+          ...(named.get(old) ?? []).filter((p) => fate(p) === "approved"),
+          // One of format 3 replaces what it was finalized with.
+          ...(only.has(old) ? [] : (replacers.get(old) ?? [])),
+        ]),
+      ].filter((p) => p !== path);
       const twice = () =>
         tell(
           `it names ${old} in supersedes, and so does ${others.join(", ")}: only one can be what replaced it`,
@@ -385,7 +390,7 @@ export function replacementRefusals(
           ],
         );
       } else if (mine === "rejected") {
-        if (!gone) continue;
+        if (!gone || !only.has(old)) continue;
         tell(
           `it was rejected, so it replaces nothing, but ${old}, which it names in supersedes, is retired`,
           [status],
@@ -398,7 +403,7 @@ export function replacementRefusals(
           ],
         );
       } else if (mine !== "approved") {
-        if (!gone) continue;
+        if (!gone || !only.has(old)) continue;
         tell(
           `it is not finalized (${mine}), so it replaces nothing yet, but ${old}, which it names in supersedes, is retired`,
           [keyNow(concept, CAUSE[mine]), status],
@@ -410,24 +415,21 @@ export function replacementRefusals(
           [keyNow(target, CAUSE[theirs]), status],
           [settle(old), remove],
         );
-      } else if (!gone && retired(old)) {
-        // One of format 3, retired by what it says itself.
-        if (replacers.has(old)) twice();
-        else {
-          tell(
-            `it names ${old} in supersedes, which was revoked, or ended with what it amended, so that nothing can replace it`,
-            [keyNow(target, FINALIZED_KEY)],
-            [remove],
-          );
-        }
       } else if (!gone) {
         tell(
           `it names ${old} in supersedes, which is still in effect and would be retired`,
           [status],
-          [retire, remove],
+          isRetired(bundle, old) ? [remove] : [retire, remove],
         );
       } else if (others.length > 0) {
         twice();
+      } else if (!isRetired(bundle, old)) {
+        // One of format 3, retired by what it says itself.
+        tell(
+          `it names ${old} in supersedes, which was revoked, or ended with what it amended, so that nothing can replace it`,
+          [keyNow(target, FINALIZED_KEY)],
+          [remove],
+        );
       }
     }
   }
