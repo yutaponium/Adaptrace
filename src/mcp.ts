@@ -42,6 +42,7 @@ import {
   registerValidate,
 } from "./mcp/tools/read";
 import {
+  registerProposeDecide,
   registerProposeLink,
   registerProposeMigrate,
   registerProposeReview,
@@ -122,6 +123,7 @@ export function createServer(options: McpOptions): McpServer {
   registerProposeUpdate(server, ctx);
   registerProposeLink(server, ctx);
   registerProposeReview(server, ctx);
+  registerProposeDecide(server, ctx);
   registerProposeStamp(server, ctx);
   registerProposeMigrate(server, ctx);
   registerProposeSupersede(server, ctx);

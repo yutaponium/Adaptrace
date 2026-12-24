@@ -9,7 +9,8 @@ Commands:
                       new generated or verified (by content_sha256, the hash of the
                       content Adaptrace last wrote or recorded; a document without it is
                       not checked, and is reported); --strict also checks the
-                      recommended keys of each type and fails on warnings
+                      recommended keys of each type and the agreement of the last
+                      decision about a change request, and fails on warnings
   migrate [bundle]    Bring a bundle to the data format of this version (ADR-082, ADR-085):
                       the first time, dates from git, the hash where git shows no change
                       since the record, and adaptrace.yml (outside git, --no-git); each
@@ -118,12 +119,19 @@ Commands:
                       settles its review requests (--because picks them;
                       --keep-requests settles none) and, with --files, records the
                       SHA-256 of its files (shows the change; --write applies it)
+  decide <document>   Record what was decided about a change request with --decision-state:
+                      an entry is added to decisions, with the content it was decided
+                      on, and the earlier ones stay; --agreed-by, --agreed-at and
+                      --basis tell the agreement (shows the change; --write applies it).
+                      Neither the value of resource nor the files of resource and
+                      sources are covered: see stale first, and decide again when
+                      resource changed
   mcp [bundle]        Run an MCP server over stdio for AI agents (read and propose only)
 
 Options:
   --format <format>   validate, impact, assess, extract, stale, health, unrecorded, sync,
-                      migrate, new, supersede, stamp, set, link, review, today, info, log,
-                      config, body, index, show:
+                      migrate, new, supersede, stamp, set, link, review, decide, today, info,
+                      log, config, body, index, show:
                       text | json (default text)
                       graph: mermaid | json (default mermaid)
                       board, estimate, progress: text | markdown | json (default text)
@@ -139,7 +147,7 @@ Options:
                       migrate: write the documents and adaptrace.yml
                       body: write the body to <document>.body
                       index: write the index.md files
-                      stamp, set, link, review, health --keep: write the changes
+                      stamp, set, link, review, decide, health --keep: write the changes
   --add <key=/path>   link: a dependency to add (depends_on, derived_from, satisfies,
                       blocks, changes, and supersedes and amends in a draft to be
                       finalized); can be given more than once
@@ -167,9 +175,9 @@ Options:
   --stamp             migrate: record the change of the named documents (generated), which
                       nobody reviewed
   --expect-sha256 <hex>
-                      review, stamp: write only if what the record is planned from (the
-                      documents, those their dependency keys name, and the other files
-                      written) is as the preview read it, which --format json tells
+                      review, stamp, decide: write only if what the record is planned from (the
+                      documents, those their dependency keys name, the --basis of decide,
+                      and the other files written) is as the preview read it, which --format json tells
                       as readSha256; otherwise refuse it (changed-after-read). Not
                       with --body-file or --files
   --files             review: the files named in resource and sources were reviewed too:
@@ -182,7 +190,8 @@ Options:
   --resolve <side>    sync: settle conflicts with adaptrace | backlog; or <task>=<side> for
                       one linked task (a bundle path or a Backlog.md id), one side per task
   --strict            validate: also report the recommended keys of each type that live
-                      documents (not drafts or retired) lack, and exit 1 on any
+                      documents (not drafts or retired) lack, and the agreement the last
+                      decision about a change request lacks, and exit 1 on any
                       warning, not only on errors (except broken links in log.md,
                       an occurred_at that is missing or has only a date, and
                       unknown-hash-method, a content_sha256 a later version wrote; a document
@@ -231,6 +240,12 @@ Options:
                       list: only documents with this work_state
   --decision-state <state>
                       list: only documents with this decision_state
+                      decide: what was decided (approved, rejected, deferred, or a value of
+                      decision_states in adaptrace.yml) (needed)
+  --agreed-by <name>  decide: who decided
+  --agreed-at <when>  decide: when it was decided: a day, or a date and time with a UTC
+                      offset
+  --basis <document>  decide: the document that shows the decision, such as the minutes
   --status <status>   list: only documents with this status (draft | stable | deprecated)
   --columns <keys>    list: comma-separated frontmatter keys ("generated.by" reads a nested
                       key; "updated" is the last update) (default
@@ -258,7 +273,7 @@ Options:
                       (default adaptrace/<version>)
                       assess: by of modified, and of generated or verified (needed with
                       --llm)
-                      stamp, set, link, review: by of the record and of modified
+                      stamp, set, link, review, decide: by of the record and of modified
                       (needed)
                       migrate: by of modified (default adaptrace/<version>); with documents,
                       who checked or reviewed them (needed)
@@ -266,13 +281,13 @@ Options:
                       modified (needed)
   --at <datetime>     new: at of created, modified and generated, with a UTC offset
                       (default now, in adaptrace.yml's timezone or UTC)
+                      stamp, set, link, review, decide, migrate, health --keep: at of
+                      the record and of modified (default now, in adaptrace.yml's timezone or UTC)
   --created-at <datetime>
                       new: at of created, when made before the content was last changed
                       (not later than --at; default --at)
   --created-by <actor>
                       new: by of created (default --by)
-                      stamp, set, link, review, migrate, health --keep: at of the record
-                      and of modified (default now, in adaptrace.yml's timezone or UTC)
   --timezone <name>   today, log: the IANA name of the time zone, such as Asia/Tokyo, in place of
                       adaptrace.yml's timezone
                       info: the time zone of today when adaptrace.yml has none

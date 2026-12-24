@@ -11,6 +11,7 @@ const HINTS: [RegExp, string][] = [
   [/(?<![^\s(])--meaning-changed(?![\w.-])/g, "meaningChanged: true"],
   [/(?<![^\s(])--files(?![\w.-])/g, "files: true"],
   [/(?<![^\s(])--keep-requests(?![\w.-])/g, "keepRequests: true"],
+  [/adaptrace decide\b/g, "propose_decide"],
   [/adaptrace supersede\b/g, "propose_supersede"],
   [/adaptrace set\b/g, "propose_update"],
   [/adaptrace new\b/g, "propose_document"],
@@ -20,6 +21,10 @@ const HINTS: [RegExp, string][] = [
     "the $1 tool",
   ],
   [/, then run set\b/g, ", then call propose_update"],
+  [/, then run decide\b/g, ", then call propose_decide"],
+  [/(?<![^\s(])--decision-state(?![\w.-])/g, "decision_state"],
+  [/(?<![^\s(])--agreed-(by|at)(?![\w.-])/g, "agreed_$1"],
+  [/(?<![^\s(])--basis(?![\w.-])/g, "basis"],
   [
     /; give a later --at/g,
     "; the time written is now, so check the dates in the document",
@@ -46,6 +51,11 @@ const COMMANDS: [string, (...words: string[]) => string][] = [
   [
     `adaptrace stamp ${W} --by <you> --bundle ${W}`,
     (path) => `propose_stamp with paths: [${quoted(path)}] and by`,
+  ],
+  [
+    `adaptrace decide ${W} --decision-state ${W} --by <you> --bundle ${W}`,
+    (path, state) =>
+      `propose_decide with path: ${quoted(path)}, decision_state: ${quoted(state)} and by`,
   ],
   [
     `adaptrace set ${W} --(set|unset) ${W} --by <you> --bundle ${W}`,

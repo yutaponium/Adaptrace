@@ -9,6 +9,7 @@ import {
   readConfig,
   readDecisionStates,
 } from "../core/config";
+import type { Frontmatter } from "../core/frontmatter";
 import { dependencyTargets } from "../core/graph";
 import { baselineHash, OLDER_METHOD } from "../core/hash";
 import {
@@ -20,7 +21,15 @@ import {
 } from "../core/lifecycle";
 import { pathTo, resolvePath } from "../core/links";
 import { stateKeysOf } from "../core/schema";
-import { outcomeOf } from "../core/state";
+import { recordTime } from "../core/stamps";
+import {
+  type Decided,
+  decisionsOf,
+  lastDecided,
+  outcomeOf,
+} from "../core/state";
+import { ownOf } from "../core/version";
+import { judge } from "./actions";
 import type { Issue } from "./issue";
 import { migrateBundleCommand } from "./next-command";
 
@@ -87,6 +96,7 @@ export function lifecycleIssues(bundle: Bundle): Issue[] {
     checkReplacements(lc, concept, tell);
     checkCopies(lc, concept, tell);
     checkStates(lc, concept, tell);
+    checkApproval(lc, concept, tell);
     if (baselineHash(concept.frontmatter).kind === "older-method") {
       tell(
         "warning",
@@ -231,4 +241,115 @@ function checkStates(lc: Lifecycle, concept: Concept, tell: Tell) {
       "if the value means that it was approved or rejected, list it in decision_states of adaptrace.yml; if not, correct it by hand",
     );
   }
+}
+
+// The last decision about a change request, or undefined where decide is
+// refused (a retired one, or a version): nothing could be done about it.
+function lastDecision(lc: Lifecycle, { path, frontmatter: fm }: Concept) {
+  if (fm.type !== "Change Request") return undefined;
+  if (judge(lc, path, "decide").verdict === "refused") return undefined;
+  return lastDecided(decisionsOf(fm));
+}
+
+// Whether a request is no longer what `last` approved (ADR-136): a change of
+// meaning was recorded after it (generated), of the text or not, or a
+// dependency changed, which may write no generated (the frontmatter side of the
+// hash). A body alone that differs is a fix of the wording, which leaves a
+// verified after generated and the decision; without one, a merge brought a text that was not
+// approved. A review after both, of any text, makes the two look the same.
+export function changedSinceApproval(
+  { generated, verified, ...fm }: Frontmatter,
+  last: Decided | undefined,
+  states: Parameters<typeof outcomeOf>[1],
+): last is Decided {
+  if (last === undefined || outcomeOf(last.state, states) !== "approved") {
+    return false;
+  }
+  const now = ownOf({ generated, verified, ...fm });
+  if (now === null) return false;
+  const links = (of: string) => of.split("/")[0];
+  const reviewed = [verified]
+    .flat()
+    .some(
+      (v) =>
+        recordTime(v) >= recordTime(last) &&
+        !(recordTime(v) < recordTime(generated)),
+    );
+  return (
+    recordTime(generated) > recordTime(last) ||
+    links(now) !== links(last.content) ||
+    (now !== last.content && !reviewed)
+  );
+}
+
+function checkApproval(lc: Lifecycle, concept: Concept, tell: Tell) {
+  const { frontmatter: fm } = concept;
+  if (fm.type === "Change Request" && decisionsOf(fm) === null) {
+    tell(
+      "warning",
+      "invalid-decisions",
+      "decisions",
+      "decisions is not a list of { state, by, at, content }, so what was decided is not read",
+      "decide writes it: restore it from git, or fix it by hand",
+    );
+    return;
+  }
+  const last = lastDecision(lc, concept);
+  if (last === undefined) return;
+  // decide writes both: a merge or an edit by hand did this.
+  if (String(fm.decision_state ?? "").trim() !== String(last.state).trim()) {
+    tell(
+      "warning",
+      "invalid-decisions",
+      Object.hasOwn(fm, "decision_state") ? "decision_state" : "decisions",
+      `decision_state is not what the last decision tells ('${last.state}', ${last.at})`,
+      "ask what was decided; correct decision_state by hand if the last decision holds, or record another with adaptrace decide",
+    );
+  }
+  const states = readDecisionStates(lc.bundle.root);
+  if (!states.ok || !changedSinceApproval(fm, last, states.value)) return;
+  tell(
+    "warning",
+    "changed-after-approval",
+    "decisions",
+    `it is not what was approved (${last.at}): its meaning, its text or its dependencies changed`,
+    "ask whoever approves it about the request as it is now, and record the answer with adaptrace decide; do not approve it yourself",
+  );
+}
+
+// validate --strict: what the last decision does not tell of the agreement
+// (FR-033).
+export function agreementIssues(bundle: Bundle): Issue[] {
+  if (notMigrated(readConfig(bundle.root))) return [];
+  const lc = lifecycle(bundle);
+  const states = readDecisionStates(bundle.root);
+  if (!states.ok) return [];
+  return [...bundle.concepts.values()].flatMap((concept) => {
+    const last = lastDecision(lc, concept);
+    // One put back to a value such as proposed is agreed on by nobody.
+    if (
+      last === undefined ||
+      outcomeOf(last.state, states.value) === "undecided"
+    )
+      return [];
+    const lacks = (["agreed_by", "agreed_at", "basis"] as const).filter(
+      (key) => String(last[key] ?? "").trim() === "",
+    );
+    if (lacks.length === 0) return [];
+    const summary = `the last decision has no ${lacks.join(", ")}`;
+    // A new entry takes nothing from the one before it.
+    const advice =
+      "record the decision again with adaptrace decide, with all of --agreed-by, --agreed-at and --basis, those it has too; it is then about the request as it is now; ask for what is not known, do not guess";
+    return [
+      {
+        severity: "warning" as const,
+        code: "missing-agreement",
+        file: concept.path,
+        line: findLine(concept, /^["']?decisions["']?\s*:/),
+        message: `${summary}: ${advice}`,
+        summary,
+        advice,
+      },
+    ];
+  });
 }

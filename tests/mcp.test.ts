@@ -50,6 +50,7 @@ test("lists the read and propose tools, all marked read-only", async () => {
     "list_documents",
     "meeting_context",
     "progress",
+    "propose_decide",
     "propose_document",
     "propose_link",
     "propose_migrate",

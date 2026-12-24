@@ -7,6 +7,7 @@ import { bodyCommand } from "./cli/commands/body";
 import { configCommand } from "./cli/commands/config";
 import { conflictsCommand } from "./cli/commands/conflicts";
 import { coverageCommand } from "./cli/commands/coverage";
+import { decideCommand } from "./cli/commands/decide";
 import { estimateCommand } from "./cli/commands/estimate";
 import { extractCommand } from "./cli/commands/extract";
 import { graphCommand } from "./cli/commands/graph";
@@ -76,6 +77,7 @@ export const COMMANDS: readonly Command[] = [
   setCommand,
   linkCommand,
   reviewCommand,
+  decideCommand,
   mcpCommand,
 ];
 

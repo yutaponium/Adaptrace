@@ -1,8 +1,8 @@
 // biome-ignore-all lint/style/noNonNullAssertion: the ids come from the state itself
 // The commands that write do to the documents what the model says (ADR-140,
 // SC-005): from the states of random walks written out with real hashes, the
-// plan of review, link and set is made, and the bundle it leaves is compared
-// with the state the model comes to. decide is compared once it is a command.
+// plan of review, link, set and decide is made, and the bundle it leaves is
+// compared with the state the model comes to.
 import { afterAll, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -13,7 +13,9 @@ import { serializeDocument } from "../../src/core/frontmatter";
 import { HASH_METHOD, V1 } from "../../src/core/hash";
 import { type Lifecycle, lifecycle } from "../../src/core/lifecycle";
 import type { LookEntry } from "../../src/core/look";
+import { decisionsOf } from "../../src/core/state";
 import { ownOf, SEEN_KEY } from "../../src/core/version";
+import { planDecide } from "../../src/records/decide";
 import { planLink } from "../../src/records/link";
 import { planReview } from "../../src/records/review";
 import { planSet } from "../../src/records/set";
@@ -126,6 +128,11 @@ function runs({ bundle, read }: Written, s: M.State, d: M.Doc): Run[] {
     }),
     model: M.setStatus(s, d.id, to),
   });
+  const decide = (state: "approved" | "rejected"): Run => ({
+    name: `decide ${state}`,
+    plan: planDecide(bundle, path, read, now, { state, given: true }),
+    model: M.decide(s, d.id, state),
+  });
   const others = Object.keys(s.docs).filter((t) => t !== d.id);
   const fixed = M.phase(s, d) === "fixed";
   return [
@@ -137,12 +144,14 @@ function runs({ bundle, read }: Written, s: M.State, d: M.Doc): Run[] {
     ...d.deps.map((t) => link(t, true)),
     status("deprecated"),
     status("draft"),
+    decide("approved"),
+    decide("rejected"),
     // A status left as a copy says nothing, and may go.
     ...(fixed && d.deprecated ? [] : [status(null)]),
   ];
 }
 
-test("review, link and set do what the model says", () => {
+test("review, link, set and decide do what the model says", () => {
   const done = new Map<string, number>();
   const refused = new Map<string, number>();
   const count = (of: Map<string, number>, key: string) =>
@@ -175,6 +184,14 @@ test("review, link and set do what the model says", () => {
         const after = lifecycle(withFiles(bundle, [plan]));
         const wrong = differs(after, then);
         if (wrong) throw new Error(`${JSON.stringify(wrong)} ${told()}`);
+        if (command === "decide") {
+          const fm = after.bundle.concepts.get(fileOf(d.id))!.frontmatter;
+          const decided = then.docs[d.id]!.decisions.at(-1);
+          expect([fm.decision_state, decisionsOf(fm)?.at(-1)?.state]).toEqual([
+            decided,
+            decided,
+          ]);
+        }
       }
     });
     expect(violation).toBeNull();
@@ -182,6 +199,8 @@ test("review, link and set do what the model says", () => {
   for (const command of ["review", "link", "status"]) {
     expect(done.get(command) ?? 0).toBeGreaterThan(100);
   }
+  // Few of the documents are change requests.
+  expect(done.get("decide") ?? 0).toBeGreaterThan(30);
   expect([...refused.keys()]).toContain("dependency-cycle");
   expect([...refused.keys()]).toContain("older-hash-method");
 }, 60_000);

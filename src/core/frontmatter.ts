@@ -101,6 +101,7 @@ const FLOW_KEYS = [
   "generated",
   "verified",
   "review_requested",
+  "decisions",
   // The hash of the content (ADR-086), on one line as the records are.
   "content_sha256",
   "finalized",
@@ -366,7 +367,17 @@ export function addReviewRequest(
   return addEntry(text, "review_requested", request, true, before);
 }
 
-// Adds `stamp` to the list in `key` (verified, review_requested), keeping
+// Adds a decision (ADR-136) to decisions, after any earlier ones. Always a
+// list.
+export function addDecision(
+  text: string,
+  decision: Record<string, unknown>,
+  before?: string,
+): string | null {
+  return addEntry(text, "decisions", decision, true, before);
+}
+
+// Adds `stamp` to the list in `key` (verified, review_requested, decisions), keeping
 // the other lines. A first entry is written alone, or as a list of one.
 function addEntry(
   text: string,

@@ -10,6 +10,7 @@ import {
 import { dependencyTargets } from "./graph";
 import { resolvePath } from "./links";
 import { DATETIME, DEPENDENCY_KEY_NAMES } from "./schema";
+import { realDay } from "./time";
 
 export interface Stamp {
   by: string;
@@ -36,6 +37,26 @@ export function recordTime(entry: unknown): number {
 
 // How far ahead of the clock a date may be: another machine's clock.
 export const CLOCK_AHEAD_MS = 10 * 60 * 1000;
+
+// Why `at`, given as `name`, is not a time to record, or null.
+export function wrongTime(at: string, name: string): string | null {
+  if (
+    !DATETIME.test(at) ||
+    !realDay(at) ||
+    // No 24:00 or 60 minutes: written as given, it would read as another time.
+    !/T([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d+)?)?(Z|[+-]([01]\d|2[0-3]):?[0-5]\d)$/.test(
+      at,
+    ) ||
+    Number.isNaN(new Date(at).getTime())
+  ) {
+    return `${name} must be a date and time with a UTC offset, such as 2026-11-30T10:00:00+09:00`;
+  }
+  // Not in the future: a typo there would keep documents stale until that
+  // day. A few minutes of clock difference are allowed.
+  return new Date(at).getTime() > Date.now() + CLOCK_AHEAD_MS
+    ? `${name} ${at} is in the future`
+    : null;
+}
 
 // Written as `{ by, at }` lines, together, in this order.
 export const STAMP_KEYS = ["created", "modified", "generated"] as const;

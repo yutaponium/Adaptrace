@@ -22,12 +22,12 @@ adaptrace migrate <文書>... --by <actor> [--write]
 
 ```bash
 adaptrace decide <変更要求> --decision-state <値> --by <actor> \
-  [--agreed-by <名前>] [--agreed-at <日付か日時>] [--basis <文書>] [--at <日時>] [--write]
+  [--agreed-by <名前>] [--agreed-at <日付か日時>] [--basis <文書>] [--at <日時>] [--expect-sha256 <値>] [--write]
 ```
 
 - `--decision-state` と `--by` は必須とする。値は制限しない。承認、却下、保留のどれにも対応しない値では、未決として扱うことを警告する
 - 前の判断と同じ値も受け付ける。変更の後に、もう一度承認を得る場合があるためである
-- `--format json` は、`path`、`decision_state`、`decision`、`diff`、`written` を返す
+- `--format json` は、`path`、`decision_state`、`decision`、`confirm`、`diff`、`newIssues`、`errors`、`written`、`writeError`、`readSha256` を返す
 
 ## `show`
 
@@ -64,7 +64,8 @@ adaptrace show <文書> [--format text|json]
 | warning | `legacy-state` | `state` が残っている |
 | warning | `older-hash-method` | `content_sha256` が `v1` である。記録するコマンドも、同じコードで断り、`migrate` を案内する |
 | warning | `decision-state-mismatch` | 段階と `decision_state` が合わない |
-| warning | `changed-after-approval` | 承認の後に、意味か依存関係が変わった |
+| warning | `invalid-decisions` | `decisions` が、`state`、`by`、`at`、`content` を持つ項目のリストでない。または、`decision_state` が最後の判断と違う |
+| warning | `changed-after-approval` | 承認の後に、意味か依存関係が変わった。または、承認していない本文がマージで入った |
 | warning（`--strict`） | `missing-agreement` | 最後の判断に、`agreed_by`、`agreed_at`、`basis` のどれかがない |
 
 - `superseded_by` を書き間違いとする警告をやめる

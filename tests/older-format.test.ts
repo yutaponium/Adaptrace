@@ -52,6 +52,10 @@ const REFUSED: Record<string, (dir: string) => string[]> = {
   stamp: (d) => [DOC, "--bundle", d, ...AT],
   set: (d) => [DOC, "--set", "owner=sato", "--bundle", d, ...AT],
   link: (d) => [DOC, "--add", `depends_on=${CR}`, "--bundle", d, ...AT],
+  decide: (d) => [
+    ...[CR, "--decision-state", "approved"],
+    ...["--bundle", d, ...AT],
+  ],
   supersede: (d) => [DOC, CR, "--bundle", d, ...AT],
   new: (d) => ["tasks/x.md", "--type", "Task", "--title", "x", "--bundle", d],
   index: (d) => [DOC, "--bundle", d],
