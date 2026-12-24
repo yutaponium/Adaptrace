@@ -138,7 +138,7 @@ export function planDecide(
   if (had === null) {
     return {
       ...why("unsafe-edit", path, null),
-      error: `${path}: decisions is not a list of decisions, each with a state and an at; fix it by hand first`,
+      error: `${path}: decisions is not a list of { state, by, at, content }; restore it from git, or fix it by hand first`,
     };
   }
   const timed = recordStamp(path, fm, stamp, options.given);

@@ -34,7 +34,13 @@ import {
 } from "../core/record-kind";
 import { latestRecords } from "../core/record-read";
 import { DATETIME } from "../core/schema";
-import { CLOCK_AHEAD_MS, type Stamp, withModified } from "../core/stamps";
+import {
+  CLOCK_AHEAD_MS,
+  recordTime,
+  type Stamp,
+  withModified,
+} from "../core/stamps";
+import { decisionsOf } from "../core/state";
 import { isoSeconds } from "../core/time";
 import { UNSAFE_SEEN } from "../core/version";
 import { firstVersionDependents } from "./first-version";
@@ -175,6 +181,15 @@ export function recordStamp(
     return {
       ...why("at-before-record", path, null),
       error: `${path} has a generated with this by and at; give a later --at`,
+    };
+  }
+  // Told from a wording fix by its time alone (changed-after-approval), so a
+  // change of meaning is recorded after the last decision (ADR-136).
+  const decided = recordTime(decisionsOf(fm)?.at(-1));
+  if (given && writesGenerated && decided >= Date.parse(docStamp.at)) {
+    return {
+      ...why("at-before-record", path, null),
+      error: `${path} was decided on at the time given (decisions), and a change of its meaning is recorded after that; give a later --at`,
     };
   }
   return docStamp;

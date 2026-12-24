@@ -119,7 +119,7 @@ finalized: { by: human:sato, at: 2026-11-20T10:00:00+09:00, supersedes: /decisio
 
 The exit code is 0 when there are no problems or only warnings, 1 when there are errors, and 2 for a wrong command or argument.
 
-With `--strict`, it also reports the recommended keys of each type that a document lacks, as `missing-recommended` warnings, and what the last decision about a change request does not tell of the agreement, as `missing-agreement`, and exits 1 on any warning, except an `invalid-datetime` for an `occurred_at` with only a date, which is kept when the time is unknown ([ADR-052](../../.adaptrace/decisions/adr-052-meeting-keys.md), [ADR-062](../../.adaptrace/decisions/adr-062-occurred-at-date-only.md)), and these: `unknown-hash-method`, a record a later version wrote, which this version cannot fix (but a document nothing else checks fails as `missing-content-hash`, so CI does not miss it), and `broken-link` in a `log.md` at any level, a record whose old entries may link to documents deleted later ([ADR-057](../../.adaptrace/decisions/adr-057-validate-strict.md)), and `missing-recommended` for `occurred_at`, since the time of a meeting or an exchange may be unknown, and that is better than a guessed time ([ADR-059](../../.adaptrace/decisions/adr-059-occurred-at-warning.md)). The recommended keys are checked only in documents that are neither drafts nor retired. Other warnings cover every document. Use it to check files an agent wrote directly, and in CI. The MCP `validate` returns the same warnings with `strict: true`.
+With `--strict`, it also reports the recommended keys of each type that a document lacks, as `missing-recommended` warnings, and what the last decision about a change request does not tell of the agreement, as `missing-agreement`, and exits 1 on any warning, except an `invalid-datetime` for an `occurred_at` with only a date, which is kept when the time is unknown ([ADR-052](../../.adaptrace/decisions/adr-052-meeting-keys.md), [ADR-062](../../.adaptrace/decisions/adr-062-occurred-at-date-only.md)), and these: `unknown-hash-method`, a record a later version wrote, which this version cannot fix (but a document nothing else checks fails as `missing-content-hash`, so CI does not miss it), and `broken-link` in a `log.md` at any level, a record whose old entries may link to documents deleted later ([ADR-057](../../.adaptrace/decisions/adr-057-validate-strict.md)), and `missing-recommended` for `occurred_at`, since the time of a meeting or an exchange may be unknown, and that is better than a guessed time ([ADR-059](../../.adaptrace/decisions/adr-059-occurred-at-warning.md)). The recommended keys are checked only in documents that are neither drafts nor retired. `changed-after-approval` and `missing-agreement` leave out retired change requests. Other warnings cover every document. Use it to check files an agent wrote directly, and in CI. The MCP `validate` returns the same warnings with `strict: true`.
 
 `--format json` returns `severity`, `code`, `file`, `line` and `message` for each issue. An issue whose `message` includes what to do about it also returns `summary` (a short line of what is wrong) and `advice` (what to do). These are `stale-generated`, `missing-generated`, `missing-content-hash`, `non-json-content`, `dependency-deadlock`, and the codes marked "lifecycle" in the table below for now. `message` stays whole, as before. `summary` is meant for a list such as an editor's, with `advice` shown apart. The MCP `validate` returns the same.
 
@@ -146,6 +146,7 @@ Links are read as the CommonMark specification reads them ([ADR-121](../../.adap
 | warning | `copy-mismatch` | A copy (`status`, `superseded_by`, `amended_by`) is not what the documents that replace or amend this one tell (lifecycle) |
 | warning | `legacy-state` | The `state` of v3.x is left (lifecycle) |
 | warning | `decision-state-mismatch` | The `decision_state` of a draft means approved or rejected, or that of a finalized document means neither (lifecycle) |
+| warning | `invalid-decisions` | `decisions` of a change request is not a list of entries with `state`, `by`, `at` and `content` (lifecycle). What changed after the decision is not checked |
 | warning | `changed-after-approval` | The last decision about a change request approved it, and its meaning or its dependencies (`changes` included) changed after that (lifecycle) |
 | warning | `older-hash-method` | `content_sha256` is of the earlier method (`v1`), as merging a branch of the earlier format brings in. `adaptrace migrate` on the whole bundle moves it (lifecycle) |
 | warning | `okf-version` | `okf_version` is not 0.2 |
@@ -352,7 +353,7 @@ content_sha256: { frontmatter: "v2:3a7f...", body: "v2:9c1e..." }
   - A document with a change without a record before the write (`stale-generated`) can be written only by the features that record that change: `stamp`, `review` and `migrate --reviewed`. The other features refuse it, so as not to hide a change without a record as a write by Adaptrace
   - A write that does not change the content (`set` of `work_state`, for example) does not change `content_sha256`
 - No `sha256` is written in the entries of `generated`, `verified` and `review_requested`. The `sha256` that v2.x wrote in entries is read only by `migrate` ("Migrating a bundle" below). `validate` does not warn when it is left, and `migrate` does not remove it
-- The features that write a record choose its time by one rule ([ADR-080](../../.adaptrace/decisions/adr-080-record-time.md)): after both the latest record and `modified`, one second after them when the current time is not later. A document whose record or `modified` is more than 10 minutes in the future is not written: fix that date by hand first. `stamp`, `set`, `link` and `review` refuse it; `assess` makes no proposal for it and `sync` does not sync that task, each saying why. This is checked only when a record would be written: a task already in sync, for one, is no error
+- The features that write a record choose its time by one rule ([ADR-080](../../.adaptrace/decisions/adr-080-record-time.md)): after both the latest record and `modified`, one second after them when the current time is not later. A document whose record or `modified` is more than 10 minutes in the future is not written: fix that date by hand first. `stamp`, `set`, `link`, `review` and `decide` refuse it; `assess` makes no proposal for it and `sync` does not sync that task, each saying why. This is checked only when a record would be written: a task already in sync, for one, is no error
 
 ### Dependency review record (`dependency_versions`)
 
@@ -544,7 +545,7 @@ The `migrate` of a bundle without `adaptrace.yml` writes dates into documents wh
 
 Every command that writes first runs the entry check ([ADR-082](../../.adaptrace/decisions/adr-082-entry-check.md)). It checks that the bundle declares a data format this version reads, and that the documents it writes follow the rules. When they do not, nothing is written, and it refuses (exit code 1).
 
-- It covers `stamp`, `set`, `link`, `review`, `new`, `extract --write`, `meeting --write`, `sync --write`, and the MCP `propose_*` tools. A bundle without `adaptrace.yml`, and one of an older or a newer format, are refused by the commands that write nothing too ("Bundle" above). `new` without `--write` does not refuse a bundle whose `adaptrace.yml` cannot be read, and checks the records only. `init` and `migrate` are exempt: `migrate` is the command that brings documents to the rules
+- It covers `stamp`, `set`, `link`, `review`, `decide`, `new`, `extract --write`, `meeting --write`, `sync --write`, and the MCP `propose_*` tools. A bundle without `adaptrace.yml`, and one of an older or a newer format, are refused by the commands that write nothing too ("Bundle" above). `new` without `--write` does not refuse a bundle whose `adaptrace.yml` cannot be read, and checks the records only. `init` and `migrate` are exempt: `migrate` is the command that brings documents to the rules
 - First, it reads `adaptrace.yml` at the bundle root ("Migrating a bundle" above). It refuses when
   - There is no `adaptrace.yml`: the documents may follow the rules of an older version. It points to `adaptrace migrate`
   - `adaptrace.yml` cannot be read. It asks to fix it by hand
@@ -582,7 +583,7 @@ if you checked that its content is as its record records, add the hash with adap
 
 A command that rewrites existing files reads every planned file again just before writing ([ADR-105](../../.adaptrace/decisions/adr-105-write-conflict-check.md)). If any file differs from what it read when making the plan, it writes nothing and refuses.
 
-- It covers `stamp`, `set`, `link`, `review`, `migrate` and `sync --write`. `sync --write` also checks the files on the Backlog.md side
+- It covers `stamp`, `set`, `link`, `review`, `decide`, `migrate` and `sync --write`. `sync --write` also checks the files on the Backlog.md side
 - A file to be created must still be missing
 - It compares the content, not dates. A file saved back to what was read counts as unchanged
 - A refusal names the files that changed and asks to run the command again. The exit code is 1. As nothing was written, `--format json` also shows it in `refused` as a refusal (`changed-after-read`, "Output on a refusal" below), along with the usual output
@@ -626,7 +627,7 @@ When a command refuses, it shows `adaptrace: <reason>` on stderr and exits with 
 - `code` is the code of the reason, and `action` the kind of action that deals with it. `message` is the same text as on stderr
 - `command` is given only when the next command to run is known. `<you>` and the like are values a person decides. Otherwise it is `null`. For example, for `record-without-hash` the next command depends on whether the person checked that the content is as recorded, or reviewed it ("The entry check" above), so it is `null`
 - `command` is given in a form that runs as given. It names the bundle refused with `--bundle`. When it suggests `migrate` for a bundle outside git, it adds `--no-git`
-- A command that shows its plan and then refuses adds `refused` to its usual output: `stamp`, `set`, `link`, `review`, `migrate`, `health --keep`, `new`, `meeting`, `extract` and `sync --write`. When `refused` is given, nothing was written
+- A command that shows its plan and then refuses adds `refused` to its usual output: `stamp`, `set`, `link`, `review`, `decide`, `migrate`, `health --keep`, `new`, `meeting`, `extract` and `sync --write`. When `refused` is given, nothing was written
 - When a file could not be written partway through a write, that is no refusal: only `writeError` is shown, without `refused`
 - The entry check may refuse several documents at once. Then each document has its own entry
 - Each `code` has one `action`. Every pair of `code` and `action` is in `REFUSAL_CODES` in `src/checks/refusal.ts`; the table below gives the main ones
@@ -825,7 +826,7 @@ decisions:
   - { state: approved, agreed_by: "Tanaka, A Corp.", agreed_at: 2026-12-22, basis: /meetings/2026-12-22-weekly.md, by: human:sato, at: 2026-12-22T16:00:00+09:00, content: 91be44d0/77c0d2e4 }
 ```
 
-- `decision_state` becomes the value of `--decision-state`, and one entry is added at the end of `decisions` in the same write. The earlier decisions stay. The same value can be recorded again, as a request may be approved anew after a change
+- `decision_state` becomes the value of `--decision-state`, and one entry is added at the end of `decisions` in the same write. The earlier decisions stay. Who agreed, when and the basis are not taken from the one before. The same value can be recorded again, as a request may be approved anew after a change
 
 | Item | Required | Content |
 | --- | --- | --- |
@@ -841,8 +842,9 @@ decisions:
   - a document that is not a `Change Request`, and a retired change request, which is reopened first
   - a document with a change that has no record (`unrecorded-change`), or with no record of its content (`no-content-record`): what was decided on could not be told
   - an `--at` before the latest record, `modified` or the last decision of the document (`at-before-record`)
+  - a document whose `decisions` has another shape (`unsafe-edit`), which is fixed by hand first
 - `generated` and `content_sha256` stay, so no dependent is to be reviewed
-- When a change of meaning is recorded, or a dependency (`changes` included) is changed, after an approval, `validate` warns with `changed-after-approval`. A change recorded in `verified`, such as a wording fix, gives no warning. The warning goes when the content is put back to what was approved, or a decision is recorded again with `decide`. A retired change request, and one with no `decisions`, are not checked
+- When a change of meaning is recorded, or a dependency (`changes` included) is changed, after an approval, `validate` warns with `changed-after-approval`. The `--at` of a change of meaning is after the last decision; the same time is refused with `at-before-record`. A change recorded in `verified`, such as a wording fix, gives no warning. The warning goes when the content is put back to what was approved, or a decision is recorded again with `decide`. A retired change request, and one with no `decisions`, are not checked
 - By default it only shows the diff; `--write` writes it
 - `--format json`: returns `path`, `decision_state`, `decision` (the entry added), `confirm`, `diff`, `newIssues`, `errors`, `written` and `writeError`
 - The exit code is the same as for `stamp`
@@ -1668,7 +1670,7 @@ A tool with parameters refuses an argument it does not know (`Unrecognized key`)
 
 `propose_link`, `propose_review`, `propose_stamp` and `propose_migrate` make their drafts with the same code as the CLI commands of the same name. The time is now. They may change several documents, so they return the following.
 
-- The same as the CLI's `--format json`: the output of `link` or `review` for `propose_link` and `propose_review`, of `stamp` for `propose_stamp`, and of `migrate` for `propose_migrate`. As nothing is written, `written` is `false` (each `changes[].written` for `stamp`, and an empty `written` for `migrate`) and `writeError` is `null`
+- The same as the CLI's `--format json`: the output of `link` or `review` for `propose_link` and `propose_review`, of `decide` for `propose_decide`, of `stamp` for `propose_stamp`, and of `migrate` for `propose_migrate`. As nothing is written, `written` is `false` (each `changes[].written` for `stamp`, and an empty `written` for `migrate`) and `writeError` is `null`
 - `files`: for each document to change, its `path`, `content` (the full text after the change) and `issues` (problems found in the changed document)
 - `resolvedIssues`: problems that the change removes from the whole bundle
 

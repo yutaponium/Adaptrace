@@ -249,13 +249,23 @@ function lastDecision(lc: Lifecycle, { path, frontmatter: fm }: Concept) {
 // generated records that it changed, and the frontmatter side of the hash that
 // a dependency did, which writes none. A wording fix does neither.
 function checkApproval(lc: Lifecycle, concept: Concept, tell: Tell) {
+  const { type } = concept.frontmatter;
+  if (type === "Change Request" && decisionsOf(concept.frontmatter) === null) {
+    tell(
+      "warning",
+      "invalid-decisions",
+      "decisions",
+      "decisions is not a list of { state, by, at, content }, so what was decided is not read",
+      "decide writes it: restore it from git, or fix it by hand",
+    );
+    return;
+  }
   const last = lastDecision(lc, concept);
   if (last === undefined) return;
   const states = readDecisionStates(lc.bundle.root);
   if (!states.ok || outcomeOf(last.state, states.value) !== "approved") return;
   const now = ownOf(concept.frontmatter);
-  if (now === null || typeof last.content !== "string") return;
-  if (now === last.content) return;
+  if (now === null || now === last.content) return;
   const side = (of: string) => of.split("/")[0];
   if (
     side(now) === side(last.content) &&
@@ -285,7 +295,9 @@ export function agreementIssues(bundle: Bundle): Issue[] {
     );
     if (lacks.length === 0) return [];
     const summary = `the last decision has no ${lacks.join(", ")}`;
-    const advice = `record it again with adaptrace decide, with ${lacks.map((k) => `--${k.replace("_", "-")}`).join(", ")}; ask, do not guess`;
+    // A new entry takes nothing from the one before it.
+    const advice =
+      "record the decision again with adaptrace decide, with all of --agreed-by, --agreed-at and --basis, those it has too; ask for what is not known, do not guess";
     return [
       {
         severity: "warning" as const,

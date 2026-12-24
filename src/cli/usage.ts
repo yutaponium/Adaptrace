@@ -276,13 +276,13 @@ Options:
                       modified (needed)
   --at <datetime>     new: at of created, modified and generated, with a UTC offset
                       (default now, in adaptrace.yml's timezone or UTC)
+                      stamp, set, link, review, decide, migrate, health --keep: at of
+                      the record and of modified (default now, in adaptrace.yml's timezone or UTC)
   --created-at <datetime>
                       new: at of created, when made before the content was last changed
                       (not later than --at; default --at)
   --created-by <actor>
                       new: by of created (default --by)
-                      stamp, set, link, review, decide, migrate, health --keep: at of
-                      the record and of modified (default now, in adaptrace.yml's timezone or UTC)
   --timezone <name>   today, log: the IANA name of the time zone, such as Asia/Tokyo, in place of
                       adaptrace.yml's timezone
                       info: the time zone of today when adaptrace.yml has none

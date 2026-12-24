@@ -384,7 +384,25 @@ export function registerProposeDecide(
           },
         ),
       );
-      if ("error" in change) return failed(change);
+      if ("error" in change) {
+        // Of the time given, not of now as the other tools' messages are.
+        const given = (m: string) =>
+          at === undefined
+            ? m
+            : m.replaceAll("; give a later --at", "; give a later at");
+        return failed({
+          ...change,
+          error: given(change.error),
+          ...("refusals" in change && change.refusals !== undefined
+            ? {
+                refusals: change.refusals.map((r) => ({
+                  ...r,
+                  message: given(r.message),
+                })),
+              }
+            : {}),
+        });
+      }
       const c = checked(bundle, [change]);
       return json(
         withProposedFiles(

@@ -314,6 +314,39 @@ test("a change of meaning or of a dependency after the approval is told", async 
   expect(await changed(cancelled)).toBe(0);
 });
 
+test("a change of meaning is not recorded at the time of the decision", async () => {
+  const dir = bundleOf();
+  await decide(dir, "approved", ...at(3), "--write");
+  const args = ["review", CR, ...BY, "--bundle", dir, "--write"];
+  writeFileSync(join(dir, CR), `${text(dir)}\nMore.\n`);
+  const same = await asked([...args, "--meaning-changed", ...at(3)]);
+  expect(same.json.refused[0].code).toBe("at-before-record");
+  expect((await asked([...args, "--meaning-changed", ...at(4)])).code).toBe(0);
+  expect(await changed(dir)).toBe(1);
+  // A wording fix may be.
+  const fixed = bundleOf();
+  await decide(fixed, "approved", ...at(3), "--write");
+  writeFileSync(join(fixed, CR), `${text(fixed)}\nMore.\n`);
+  await does(fixed, "review", CR, ...at(3), "--write");
+  expect(await changed(fixed)).toBe(0);
+});
+
+test("decisions that cannot be read are told", async () => {
+  const good = { state: "approved", ...stamp(3), content: "a/b" };
+  for (const decisions of [
+    "approved",
+    [{ ...good, at: "2026-01-02" }, good],
+    [{ ...good, content: undefined }],
+    [{ ...good, content: 12345678 }],
+  ])
+    expect(
+      await issues(bundleOf({ decisions }), "invalid-decisions"),
+    ).toHaveLength(1);
+  expect(
+    await issues(bundleOf({ decisions: [good] }), "invalid-decisions"),
+  ).toEqual([]);
+});
+
 test("validate --strict asks for the agreement of the last decision", async () => {
   const dir = bundleOf();
   await decide(dir, "rejected", ...at(3), "--write");
@@ -326,6 +359,7 @@ test("validate --strict asks for the agreement of the last decision", async () =
     file: CR,
     summary: "the last decision has no agreed_at, basis",
   });
+  expect(told?.advice).toContain("--agreed-by, --agreed-at and --basis");
   expect(told?.line).toBeGreaterThan(1);
   expect(told !== undefined && failsStrict(told)).toBe(true);
   await decide(
@@ -393,6 +427,10 @@ test("propose_decide proposes what decide writes, and writes nothing", async () 
   ]);
   const late = await server.call("propose_decide", { ...given, at: "soon" });
   expect(late.isError).toBe(true);
+  const early = { ...given, at: stamp(1).at };
+  const tooEarly = await server.call("propose_decide", early);
+  expect(tooEarly.text).toEndWith("; give a later at");
+  expect(tooEarly.json.refused[0].message).toBe(tooEarly.text);
   const set = await server.call("propose_update", {
     ...{ path: CR, by: "human:sato", set: { decision_state: "approved" } },
   });

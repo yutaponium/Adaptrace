@@ -124,7 +124,7 @@ finalized: { by: human:sato, at: 2026-11-20T10:00:00+09:00, supersedes: /decisio
 - `occurred_at` の `missing-recommended`：会議ややり取りの時刻が分からないことがあり、推測した時刻を書くよりよいからです（[ADR-059](../../.adaptrace/decisions/adr-059-occurred-at-warning.md)）
 - 日付だけの `occurred_at` の `invalid-datetime`：同じ理由です。時刻が分からなければ、日付だけを残してよいとしているからです（[ADR-052](../../.adaptrace/decisions/adr-052-meeting-keys.md)、[ADR-062](../../.adaptrace/decisions/adr-062-occurred-at-date-only.md)）
 
-推奨キーを調べるのは、下書きでも廃止でもない文書だけです。`missing-agreement` は、廃止した変更要求を調べません。ほかの警告は、すべての文書を調べます。エージェントがファイルを直接書いた後の確認や、CIでの検査に使います。MCPの `validate` では、`strict: true` で同じ警告を返します。
+推奨キーを調べるのは、下書きでも廃止でもない文書だけです。`changed-after-approval` と `missing-agreement` は、廃止した変更要求を調べません。ほかの警告は、すべての文書を調べます。エージェントがファイルを直接書いた後の確認や、CIでの検査に使います。MCPの `validate` では、`strict: true` で同じ警告を返します。
 
 `--format json` は、指摘ごとに `severity`、`code`、`file`、`line`、`message` を返します。`message` に対処の方法を含む指摘は、`summary`（何が問題かを示す短い1行）と `advice`（対処の方法）も返します。今は `stale-generated`、`missing-generated`、`missing-content-hash`、`non-json-content`、`dependency-deadlock` と、下の表で「段階の検査」と書いたコードが該当します。`message` は従来どおり全文です。エディターの一覧などには `summary` を表示し、`advice` は別に示す使い方を想定しています。MCPの `validate` も同じです。
 
@@ -151,6 +151,7 @@ finalized: { by: human:sato, at: 2026-11-20T10:00:00+09:00, supersedes: /decisio
 | warning | `copy-mismatch` | `status`、`superseded_by`、`amended_by` の写しが、正本から求めた値と違う（段階の検査） |
 | warning | `legacy-state` | v3.xの `state` が残っている（段階の検査） |
 | warning | `decision-state-mismatch` | 下書きの `decision_state` が承認か却下を示している。または、確定した文書の `decision_state` がどちらも示していない（段階の検査） |
+| warning | `invalid-decisions` | 変更要求の `decisions` が、`state`、`by`、`at`、`content` を持つ項目のリストでない（段階の検査）。判断の後の変更は調べない |
 | warning | `changed-after-approval` | 変更要求の最後の判断が承認で、その後に意味か依存関係（`changes` を含む）が変わった（段階の検査） |
 | warning | `older-hash-method` | `content_sha256` が前の方式（`v1`）である。前の形式のブランチをマージしたときに起こる。バンドル全体の `adaptrace migrate` で移す（段階の検査） |
 | warning | `okf-version` | `okf_version` が0.2でない |
@@ -357,7 +358,7 @@ content_sha256: { frontmatter: "v2:3a7f...", body: "v2:9c1e..." }
   - 書き込む前に記録のない変更がある文書（`stale-generated`）は、その変更を記録する機能だけが書けます。`stamp`、`review`、`migrate --reviewed` です。ほかの機能は断ります。記録のない変更を、Adaptraceの書き込みとして隠さないためです
   - 内容を変えない書き込み（`work_state` の `set` など）は、`content_sha256` を変えません
 - `generated`、`verified`、`review_requested` の項目には、`sha256` を書きません。v2.xまでが項目に書いた `sha256` は、`migrate` だけが読みます（下の「バンドルの移行」）。`validate` は、残っていても警告しません。`migrate` も削除しません
-- 記録を書く機能は、記録する日時を同じ決まりで選びます（[ADR-080](../../.adaptrace/decisions/adr-080-record-time.md)）。最新の記録と `modified` のどちらよりも後にします。今の日時がそれ以前なら、その1秒後にします。記録か `modified` に、10分より先の未来の日時がある文書には書きません。その日時を先に手で修正してください。`stamp`、`set`、`link`、`review` は断ります。`assess` はその文書の更新案を作らず、`sync` はそのタスクを同期せず、それぞれ理由を示します。確認するのは記録を書く場合だけです。同期済みのタスクなど、書き込みが不要な場合はエラーにしません
+- 記録を書く機能は、記録する日時を同じ決まりで選びます（[ADR-080](../../.adaptrace/decisions/adr-080-record-time.md)）。最新の記録と `modified` のどちらよりも後にします。今の日時がそれ以前なら、その1秒後にします。記録か `modified` に、10分より先の未来の日時がある文書には書きません。その日時を先に手で修正してください。`stamp`、`set`、`link`、`review`、`decide` は断ります。`assess` はその文書の更新案を作らず、`sync` はそのタスクを同期せず、それぞれ理由を示します。確認するのは記録を書く場合だけです。同期済みのタスクなど、書き込みが不要な場合はエラーにしません
 
 ### 依存先の見直しの記録（`dependency_versions`）
 
@@ -549,7 +550,7 @@ dependency_versions:
 
 書き込むコマンドは、最初に共通の検査を行います（[ADR-082](../../.adaptrace/decisions/adr-082-entry-check.md)）。バンドルがこのバージョンの読めるデータ形式であることと、書き込む文書が規則に合うことを確認します。満たさなければ、何も書き込まずに断ります（終了コード1）。
 
-- 対象は、`stamp`、`set`、`link`、`review`、`new`、`extract --write`、`meeting --write`、`sync --write` と、MCPの `propose_*` のツールです。`adaptrace.yml` がないバンドルと、古い形式か新しい形式のバンドルは、書き込まないコマンドも断ります（上の「バンドル」）。`--write` のない `new` は、`adaptrace.yml` を読めないバンドルを断らず、記録だけを調べます。`init` と `migrate` は対象外です。`migrate` は、規則に合わない文書をそろえるコマンドだからです
+- 対象は、`stamp`、`set`、`link`、`review`、`decide`、`new`、`extract --write`、`meeting --write`、`sync --write` と、MCPの `propose_*` のツールです。`adaptrace.yml` がないバンドルと、古い形式か新しい形式のバンドルは、書き込まないコマンドも断ります（上の「バンドル」）。`--write` のない `new` は、`adaptrace.yml` を読めないバンドルを断らず、記録だけを調べます。`init` と `migrate` は対象外です。`migrate` は、規則に合わない文書をそろえるコマンドだからです
 - 最初に、バンドルのルートの `adaptrace.yml` を読みます（上の「バンドルの移行」）。次のときは断ります
   - `adaptrace.yml` がない。古いバージョンの規則に従う文書があるかもしれないためです。`adaptrace migrate` を案内します
   - `adaptrace.yml` を読めない。手で修正するよう案内します
@@ -587,7 +588,7 @@ if you checked that its content is as its record records, add the hash with adap
 
 既存のファイルを書き換えるコマンドは、書き込む直前に、計画したすべてのファイルを読み直します（[ADR-105](../../.adaptrace/decisions/adr-105-write-conflict-check.md)）。計画を作るときに読んだ内容と違うファイルが1つでもあれば、何も書かずに断ります。
 
-- 対象は、`stamp`、`set`、`link`、`review`、`migrate`、`sync --write` です。`sync --write` では、Backlog.mdの側のファイルも確認します
+- 対象は、`stamp`、`set`、`link`、`review`、`decide`、`migrate`、`sync --write` です。`sync --write` では、Backlog.mdの側のファイルも確認します
 - 新しく作る予定のファイルは、まだないことを確認します
 - 比べるのは内容です。日時では比べません。内容が読んだときと同じに戻っていれば、変わっていないとみなします
 - 断るときは、変わったファイルを挙げ、もう一度実行するよう示します。終了コードは1です。何も書いていないので、`--format json` では、いつもの出力に加えて、`refused` にも断った理由（`changed-after-read`、下の「断るときの出力」）を示します
@@ -631,7 +632,7 @@ if you checked that its content is as its record records, add the hash with adap
 - `code` は理由のコード、`action` は対処の種類です。`message` は標準エラー出力と同じ文です
 - `command` は、次に実行するコマンドが決まるときだけ示します。`<you>` などは人が決める値です。決まらなければ `null` です。たとえば `record-without-hash` は、内容が記録のとおりだと人が確かめたか、見直したかで、次のコマンドが変わります（上の「共通の検査」）。そのため `null` です
 - `command` は、そのまま実行できる形で示します。断ったバンドルを `--bundle` で示します。gitの外のバンドルで `migrate` を勧めるときは、`--no-git` を付けます
-- 計画を示してから断るコマンドは、いつもの出力に `refused` を加えます。対象は `stamp`、`set`、`link`、`review`、`migrate`、`health --keep`、`new`、`meeting`、`extract`、`sync --write` です。`refused` があるときは、何も書いていません
+- 計画を示してから断るコマンドは、いつもの出力に `refused` を加えます。対象は `stamp`、`set`、`link`、`review`、`decide`、`migrate`、`health --keep`、`new`、`meeting`、`extract`、`sync --write` です。`refused` があるときは、何も書いていません
 - 書き込みの途中でファイルを書けなかったときは、断ったのではないので、`writeError` だけを示します。`refused` は出しません
 - 共通の検査は、複数の文書を一度に断ることがあります。そのときは、文書ごとに1つずつ並べます
 - 1つの `code` には、1つの `action` が決まっています。すべての `code` と `action` の組は、`src/checks/refusal.ts` の `REFUSAL_CODES` にあります。下の表は主なものです
@@ -830,7 +831,7 @@ decisions:
   - { state: approved, agreed_by: A社 田中, agreed_at: 2026-12-22, basis: /meetings/2026-12-22-weekly.md, by: human:sato, at: 2026-12-22T16:00:00+09:00, content: 91be44d0/77c0d2e4 }
 ```
 
-- `decision_state` を `--decision-state` の値にし、同じ書き込みで `decisions` の末尾に1件を追加します。前の判断は残します。前と同じ値も記録できます。変更の後に、もう一度承認を得る場合があるためです
+- `decision_state` を `--decision-state` の値にし、同じ書き込みで `decisions` の末尾に1件を追加します。前の判断は残します。合意した人、日付、根拠は、前の判断から引き継ぎません。前と同じ値も記録できます。変更の後に、もう一度承認を得る場合があるためです
 
 | 項目 | 必須 | 内容 |
 | --- | --- | --- |
@@ -846,8 +847,9 @@ decisions:
   - 変更要求（`Change Request`）でない文書と、廃止した変更要求。廃止した変更要求は、先に再開します
   - 記録のない変更がある文書（`unrecorded-change`）と、内容の記録がない文書（`no-content-record`）。どの内容を判断したかを確定できないためです
   - `--at` が、その文書の最新の記録、`modified`、最後の判断より前の場合（`at-before-record`）
+  - `decisions` の形が正しくない文書（`unsafe-edit`）。先に手で修正します
 - `generated` と `content_sha256` は変えません。依存元は見直しの対象になりません
-- 承認の後に、意味の変更を記録したか、依存関係（`changes` を含む）を変えると、`validate` が `changed-after-approval` で警告します。誤字の修正など、`verified` に記録した変更では警告しません。内容を承認の時点に戻すか、`decide` で判断をもう一度記録すると、警告は消えます。廃止した変更要求と、`decisions` のない変更要求は調べません
+- 承認の後に、意味の変更を記録したか、依存関係（`changes` を含む）を変えると、`validate` が `changed-after-approval` で警告します。意味の変更の `--at` には、最後の判断より後の日時を指定します。同じ日時は `at-before-record` で断ります。誤字の修正など、`verified` に記録した変更では警告しません。内容を承認の時点に戻すか、`decide` で判断をもう一度記録すると、警告は消えます。廃止した変更要求と、`decisions` のない変更要求は調べません
 - 既定では差分を示すだけです。`--write` を付けると書き込みます
 - `--format json`：`path`、`decision_state`、`decision`（追加した1件）、`confirm`、`diff`、`newIssues`、`errors`、`written`、`writeError` を返します
 - 終了コードは `stamp` と同じです
@@ -1673,7 +1675,7 @@ stdioのMCPサーバーとして起動します（[ADR-012](../../.adaptrace/dec
 
 `propose_link`、`propose_review`、`propose_stamp`、`propose_migrate` は、CLIの同じ名前のコマンドと同じ処理で案を作ります。日時は今です。複数の文書を変えることがあるので、次を返します。
 
-- CLIの `--format json` と同じ内容：`propose_link`、`propose_review` は `link`・`review` の、`propose_stamp` は `stamp` の、`propose_migrate` は `migrate` の出力。何も書き込まないので、`written` は `false`（`stamp` では各 `changes[].written`、`migrate` では空の `written`）、`writeError` は `null` です
+- CLIの `--format json` と同じ内容：`propose_link`、`propose_review` は `link`・`review` の、`propose_decide` は `decide` の、`propose_stamp` は `stamp` の、`propose_migrate` は `migrate` の出力。何も書き込まないので、`written` は `false`（`stamp` では各 `changes[].written`、`migrate` では空の `written`）、`writeError` は `null` です
 - `files`：変える文書ごとの `path`、`content`（変更後の全文）、`issues`（変更後の文書で見つかる問題）
 - `resolvedIssues`：その変更でバンドル全体から消える問題
 

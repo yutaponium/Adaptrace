@@ -64,6 +64,7 @@ adaptrace show <文書> [--format text|json]
 | warning | `legacy-state` | `state` が残っている |
 | warning | `older-hash-method` | `content_sha256` が `v1` である。記録するコマンドも、同じコードで断り、`migrate` を案内する |
 | warning | `decision-state-mismatch` | 段階と `decision_state` が合わない |
+| warning | `invalid-decisions` | `decisions` が、`state`、`by`、`at`、`content` を持つ項目のリストでない |
 | warning | `changed-after-approval` | 承認の後に、意味か依存関係が変わった |
 | warning（`--strict`） | `missing-agreement` | 最後の判断に、`agreed_by`、`agreed_at`、`basis` のどれかがない |
 

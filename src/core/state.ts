@@ -62,7 +62,7 @@ export interface Decided {
 }
 
 // The decisions recorded in a document, in order; null when they cannot be
-// read. Of each, only a state and a time are asked for.
+// read: each needs what decide always writes.
 export function decisionsOf(
   fm: Frontmatter | null | undefined,
 ): Decided[] | null {
@@ -73,6 +73,7 @@ export function decisionsOf(
       d !== null &&
       typeof d === "object" &&
       stateText(d.state) !== null &&
+      [d.by, d.content].every((v) => typeof v === "string" && v !== "") &&
       !Number.isNaN(recordTime(d)),
   );
   return read ? (list as Decided[]) : null;
