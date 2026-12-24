@@ -120,7 +120,7 @@ Shared rules of the Adaptrace skills. The rules used only in some situations are
 
 ## 1. Confirm the decisions
 
-1. Identify the change requests whose decisions you record. If the user named them by number or title, find their paths in the list from step 0. If you cannot find one, ask instead of guessing. If one of them is retired (`status: deprecated`), ask whether to reopen it before asking about the decision. To reopen it, show the preview of `adaptrace set <change request> --unset status --by human:<ID>`, get approval for the reopening alone, and write it with `--write`. From then on, handle it like any change request not retired. If it is not reopened, do not record its decision, and report that in step 6
+1. Identify the change requests whose decisions you record. If the user named them by number or title, find their paths in the list from step 0. If you cannot find one, ask instead of guessing. If one of them is retired (`status: deprecated`), ask whether to reopen it before asking about the decision. To reopen it, also ask which: `--unset status` (a change request in use) or `--set status=draft` (back to a draft, not approved). Show the preview of `adaptrace set <change request> <the option chosen> --by human:<ID>`, get approval for the reopening alone, and write it with `--write`. From then on, handle it like any change request not retired. If it is not reopened, do not record its decision, and report that in step 6. If no decision is recorded after the reopening, ask whether to set `status: deprecated` again, and report the result in step 6
 2. Read the body of each change request
 3. For each change request, confirm the following. If the user's request already says it, use it without asking. Ask about the missing items together. If you do not know the `decision_state` values of step 2, you may put them in the same question. Unless the user's request gives the ID for `--by` of step 4, always confirm it in this question: show a proposal if you have one and get the user's confirmation ("The ID of the person who decides" in "Shared conventions")
    - The result: approve, reject or defer. For an approval with conditions, the conditions
@@ -189,10 +189,10 @@ decision_state: approved
 requested_by: /stakeholders/sales.md
 received_at: 2026-11-10T09:30:00+09:00
 changes: /requirements/req-7-report.md
-generated: { by: human:sato, at: 2026-11-26T17:00:00+09:00 }
-content_sha256: { frontmatter: "v2:…", body: "v2:…" }
 decisions:
   - { state: approved, agreed_by: 変更管理の会議（議長：田中）, agreed_at: 2026-11-26, by: human:sato, at: 2026-11-26T17:01:00+09:00, content: 91be44d0/77c0d2e4 }
+generated: { by: human:sato, at: 2026-11-26T17:00:00+09:00 }
+content_sha256: { frontmatter: "v2:…", body: "v2:…" }
 ---
 
 # 検索結果をCSVで出力できるようにする
