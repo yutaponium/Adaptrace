@@ -838,6 +838,7 @@ decisions:
 | `content` | Yes | The short form of `content_sha256` when it was decided, as `of` in `dependency_versions` |
 
 - Any value can be given to `--decision-state`. For one that means none of approved, rejected and deferred, `confirm` tells that the request stays undecided. `decision_states` in `adaptrace.yml` gives the values their meaning
+- `content` does not cover the file of `resource`. When the file is not as it was last reviewed, `confirm` tells it. A change of the file after an approval is told by `stale`, not by `changed-after-approval`
 - It refuses
   - a document that is not a `Change Request`, and a retired change request, which is reopened first
   - a document with a change that has no record (`unrecorded-change`), or with no record of its content (`no-content-record`): what was decided on could not be told
