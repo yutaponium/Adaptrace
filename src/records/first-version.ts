@@ -45,8 +45,8 @@ export function firstVersionDependents(
 ): DependentWrite[] | (Failure & { path: string; of: string[] }) {
   // Only one Adaptrace never wrote: with no content_sha256 before. Its
   // content is then as its author wrote it. Adaptrace refreshes
-  // content_sha256 when it rewrites a document with no record (link's and
-  // supersede's review requests), a change the dependents did not see; and
+  // content_sha256 when it rewrites a document with no record (link's
+  // review requests), a change the dependents did not see; and
   // a content changed since content_sha256 is one too (ADR-103).
   const asItWas = (p: string) =>
     baselineHash(before.concepts.get(p)?.frontmatter).kind === "none";
@@ -70,7 +70,7 @@ export function firstVersionDependents(
     // record takes its dependencies when it is first recorded.
     if (versionOf(fm) === null) continue;
     // Only a dependency it had before the write: one the write adds (a
-    // review request of link, supersede or sync) was not written against.
+    // review request of link or sync) was not written against.
     const was = before.concepts.get(concept.path);
     const had =
       was === undefined ? [] : reviewedTargets(lifecycle(before), was);

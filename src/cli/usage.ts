@@ -15,7 +15,8 @@ Commands:
                       since the record, and adaptrace.yml (outside git, --no-git); each
                       time, content_sha256 from the sha256 an earlier version wrote in the
                       newest record or request, where the content matches it; then it
-                      lists what needs a person (shows the plan; --write applies).
+                      lists what needs a person; the next run moves format 2 to 3
+                      (shows the plan; --write applies).
                       In a migrated bundle: migrate <document>... --by <you>: add the hash
                       on your word that the content is as recorded; migrate <document>
                       --reviewed: you reviewed it whole: its records are made anew (review
@@ -33,12 +34,13 @@ Commands:
                       What changing the documents would reach: tasks, owners, finished
                       work to reopen, milestones at risk; with --llm, size and effort.
                       Without documents, from what --request names in changes
-  stale [bundle]      List documents older than what they depend on, whose files (resource,
+  stale [bundle]      List documents with a dependency changed, retired or replaced since
+                      they were last reviewed, whose files (resource,
                       sources) changed, are missing or have no sha256 recorded, rewritten
                       by Adaptrace with a review request left (review_requested), or past
                       stale_after
-  health [bundle]     Suggestions to tidy the dependencies: live documents that depend on
-                      deprecated ones, dependencies already reached through others, and
+  health [bundle]     Suggestions to tidy the dependencies: documents still worked on
+                      that depend on retired ones, dependencies already reached through others, and
                       documents with no dependency to or from a live one; those a person
                       kept (health_kept) are shown apart, with the reason
   unrecorded [bundle] List files no document names in resource or sources[].resource:
@@ -49,7 +51,7 @@ Commands:
                       be reviewed now, or wait for others upstream; exits 1 until all are
                       (0 when no document depends on it yet)
   sync [bundle]       Convert Tasks to and from Backlog.md (shows the plan; --write applies)
-  board [bundle]      Show Tasks as a kanban board, grouped by state
+  board [bundle]      Show Tasks as a kanban board, grouped by work_state
   meeting <request>...
                       Prepare the meeting that settles change requests: participants, agenda
                       and a Meeting draft (--write creates it at meetings/<date>-<name>.md, with
@@ -180,7 +182,7 @@ Options:
   --resolve <side>    sync: settle conflicts with adaptrace | backlog; or <task>=<side> for
                       one linked task (a bundle path or a Backlog.md id), one side per task
   --strict            validate: also report the recommended keys of each type that live
-                      documents (not draft or deprecated) lack, and exit 1 on any
+                      documents (not drafts or retired) lack, and exit 1 on any
                       warning, not only on errors (except broken links in log.md,
                       an occurred_at that is missing or has only a date, and
                       unknown-hash-method, a content_sha256 a later version wrote; a document
@@ -218,7 +220,7 @@ Options:
                       stamp, a new body of a document with no content_sha256 gives the
                       dependents no first version
   --milestone <doc>   coverage: only the requirements and work in the scope of this Milestone
-  --done <states>     estimate, stale, board, coverage: comma-separated state values that
+  --done <states>     estimate, stale, board, coverage: comma-separated work_state values that
                       mean done, in any case, in place of done, closed, implemented.
                       For Tasks, when config.yml in --backlog lists statuses, the last one
                       is added (as sync writes it and as named) and the ones before it

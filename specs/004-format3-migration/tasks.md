@@ -104,7 +104,7 @@ description: "format: 3 への移行と、共通の判定への切り替えの�
 - [X] T035 [US2] `src/analysis/progress.ts` と `src/analysis/health.ts` を切り替える。`health` は、依存元が固定でなく、行き先が廃止のときだけ示す
 - [X] T036 [US2] `src/analysis/conflicts.ts`、`src/analysis/coverage.ts`、`src/analysis/estimate.ts`、`src/analysis/meeting.ts`、`src/backlog/board.ts`、`src/core/graph.ts`、`src/llm/assess.ts` で、依存先を行き先の文書に読み替える。却下した決定は `coverage` に数えない（FR-020、ER-005c）
 - [X] T037 [US2] `src/mcp/tools/read.ts`、`src/mcp/tools/analysis.ts`、`src/mcp/tools/context.ts` の出力を、CLIと同じにする（`contracts/mcp.md`）
-- [ ] T038 [US2] `tests/fixtures/`、`examples/pmbok/`、各テストの中の `format: 2` のバンドルを移行し、差分を確認する。移行を対象とするテストは `format: 2` のまま残す。`tests/concepts.test.ts` と `docs/spec/schema.md` の「概念とコマンドの対応表」も更新する
+- [X] T038 [US2] `tests/fixtures/`、`examples/pmbok/`、各テストの中の `format: 2` のバンドルを移行し、差分を確認する。移行を対象とするテストは `format: 2` のまま残す。`tests/concepts.test.ts` と `docs/spec/schema.md` の「概念とコマンドの対応表」も更新する
 
 **Checkpoint**: 照会のコマンドが、すべて共通の判定を使う
 
@@ -188,8 +188,8 @@ description: "format: 3 への移行と、共通の判定への切り替えの�
 
 ### 切り替えのPRに含める
 
-- [ ] T066 [US6] このリポジトリの `.adaptrace/` を `migrate --write` で移行する。移行だけのコミットに分け、本文が変わっていないこと、検証のエラーが0件で終了コードが0であることを確認する（FR-039、SC-008）
-- [ ] T067 [P] [US6] `editors/vscode/src/report.ts`、`editors/vscode/src/record.ts`、`hooks/adaptrace-check.sh` を、新しいコード、`since` の値、`state` の分割に合わせる。hookは、`older-format` と `no-config` で断られたときに、`migrate` を利用者に案内する。`tests/hook.test.ts` で確認する（FR-037）
+- [X] T066 [US6] このリポジトリの `.adaptrace/` を `migrate --write` で移行する。移行だけのコミットに分け、本文が変わっていないこと、検証のエラーが0件で終了コードが0であることを確認する（FR-039、SC-008）
+- [X] T067 [P] [US6] `editors/vscode/src/report.ts`、`editors/vscode/src/record.ts`、`hooks/adaptrace-check.sh` を、新しいコード、`since` の値、`state` の分割に合わせる。hookは、`older-format` と `no-config` で断られたときに、`migrate` を利用者に案内する。`tests/hook.test.ts` で確認する（FR-037）
 - [X] T068 [US6] `tests/skills/` の既存の12のskillの、模擬のリポジトリ、期待する結果、`check.ts` を `format: 3` に移す。`bun test tests/skills.test.ts` が合格することを確認する。skillの手順の変更に伴う期待値は、T072で変える（FR-037）
 
 ### skillとガイドのPRに含める
@@ -211,8 +211,8 @@ description: "format: 3 への移行と、共通の判定への切り替えの�
 
 - [ ] T075 `docs/spec/schema.md` と `docs/spec/schema.en.md` を、`format: 3` のキー、移行、見直しの記録、断るときの出力、各コマンドの説明に合わせる。切り替えのPRに含め、`decide` の節は判断の記録のPRで加える（FR-038）
 - [ ] T076 `CHANGELOG.md` のUnreleasedに、互換性のない変更を書く。T075と同じく、2つのPRに分ける（FR-038）
-- [ ] T077 `AGENTS.md` の設計原則4の `state`、コマンドの一覧、ディレクトリ構成、用語集、ADRを書き換えない決まりを、ADR-135とADR-136に合わせる。切り替えのPRに含める
-- [ ] T078 `src/` を `grep` で調べ、`status`、`finalized`、`snapshot`、文書の型から段階や可否を決める処理が、`src/core/lifecycle.ts`、`src/checks/actions.ts`、`src/records/migrate/` のほかにないことを確認する（ER-018）。切り替えのPRに含める
+- [X] T077 `AGENTS.md` の設計原則4の `state`、コマンドの一覧、ディレクトリ構成、用語集、ADRを書き換えない決まりを、ADR-135とADR-136に合わせる。切り替えのPRに含める
+- [X] T078 `src/` を `grep` で調べ、`status`、`finalized`、`snapshot`、文書の型から段階や可否を決める処理が、`src/core/lifecycle.ts`、`src/checks/actions.ts`、`src/records/migrate/` のほかにないことを確認する（ER-018）。切り替えのPRに含める
 - [ ] T079 `specs/004-format3-migration/quickstart.md` の1〜8を実行し、結果を確認する
 - [ ] T080 `docs/STATUS.md` で、機能2の状況と未確定事項を更新する
 

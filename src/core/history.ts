@@ -210,7 +210,7 @@ export function updatedOf(
 }
 
 // A request to review a document that Adaptrace rewrote on its own, such
-// as a dependency moved by supersede (ADR-065).
+// as a dependency added by link (ADR-065).
 export interface ReviewRequest {
   by: string;
   at: Date;

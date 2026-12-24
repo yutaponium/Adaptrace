@@ -23,14 +23,13 @@ export type RecordKind =
   // stamp (generated), a draft's link, assess's generated proposal.
   | "changed"
   // A review request written: link without --reviewed, a sync import
-  // that only adds dependencies (ADR-096), the documents supersede
-  // relinks. No change of meaning, no review.
+  // that only adds dependencies (ADR-096). No change of meaning, no
+  // review.
   | "requested"
   // Dependencies removed alone: a link that only removes (ADR-090), a
   // sync import that only removes them (ADR-096). No change of meaning.
   | "unlinked"
-  // Another edit: set, the sync import, propose_update, supersede's new
-  // document.
+  // Another edit: set, the sync import, propose_update.
   | "edited"
   // A new document: new, extract, meeting, sync's new tasks,
   // propose_document.

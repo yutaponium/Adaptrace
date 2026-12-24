@@ -41,7 +41,7 @@ export async function runAssess({
   );
   const command = llmCommand(values.llm);
   // The proposals record a review or a change: by whom is not guessed, as
-  // review, stamp and supersede take it.
+  // review and stamp take it.
   if (
     command !== undefined &&
     (values.by === undefined || values.by.trim() === "")

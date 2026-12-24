@@ -532,7 +532,7 @@ function beforeMigration(issue: FormIssue): FormIssue {
 }
 
 // The documents among `paths` that validate reports an error for: they
-// are fixed first, as new and supersede do. A dependency whose document is
+// are fixed first, as new does. A dependency whose document is
 // gone is not: the record comes first, and link removes it after (it
 // refuses a document changed without a record), as review records it.
 export function withErrors(bundle: Bundle, paths: string[]): string[] {
