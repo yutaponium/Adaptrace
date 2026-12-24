@@ -257,7 +257,7 @@ For each adopted item, show the diff of the existing document, and write it afte
 | Part of a decision changed | If that decision is a draft, update its body and write the history: write the updated body to a `.body`, and write the body and `generated` with `stamp --body-file`. After every stop of work is written too, look up the existing documents that depend on it with `adaptrace impact <decision>`, and report them in step 5 as documents to review. If it is finalized, its body cannot change. A new decision that amends only a part (`amends`) is not in effect until it is finalized either, and this skill does not handle it. Tell the user so, and ask whether to replace the whole or to leave it in the report |
 | A risk went away, or a countermeasure was decided | The `work_state` (changed with `set`) or body of that risk. If the countermeasure becomes a new task, create it in step 3 |
 
-- Do not change anything other than the keys you change. Update `generated` with `stamp` only when you change the meaning of the body. Change keys with `adaptrace set <document> --set '<key>=<value>' --by <agent>/<model ID>`. Show the diff as the output of running it without `--write`. `set` writes only `modified` (see "Rules").
+- Do not change anything other than the keys you change. Do not change `generated` by hand (see "Rules"). Change keys with `adaptrace set <document> --set '<key>=<value>' --by <agent>/<model ID>`. Show the diff as the output of running it without `--write`. `set` writes only `modified` (see "Rules").
 - Do not rewrite a requirement here for a decision that changes its content. In step 5, guide the user to make it a change request.
 
 ### Replacing a decision
