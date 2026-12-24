@@ -307,7 +307,7 @@ When the work stops partway (anywhere in 1 to 8):
 Rules for writing:
 
 - Write the values of dependency keys as paths inside the bundle starting with `/`
-- When you add dependencies to an existing document, `link` does not change `generated`, because the meaning of the body has not changed. For a document whose phase is draft (check with `adaptrace show`; decisions, minutes and the like not finalized are included) it writes `generated`, so the downstream documents become review targets: say so with the diff. Add them with `adaptrace link`, following "When you change dependencies" in "Shared conventions". The new documents they point at were created in 3, so `link` passes its checks
+- When you add dependencies to an existing document, do not change `generated` by hand. Add them with `adaptrace link`, following "When you change dependencies" in "Shared conventions". What is recorded follows "When you change dependencies" in `reference.md`. For a document whose phase is draft, `generated` is written: tell the user what it says there. The new documents they point at were created in 3, so `link` passes its checks
 - Ask whether to add one line to `log.md` about the adoption. If you add it, use the label `Creation` and write it with `adaptrace log` ("`log.md`" in "Shared conventions"). The `**Initialization**` line that `init` writes is in English, but write the description in the same language as the body of the bundle's documents, not in English
 
 After writing, run the following.
