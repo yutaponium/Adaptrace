@@ -190,10 +190,33 @@ function text(value: unknown): string {
   return typeof value === "string" ? value : "?";
 }
 
+// What differs in a dependency since the last review, by the since of the
+// CLI. An older one gives none.
+const SINCE: Record<string, string> = {
+  never: "never reviewed against it",
+  content: "reviewed for another content",
+  version: "its meaning changed",
+  standing: "retired, rejected or in effect again",
+  amended: "what amends it changed",
+};
+function sinceText(reason: Record<string, unknown>): string {
+  const dependency = text(reason.dependency);
+  const since = Array.isArray(reason.since) ? reason.since : [];
+  if (since.length === 0) return `older than ${dependency}`;
+  const leads =
+    typeof reason.to === "string" &&
+    bundleRelative(reason.to) !== bundleRelative(dependency)
+      ? `replaced by ${reason.to}`
+      : "in effect again";
+  return `${dependency}: ${since
+    .map((s) => (s === "target" ? leads : (SINCE[String(s)] ?? String(s))))
+    .join("; ")}`;
+}
+
 export function reasonText(reason: Record<string, unknown>): string {
   switch (reason.kind) {
     case "older-than-dependency":
-      return `older than ${text(reason.dependency)}`;
+      return sinceText(reason);
     case "expired":
       return `past stale_after (${text(reason.staleAfter)})`;
     case "resource-changed":
@@ -261,7 +284,7 @@ export const BADGES: Record<MarkKind, string> = {
 const TOOLTIPS: Record<MarkKind, string> = {
   added: "Adaptrace: no record of its content yet (stamp or review)",
   "to-record": "Adaptrace: changed after its record (review or stamp)",
-  stale: "Adaptrace: to review (older than a dependency, or its file changed)",
+  stale: "Adaptrace: to review (a dependency or its file changed)",
 };
 
 // The marks of each document, by its path relative to the bundle, the

@@ -317,3 +317,26 @@ test.each([
     expect(now).toBe(may ? "Another" : T);
   },
 );
+
+// validate advises no command that the document would be refused by: its
+// records are those that record it.
+test.each(Object.keys(STATES) as State[])(
+  "validate names what records an edit of a document that is %s",
+  async (state) => {
+    for (const edited of ["body", "title"] as const) {
+      const dir = await bundleOf(`${state}, told`, STATES[state], edited);
+      const { json } = await asked(["validate", dir]);
+      const issue = (
+        json as { code: string; file: string; records?: string[] }[]
+      ).find((i) => i.code === "stale-generated" && i.file === T);
+      expect(issue).toBeDefined();
+      const works: string[] = [];
+      for (const command of ["review", "stamp"]) {
+        const by = ["--by", "human:sato", "--bundle", dir];
+        const { code } = await asked([command, T, ...by]);
+        if (code === 0) works.push(command);
+      }
+      expect([edited, issue?.records ?? []]).toEqual([edited, works]);
+    }
+  },
+);

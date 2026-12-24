@@ -124,6 +124,18 @@ describe("parseStale", () => {
             done: false,
             reasons: [
               { kind: "older-than-dependency", dependency: "/decisions/d.md" },
+              {
+                kind: "older-than-dependency",
+                dependency: "decisions/d.md",
+                to: "decisions/e.md",
+                since: ["target", "version"],
+              },
+              {
+                kind: "older-than-dependency",
+                dependency: "decisions/d.md",
+                to: "decisions/d.md",
+                since: ["standing"],
+              },
               { kind: "resource-changed", resource: "docs/a.pdf" },
             ],
           },
@@ -132,7 +144,10 @@ describe("parseStale", () => {
       }),
     );
     expect(docs[0]?.reasons).toEqual([
+      // From a CLI before 4.0.
       "older than /decisions/d.md",
+      "decisions/d.md: replaced by decisions/e.md; its meaning changed",
+      "decisions/d.md: retired, rejected or in effect again",
       "its file docs/a.pdf changed",
     ]);
   });

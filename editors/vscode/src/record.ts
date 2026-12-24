@@ -83,7 +83,7 @@ export function requestsOf(stdout: string, path: string): ReviewRequest[] {
   );
 }
 
-// The dependencies that changed after the document (older-than-dependency
+// The dependencies that changed since its last review (older-than-dependency
 // in stale --format json), by the path stale gives.
 export function changedDependenciesOf(stdout: string, path: string): string[] {
   const data: unknown = JSON.parse(stdout);

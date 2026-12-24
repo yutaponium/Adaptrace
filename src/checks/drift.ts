@@ -8,9 +8,10 @@ import { posix } from "node:path";
 import { type Bundle, type Concept, findLine } from "../core/bundle";
 import { baselineHash, changedSides, conceptHash } from "../core/hash";
 import { hasContentDate } from "../core/history";
-import { isDraft, isRetired } from "../core/lifecycle";
+import { isDraft, isRetired, lifecycle } from "../core/lifecycle";
 import { hasRequests, latestRecords } from "../core/record-read";
 import { DATETIME, writtenNullKeys } from "../core/schema";
+import { judge } from "./actions";
 import {
   configIssue,
   formAdviceOf,
@@ -37,7 +38,11 @@ export function missingDateIssues(bundle: Bundle): Issue[] {
         // record that does not follow the rules is fixed as the entry check
         // tells it (ADR-084), and one never recorded is recorded by stamp.
         const first = bundleAdvice(bundle, c) ?? formAdviceOf(c);
-        const advice = first ?? "record it with 'adaptrace stamp'";
+        const { records, instead } =
+          first === null
+            ? recordsOf(bundle, c, ["stamp"], [])
+            : { records: [], instead: null };
+        const advice = first ?? instead ?? "record it with 'adaptrace stamp'";
         return {
           severity: "warning" as const,
           code: "missing-generated",
@@ -47,7 +52,7 @@ export function missingDateIssues(bundle: Bundle): Issue[] {
           summary,
           advice,
           // Never recorded: review takes no document without a record.
-          ...(first === null ? { records: ["stamp" as const] } : {}),
+          ...(records.length > 0 ? { records } : {}),
         };
       })
   );
@@ -69,6 +74,32 @@ function generatedWarned(concept: Concept): boolean {
       !Number.isNaN(new Date(g.at).getTime())
     )
   );
+}
+
+// The commands of `wanted` that record the document as it is, or, when its
+// phase allows none of them, why and what to do instead (ADR-134): none is
+// advised that would refuse it.
+function recordsOf(
+  bundle: Bundle,
+  { path }: Concept,
+  wanted: readonly ("review" | "stamp")[],
+  sides: readonly ("frontmatter" | "body")[],
+): { records: ("review" | "stamp")[]; instead: string | null } {
+  const bodyChanged = sides.includes("body");
+  const frontmatterChanged = sides.includes("frontmatter");
+  const lc = lifecycle(bundle);
+  const refusals = new Map(
+    wanted.map((command) => [
+      command,
+      (command === "review"
+        ? judge(lc, path, "review", { bodyChanged, frontmatterChanged })
+        : judge(lc, path, "stamp", { bodyChanged })
+      ).refusal,
+    ]),
+  );
+  const records = wanted.filter((c) => refusals.get(c) === undefined);
+  const why = [...refusals.values()][0]?.message.replace(`${path}: `, "it ");
+  return { records, instead: records.length > 0 ? null : (why ?? null) };
 }
 
 function hasRecord(concept: Concept): boolean {
@@ -133,7 +164,27 @@ export function driftIssues(
     if (sides === null) continue;
     if (sides.length === 0) continue;
     const first = bundleAdvice(bundle, concept) ?? formAdviceOf(concept);
-    const advice = `${first ?? recordCommandsAdvice(concept, sides)}; a generated or verified written by hand leaves content_sha256 as it was`;
+    // review refuses a frontmatter changed without a record (ADR-078), and
+    // a document never recorded unless the meaning changed: stamp records
+    // either as it is.
+    const { records, instead } =
+      first === null
+        ? recordsOf(
+            bundle,
+            concept,
+            sides.includes("frontmatter") ||
+              latestRecords(concept.frontmatter).length === 0
+              ? ["stamp"]
+              : ["review", "stamp"],
+            sides,
+          )
+        : { records: [], instead: null };
+    const how =
+      first ??
+      (instead === null
+        ? recordCommandsAdvice(concept, sides)
+        : `put it back as it was recorded, from git for example; ${instead}`);
+    const advice = `${how}; a generated or verified written by hand leaves content_sha256 as it was`;
     issues.push({
       severity: "warning",
       code: "stale-generated",
@@ -142,18 +193,7 @@ export function driftIssues(
       message: `the content (${sides.map((s) => (s === "frontmatter" ? "frontmatter: title, dependency keys or sources" : s)).join("; ")}) changed after Adaptrace last wrote or recorded it (content_sha256) without a new generated or verified: ${advice}`,
       summary: `the ${sides.join(" and ")} changed after its last record`,
       advice,
-      // review refuses a frontmatter changed without a record (ADR-078),
-      // and a document never recorded unless the meaning changed: stamp
-      // records either as it is.
-      ...(first === null
-        ? {
-            records:
-              sides.includes("frontmatter") ||
-              latestRecords(concept.frontmatter).length === 0
-                ? ["stamp" as const]
-                : ["review" as const, "stamp" as const],
-          }
-        : {}),
+      ...(records.length > 0 ? { records } : {}),
     });
   }
   return issues;
