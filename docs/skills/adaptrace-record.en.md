@@ -178,7 +178,7 @@ participants:
 created: { by: <agent>/<model ID>, at: <the time adaptrace new wrote> }
 modified: { by: <agent>/<model ID>, at: <the time adaptrace new wrote> }
 generated: { by: <agent>/<model ID>, at: <the time adaptrace new wrote> }
-content_sha256: { frontmatter: "v1:…", body: "v1:…" }
+content_sha256: { frontmatter: "v2:…", body: "v2:…" }
 ---
 
 # Call from Mr. Yamada (CSV character encoding)

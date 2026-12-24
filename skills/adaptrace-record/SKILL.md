@@ -173,7 +173,7 @@ participants:
 created: { by: <エージェント>/<モデルのID>, at: <adaptrace new が書いた日時> }
 modified: { by: <エージェント>/<モデルのID>, at: <adaptrace new が書いた日時> }
 generated: { by: <エージェント>/<モデルのID>, at: <adaptrace new が書いた日時> }
-content_sha256: { frontmatter: "v1:…", body: "v1:…" }
+content_sha256: { frontmatter: "v2:…", body: "v2:…" }
 ---
 
 # 山田様からの電話（CSVの文字コード）

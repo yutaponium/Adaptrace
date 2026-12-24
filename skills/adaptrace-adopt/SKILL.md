@@ -27,7 +27,7 @@ description: 既存のリポジトリのファイルをAdaptraceのバンドル�
 ## 守ること
 
 - **利用者が承認する前に、ファイルを書き換えない。** 書き込む前に、ファイルごとに差分を示して承認を得る。承認されなかった変更は書かない（Adaptraceの設計原則6）
-- 担当者（`owner`）、日時、`work_state` を推測で埋めない。文書に書いてなければ、利用者に尋ねる。分からなければ書かない
+- 担当者（`owner`）、日時、`work_state`、`decision_state` を推測で埋めない。文書に書いてなければ、利用者に尋ねる。分からなければ書かない
 - 指定されたファイルと、承認された依存関係の相手の文書だけを変更する。ほかのファイルを変えたくなったら、先に尋ねる
 - 連絡先（メールアドレス、電話番号）や秘密情報は、フロントマターに書かない
 - コミットとpushは、利用者に頼まれたときだけ行う
@@ -155,7 +155,7 @@ adaptrace new requirements/mfa.md --type Requirement --title 'ログインにMFA
 - `type` は、本文から候補を挙げて、利用者に選んでもらう。PMBOKで使う型の名前（`Schedule Baseline`、`Cost Baseline`、`WBS` など）は、Adaptraceのガイド `docs/guide/pmbok.md` にある、「型を決める」の表に載っている。テンプレート `examples/pmbok/standard/` の文書の `type` も手本になる。どちらも読めなければ、型の名前を推測せず、利用者に尋ねる。テンプレートは、Adaptraceのリポジトリの `examples/pmbok/standard/` にある。探し方は、「共通の書き方」にある仕様の探し方と同じである。GitHubでは `https://github.com/yutaponium/Adaptrace/tree/v<版>/examples` にある。読めなければ、ディレクトリ名とファイル名も利用者に尋ねる
 - `title` は、元の文書の見出しをそのまま使う。元の文書にID（REQ-1、ADR-0001など）があれば、`title` にも残す
 - `work_state`（進み具合）と `decision_state`（判断の状況）は、推奨キーにある型に書く。`work_state` はTaskとRisk、`decision_state` はDecisionとChange Requestである。Milestoneでも、元の文書に進み具合が書いてあれば `work_state` を書く。`coverage` と `board` が読むためである。元の文書に書いてなければ、値を尋ねる
-  - Decisionの `decision_state` には、判断の状況（`proposed`、`accepted` など）を書く。判断は、確定するまで下書きである。承認済みの判断を `accepted` で取り込むと、`validate` が `decision-state-mismatch` の警告を示す。確定するコマンドは後の版で加わるので、警告を残し、報告で伝える。元の文書（ADRの「ステータス」の欄など）にあれば、その値を写す
+  - Decisionの `decision_state` には、判断の状況（`proposed`、`accepted` など）を書く。元の文書（ADRの「ステータス」の欄など）にあれば、その値を写す。判断は、確定するまで下書きである。承認済みの判断を `accepted` で取り込むと、`validate` が `decision-state-mismatch` の警告を示す。確定するコマンドは後の版で加わるので、警告を残し、報告で伝える
   - バンドルで使っている値があれば、それにそろえる。なければ、Taskは `to_do`、`in_progress`、`done` を勧める。`adaptrace board` が、この値を列として表示するため
   - Taskでは、次の箇条を上の箇条より優先する。Backlog.mdで運用しているかは、リポジトリのルートに `backlog/config.yml` があるかで判断する。リポジトリのルートは、コマンドを実行するディレクトリである。ほかのディレクトリだと利用者が言ったときは、そのディレクトリを使う。どちらでもなければ、この箇条とその下の箇条は当てはまらない。`statuses` に文字列の値がないときや、最後の文字列の値を下の規則で変換すると空になるとき（記号や空白だけの値）も当てはまらない。文字列でない値は、ないものとして扱う。`config.yml` を読めないときや、YAMLとして読めないときも当てはまらない。そのことを報告に書く
     - Backlog.mdで運用していて、上の条件に当てはまらないバンドルでは、Taskの値に `statuses` の値を `sync` と同じ規則で変換した値を勧める。変換は、小文字にし、文字と数字以外の並びを `_` にし、前後の `_` を除く（`In Progress` なら `in_progress`）。終わったTaskには、最後の文字列の値を変換した値を使う。それより前のステータスは、名前が `done` でも、Taskの完了にならない（ADR-074）。まだ始めていないTaskには、`config.yml` の `default_status` を同じ規則で変換した値を勧める。`default_status` がないとき、文字列でないとき、変換すると空になるとき、変換した値が `statuses` のどの値を変換した値とも違うときは、`statuses` で最初にある文字列の値のうち、変換して空にならない値を、同じ規則で変換して勧める。`sync` は、`statuses` にない値を書き出せないためである。`to_do` も、`statuses` になければ使わない。こうして決めた値が、終わったTaskの値と同じなら、利用者に尋ねる

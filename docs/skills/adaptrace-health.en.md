@@ -120,7 +120,7 @@ Shared rules of the Adaptrace skills. The rules used only in some situations are
 
 1. Run the following three commands, and keep the results in the conversation so you can compare them in step 4.
    - `adaptrace validate --format json`: an array of errors and warnings, with `severity` (`error` or `warning`) and `code`. Judge whether something is an error by `severity`, not by the exit code.
-   - `adaptrace health --format json`: an array of suggestions for tidying dependencies. It has no `severity`, and none of the items is an error. The exit code is always 0. `orphan` has no `line`. `deprecated-target` and `redundant-dependency` have the key of the dependency in question (`kind`) and its target (`to`). `deprecated-target` also has `replacedBy`, and `redundant-dependency` has `via`. Paths in the JSON have no leading `/`. When you write them in frontmatter, add a leading `/`. An item recorded as kept has `kept` (with `reason`, `by`, `at` and so on). A record that matches no suggestion any more is an item with `code` `unmatched-kept`.
+   - `adaptrace health --format json`: an array of suggestions for tidying dependencies. It has no `severity`, and none of the items is an error. The exit code is always 0. `orphan` has no `line`. `deprecated-target` and `redundant-dependency` have the key of the dependency in question (`kind`) and its target (`to`). `deprecated-target` also has `leadsTo` (the retired document the dependency ends at), and `redundant-dependency` has `via`. Paths in the JSON have no leading `/`. When you write them in frontmatter, add a leading `/`. An item recorded as kept has `kept` (with `reason`, `by`, `at` and so on). A record that matches no suggestion any more is an item with `code` `unmatched-kept`.
    - `adaptrace stale --format json`: documents older than their targets. Use this to spot documents that newly appear after tidying.
 2. Count the items in each of the following categories and show them as a table.
 
@@ -158,13 +158,12 @@ For each item in the category, read the body of the related documents, and ask w
 
 | Handling | When it fits | Change |
 | --- | --- | --- |
-| Re-point | The dependency is still needed under the replacing document (`replacedBy`) | Change the key's value to the path of the `replacedBy` document. If the same key already has that document, only remove the entry for the deprecated document |
-| Remove | It has nothing to do with the replacing document | Delete it from the key. If the key becomes empty, delete the whole key |
+| Re-point | The dependency is still needed under the document that takes its place | Change the key's value to the path of that document. If the same key already has that document, only remove the entry for the deprecated document |
+| Remove | No document takes its place, or it has nothing to do with it | Delete it from the key. If the key becomes empty, delete the whole key |
 | Keep as history | You want to keep pointing to the deprecated document | Do not change the dependency. Record it with `health --keep` |
 
-- When `message` contains a sentence starting with "This document replaces it", this document itself replaces the deprecated document. There is nothing to re-point to, so ask only whether to remove it or keep it as history.
-- If `replacedBy` has several entries, ask which one to re-point to. If it is empty, ask the user where to re-point.
-- Even when the dependent's `work_state` is a final value (such as `done`), do not decide the handling from that alone. Ask the user whether the work was redone under the replacing document, and whether the document will still be referred to. If either is so, suggest re-pointing. If neither is, and only what the finished work assumed is to be kept, suggest keeping it as history.
+- The output of `health` does not say where to re-point. `leadsTo` is the retired document the dependency ends at, not a place to re-point to. Look in the bodies and `adaptrace graph` for documents not retired that could take its place, show them, and ask the user. When the document that replaced it is in effect, the dependency is taken as one on that document, so there is no suggestion.
+- Even when the dependent's `work_state` is a final value (such as `done`), do not decide the handling from that alone. Ask the user whether the work was redone under the document that takes its place, and whether the document will still be referred to. If either is so, suggest re-pointing. If neither is, and only what the finished work assumed is to be kept, suggest keeping it as history.
 - For a re-pointed document, ask the user before writing whether the body still holds under the new target ("Rules").
 
 ### Redundant dependencies (`redundant-dependency`)

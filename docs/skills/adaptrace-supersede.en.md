@@ -115,7 +115,7 @@ Shared rules of the Adaptrace skills. The rules used only in some situations are
 ## 1. Confirm the old decision and the new decision
 
 1. Identify the decision to replace. When the user names it by name or number, look in `nodes` of `adaptrace graph --format json` for documents whose `type` is a decision (`Decision`, `decision`, `ADR`, or whatever name the bundle uses), and confirm the path. `list --type` matches the type name exactly and also leaves out `status: deprecated` documents, so do not use it here.
-2. Read the body of the old decision.
+2. Read the body of the old decision. Run `adaptrace show <old decision>` and check that `supersede-target` is `allowed`. If it is `refused`, tell the user the reason, and do not make a new decision with `supersedes`: unlike `link`, `new` does not refuse it. A draft decision cannot be replaced. Ask whether to update its body (the steps in 3), or to cancel it with `adaptrace set <old decision> --set status=deprecated --by human:<ID>` and make a new decision without `supersedes`.
 3. Make sure it is a replacement, not an update. A replacement is a change that drops the old decision for the new one, one or the other. If only part of the decision changes, it fits better to update the body of the old decision and write the history. If the user's explanation reads as a partial change, show the difference and ask which to do. The body of a finalized decision cannot change (`stamp` refuses). If the phase in `adaptrace show <old decision>` is `fixed`, its body cannot be updated. A new decision that amends only a part (`amends`) is not in effect until it is finalized either, and this skill does not handle it. Tell the user so, and ask whether to replace the whole. If it is a draft, end this skill's steps here, show the diff of the update, and get approval. Write the current body to `.adaptrace/<old decision path>.body` with `adaptrace body <old decision> --write` and change it, and show the preview of `adaptrace stamp <old decision> --body-file <.body path> --by <agent>/<model ID>` as the diff. After approval, run it with `--write` ("Recording dates and times, and changing the frontmatter" in "Shared conventions").
 4. Check whether the new decision already exists. In `edges` of `adaptrace graph --format json`, look for a document that points to the old decision with `supersedes`. If there is one, use it as the new decision, and skip creating it in step 2.
 5. If the new decision does not exist yet, ask the user about its content. If it already exists, skip these questions.
@@ -156,7 +156,7 @@ Do not change the documents. Decide what to do after the new decision is finaliz
 
    | Handling | When it fits | What to do once finalized |
    | --- | --- | --- |
-   | Review | Still needed under the new decision, but its body builds on the old one | Review the body (skill `adaptrace-review`) |
+   | Review | Still needed under the new decision, but its body builds on the old one | Review the body (skill `adaptrace-review`). The body of a document whose phase is `fixed` cannot change, so replace it with a new document too |
    | Leave | Its body need not change under the new decision | Record the review (skill `adaptrace-review`) |
    | Stop | Work for the old decision, no longer needed. For a risk, one that is gone under the new decision | Set `status: deprecated`. Do not change `work_state`. If it has an `owner`, let them know |
    | Remove | The work goes on, but has nothing to do with the new decision | Remove the key that points to the old decision |
