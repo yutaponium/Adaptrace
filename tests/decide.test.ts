@@ -323,6 +323,18 @@ test("a change of meaning is not recorded at the time of the decision", async ()
   expect(same.json.refused[0].code).toBe("at-before-record");
   expect((await asked([...args, "--meaning-changed", ...at(4)])).code).toBe(0);
   expect(await changed(dir)).toBe(1);
+  // Nor before it, where modified was set back by a merge.
+  const last = { state: "approved", ...stamp(3), content: "a/b" };
+  last.at = new Date(Date.now() + 5 * 60_000).toISOString();
+  const merged = bundleOf({ decisions: [last] });
+  const { decisions } = await frontmatter(merged);
+  expect(decisions).toEqual([last]);
+  writeFileSync(join(merged, CR), `${text(merged)}\nMore.\n`);
+  await does(merged, "review", CR, "--meaning-changed", "--write");
+  const { generated } = await frontmatter(merged);
+  expect(Date.parse((generated as { at: string }).at)).toBeGreaterThan(
+    Date.parse(last.at),
+  );
   // A wording fix may be.
   const fixed = bundleOf();
   await decide(fixed, "approved", ...at(3), "--write");

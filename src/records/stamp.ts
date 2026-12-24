@@ -134,6 +134,8 @@ export function recordStamp(
           : e,
       ),
       (fm.modified as Record<string, unknown> | null | undefined)?.at,
+      // After an edit by hand or a merge, modified may be before them.
+      ...(decisionsOf(fm) ?? []).map((d) => d.at),
     ]
       .filter((v): v is string => typeof v === "string" && DATETIME.test(v))
       .map((v) => new Date(v).getTime())

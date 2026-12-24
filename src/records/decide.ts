@@ -16,12 +16,7 @@ import {
 import { findConcept } from "../core/impact";
 import { pathTo } from "../core/links";
 import { isNullText } from "../core/schema";
-import {
-  recordTime,
-  type Stamp,
-  withModified,
-  wrongTime,
-} from "../core/stamps";
+import { type Stamp, withModified, wrongTime } from "../core/stamps";
 import { type Decided, decisionsOf, outcomeOf } from "../core/state";
 import { realDay, zonedDate } from "../core/time";
 import { ownOf } from "../core/version";
@@ -143,13 +138,6 @@ export function planDecide(
   }
   const timed = recordStamp(path, fm, stamp, options.given);
   if ("error" in timed) return timed;
-  // modified is not before the last decision, unless edited by hand.
-  if (had.some((d) => recordTime(d) > recordTime(timed))) {
-    return {
-      ...why("at-before-record", path, null),
-      error: `${path} has a decision later than ${timed.at}; give a later --at`,
-    };
-  }
   const decision: Decided = {
     state,
     ...(agreedBy === undefined ? {} : { agreed_by: agreedBy }),
