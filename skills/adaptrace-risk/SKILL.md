@@ -122,7 +122,7 @@ Adaptraceのskillに共通の決まり。場面を限って使う決まりは、
    - `status: draft` のリスクは、`stale` が常に `done: false` にする。`work_state` が一覧の値でも、承認されていない「閉じる」なので、見直しの対象に残す。表では、承認されていない閉じたリスクとして示し、閉じることを承認するかを利用者に尋ねる。答えに応じた扱いは、手順2の表にある「`status: draft` の閉じたリスクを承認する」の行に従う。`stale` に出ないものも、手順1の1の一覧で `status: draft` と閉じた値を持つリスクがあれば、同じように示して尋ねる
    - `reasons` の `kind` が理由である
    - `expired`：見直し時期（`staleAfter`）を過ぎた
-   - `older-than-dependency`：依存先（`dependency`）が、リスクを最後に見直した後に変わった。何が変わったかは、`since` のリストで示される。`version` は依存先の内容か見直し、`standing` は効力（却下、廃止、または有効に戻った）、`amended` は依存先を改めた文書、`target` は依存先を置き換えた文書である。`never` は、見直した記録がない。`reviewedVersion` が見直したときの版、`version` が今の版である。`version` のほかの理由では、2つの版が同じこともある。`since` が `content` なら、依存先は変わっておらず、リスクの内容が見直しの後に変わった
+   - `older-than-dependency`：依存先（`dependency`）が、リスクを最後に見直した後に変わった。何が変わったかは、`since` のリストで示される。`version` は依存先の意味（`generated` の記録）、`standing` は効力（却下、廃止、または有効に戻った）、`amended` は依存先を改めた文書、`target` は行き着く文書（JSONの `to`）である。`never` は、見直した記録がない。`reviewedVersion` が見直したときの版、`version` が今の版である。`version` のほかの理由では、2つの版が同じこともある。`since` が `content` なら、依存先は変わっておらず、リスクの内容が見直しの後に変わった
    - `review-requested`：Adaptraceが、v3.xの判断の置き換え（`supersede`）や `adaptrace link` でリスクの依存関係を自動で書き換え、まだ見直していない。`because` が書き換えの元になった文書（新しい判断など）である。表の4列目には `because` を書く。`because` がない（`null`）ときや、`because` の文書がバンドルにないときは、`by` と `at` を示し、何が書き換えられたかを利用者に尋ねる。`because` の文書が `deprecated` なら、後で置き換えられている。それを置き換えた文書（今の依存先）を読む
    - そのほかの理由（ファイルの変更など）も、そのまま示す
 3. 利用者が名前を挙げたリスクがあれば、それも対象にする。見つからなければ、推測せずに尋ねる
