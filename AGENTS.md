@@ -156,7 +156,7 @@ tests/           テスト。fixtures/ に検証用の OKF バンドル、skills
 | 陳腐化、陳腐化の検出 | `stale` | 説明では「依存先より古い」と書いてよい |
 | 影響の判定 | `assess` | LLMによる、見直しが必要かどうかの判定 |
 | 更新案 | | 「更新の提案」「修正案」としない。適用は人が決める |
-| 下書き | draft | `extract` と `propose_document` が作る新しい文書の案。「ドラフト」としない。ライフサイクルの `status: draft` とは別のもの |
+| 下書き | draft | `extract` と `propose_document` が作る新しい文書の案。「ドラフト」としない。段階の「下書き」（まだ確定していない文書、`status: draft` の文書）も同じ語で書くので、紛らわしい場合は「段階が下書きの文書」と書く |
 | 変更要求 | change request | |
 | 見積もり | `estimate` | 「見積り」としない。工数は「人時」で書く |
 | 議事録 | minutes | |

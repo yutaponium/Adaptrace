@@ -108,7 +108,7 @@ finalized: { by: human:sato, at: 2026-11-20T10:00:00+09:00, supersedes: /decisio
 ```
 
 - `by` と `at`：確定した人と日時
-- `supersedes`、`amends`：確定によって置き換えた文書と、改めた文書。効力の正本です。1つならパス、複数ならリストで書きます。却下した決定には書きません
+- `supersedes`、`amends`：確定によって置き換えた文書と、改めた文書。効力の正本です。`supersedes` は、1つならパス、複数ならリストで書きます。`amends` は1つのパスです。却下した決定には書きません
 - `migrated: true`：`migrate` が、移行のときに確定済みとみなしたことを示します
 - このバージョンでは、`migrate` だけが書きます。文書を確定するコマンド（`finalize`）は、後の版で加わります。それまで、新しく作った書き換えない型の文書は、下書きのままです
 - 置き換えられた文書には `status: deprecated` と `superseded_by` を、改められた文書には `amended_by` を写します。写しは表示のための値で、判定には使いません。手での編集やマージで正本と違ったときは、`validate` が `copy-mismatch` で示し、その文書を次に書くコマンドがそろえます（[ADR-145](../../.adaptrace/decisions/adr-145-copy-out-of-place.md)）
@@ -128,7 +128,7 @@ finalized: { by: human:sato, at: 2026-11-20T10:00:00+09:00, supersedes: /decisio
 
 `--format json` は、指摘ごとに `severity`、`code`、`file`、`line`、`message` を返します。`message` に対処の方法を含む指摘は、`summary`（何が問題かを示す短い1行）と `advice`（対処の方法）も返します。今は `stale-generated`、`missing-generated`、`missing-content-hash`、`non-json-content`、`dependency-deadlock` と、下の表で「段階の検査」と書いたコードが該当します。`message` は従来どおり全文です。エディターの一覧などには `summary` を表示し、`advice` は別に示す使い方を想定しています。MCPの `validate` も同じです。
 
-`stale-generated` と `missing-generated` は、その文書を今の状態で記録できるコマンドの一覧 `records` も返します（[ADR-130](../../.adaptrace/decisions/adr-130-record-quick-fix.md)）。記録のある文書で、本文だけが変わった `stale-generated` は `["review", "stamp"]` です。フロントマターが変わった `stale-generated`、記録のない文書の `stale-generated` と `missing-generated` は `["stamp"]` です。`review` は、記録のないフロントマターの変更と、`--meaning-changed` のない記録のない文書を断るためです（[ADR-078](../../.adaptrace/decisions/adr-078-frontmatter-by-tools.md)）。確定した文書や廃止した文書では、その段階でできるコマンドだけを返します（[ADR-134](../../.adaptrace/decisions/adr-134-document-lifecycle.md)）。移行していないバンドルなど、どちらのコマンドも断る状態では返しません。どちらもできない段階なら、`advice` に、代わりに行うことを示します。エディターは、`message` の文言ではなく `records` で、記録の操作を出すかを決めます。
+`stale-generated` と `missing-generated` は、その文書を今の状態で記録できるコマンドの一覧 `records` も返します（[ADR-130](../../.adaptrace/decisions/adr-130-record-quick-fix.md)）。記録のある文書で、本文だけが変わった `stale-generated` は `["review", "stamp"]` です。フロントマターが変わった `stale-generated`、記録のない文書の `stale-generated` と `missing-generated` は `["stamp"]` です。`review` は、記録のないフロントマターの変更と、`--meaning-changed` のない記録のない文書を断るためです（[ADR-078](../../.adaptrace/decisions/adr-078-frontmatter-by-tools.md)）。確定した文書や廃止した文書では、その段階でできるコマンドだけを返します（[ADR-134](../../.adaptrace/decisions/adr-134-document-lifecycle.md)）。どちらのコマンドも断る状態では返しません。どちらもできない段階なら、`advice` に、代わりに行うことを示します。エディターは、`message` の文言ではなく `records` で、記録の操作を出すかを決めます。
 
 本文のリンクは、概念の文書に加えて、`index.md` と `log.md` のものも確認します。
 リンクは、CommonMarkの仕様どおりに読みます（[ADR-121](../../.adaptrace/decisions/adr-121-commonmark-parser.md)）。読むのは、`[text](target)` の形のリンクと、参照形式のリンク（`[text][1]`、`[text][]`、`[text]`）です。参照形式のリンクは、最初の定義（`[1]: target`）のリンク先を、リンクを使った行で確認します。リンク先に空白がある場合は、`<...>` で囲みます（`[text](<my file.md>)`）。コードブロック、インラインコード、HTMLコメント内のリンクと、エスケープした括弧（`\[a](b)`）は、リンクとして読みません。画像、自動リンク（`<https://...>`）、脚注（`[^1]`）、リスト項目の先頭のチェックボックス（`- [x]`）も、リンクとして扱いません。引用、リスト、画像、強調の入れ子が極端に深い本文は、解析に数秒から数分かかります。ほかのMarkdownのツールと同じく、上限は設けません（既知の制限）。
