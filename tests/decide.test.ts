@@ -363,17 +363,38 @@ test("what cannot be the agreement is a usage error", async () => {
   ]) {
     expect((await decide(dir, "approved", ...wrong)).code).toBe(2);
   }
-  const same = ["--agreed-at", "2026-01-03", ...at(3)];
-  expect((await decide(dir, "approved", ...same)).code).toBe(0);
+  // The day as written in --at, whatever the zone of the bundle or machine.
+  for (const zone of ["+14:00", "-11:00"]) {
+    const same = ["--agreed-at", "2026-01-03", "--at"];
+    const [early, late] = [
+      `2026-01-03T00:30:00${zone}`,
+      `2026-01-03T23:30:00${zone}`,
+    ];
+    expect((await decide(dir, "approved", ...same, early)).code).toBe(0);
+    expect((await decide(dir, "approved", ...same, late)).code).toBe(0);
+  }
 });
 
 test("--expect-sha256 covers the document that shows the decision", async () => {
-  const dir = bundleOf();
-  const basis = ["--basis", "m/weekly.md"];
-  const { readSha256 } = (await decide(dir, "approved", ...basis)).json;
-  writeFileSync(join(dir, "m/weekly.md"), `${text(dir, "m/weekly.md")}More.\n`);
-  const again = (await decide(dir, "approved", ...basis)).json;
-  expect(again.readSha256).not.toBe(readSha256);
+  const odd = "m/weekly #3.md";
+  const more = { type: "Meeting", generated: stamp(1) };
+  const dir = bundleOf({}, { [odd]: more });
+  for (const path of ["m/weekly.md", odd]) {
+    // As an argument names it, and a dependency too.
+    const basis = ["--basis", path.replace("#", "%23")];
+    const { readSha256 } = (await decide(dir, "approved", ...basis)).json;
+    writeFileSync(join(dir, path), `${text(dir, path)}More.\n`);
+    const again = (await decide(dir, "approved", ...basis)).json;
+    expect(readSha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(again.readSha256).not.toBe(readSha256);
+  }
+});
+
+test("decisions of a project in another type stops no record", async () => {
+  const decisions = [{ title: "Vendor", at: "2999-01-01T00:00:00+09:00" }];
+  const more = { type: "Meeting", generated: stamp(1), decisions };
+  const dir = bundleOf({}, { "m/own.md": more });
+  await does(dir, "set", "m/own.md", "--set", "owner=sato", "--write");
 });
 
 test("the last decision is the latest one, and decision_state has to tell it", async () => {

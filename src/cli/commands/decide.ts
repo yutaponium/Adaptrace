@@ -1,6 +1,7 @@
 import { withRefused } from "../../checks/refusal";
 import { bundleTimeZone } from "../../core/config";
 import { findConcept } from "../../core/impact";
+import { resolvePath } from "../../core/links";
 import { decideToJson, pushWriteTail, writeState } from "../../output";
 import { planDecide } from "../../records/decide";
 import { proposeFiles } from "../../records/propose";
@@ -60,12 +61,8 @@ export async function runDecide({
   const errors = proposed.newIssues.some((i) => i.severity === "error");
   const write = values.write ?? false;
   // The document that shows the decision was read too.
-  const { basis } = change.decision;
-  const planRead = readSha256(
-    bundle,
-    [path],
-    basis === undefined ? [] : [basis.slice(1)],
-  );
+  const basis = resolvePath(change.decision.basis ?? "", path);
+  const planRead = readSha256(bundle, [path], basis === null ? [] : [basis]);
   const notExpected =
     write && !errors ? expectRefusal(planRead, expected, [path]) : null;
   const outcome =

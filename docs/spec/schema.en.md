@@ -588,7 +588,7 @@ A command that rewrites existing files reads every planned file again just befor
 - It compares the content, not dates. A file saved back to what was read counts as unchanged
 - A refusal names the files that changed and asks to run the command again. The exit code is 1. As nothing was written, `--format json` also shows it in `refused` as a refusal (`changed-after-read`, "Output on a refusal" below), along with the usual output
 - No lock is taken. A change in the short time between the check and the end of the write is not caught
-- The check is within one run. When the preview and the write are two runs, use `--expect-sha256` of `review`, `stamp` and `decide` ([ADR-130](../../.adaptrace/decisions/adr-130-record-quick-fix.md)). A preview with `--format json` returns the SHA-256 of what the record is planned from as `readSha256`, at the top of its output. It covers the documents to record, the documents their dependency keys name, and the other documents written. The dependencies are included because their versions go into `dependency_versions`. The other documents written are the dependents a first record of `stamp` writes the version into. Pass that value to `--expect-sha256` for the write. If any of them changed, nothing is written, and it is refused with `changed-after-read`. A dependency recorded anew in between is refused too. The body of `--body-file` and the files `--files` records are not covered, so `--expect-sha256` cannot be given with either: it is a usage error (exit code 2)
+- The check is within one run. When the preview and the write are two runs, use `--expect-sha256` of `review`, `stamp` and `decide` ([ADR-130](../../.adaptrace/decisions/adr-130-record-quick-fix.md)). A preview with `--format json` returns the SHA-256 of what the record is planned from as `readSha256`, at the top of its output. It covers the documents to record, the documents their dependency keys name, the `--basis` document of `decide`, and the other documents written. The dependencies are included because their versions go into `dependency_versions`. The other documents written are the dependents a first record of `stamp` writes the version into. Pass that value to `--expect-sha256` for the write. If any of them changed, nothing is written, and it is refused with `changed-after-read`. A dependency recorded anew in between is refused too. The body of `--body-file` and the files `--files` records are not covered, so `--expect-sha256` cannot be given with either: it is a usage error (exit code 2)
 - The commands that only create new documents (`new`, `extract --write`, `meeting --write`, `init`) do not overwrite an existing file, so they do not run this check
 
 ### Replacing an existing file
@@ -831,9 +831,9 @@ decisions:
 | Item | Required | Content |
 | --- | --- | --- |
 | `state` | Yes | What was decided (`--decision-state`) |
-| `agreed_by` | No | Who decided (`--agreed-by`) |
+| `agreed_by` | No | Who decided (`--agreed-by`). An empty value or `null` is a usage error |
 | `agreed_at` | No | When it was decided: a day, or a date and time with a UTC offset (`--agreed-at`). One in the future, or after `--at`, is a usage error |
-| `basis` | No | The document that shows the decision, as a bundle absolute path (`--basis`). One that is not in the bundle is refused with `not-in-bundle`; that it is gone later is not checked |
+| `basis` | No | The document that shows the decision, as a bundle absolute path (`--basis`). The change request itself is a usage error. One that is not in the bundle is refused with `not-in-bundle`; that it is gone later is not checked |
 | `by`, `at` | Yes | Who recorded it (`--by`), and when (`--at`; now by default) |
 | `content` | Yes | The short form of `content_sha256` when it was decided, as `of` in `dependency_versions` |
 

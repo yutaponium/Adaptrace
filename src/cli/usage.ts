@@ -174,8 +174,8 @@ Options:
                       nobody reviewed
   --expect-sha256 <hex>
                       review, stamp, decide: write only if what the record is planned from (the
-                      documents, those their dependency keys name, and the other files
-                      written) is as the preview read it, which --format json tells
+                      documents, those their dependency keys name, the --basis of decide,
+                      and the other files written) is as the preview read it, which --format json tells
                       as readSha256; otherwise refuse it (changed-after-read). Not
                       with --body-file or --files
   --files             review: the files named in resource and sources were reviewed too:

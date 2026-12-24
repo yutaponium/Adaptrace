@@ -139,8 +139,11 @@ export function recordStamp(
     atOf(fm.modified),
   ]);
   // After an edit by hand or a merge, modified may be before them. One entry
-  // that does not read leaves the others.
-  const decided = lastOf([fm.decisions].flat().map(atOf));
+  // that does not read leaves the others. The key is of a project in a
+  // document of another type.
+  const decided = lastOf(
+    fm.type === "Change Request" ? [fm.decisions].flat().map(atOf) : [],
+  );
   const latest = Math.max(recorded, decided);
   const what = decided > recorded ? "a decision" : "a record or modified";
   // A date ahead of the clock cannot be passed: --at must not be in the

@@ -52,7 +52,8 @@ export interface DecideChange {
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 // Why `at` is no time an agreement was made at, or null. It is not after the
-// time of the record, `recorded` (now when not given).
+// time of the record, `recorded` (when not given, now, with the clock
+// difference wrongTime allows).
 function wrongAgreedAt(
   at: string,
   timeZone: string | undefined,
@@ -69,8 +70,9 @@ function wrongAgreedAt(
       ? `--agreed-at ${at} is in the future: today is ${today} in ${timeZone ?? "the time zone of this machine"}; give a date and time with a UTC offset for another zone`
       : null;
   }
+  // The day as written in --at counts too: it may be of another zone.
   const late = day
-    ? at > zonedDate(timeZone, new Date(recorded))
+    ? at > recorded.slice(0, 10) && at > zonedDate(timeZone, new Date(recorded))
     : Date.parse(at) > Date.parse(recorded);
   return late
     ? `--agreed-at ${at} is after the record (--at ${recorded})`
