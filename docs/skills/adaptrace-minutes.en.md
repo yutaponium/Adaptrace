@@ -6,7 +6,7 @@
 
 ## When the skill is used
 
-The skill reads meeting minutes and turns what was decided, the work that was assigned, and the risks that were found into documents in an Adaptrace bundle. Besides creating new documents, it also updates existing ones, such as the `work_state` of a finished task or a decision that was replaced. Use it when the user says "Take in these minutes", "Record what we decided in the regular meeting", or "Create tasks from these minutes", or when the user hands over a minutes file or text. It writes only after the user approves the diff.
+The skill reads meeting minutes and turns what was decided, the work that was assigned, and the risks that were found into documents in an Adaptrace bundle. Besides creating new documents, it also updates existing ones, such as the `work_state` of a finished task. When a decision was replaced, it creates the new decision, which points to the old one, as a draft. Use it when the user says "Take in these minutes", "Record what we decided in the regular meeting", or "Create tasks from these minutes", or when the user hands over a minutes file or text. It writes only after the user approves the diff.
 
 ## adaptrace-minutes
 
@@ -254,7 +254,7 @@ For each adopted item, show the diff of the existing document, and write it afte
 | A task was finished, or the person in charge or due date changed | Change `work_state`, `owner` and `due` of that task with `set`. For a finished task, set `work_state` to the value meaning finished decided in step 0.2 |
 | Work was stopped | Add `status: deprecated` to that task with `set` ("Recording a stop" below) |
 | A decision was replaced | Create the new decision document with `supersedes` in step 3 ("Replacing a decision" below) |
-| Part of a decision changed | If that decision is a draft, update its body and write the history: write the updated body to a `.body`, and write the body and `generated` with `stamp --body-file`. After every stop of work is written too, look up the existing documents that depend on it with `adaptrace impact <decision>`, and report them in step 5 as documents to review. If it is finalized, its body cannot change. A new decision that amends only a part (`amends`) is not in effect until it is finalized either, and this skill does not handle it. Tell the user so, and ask whether to replace the whole or to leave it in the report |
+| Part of a decision changed | If the phase of that decision is `draft` or `updating`, update its body and write the history: write the updated body to a `.body`, and write the body and `generated` with `stamp --body-file`. After every stop of work is written too, look up the existing documents that depend on it with `adaptrace impact <decision>`, and report them in step 5 as documents to review. If it is finalized, its body cannot change. A new decision that amends only a part (`amends`) is not in effect until it is finalized either, and this skill does not handle it. Tell the user so, and ask whether to replace the whole or to leave it in the report |
 | A risk went away, or a countermeasure was decided | The `work_state` (changed with `set`) or body of that risk. If the countermeasure becomes a new task, create it in step 3 |
 
 - Do not change anything other than the keys you change. Do not change `generated` by hand (see "Rules"). Change keys with `adaptrace set <document> --set '<key>=<value>' --by <agent>/<model ID>`. Show the diff as the output of running it without `--write`. `set` writes only `modified` (see "Rules").

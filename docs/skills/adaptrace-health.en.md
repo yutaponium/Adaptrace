@@ -42,7 +42,7 @@ This is a guide to the steps, not a rule of its own. When it differs from the st
 - Do not change `generated` of existing documents by hand. The commands decide whether to write it. When `generated` changes, the dependent documents come up for review.
 - The keys you changed decide how to write and record them
   - Documents where only `status` was changed: do not write them by hand; change them with `adaptrace set <document> --set 'status=<value>' --by human:<ID>`. `set` writes only `modified` ("Recording dates and times, and changing the frontmatter" in "Shared conventions")
-  - Documents whose dependencies were changed: do not write them by hand; change them with `adaptrace link` ("When you change dependencies" in "Shared conventions"). Remove `supersedes` in a cycle with `adaptrace link <document> --remove supersedes=<dependency>` too. A duplicate of a target written twice under the same key is left once with `link --dedupe` ("Redundant dependencies"). What is recorded follows "When you change dependencies" in `reference.md`. For a document whose phase is draft, `generated` is written: tell the user what it says there. For re-pointed and new dependencies, ask the user whether the body still holds under the new dependency. This skill does not change the body, so if they say the body needs a fix, handle it as when they cannot judge
+  - Documents whose dependencies were changed: do not write them by hand; change them with `adaptrace link` ("When you change dependencies" in "Shared conventions"). Remove `supersedes` or `amends` in a cycle with `adaptrace link <document> --remove <key>=<dependency>` too. A duplicate of a target written twice under the same key is left once with `link --dedupe` ("Redundant dependencies"). What is recorded follows "When you change dependencies" in `reference.md`. For a document whose phase is draft, `generated` is written: tell the user what it says there. For re-pointed and new dependencies, ask the user whether the body still holds under the new dependency. This skill does not change the body, so if they say the body needs a fix, handle it as when they cannot judge
 - Commit and push only when the user asks.
 - Show diffs per document. You may show the diffs of several documents together and get approval once. In that case too, list which documents you will write and confirm the list.
 - When you ask the user something, use a tool that asks with choices (AskUserQuestion) if one is available. If not, show numbered choices in text and wait for the answer.
@@ -151,7 +151,7 @@ For each item in the category, read the body of the related documents, and ask w
 
 ### Cycles (`dependency-cycle`)
 
-- Documents point to each other with the review chain keys (`depends_on`, `derived_from`, `satisfies`) or with `supersedes`.
+- Documents point to each other with the review chain keys (`depends_on`, `derived_from`, `satisfies`), `supersedes` or `amends`.
 - Removing any one dependency resolves it. Suggest which one to remove based on the upstream and downstream relationship (from requirements to decisions, from decisions to tasks).
 
 ### Dependencies on deprecated documents (`deprecated-target`)

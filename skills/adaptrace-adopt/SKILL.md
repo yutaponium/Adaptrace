@@ -242,7 +242,7 @@ adaptrace new requirements/requirements-spec.md --type Requirement --title '会�
 
 次のキーは、見直しを伝えない。本文や利用者の説明に、はっきりした根拠があるときだけ提案する。
 
-- `supersedes`：この文書が、相手の判断を置き換えた
+- `supersedes`：この文書が、相手の判断を置き換えた。相手がバンドルにあり、`adaptrace show <相手>` の `supersede-target` が `allowed` のときだけ書く。`new` は、置き換えられない相手でも断らない。取り込んだばかりの判断は、確定していないので置き換えられない。そのときは、置き換えたことを本文に残し、`supersedes` を書かなかったことを報告する。書いたときも、この文書を確定するまで効力がないことを伝える
 - `blocks`：この文書が、相手の作業を止めている
 - `changes`：変更要求が、相手の文書を変える
 
