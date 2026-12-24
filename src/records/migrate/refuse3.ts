@@ -135,7 +135,7 @@ function ofIssue(root: string, issue: FormIssue): MigrateRefusal {
             {
               fix:
                 issue.reason === VALIDATE_ERRORS
-                  ? `fix by hand the errors validate reports in ${path}: adaptrace validate ${word(root)}`
+                  ? `fix by hand the errors validate reports in ${path}: ${adviceOf(issue)}`
                   : adviceOf(issue),
               command: null,
             },

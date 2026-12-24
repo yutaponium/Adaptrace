@@ -961,3 +961,14 @@ describe("documents of format 2 that depend on each other, in a bundle of format
     return ownOf(parsed.ok ? parsed.frontmatter : null, V1) ?? "";
   }
 });
+
+test("migrate tells what the errors are, as validate opens no bundle of format 2", async () => {
+  const dir = temp();
+  put(dir, "adaptrace.yml", "format: 2\n");
+  const text = `---\ntype: Task\ntitle: a\ndepends_on: https://example.com/a\n---\n\n# a\n`;
+  put(dir, "t/a.md", text);
+  const { refused } = await plan(dir);
+  const told = refused.find((r) => r.path === "t/a.md");
+  expect(told?.choices[0]?.fix).toContain("https://example.com/a");
+  expect(told?.choices[0]?.fix).not.toContain("adaptrace validate");
+});

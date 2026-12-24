@@ -374,6 +374,36 @@ test("assess lists a dependent without a record, for the LLM to judge", async ()
   expect(prompt).toContain("d/b.md has no record of a review to compare from.");
 });
 
+test("assess tells no dependent unchanged that looks at the target another way too", async () => {
+  const dir = join(root, "assess-ways");
+  putDocs(dir, {
+    [target]: decision,
+    "d/a.md": amending(`/${target}`),
+    [DESIGN]: { ...design, depends_on: ["/d/a.md", `/${target}`] },
+  });
+  await seenRecords(dir);
+  // Reviewed against the target before that was amended.
+  const file = join(dir, DESIGN);
+  const text = readFileSync(file, "utf8");
+  const before = text.replace(/ amended: \{[^}]*\},/, "");
+  expect(before).not.toBe(text);
+  writeFileSync(file, before);
+  const git = (...a: string[]) => Bun.spawnSync(["git", "-C", dir, ...a]);
+  git("init", "-q");
+  git("add", "-A");
+  git(
+    "-c",
+    "user.name=t",
+    "-c",
+    "user.email=t@example.com",
+    "commit",
+    "-qm",
+    "x",
+  );
+  const { json } = await asked(["assess", "d/a.md", "--bundle", dir]);
+  expect(json.items).toMatchObject([{ path: DESIGN, unchanged: false }]);
+});
+
 test("assess lists no dependent for another dependency that cannot be told", async () => {
   const dir = join(root, "assess-other");
   const both = { ...design, depends_on: [`/${target}`, "/d/b.md"] };

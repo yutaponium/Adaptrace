@@ -701,7 +701,28 @@ export function planSync(
               { by: options.generatedBy, at: nowAt },
               false,
             );
-    if (!("error" in timed)) return false;
+    if (!("error" in timed)) {
+      // Before any id is given, as others would depend on it.
+      const concept = bundle.concepts.get(path);
+      if (
+        concept === undefined ||
+        typeof ready !== "string" ||
+        withRecordedDependencies(
+          ready,
+          path,
+          bundle,
+          "edited",
+          concept.frontmatter,
+        ) !== null
+      ) {
+        return false;
+      }
+      if (!leftOutPaths.has(path)) {
+        leftOutPaths.add(path);
+        plan.errors.push({ path, message: `not synced: ${UNSAFE_SEEN}` });
+      }
+      return true;
+    }
     if (!leftOutPaths.has(path)) {
       leftOutPaths.add(path);
       plan.errors.push({ path, message: timed.error });

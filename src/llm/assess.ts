@@ -188,6 +188,8 @@ export async function assessContext(
     );
     const unchanged =
       since?.length === 0 &&
+      // It may look at the target through more than one dependency.
+      shown.every((s) => s.since?.length === 0) &&
       !a.requested &&
       diff === "" &&
       problems.length === 0;

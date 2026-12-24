@@ -1,7 +1,11 @@
 // migrate <document> --reviewed: the records of a document made anew from a
 // person's review of the whole of it (ADR-084), in a bundle of either format.
 // What differs between them is in the rules given.
-import { formIssues, VALIDATE_ERRORS } from "../../checks/conformance";
+import {
+  adviceOf,
+  formIssues,
+  VALIDATE_ERRORS,
+} from "../../checks/conformance";
 import { type Failure, usageError, why } from "../../checks/refusal";
 import { type Bundle, type Concept, withFiles } from "../../core/bundle";
 import {
@@ -364,7 +368,7 @@ export function planReviewed(
   if (issue?.reason === VALIDATE_ERRORS) {
     return {
       ...why("record-to-fix", path, null),
-      error: `${path}: ${issue.reason}; fix them by hand first, then run migrate again`,
+      error: `${path}: ${issue.reason}: ${adviceOf(issue)}; then run migrate again`,
     };
   }
   if (issue?.remedy.kind === "update") {

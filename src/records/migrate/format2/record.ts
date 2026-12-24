@@ -2,7 +2,12 @@
 // so that a change without a record can be recorded before the migration to
 // format 3: stamp's and review's rules, with the hashes and the entries of
 // format 2. The commands of those names write the format of this version.
-import { formIssues, refusalOf, withErrors } from "../../../checks/conformance";
+import {
+  errorsIn,
+  fixErrors,
+  formIssues,
+  refusalOf,
+} from "../../../checks/conformance";
 import { type Failure, why } from "../../../checks/refusal";
 import { type Bundle, withFiles } from "../../../core/bundle";
 import { reviewRequests } from "../../../core/history";
@@ -50,11 +55,12 @@ export function planStamped(
   if (issues.length > 0) {
     return { error: issues.map((r) => r.message).join("; "), refusals: issues };
   }
-  const broken = withErrors(bundle, named);
+  const errors = errorsIn(bundle);
+  const broken = named.filter((p) => errors.has(p));
   if (broken.length > 0) {
     return {
       ...why("validate-errors", null, null),
-      error: `validate reports errors in ${broken.join(", ")}; fix them first`,
+      error: `validate reports errors in ${broken.join(", ")}: ${fixErrors(broken.flatMap((p) => (errors.get(p) ?? []).map((m) => `${p}: ${m}`)))}`,
     };
   }
   const stamped: Written[] = [];

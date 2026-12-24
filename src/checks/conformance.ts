@@ -15,6 +15,7 @@ import { buildGraph } from "../core/graph";
 import {
   BASELINE_KEY,
   baselineHash,
+  contentShapeProblem,
   HASH_METHOD,
   type HashMethod,
   hashable,
@@ -89,6 +90,11 @@ function recordIssue(concept: Concept, method = HASH_METHOD): FormIssue | null {
       method,
     )
   ) {
+    const shape = contentShapeProblem(
+      concept.frontmatterLines.slice(1, -1),
+      concept.frontmatter,
+      method,
+    );
     return {
       path: concept.path,
       reason: `${issue.reason}, and its content keys are not in the simple forms (non-json-content)`,
@@ -96,8 +102,8 @@ function recordIssue(concept: Concept, method = HASH_METHOD): FormIssue | null {
         kind: "hand",
         fix:
           issue.remedy.kind === "hand"
-            ? `fix the content keys by hand as adaptrace validate shows; also ${issue.remedy.fix}`
-            : "fix the content keys by hand as adaptrace validate shows, then follow the advice for the rest",
+            ? `fix the content keys by hand (${shape}); also ${issue.remedy.fix}`
+            : `fix the content keys by hand (${shape}), then follow the advice for the rest`,
       },
     };
   }
@@ -255,14 +261,8 @@ export function formIssues(
   } = {},
 ): FormIssue[] {
   const wanted = paths === undefined ? null : new Set(paths);
-  const errors = new Set(
-    options.errors === false
-      ? []
-      : withErrors(
-          bundle,
-          paths === undefined ? [...bundle.concepts.keys()] : [...paths],
-        ),
-  );
+  const errors =
+    options.errors === false ? new Map<string, string[]>() : errorsIn(bundle);
   const issues: FormIssue[] = [];
   const notMigrated = options.migrated !== true && unmigrated(bundle.root);
   // A file whose frontmatter cannot be read is no concept: validate
@@ -272,18 +272,19 @@ export function formIssues(
     issues.push({
       path: e.path,
       reason: VALIDATE_ERRORS,
-      remedy: { kind: "hand", fix: "fix them first" },
+      remedy: { kind: "hand", fix: fixErrors([e.message]) },
     });
   }
   for (const concept of bundle.concepts.values()) {
     if (wanted !== null && !wanted.has(concept.path)) continue;
     // validate's errors first: they are fixed by hand before anything
     // else, and a record issue would hide them.
-    if (errors.has(concept.path)) {
+    const found = errors.get(concept.path);
+    if (found !== undefined) {
       issues.push({
         path: concept.path,
         reason: VALIDATE_ERRORS,
-        remedy: { kind: "hand", fix: "fix them first" },
+        remedy: { kind: "hand", fix: fixErrors(found) },
       });
       continue;
     }
@@ -536,15 +537,39 @@ function beforeMigration(issue: FormIssue): FormIssue {
 // gone is not: the record comes first, and link removes it after (it
 // refuses a document changed without a record), as review records it.
 export function withErrors(bundle: Bundle, paths: string[]): string[] {
-  const errors = new Set(
-    validate(bundle)
-      .filter((i) => i.severity === "error" && i.code !== "dependency-target")
-      .map((i) => i.file),
-  );
+  const errors = errorsIn(bundle);
+  return paths.filter((p) => errors.has(p));
+}
+
+// The errors themselves are told, as validate opens no bundle of an earlier
+// format.
+export const fixErrors = (messages: readonly string[]) =>
+  `fix them first: ${messages.join("; ")}`;
+
+// What those errors are, by document.
+export function errorsIn(bundle: Bundle): Map<string, string[]> {
+  const errors = new Map<string, string[]>();
+  const add = (path: string, message: string) =>
+    errors.set(path, [...(errors.get(path) ?? []), message]);
+  const issues = validate(bundle).filter((i) => i.severity === "error");
+  for (const i of issues) {
+    if (i.code !== "dependency-target") add(i.file, i.message);
+  }
   // Other dependency-target errors (a URL, a path outside the bundle, a
   // file that is not a document) still stop it.
-  for (const u of buildGraph(bundle).unresolved) {
-    if (u.kind !== "references" && u.reason !== "missing") errors.add(u.from);
+  const wrong = new Set(
+    buildGraph(bundle).unresolved.flatMap((u) =>
+      u.kind !== "references" && u.reason !== "missing" ? [u.from] : [],
+    ),
+  );
+  for (const path of wrong) {
+    const told = issues.filter(
+      (i) => i.file === path && i.code === "dependency-target",
+    );
+    if (told.length === 0 && !errors.has(path)) {
+      add(path, "a dependency is not a document");
+    }
+    for (const i of told) add(path, i.message);
   }
-  return paths.filter((p) => errors.has(p));
+  return errors;
 }

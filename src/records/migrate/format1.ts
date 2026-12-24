@@ -14,6 +14,7 @@ import {
 } from "../../core/frontmatter";
 import {
   BASELINE_KEY,
+  contentShapeProblem,
   hashable as hashableBy,
   safeBaseline as safeBaselineBy,
 } from "../../core/hash";
@@ -374,7 +375,7 @@ export function hashLatest(
         "its content keys are not in the simple forms (non-json-content), which the hash is defined for",
       remedy: {
         kind: "hand",
-        fix: "fix them by hand as adaptrace validate shows, then add the hash with adaptrace migrate <document> --by <you>",
+        fix: `fix them by hand (${contentShapeProblem(concept.frontmatterLines.slice(1, -1), concept.frontmatter, method)}), then add the hash with adaptrace migrate <document> --by <you>`,
       },
     };
   }

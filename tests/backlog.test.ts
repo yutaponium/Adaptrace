@@ -1085,3 +1085,18 @@ test("two tasks that come to depend the other way round are imported together", 
     "/tasks/build.md",
   ]);
 });
+
+test("a task whose dependency_versions cannot be written gets no id for others to depend on", async () => {
+  const task = (title: string, more: string) =>
+    `---\ntype: Task\ntitle: ${title}\nwork_state: to_do\n${more}---\n\n# ${title}\n`;
+  await put(".adaptrace/tasks/aa.md", task("AA", "dependency_versions: []\n"));
+  await put(".adaptrace/tasks/bb.md", task("BB", "depends_on: /tasks/aa.md\n"));
+  const { plan: p } = await plan();
+  expect(p.errors.map((e) => e.path)).toContain("tasks/aa.md");
+  expect(kinds(p)).toContain("export-new tasks/bb.md");
+  expect(kinds(p)).not.toContain("export-new tasks/aa.md");
+  const bb = p.writes.find(
+    (w) => w.side === "backlog" && w.path.endsWith("BB.md"),
+  );
+  expect(bb?.frontmatter.dependencies ?? []).toEqual([]);
+});

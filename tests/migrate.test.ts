@@ -343,7 +343,10 @@ test("validate's errors come before a record issue", async () => {
     expect(issue).toEqual({
       path: "req/a.md",
       reason: "validate reports errors in it",
-      remedy: { kind: "hand", fix: "fix them first" },
+      remedy: {
+        kind: "hand",
+        fix: expect.stringMatching(/^fix them first: .*depends_on/),
+      },
     });
   } finally {
     await rm(r.dir, { recursive: true, force: true });
@@ -1630,7 +1633,8 @@ test("a document with validate's errors keeps its remedy, whatever a step's note
       (i: { path: string }) => i.path === "req/a.md",
     );
     expect(left.reason).toBe("validate reports errors in it");
-    expect(left.remedy).toEqual({ kind: "hand", fix: "fix them first" });
+    expect(left.remedy.kind).toBe("hand");
+    expect(left.remedy.fix).toContain("depends_on must be a path");
   } finally {
     await rm(r.dir, { recursive: true, force: true });
   }
