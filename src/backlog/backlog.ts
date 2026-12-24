@@ -706,9 +706,9 @@ export function planSync(
       const concept = bundle.concepts.get(path);
       if (
         concept === undefined ||
-        typeof ready !== "string" ||
         withRecordedDependencies(
-          ready,
+          // As sync writes it, which keeps no comment.
+          serialize(startOf(concept), concept.body, "adaptrace"),
           path,
           bundle,
           "edited",

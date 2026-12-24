@@ -1100,3 +1100,16 @@ test("a task whose dependency_versions cannot be written gets no id for others t
   );
   expect(bb?.frontmatter.dependencies ?? []).toEqual([]);
 });
+
+test("a comment on dependency_versions does not keep a task from being synced", async () => {
+  const task = (title: string, seen: string) =>
+    `---\ntype: Task\ntitle: ${title}\nwork_state: to_do\ndependency_versions:${seen}\n---\n\n# ${title}\n`;
+  await put(".adaptrace/tasks/aa.md", task("AA", " # none yet"));
+  const gone =
+    "\n  # as reviewed\n  /tasks/gone.md: { by: human:a, at: 2026-10-01T10:00:00Z }";
+  await put(".adaptrace/tasks/bb.md", task("BB", gone));
+  const { plan: p } = await plan();
+  expect(p.errors).toEqual([]);
+  expect(kinds(p)).toContain("export-new tasks/aa.md");
+  expect(kinds(p)).toContain("export-new tasks/bb.md");
+});
