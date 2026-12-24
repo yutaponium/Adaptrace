@@ -387,6 +387,12 @@ test("--expect-sha256 covers the document that shows the decision", async () => 
     const again = (await decide(dir, "approved", ...basis)).json;
     expect(readSha256).toMatch(/^[0-9a-f]{64}$/);
     expect(again.readSha256).not.toBe(readSha256);
+    const write = [...basis, "--write", "--expect-sha256", readSha256];
+    const late = await decide(dir, "approved", ...write);
+    expect(late.json.written).toBe(false);
+    expect(late.json.refused.map((r: { path: string }) => r.path)).toContain(
+      path,
+    );
   }
 });
 

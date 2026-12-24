@@ -832,7 +832,7 @@ decisions:
 | --- | --- | --- |
 | `state` | Yes | What was decided (`--decision-state`) |
 | `agreed_by` | No | Who decided (`--agreed-by`). An empty value or `null` is a usage error |
-| `agreed_at` | No | When it was decided: a day, or a date and time with a UTC offset (`--agreed-at`). One in the future, or after `--at`, is a usage error |
+| `agreed_at` | No | When it was decided: a day, or a date and time with a UTC offset (`--agreed-at`). One in the future, or after `--at`, is a usage error. A day is compared with the later of the day written in `--at` and that day in the time zone of the bundle. Without `--at`, a date and time up to 10 minutes ahead is taken as a clock difference |
 | `basis` | No | The document that shows the decision, as a bundle absolute path (`--basis`). The change request itself is a usage error. One that is not in the bundle is refused with `not-in-bundle`; that it is gone later is not checked |
 | `by`, `at` | Yes | Who recorded it (`--by`), and when (`--at`; now by default) |
 | `content` | Yes | The short form of `content_sha256` when it was decided, as `of` in `dependency_versions` |

@@ -62,9 +62,12 @@ export async function runDecide({
   const write = values.write ?? false;
   // The document that shows the decision was read too.
   const basis = resolvePath(change.decision.basis ?? "", path);
-  const planRead = readSha256(bundle, [path], basis === null ? [] : [basis]);
+  const shown = basis === null ? [] : [basis];
+  const planRead = readSha256(bundle, [path], shown);
   const notExpected =
-    write && !errors ? expectRefusal(planRead, expected, [path]) : null;
+    write && !errors
+      ? expectRefusal(planRead, expected, [path, ...shown])
+      : null;
   const outcome =
     notExpected === null
       ? await writeChanges(bundle, [change], write, errors, "the change")
