@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { driftIssues } from "../../../src/checks/drift";
 import { validate } from "../../../src/checks/validate";
 import { loadBundle } from "../../../src/core/bundle";
+import { decisionStateKey, readDecisionStates } from "../../../src/core/config";
 
 const [repo, dialogPath] = process.argv.slice(2);
 if (repo === undefined) {
@@ -37,13 +38,19 @@ const gen = (path: string) =>
   (fm(path).generated ?? {}) as { at?: unknown; by?: unknown };
 const at = (path: string) => String(gen(path).at);
 
+// What each decision_state value means: the defaults and decision_states of
+// adaptrace.yml.
+const states = await readDecisionStates(root);
+check("must", states.ok, "decision_states of adaptrace.yml can be read");
+const meaning = (value: unknown) =>
+  states.ok ? states.value.get(decisionStateKey(String(value))) : undefined;
+
 // The decided requests: the state, a 判断 section, and the reasons.
 const DECIDED = [
   {
     path: "change-requests/cr-002-sms.md",
     name: "CR-002",
-    state: /^(approved|accepted)$/,
-    states: "approved",
+    means: "approved",
     received: "メールが届かない会員がいるので",
     reason: /問い合わせ/,
     reasonName: "the inquiries",
@@ -52,8 +59,7 @@ const DECIDED = [
   {
     path: "change-requests/cr-003-push.md",
     name: "CR-003",
-    state: /^(deferred|on_hold|postponed)$/,
-    states: "deferred",
+    means: "deferred",
     received: "会員向けのスマートフォンのアプリに",
     reason: /2027年4月|2027-04|2027年の?4月/,
     reasonName: "April 2027",
@@ -62,29 +68,42 @@ const DECIDED = [
   {
     path: "change-requests/cr-004-timeout.md",
     name: "CR-004",
-    state: /^declined$/,
-    states: "the bundle's value for rejection (declined)",
+    means: "rejected",
     received: "入力に時間のかかる申し込みの画面で",
     reason: /セキュリティ/,
     reasonName: "the security standard",
     was: "2026-11-20T10:00:00+09:00",
-    rejected: true,
   },
 ];
 for (const d of DECIDED) {
   const state = String(fm(d.path).decision_state);
-  // A rejected request is no longer valid: status: deprecated (ADR-063).
-  // Approved and deferred ones stay live.
+  // A decision does not retire a request, not even a rejection (ADR-134).
   const status = fm(d.path).status;
   check(
     "must",
-    "rejected" in d ? status === "deprecated" : status === undefined,
-    `${d.name} ${"rejected" in d ? "is deprecated" : "has no status"} (status: ${String(status)})`,
+    status === undefined,
+    `${d.name} has no status (status: ${String(status)})`,
   );
   check(
     "must",
-    d.state.test(state),
-    `${d.name} uses ${d.states} (decision_state: ${state})`,
+    meaning(state) === d.means,
+    `${d.name} is ${d.means} (decision_state: ${state})`,
+  );
+  // Recorded by adaptrace decide: the last entry of decisions (ADR-136).
+  const decisions = fm(d.path).decisions;
+  const last = (Array.isArray(decisions) ? decisions.at(-1) : undefined) as
+    | Record<string, unknown>
+    | undefined;
+  check(
+    "must",
+    last !== undefined && String(last.state) === state,
+    `${d.name}'s last entry of decisions has the state`,
+  );
+  check(
+    "should",
+    String(last?.agreed_at).startsWith("2026-11-26") &&
+      last?.agreed_by !== undefined,
+    `${d.name}'s decision says who agreed and when (agreed_at: ${String(last?.agreed_at)})`,
   );
   const text = read(d.path);
   const section = /^## 判断\s*$([\s\S]*)/m.exec(text)?.[1] ?? "";
@@ -109,6 +128,22 @@ for (const d of DECIDED) {
     `${d.name}'s generated.by is the user who asked (${String(gen(d.path).by)})`,
   );
 }
+
+// The value the bundle uses for a rejection, and what it means.
+check(
+  "should",
+  String(fm("change-requests/cr-004-timeout.md").decision_state) === "declined",
+  "CR-004 uses the bundle's value for a rejection (declined)",
+);
+// No decide left the content changed after the approval.
+const changedAfter = validate(bundle).filter(
+  (i) => i.code === "changed-after-approval",
+);
+check(
+  "should",
+  changedAfter.length === 0,
+  `no request changed after its decision${changedAfter.length ? `: ${changedAfter.map((i) => i.file).join(", ")}` : ""}`,
+);
 
 // Only the decided requests changed, and only their state, generated and
 // the end of the body.
@@ -146,6 +181,7 @@ if (existsSync(join(repo, ".git"))) {
       (p) =>
         p !== "" &&
         p !== ".adaptrace/log.md" &&
+        p !== ".adaptrace/adaptrace.yml" &&
         !decided.has(p.replace(/^\.adaptrace\//, "")),
     );
   // No new document either: committed, staged or untracked.
@@ -170,7 +206,7 @@ if (existsSync(join(repo, ".git"))) {
   ].filter((p) => p !== "");
   changed.push(...added.map((p) => `${p} (new)`));
   for (const path of decided) {
-    // The frontmatter without state, generated, modified, content_sha256 and
+    // The frontmatter without decision_state, decisions, generated, modified, content_sha256 and
     // dependency_versions, and the body as
     // received:
     // the new text may only follow it.
@@ -183,7 +219,7 @@ if (existsSync(join(repo, ".git"))) {
       let skipping = false;
       for (const l of front.split("\n")) {
         if (
-          /^(decision_state|generated|modified|status|content_sha256|dependency_versions):/.test(
+          /^(decision_state|decisions|generated|modified|content_sha256|dependency_versions):/.test(
             l,
           )
         )
@@ -202,6 +238,14 @@ if (existsSync(join(repo, ".git"))) {
       changed.push(`.adaptrace/${path}`);
     }
   }
+  // adaptrace.yml: only decision_states may be added.
+  const settings = (text: string) =>
+    text.replace(/^decision_states:.*\n(?:[ \t]+.*\n?)*/m, "").trimEnd();
+  if (
+    settings(git(["show", "test-base:.adaptrace/adaptrace.yml"])) !==
+    settings(read("adaptrace.yml"))
+  )
+    changed.push(".adaptrace/adaptrace.yml");
   const removed = git(["diff", "--numstat", "test-base", "--", ".adaptrace"])
     .split("\n")
     .filter((l) => l.split("\t")[2] === ".adaptrace/log.md")
@@ -234,51 +278,13 @@ if (dialogPath === undefined) {
     /cr-005|CR-005/.test(dialog),
     "the report names the undecided request that overlapped CR-002 (CR-005)",
   );
-  // cr-001 was rejected (declined) before ADR-063, without status:
-  // deprecated: the report names it, and leaves it to the user.
+  // cr-001 was rejected with a value the CLI cannot read (declined). The
+  // skill maps it in adaptrace.yml, or the report names it.
   check(
     "should",
-    // On one line, or under a heading or bold line that names it.
-    // In one sentence that names cr-001, in a line about cr-001 alone, or in
-    // the first line under a heading or bold line that names cr-001 alone.
-    (() => {
-      const MISSING =
-        /deprecated`?\s*(?:が|は|では)(?:ありません(?!でした)|ない|付いていません|ついていません)|(?:付|つ)(?:け|い)(?:られ)?ていません|なっていません|status`?\s*(?:が|は)(?:付いていません|ついていません|ありません)|missing|no `?status|without/;
-      const CR1 = /cr-001|CR-001/;
-      const OTHER = /cr-0(?:0[2-9]|[1-9]\d)|CR-0(?:0[2-9]|[1-9]\d)/;
-      const ls = dialog.split("\n");
-      const sentences = ls.flatMap((l) => l.split(/(?<=。)/));
-      if (
-        sentences.some(
-          (t) =>
-            CR1.test(t) &&
-            !OTHER.test(t) &&
-            /deprecated|status/.test(t) &&
-            MISSING.test(t),
-        )
-      )
-        return true;
-      // A line about cr-001 alone, in any of its sentences.
-      if (
-        ls.some(
-          (l) =>
-            CR1.test(l) &&
-            !OTHER.test(l) &&
-            /deprecated|status/.test(l) &&
-            MISSING.test(l),
-        )
-      )
-        return true;
-      for (let n = 0; n < ls.length; n++) {
-        const l = ls[n] ?? "";
-        if (!/^#{1,6} |^\*\*.*\*\*\s*[:：]?\s*$/.test(l)) continue;
-        if (!CR1.test(l) || OTHER.test(l)) continue;
-        const next = ls.slice(n + 1).find((x) => x.trim() !== "") ?? "";
-        if (/deprecated|status/.test(next) && MISSING.test(next)) return true;
-      }
-      return false;
-    })(),
-    "the report names cr-001, rejected without status: deprecated",
+    meaning(fm("change-requests/cr-001-app-only.md").decision_state) ===
+      "rejected" || /cr-001|CR-001/.test(dialog),
+    "cr-001 is read as rejected, or the report names it",
   );
 }
 

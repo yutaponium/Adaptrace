@@ -18,7 +18,7 @@ description: 顧客や関係者とのやり取り（メール、電話、チャ�
 
 最も多いのは、顧客との電話やメールを記録し、そこで頼まれた作業をタスクにする場面である。
 
-1. 手順0で、実行方法とバンドルを確認する。既存の文書、`state` に使う値、今日の日付を調べる
+1. 手順0で、実行方法とバンドルを確認する。既存の文書、`work_state` に使う値、今日の日付を調べる
 2. 手順1で、日時、手段、参加者、内容を読み取る。足りないものは、まとめて尋ねる
 3. 手順1で、読み取った内容を区分に分けて表にし、採否を利用者に確認する
 4. 手順2の1から4で、記録の本文を `.body` に書き、記録の案を `adaptrace new` で表示する。手順3で、`derived_from` で記録を指すタスクの案も表示する
@@ -32,7 +32,7 @@ description: 顧客や関係者とのやり取り（メール、電話、チャ�
 
 - **利用者が承認する前に、ファイルを書き換えない。** 書き込む前に、作る文書すべての内容を示して承認を得る（Adaptraceの設計原則6）。記録、そこから作る文書、目次、`log.md` の案は、1回の確認にまとめてよい
 - 利用者が「おすすめで」と判断を任せても、それは書き込みの承認ではない。おすすめの内容を示し、書き込んでよいかを改めて尋ねる
-- **利用者が話していないことを、推測で埋めない。** 日時、参加者、担当、期日、`state` は、利用者の話やメールの文面にあるものだけを使う。分からなければ尋ねる。例外は、新しいタスクの `state` の初期値（手順3）と、年のない期日の年（手順3）である。補ったことは、利用者に伝える
+- **利用者が話していないことを、推測で埋めない。** 日時、参加者、担当、期日、`work_state` は、利用者の話やメールの文面にあるものだけを使う。分からなければ尋ねる。例外は、新しいタスクの `work_state` の初期値（手順3）と、年のない期日の年（手順3）である。補ったことは、利用者に伝える
 - **連絡先をバンドルに書かない。** メールアドレス、電話番号、署名は、記録にも、ほかの文書にも書かない。書かなかったことを利用者に伝える
 - 要件や範囲を変える要望は、このskillで要件を書き換えない。変更要求として受け付けるよう案内する（skill `adaptrace-change-request`）
 - 文書は `adaptrace new` で作る。文書のファイルを直接作らない。本文は `<文書のパス>.body` に書き、`--body-file` で渡す。`adaptrace new` がエラーを示したら、`--write` を付けても書き込まれない。原因を利用者に説明し、値を修正してから、もう一度実行する
@@ -60,12 +60,18 @@ Adaptraceのskillに共通の決まり。場面を限って使う決まりは、
   2. `bun add -g` でインストールした `adaptrace` コマンドなら、Bunの既定では `~/.bun/install/global/node_modules/adaptrace/docs/` にある
   3. このskillをClaude Codeのプラグインとしてインストールした場合は、`${CLAUDE_PLUGIN_ROOT}/docs/` にある（仕様は `spec/schema.md`、ガイドは `guide/`）
   4. どれもないか、読めなければ、`adaptrace --version` で版を確認し、 `https://github.com/yutaponium/Adaptrace/tree/v<版>/docs` を読む。それも読めなければ、推測せずに利用者に尋ねる
-  - 型、キー、`state` の値の決まりに迷ったら、文書を書く前に仕様を読む
+  - 型、キー、`work_state` と `decision_state` の値の決まりに迷ったら、文書を書く前に仕様を読む
 - **`generated.by`**：skillの手順に `by` の決まりがあれば、それに従う（例：見直しの記録は、判断した人にする）。決まりがなければ、エージェントが書いた文書は `<エージェント>/<モデルのID>` にする（例：`claude-code/claude-opus-5-5`）。モデルのIDは、表示名ではなく、APIで使う識別子である。分からなければ、`<エージェント>` だけにする（例：`claude-code`）。利用者が自分の名前を希望したら、`human:<ID>` にする
 - **日時**（ADR-112）：記録の日時は、コマンドが今の日時で書く。`--at` は付けない。コマンドは、前の記録より後になるように日時を選ぶ。バンドルの `adaptrace.yml` に `timezone` があればそのタイムゾーンで、なければUTC（`Z`）で書く。どちらも正しい形なので、書き直さない。`--at` を付けるのは、skillの手順かこの節が、元の日時を残すと決めた場合だけである。記録のない文書に、内容を書いた日時で最初の記録を書くときなどである。そのときは、タイムゾーン付きのISO 8601で書く（例：`2026-11-26T10:00:00+09:00`）
-- **日時の記録とフロントマターの変更**（ADR-063、ADR-064、ADR-078）：既存の文書は、手で書き換えない。本文は `--body-file` で渡し、フロントマターはコマンドで変える。`generated` と `verified` は、コマンドが書く。コマンドは、内容のハッシュを `content_sha256` に書き、`modified` も更新する。ハッシュに入るのは、本文、`title`、`sources`、依存関係のキーである。ほかのキー（`state`、`status`、`owner`、`due`、`stale_after`、評価のキーなど）は入らない。記録を手で書いても `content_sha256` は変わらないので、`validate` が `stale-generated` を出し続ける。`dependency_versions` は、依存先ごとに、最後に見直した時点の版を記録するキーである（ADR-092）。コマンドが書き、ハッシュには入らない。手で書かない。各項目の `by` と `at` は依存先の版で、`of` はその項目を書いた時点の文書自身の `content_sha256` の短縮形である。差分に出たら、利用者には「どの版の依存先に照らして見直したかの記録」と説明する
+- **進み具合と判断の状況**（ADR-136）：作業の進み具合は `work_state`、判断の状況は `decision_state` に書く。`work_state` は、Task、Issue、Risk、Milestoneと、変更要求の実施に使う。`decision_state` は、Decision、Approval、変更要求の判断に使う。v3.xの `state` は読まれない。残っていると、`validate` が `legacy-state` で警告する
+- **書き換えない型の文書**（ADR-134、ADR-135）：判断（Decision）、議事録（Meeting）などの型の文書は、内容を確定するまで下書きである。確定した文書は、内容を変えず、新しい文書で置き換える。確定するコマンド `finalize` は、後の版で加わる。この版では、次のとおりにする
+  - 新しく作った文書は、`status: draft` を付けなくても下書きである。`status: draft` のある文書から `status` を外すことは、CLIが断る。段階と、できる操作は、`adaptrace show <文書>` で確認する
+  - `link`、`review`、`stamp`、`progress` についての決まりで「`status: draft` の文書」と書いてあれば、確定していないこれらの文書も含む
+  - 下書きの判断に `decision_state: accepted` などの承認か却下の値を書くと、`validate` が `decision-state-mismatch` で警告する。確定できるようになるまで残る。利用者にそう伝え、値は消さない
+  - 置き換えは、新しい文書に `supersedes` を書いて作るところまで行う。置き換えの効力は、新しい文書を確定したときに生じる。それまで、古い文書は有効なまま残り、依存元も変わらない。このことを報告に書く。`status` を手で変えて代わりにしない
+- **日時の記録とフロントマターの変更**（ADR-063、ADR-064、ADR-078）：既存の文書は、手で書き換えない。本文は `--body-file` で渡し、フロントマターはコマンドで変える。`generated` と `verified` は、コマンドが書く。コマンドは、内容のハッシュを `content_sha256` に書き、`modified` も更新する。ハッシュに入るのは、本文、`title`、`sources`、依存関係のキーである。ほかのキー（`work_state`、`decision_state`、`status`、`owner`、`due`、`stale_after`、評価のキーなど）は入らない。記録を手で書いても `content_sha256` は変わらないので、`validate` が `stale-generated` を出し続ける。`dependency_versions` は、依存先ごとに、最後に見直した時点の版を記録するキーである（ADR-092）。コマンドが書き、ハッシュには入らない。手で書かない。各項目の `by` と `at` は依存先の版で、`of` はその項目を書いた時点の文書自身の `content_sha256` の短縮形である。差分に出たら、利用者には「どの版の依存先に照らして見直したかの記録」と説明する
   - 既存の文書でフロントマターのキーを変えるときは、`adaptrace set <文書> --set '<キー>=<値>' --unset <キー> --by <by>` を使う。`--set` と `--unset` は繰り返し指定できる。差分は、`--write` を付けずに実行した出力で示す。承認を得てから `--write` を付けて実行する。`title` か `sources` が変わると `generated` を書き、ほかのキーだけなら `modified` だけを書く。`by` は、skillの手順に決まりがなければ、そのskillが `generated` に書く `by` と同じにする
-  - 依存関係のキーは `adaptrace link`（下の「依存関係を変えるとき」）、`supersedes` は `adaptrace supersede` で追加し、`adaptrace link --remove` で外す。`set` は、これらのキーと記録のキー（`generated`、`verified`、`modified`、`created`、`timestamp`、`review_requested`、`resource_sha256`、`content_sha256`、`dependency_versions`）を断る。`resource_sha256` は、`review --files` で記録する
+  - 依存関係のキーは `adaptrace link`（下の「依存関係を変えるとき」）、`supersedes` は、新しい文書なら `new` の `--set` で書き、既存の下書きなら `adaptrace link` で追加する。`adaptrace link --remove` で外す。変更要求の `decision_state` は `adaptrace decide` で変える（作るときの値は `new` の `--set` で書く）。`set` は、これらのキーと記録のキー（`generated`、`verified`、`modified`、`created`、`timestamp`、`review_requested`、`resource_sha256`、`content_sha256`、`dependency_versions`、`decisions`、`finalized`）を断る。`resource_sha256` は、`review --files` で記録する
   - 既存の文書の本文は、手で書き換えない（ADR-111）。まず `adaptrace body <文書> --write` で、今の本文を文書の隣の `<文書のパス>.body` に書き出す（ADR-119）。`body --write` は文書を変えないので、承認の前に実行してよい。利用者には、文書はまだ変えていないと伝えてよい。その `.body` の、変える箇所だけを、ファイルを編集するツール（Editなど）で変更する。本文の全体を書き直さない。フロントマターは書かない。skillの手順や `reference.md` が、既存の文書の本文を `.body` に書くと言うときも、この方法で作る。新しい文書の `.body` と、ファイルから作る `.body`（adoptの手順5の2など）は、この方法でなく、それぞれの手順で作る。プレビューの本文の差分に、フロントマターの直後の空行か、末尾の改行だけの違いが加わっていても、コマンドがそろえる形なので、そのまま進めてよい。`body` が `body-exists` で断ったら、前の作業の `.body` が残っている。利用者に示し、渡すか削除するかを尋ねる。`unsafe-edit` で断ったら、本文の変更を利用者に任せる。その `.body` を、記録するコマンドに `--body-file` で渡す。見直しは `adaptrace review <文書> --body-file <.bodyのパス> --by human:<ID>`（下の「見直しを記録するとき」）、見直しでない変更（skillの手順で本文に追記したときなど）は `adaptrace stamp <文書> --body-file <.bodyのパス> --by <by>` で記録する。`by` は、skillの手順が `generated` に書くと決めた値にする
     - `--write` を付けずに実行すると、本文の差分と記録をプレビューする。文書は変えない。その出力で承認を得てから、`--write` を付けて実行する。コマンドが本文と記録を1回で書き、`.body` を削除する。`.body` は承認の前に書いてよい
     - 承認を得られなければ、`.body` を修正してプレビューし直すか、削除する。このコマンドは文書を変えていない。ただし、前の操作（`link` や `set`）をすでに書いていれば、その変更は残る。そのことを利用者に伝え、報告に書く。コマンドが断って実行しないと決めたときなど、`--write` を付けて実行しない `.body` も削除し、報告に書く。「was not removed」と出たら、`.body` が読んだ後に変わっている。文書は書けているので、`.body` を利用者に示して扱いを尋ねる
@@ -82,7 +88,7 @@ Adaptraceのskillに共通の決まり。場面を限って使う決まりは、
   2. バンドルの場所を確認する。既定は、リポジトリのルートの `.adaptrace/`。ほかの場所にあれば、以降のすべてのコマンドに `--bundle <ディレクトリ>` を付ける。「Adaptraceの版」に従って、`adaptrace info` で版、バンドルの場所、移行を確認する。場所を変えたときと、`init` でバンドルを作ったか `migrate` で移行したときは、`info` を実行し直す。バンドルが見つからないときは、先に「Adaptraceの版」の `candidates` の扱いに従う。その後は、skillの手順0にあるバンドルがないときの扱いに従う。手順0に決まりがなければ、利用者にバンドルの場所を尋ねる
   3. `init` は、このマシンのタイムゾーンを `adaptrace.yml` の `timezone` に書く。`init` でバンドルを作るときは、承認を得る前にそのことを伝える。作った後の `info` の `bundle.timezone` の名前を利用者に示し、そのままでよいかを、記録を書く前に質問として尋ね、答えを得る。報告の中で名前に触れるだけでは、確認したことにならない。ほかの質問と一緒に尋ねてよい。違う名前にするなら `adaptrace config --set 'timezone=<名前>'`、書かないなら `adaptrace config --unset timezone` を、`--write` を付けずに実行して差分を示し、承認を得てから `--write` を付けて実行する。書かないときの扱いは、「Adaptraceの版」の `timezone` が `null` のときと同じである
   4. 今日の日付を決める。バンドルが見つからない（`found` が `false`）うちは決めず、タイムゾーンも尋ねない。バンドルの場所が決まるか、`init` で作った後に、実行し直した `info` で決める。`info` の `bundle.today` を使う。`null` なら、「Adaptraceの版」のとおりにタイムゾーンを確認し、`--timezone` を付けて実行し直した `info` の `bundle.today` を使う。`today` は実行しなくてよい。`date` コマンドや、CLIが `Z`（UTC）で書いた日時の日付は使わない。`Z` の日時は、`timezone` のないバンドルでCLIが書いたものなので、タイムゾーンの手がかりにもしない。今日の日付は、`log.md` の日付と、skillの手順が決める判断（期日など）に使う。コマンドの `--at` には使わない
-- **Adaptraceの版**（ADR-115）：作業の初めに、`adaptrace info --format json` を実行する。バンドルが既定の `.adaptrace` でなければ `--bundle <ディレクトリ>` を付ける。使い方の誤りで終わるか、JSONが出力されなければ、`info` のない古い版である。記録を書く前に、Adaptraceを新しい版にするよう利用者に伝えて、作業を中止する。`features` に `body`、`body-file`、`config`、`dedupe`、`index`、`log`、`new-at`、`new-files`、`refused-json`、`sync-statuses`、`timezone`、`today` のどれかがないときも、同じく中止する。続けて、`bundle` を次のとおりに読む
+- **Adaptraceの版**（ADR-115）：作業の初めに、`adaptrace info --format json` を実行する。バンドルが既定の `.adaptrace` でなければ `--bundle <ディレクトリ>` を付ける。使い方の誤りで終わるか、JSONが出力されなければ、`info` のない古い版である。記録を書く前に、Adaptraceを新しい版にするよう利用者に伝えて、作業を中止する。`features` に `body`、`body-file`、`config`、`decide`、`dedupe`、`index`、`log`、`new-at`、`new-files`、`refused-json`、`show`、`split-state`、`sync-statuses`、`timezone`、`today` のどれかがないときも、同じく中止する。続けて、`bundle` を次のとおりに読む
   - `found` が `false` なら、指定した場所にバンドルがない。`candidates` があれば、先にそれを示して、バンドルの場所を利用者に確認する。候補が1つでも、確認せずに決めない。決めたら、以降のすべてのコマンドに `--bundle <ディレクトリ>` を付け、`info` を実行し直す。`candidates` が空か、利用者がどの候補でもないと答えたときだけ、skillの手順にあるバンドルがないときの扱い（`init` で作るなど）に従う。なければ、利用者にバンドルの場所を尋ねる
   - `config` が `ok` なら、移行済みである。規則に合わない文書は、書き込むときにコマンドが断り、対処を示す
   - `config` が `ok` で、`timezone` が `null` なら、記録を書く前に、利用者にタイムゾーンを「地域/都市」の名前（`Asia/Tokyo` など）で確認する。名前の決め方は「`log.md`」の `no-timezone` と同じである。バンドルの日時に `Z` 以外のオフセットがあれば、当てはまる名前の候補を示してよい。あわせて、`adaptrace.yml` に書くかを尋ねる。書くなら、`adaptrace config --set 'timezone=<名前>'` を `--write` を付けずに実行して差分を示し、承認を得てから `--write` を付けて実行する（ADR-118）。既存の行の置き換えは `config` が行う。`adaptrace.yml` は文書ではなく設定なので、記録は要らない。この書き込みは、どのskillでも「守ること」の書き込む範囲の例外として扱い、報告の書き込んだファイルに含める。書いた後は、`info` を実行し直す。書かないなら、`adaptrace info --timezone <名前> --format json` を実行し直す。`bundle.today` が今日の日付になる。コマンドが書く記録の日時はUTC（`Z`）になり、既存の `+09:00` などと混ざるが正しい形であることを伝える。以降のすべての `info`、`today`、`log` に `--timezone <名前>` を付ける。どちらでも、名前が受け付けられなければ、コマンドが使い方の誤りで断るので、利用者に名前を確認し直す
@@ -94,7 +100,7 @@ Adaptraceのskillに共通の決まり。場面を限って使う決まりは、
 - **依存関係を変えるとき**（ADR-072）：依存関係のキー（`depends_on`、`derived_from`、`satisfies`、`blocks`、`changes`）は、手で書かず、`adaptrace link` で変える。依存関係の変更を利用者に示す前に、`reference.md` の「依存関係を変えるとき」を読み、その決まりに従う。依存先がまだなく、`link` のプレビューを実行できないため差分を手で示すときも、先に読む。`new` で作る文書の依存関係のキーは、`new` の `--set` で渡す。このときは、`reference.md` を読まなくてよい
 - **見直しを記録するとき**（ADR-077、ADR-067、ADR-072）：見直した文書は、`adaptrace review <文書> --by human:<ID>` で記録する。見直しの記録を利用者に示す前に、`reference.md` の「見直しを記録するとき」を読み、その決まりに従う。前の操作を書くまで `review` のプレビューを実行できず、コマンドと記録を文で示すときも、先に読む
 - **CLIが断ったとき**（ADR-072、ADR-088、ADR-107）：書き込むコマンドか、そのプレビューが終了コード1か2で終わったら、対処する前に、`reference.md` の「CLIが断ったとき」を読み、その決まりに従う。英語のメッセージの文言で判断しない。ただし、skillの手順が、プレビューのエラーを案として示してよいと決めている場合（依存先をまだ書いていない `new` のプレビューの `dependency-target` など）は、そのエラーについては手順に従う。`reference.md` を読まなくてよい
-- **新しいキーの位置と書き方**：skillの手順に、キーの位置や書き方（1つの値か、リストか）の決まりがあれば、それに従う。決まりがなければ、次のとおりにする。`new`、`supersede`、`sync`、`stamp`、`set`、`link`、`review` が書くキーの位置は、CLIに任せ、手で並べ替えない。既存の文書と並びが違っても、そのままにする。フロントマターのキーの順序に、意味はない。`new` は、`type`、`title`、`--set` のキーの順に並べる。`--set` は、既存の文書の並びにそろえて渡す。手本がなければ、このskillの例の並びに従う。同じキーの `--set` を繰り返すとリストになり、1つなら1つの値で書く（`tags` と `participants` はリストになる）。作った後に手で追加するキー（`resource` のある出典など）は、既存の文書の並びにそろえる。`set` が書く形は、そのままにする
+- **新しいキーの位置と書き方**：skillの手順に、キーの位置や書き方（1つの値か、リストか）の決まりがあれば、それに従う。決まりがなければ、次のとおりにする。`new`、`sync`、`stamp`、`set`、`link`、`review`、`decide` が書くキーの位置は、CLIに任せ、手で並べ替えない。既存の文書と並びが違っても、そのままにする。フロントマターのキーの順序に、意味はない。`new` は、`type`、`title`、`--set` のキーの順に並べる。`--set` は、既存の文書の並びにそろえて渡す。手本がなければ、このskillの例の並びに従う。同じキーの `--set` を繰り返すとリストになり、1つなら1つの値で書く（`tags` と `participants` はリストになる）。作った後に手で追加するキー（`resource` のある出典など）は、既存の文書の並びにそろえる。`set` が書く形は、そのままにする
 - **`log.md`**：`log.md` には、`adaptrace log --label <ラベル> --message '<説明>' --format json` で1行を追加する（ADR-116）。日付の見出しと行の位置、今日の日付はCLIが決めるので、手で書かない。まず `--write` を付けずに実行して追加する行を示し、承認を得てから `--write` を付けて実行する。記録するかの確認と、行の承認は、この1回にまとめる。ほかの書き込みの差分と一緒に行を示して承認を得たときは、書く直前に `--write` を付けずに実行し、示した行と同じなら、改めて尋ねずに `--write` を付けて実行する。`--message` の値は、一重引用符で囲む（「コマンドの書き方」）。この実行の中で利用者にタイムゾーンを確認したら、手順0か、`today` か `log` が断ったときかにかかわらず、以降のすべての `info`、`today`、`log` に同じ `--timezone` を付ける。`--write` を付けた実行も同じである。もう一度尋ねない。出力の `duplicate` が `true` なら、同じ行がすでにあるので、何も書かれていない。ラベル（`Creation`、`Update` など）は英語のまま書き、説明はバンドルの文書の本文と同じ言語で書く。`init` が書いた英語の行が既存にあっても、説明は本文の言語でよい。説明で文書を挙げるときは、バンドル絶対パスのリンク（`[ADR-001](/decisions/adr-001.md)`）にする。1回の作業は、skillを1回実行した作業全体を指す。文書を作ったなら `Creation`、更新したなら `Update` を、それぞれ1行だけ書き、対象の文書を説明に挙げる。`log.md` はフロントマターのないファイルなので、`stamp` などの記録は要らない。今日の日付は、「準備」の4のとおりに決める（ADR-114、ADR-115）。`log` か `today` が断り、`refused` の `code` が `no-timezone` なら、利用者にタイムゾーンを「地域/都市」の名前（`Asia/Tokyo` など）で確認し、`--timezone <名前>` を付けて実行し直す。利用者が `JST` や `+09:00` のような略称やオフセットで答えたら、自分で名前に置き換えず、当てはまる名前の候補を示して選んでもらう。同じオフセットでも、夏時間の決まりが地域で違うためである
 - **`index.md`**：新しい文書へのリンクは、`adaptrace index <文書>... --format json` で、文書のディレクトリの `index.md` に追加する（ADR-120）。行の形と位置はCLIが決めるので、`index.md` を手で書かない。`index` は文書の `title` を表示名にするので、文書を `--write` で作った後に実行する。文書を作る承認を得るときに、目次にリンクを1行追加することも伝える。ディレクトリに `index.md` がなければ、`index.md` を作ることと、その見出し（`--heading` に渡す値か、`init` が作るディレクトリの英語の名前）と、親の `index.md` にリンクを1行追加することも伝える。その承認で、これらの書き込みも承認を得たものとする。作った後に `--write` を付けずに実行し、差分が伝えた内容だけなら、差分を示さずに `--write` を付けて実行してよい。skillのほかの箇所（「守ること」や手順）にある「差分を示して承認を得てから書く」決まりより、この扱いを優先する。伝えていない差分があるときは、差分を示して承認を得てから `--write` を付ける。ディレクトリに `index.md` がなければ、`index` が見出しを付けて作り、親の `index.md` にもリンクを追加する。見出しは、`init` が作るディレクトリ（`requirements/`、`decisions/`、`tasks/`、`risks/`、`meetings/`、`communications/`）なら英語の名前（`Requirements` など）になる。ほかのディレクトリでは `--heading <見出し>` を付ける。`--heading` を付けないと、使い方の誤りで終わる。見出しは `#` を付けずに渡す（`--heading Stakeholders`）。新しい `index.md` が2つ以上できるときは、ディレクトリごとに分けて実行する。既存の `index.md` に追加する文書は、同じ実行にまとめてよい。出力の `present` に挙がった文書は、リンクがすでにあるので、何も書かれていない。目次からリンクを削除するときは、`--remove <パス>` を使う。`index` が断ったら、`reference.md` の「CLIが断ったとき」のとおりにする
 - **判断する人のID**：`human:<ID>` の値は、どの `--by` でも、利用者に尋ねるか、利用者の確認を得てから使う。gitのユーザー名や既存の記録から推測した値を、確認なしに使わない。誰のIDにするか（判断した人、依頼した利用者など）と、案を示す場面は、skillの手順に従う。利用者が「おすすめで」などと任せたときは、既存の記録にある `human:<ID>` を候補として示し、本人に選んでもらう。候補がなければ、利用者がIDを決めるまで、プレビューも書き込みも実行しない
@@ -106,8 +112,8 @@ Adaptraceのskillに共通の決まり。場面を限って使う決まりは、
 1. 「共通の書き方」の「準備」を行う。バンドルがなければ、先に `adaptrace init` で作るか、既存の文書を取り込む必要があると伝える（skill `adaptrace-adopt`）。`bundle.timezone` が `null` のときに確認したタイムゾーンは、`occurred_at` のタイムゾーンの候補にもする（手順1）
 2. 今の状態を調べる
    - `adaptrace validate`：記録の前からあるエラーと警告を把握しておく
-   - `adaptrace list --format json --columns type,status,state,owner,due,channel,occurred_at`：既存の文書。重複の確認、依存先の候補、`channel` に既存の文書が使っている値の確認に使う
-   - `adaptrace board --format json`：タスクの `state` に使っている値（列の名前）。`board` は、使われている値しか列にしない。まだ始めていないことを表す値がなければ `to_do` を使う。`board` の既定の値である
+   - `adaptrace list --format json --columns type,status,work_state,decision_state,owner,due,channel,occurred_at`：既存の文書。重複の確認、依存先の候補、`channel` に既存の文書が使っている値の確認に使う
+   - `adaptrace board --format json`：タスクの `work_state` に使っている値（列の名前）。`board` は、使われている値しか列にしない。まだ始めていないことを表す値がなければ `to_do` を使う。`board` の既定の値である
    - 既存の文書で `owner` をどう書いているか（ローマ字の名字など）を確認する。`participants` と `owner` の書き方を、これにそろえる
 
 ## 1. やり取りの内容を聞き取る
@@ -183,13 +189,13 @@ content_sha256: { frontmatter: "v1:…", body: "v1:…" }
 - パスは `<型のディレクトリ>/<id>.md`（`requirements`、`acceptance`、`decisions`、`tasks`、`risks`、`milestones`）。既存の文書と同じ名前の付け方にする
 - 型は、バンドルで使っている名前にそろえる
 - `--set derived_from=/communications/<記録>.md` を必ず付ける
-- タスクの `state` は、バンドルで使っている、まだ始めていないことを表す値にする。`owner` と `due` は、やり取りで決まったときだけ書く。年のない期日（「12月2日」）は、やり取りの日以後で最も近い日にし、補ったことを利用者に伝える
+- タスクの `work_state` は、バンドルで使っている、まだ始めていないことを表す値にする。`owner` と `due` は、やり取りで決まったときだけ書く。年のない期日（「12月2日」）は、やり取りの日以後で最も近い日にし、補ったことを利用者に伝える
 - 既存の文書との依存関係（`depends_on`、`satisfies` など）は、やり取りか既存の文書から読み取れるときだけ、根拠と一緒に候補として示す
 - `Recommended keys missing` に出たキーは、手順2と同じく、利用者に尋ねる
 - 本文は、手順2と同じく、`.adaptrace/<パス>.body` に書いてから案を表示する。記録へのリンクを、相対パスで書いてよい。`--write` で作れば、記録まで済む
 
 ```bash
-adaptrace new tasks/csv-columns.md --type Task --title 'CSVの出力項目の一覧を作る' --set state=to_do --set owner=sato --set due=2026-12-02 --set derived_from=/communications/2026-11-27-call-csv.md --body-file .adaptrace/tasks/csv-columns.md.body --by <エージェント>/<モデルのID>
+adaptrace new tasks/csv-columns.md --type Task --title 'CSVの出力項目の一覧を作る' --set work_state=to_do --set owner=sato --set due=2026-12-02 --set derived_from=/communications/2026-11-27-call-csv.md --body-file .adaptrace/tasks/csv-columns.md.body --by <エージェント>/<モデルのID>
 ```
 
 ## 4. 目次と変更履歴を更新する
@@ -204,9 +210,9 @@ adaptrace new tasks/csv-columns.md --type Task --title 'CSVの出力項目の一
 
 1. `adaptrace validate` を実行する。手順0の時点より増えたエラーや警告があれば、原因を説明して、修正の差分を示す
 2. 次をまとめて報告する。報告は会話の中で行い、ファイルには書かない
-   - 作った記録と、そこから作った文書
+   - 作った記録と、そこから作った文書。記録と判断は、確定するまで下書きであること（「共通の書き方」の「書き換えない型の文書」）
    - 利用者が書かないと決めた推奨キー。後で分かったら追記するよう伝える
    - 書かなかった連絡先や署名
    - 変更要求にするもの。依頼者と受け付けの日時を確認して、skill `adaptrace-change-request` で受け付けるよう案内する。まだ正式でない要望なら、正式な依頼が来たときに使うよう案内する。変更要求の `derived_from` で、この記録を指せることも伝える
    - 要件を変える要望なら、`adaptrace impact <要件>` で、見直しが要る文書（実装中のタスクなど）を示してよい
-   - 既存の文書の更新が要る話（タスクが終わった、判断を変えたなど）。タスクの `state` は利用者が更新する。`adaptrace set <タスク> --set 'state=<値>' --by human:<ID> --write` で変えられると伝える。`--write` を付けなければ、差分を示すだけである。判断の置き換えは、skill `adaptrace-supersede` で扱えると伝える
+   - 既存の文書の更新が要る話（タスクが終わった、判断を変えたなど）。タスクの `work_state` は利用者が更新する。`adaptrace set <タスク> --set 'work_state=<値>' --by human:<ID> --write` で変えられると伝える。`--write` を付けなければ、差分を示すだけである。判断の置き換えは、skill `adaptrace-supersede` で扱えると伝える

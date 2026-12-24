@@ -1,6 +1,7 @@
 ---
 type: Decision
 title: ADR-0001 メールは自前のSMTPサーバーで送る
+state: accepted
 satisfies: /requirements/req-1-form.md
 generated: { by: human:sato, at: 2026-11-04T10:00:00+09:00 }
 ---

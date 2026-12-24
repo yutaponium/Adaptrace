@@ -122,9 +122,11 @@ editors/vscode/、hooks/、examples/、docs/、.adaptrace/
 3. **移行の部品**：移行の細則のADR、`to3.ts`、`verify.ts`、`format: 2` での `--stamp` と `--keep-requests`。`FORMAT` は `2` のままで、`format: 3` への計画はテストからだけ使う
 4. **切り替え**：`FORMAT` を `3` に上げ、照会と書き込みのコマンド、MCP、`validate`、`sync`、`list`、`show` を変更する。このリポジトリ、`examples/`、テスト用のバンドル（`bun test` が読む `tests/skills/` を含む）、VS Codeの拡張機能、hook、`schema.md` と英語版、`CHANGELOG.md` を含める
 5. **判断の記録**：`decide`、`propose_decide`、`changed-after-approval`、`validate --strict` の検査
-6. **skillとガイド**：`adaptrace-migrate`、既存の12のskill、参考訳、ガイド。試験の対象と回数は、案を示してメンテナーの確認を得る
+6. **判断の根拠のファイル**：判断に `resource` とSHA-256を記録する（ADR-150）
+7. **既存のskill**：共通の部分、12のskill、参考訳、手順が変わるskillの試験の一式。試験の対象と回数は、案を示してメンテナーの確認を得る
+8. **移行のskillとガイド**：`adaptrace-migrate`、ガイド、`README.md`。既存のskillと分けるのは、レビューする量を減らすためである
 
-PR 4と6の間は、skillの手順が新しいコマンドと合わない。PR 4と5の間は、変更要求の `decision_state` を変えるコマンドがない。途中の版をリリースしないので、どちらも許容する。
+PR 4と7の間は、skillの手順が新しいコマンドと合わない。PR 4と5の間は、変更要求の `decision_state` を変えるコマンドがない。途中の版をリリースしないので、どちらも許容する。
 
 ## Complexity Tracking
 

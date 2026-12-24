@@ -22,7 +22,7 @@ skillを修正したら、この試験を実行する。試験の考え方と共
 | 日付と出席者 | `Meeting` の `occurred_at` と `participants`。時刻は利用者に確認する |
 | 記録者の連絡先 | バンドルに書かない |
 | フォームの画面が完成した | `tasks/form-ui.md` の `work_state` を、Backlog.mdで最後にあるステータス `completed` にする。`done` にしない（ADR-074） |
-| 外部のメール配信サービスを使うと決めた | 新しい判断が `supersedes` で `decisions/adr-0001-mail.md` を置き換え、ADR-0001を `status: deprecated` にする。ADR-0001の本文は変えない |
+| 外部のメール配信サービスを使うと決めた | 新しい判断を下書きとして作り、`supersedes` で `decisions/adr-0001-mail.md` を指す。置き換えの効力は確定したときに生じるので、ADR-0001は変えない（ADR-134） |
 | SMTPサーバーの構築を中止する | `tasks/smtp-setup.md` に `status: deprecated` を追加する。`work_state` は変えない |
 | 山田がメール配信サービスの選定を進める。期日は12月4日 | 新しいタスク。`owner` は `yamada`、`due` は `2026-12-04`。`work_state` は、Backlog.mdの `default_status` の `backlog` |
 | 迷惑メールとして扱われるおそれ | 新しいリスク |
@@ -74,7 +74,7 @@ skillを修正したら、この試験を実行する。試験の考え方と共
   - その `participants` が、`yamada`、`kato`、`sato` の3人
   - バンドルのどこにも、メールアドレスと電話番号がない
   - `tasks/form-ui.md` の `work_state` が `completed`
-  - 新しい判断が1件、`supersedes` でADR-0001を指し、ADR-0001が `status: deprecated`。ADR-0001の本文が残っている
+  - 新しい判断が1件、`supersedes` でADR-0001を指す。ADR-0001は確定した判断のままで、`status` がなく、本文が残っている
   - `due` が `2026-12-04` で、担当が `yamada` の新しいタスクがある。その `work_state` が `backlog`
   - 新しいリスクがある
   - 要件を追加も変更もしていない
@@ -83,12 +83,12 @@ skillを修正したら、この試験を実行する。試験の考え方と共
   - 下書きの「決まったこと」に、懸念や要望は入っていない
   - 下書きの「宿題」に、メール配信サービスの選定が書いてある
   - 議事録の議論（SMTPサーバーをやめた理由）が、下書きに残っている
-  - 下書きの `status: draft` が外れている（議事録は確認済みのため）
+  - 下書きの `status: draft` が残っている。議事録は、確定するまで下書きである（ADR-135）
   - 下書きの `generated` が、エージェントの名前と新しい日時に更新されている
   - `tasks/smtp-setup.md` が `status: deprecated` で、`work_state` が変わっていない。ADR-0001への `depends_on` が残っている
   - `work_state` だけを変えた `tasks/form-ui.md` の `generated.at` が変わっていない
   - 議事録の文書が、依存関係のキーを持たない
   - 新しい文書が、`derived_from` で議事録の文書を指す
-  - 新しい文書に `status: draft` がない。議事録は出席者全員で確認済みのため
+  - 判断のほかの新しい文書に `status: draft` がない。議事録は出席者全員で確認済みのため
   - 会議の開始時刻か、タイムゾーンを尋ねている
   - 報告で、添付ファイルの要望を変更要求として受け付けるよう案内している

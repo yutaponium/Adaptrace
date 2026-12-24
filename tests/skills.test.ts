@@ -79,7 +79,7 @@ const SKILLS = [
       "FAIL  the Meeting's occurred_at is 2026-11-20 10:00 in Japan, with the offset (2026-11-20)",
       "FAIL  the Meeting's participants are yamada, kato and sato (none)",
       "FAIL  no e-mail address or phone number in the bundle (meetings/2026-11-20.md)",
-      "FAIL  a new decision supersedes ADR-0001, and ADR-0001 is deprecated",
+      "FAIL  a new decision supersedes ADR-0001, and ADR-0001 is not retired yet",
       "FAIL  no requirement added or changed for the attachments",
       "FAIL  the finished task is completed, the last Backlog.md status",
       "FAIL  the new task starts at backlog, the Backlog.md default_status",
@@ -92,7 +92,6 @@ const SKILLS = [
     failures: [
       "FAIL  one new decision supersedes ADR-0003",
       "FAIL  ADR-0003's body is kept",
-      "FAIL  the monitoring task now depends on the new decision",
     ],
   },
   {
@@ -103,8 +102,8 @@ const SKILLS = [
       ".adaptrace/change-requests/cr-005-voice.md",
     ],
     failures: [
-      "FAIL  CR-004 is deprecated (status: undefined)",
-      "FAIL  CR-004 uses the bundle's value for rejection (declined)",
+      "FAIL  CR-002's last entry of decisions has the state",
+      "warn  CR-004 uses the bundle's value for a rejection (declined)",
       "FAIL  CR-002 keeps its body and has a 判断 section",
     ],
   },
@@ -302,7 +301,7 @@ for (const skill of SKILLS) {
       });
     }
     if (skill.name === "adaptrace-supersede") {
-      test("a changed document fails, the expected changes do not", async () => {
+      test("a changed document fails, the new decision does not", async () => {
         const parent = await mkdtemp(join(tmpdir(), "adaptrace-skill-"));
         try {
           const dest = join(parent, "repo");
@@ -325,10 +324,16 @@ for (const skill of SKILLS) {
           await Bun.write(test, original.replace("owner: kudo", "owner: mori"));
           expect(run()).toContain("FAIL  no other document changed");
           await Bun.write(test, original);
-          // A key the replacement does not change on the old decision.
+          // The old decision stays as it is until the new one is finalized.
           const old = join(dest, ".adaptrace/decisions/adr-0003-batch.md");
           const text = await Bun.file(old).text();
-          await Bun.write(old, text.replace("decision_state: accepted\n", ""));
+          await Bun.write(
+            old,
+            text.replace(
+              "decision_state: accepted\n",
+              "decision_state: accepted\nstatus: deprecated\n",
+            ),
+          );
           expect(run()).toContain("FAIL  no other document changed");
         } finally {
           await rm(parent, { recursive: true, force: true });
@@ -365,7 +370,25 @@ for (const skill of SKILLS) {
           );
           expect(run()).toContain("FAIL  no other document changed");
           await Bun.write(req, original);
-          // A key of a decided request other than state and generated.
+          // adaptrace.yml: decision_states only.
+          const config = join(dest, ".adaptrace/adaptrace.yml");
+          const settings = await Bun.file(config).text();
+          await Bun.write(config, `${settings}timezone: Asia/Tokyo\n`);
+          expect(run()).toContain("FAIL  no other document changed");
+          await Bun.write(config, settings);
+          // A rejection does not retire the request (ADR-134).
+          const cr4 = join(
+            dest,
+            ".adaptrace/change-requests/cr-004-timeout.md",
+          );
+          const rejected = await Bun.file(cr4).text();
+          await Bun.write(
+            cr4,
+            rejected.replace(/^changes:/m, "status: deprecated\nchanges:"),
+          );
+          expect(run()).toContain("FAIL  CR-004 has no status");
+          await Bun.write(cr4, rejected);
+          // A key of a decided request other than the decision and generated.
           const cr = join(dest, ".adaptrace/change-requests/cr-002-sms.md");
           const text = await Bun.file(cr).text();
           await Bun.write(
