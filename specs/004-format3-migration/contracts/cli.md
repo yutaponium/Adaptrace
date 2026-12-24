@@ -22,12 +22,12 @@ adaptrace migrate <文書>... --by <actor> [--write]
 
 ```bash
 adaptrace decide <変更要求> --decision-state <値> --by <actor> \
-  [--agreed-by <名前>] [--agreed-at <日付か日時>] [--basis <文書>] [--at <日時>] [--write]
+  [--agreed-by <名前>] [--agreed-at <日付か日時>] [--basis <文書>] [--at <日時>] [--expect-sha256 <値>] [--write]
 ```
 
 - `--decision-state` と `--by` は必須とする。値は制限しない。承認、却下、保留のどれにも対応しない値では、未決として扱うことを警告する
 - 前の判断と同じ値も受け付ける。変更の後に、もう一度承認を得る場合があるためである
-- `--format json` は、`path`、`decision_state`、`decision`、`confirm`、`diff`、`newIssues`、`errors`、`written`、`writeError` を返す
+- `--format json` は、`path`、`decision_state`、`decision`、`confirm`、`diff`、`newIssues`、`errors`、`written`、`writeError`、`readSha256` を返す
 
 ## `show`
 

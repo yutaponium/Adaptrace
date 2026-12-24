@@ -171,7 +171,7 @@ Options:
   --stamp             migrate: record the change of the named documents (generated), which
                       nobody reviewed
   --expect-sha256 <hex>
-                      review, stamp: write only if what the record is planned from (the
+                      review, stamp, decide: write only if what the record is planned from (the
                       documents, those their dependency keys name, and the other files
                       written) is as the preview read it, which --format json tells
                       as readSha256; otherwise refuse it (changed-after-read). Not

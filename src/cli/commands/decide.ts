@@ -8,10 +8,13 @@ import {
   atOption,
   type Command,
   type Context,
+  expectedSha256,
+  expectRefusal,
   failure,
   openBundle,
   pickFormat,
   readerFor,
+  readSha256,
   requiredBy,
   UsageError,
   writeChanges,
@@ -31,6 +34,8 @@ export async function runDecide({
       "decide needs --decision-state: what was decided, such as approved, rejected or deferred",
     );
   }
+  // What was approved is what the preview showed (ADR-130).
+  const expected = expectedSha256(values);
   const bundle = await openBundle(bundleDir);
   const at = atOption(values.at, bundleTimeZone(bundle.root));
   const path = findConcept(bundle, dir);
@@ -54,13 +59,17 @@ export async function runDecide({
   const proposed = proposeFiles(bundle, [change]);
   const errors = proposed.newIssues.some((i) => i.severity === "error");
   const write = values.write ?? false;
-  const outcome = await writeChanges(
-    bundle,
-    [change],
-    write,
-    errors,
-    "the change",
-  );
+  const planRead = readSha256(bundle, [path]);
+  const notExpected =
+    write && !errors ? expectRefusal(planRead, expected, [path]) : null;
+  const outcome =
+    notExpected === null
+      ? await writeChanges(bundle, [change], write, errors, "the change")
+      : {
+          written: [],
+          writeError: notExpected.message,
+          refused: notExpected.refusals,
+        };
   const written = outcome.written.length > 0;
   const { writeError, refused } = outcome;
   const diff = proposed.proposals[0]?.diff ?? "";
@@ -72,6 +81,7 @@ export async function runDecide({
       errors,
       written,
       writeError,
+      readSha256: planRead,
     };
     console.log(
       JSON.stringify(withRefused(decideToJson(result), refused), null, 2),
@@ -109,6 +119,7 @@ export const decideCommand: Command = {
     "agreed-by",
     "agreed-at",
     "basis",
+    "expect-sha256",
   ],
   run: runDecide,
 };

@@ -314,6 +314,50 @@ test("a change of meaning or of a dependency after the approval is told", async 
   expect(await changed(cancelled)).toBe(0);
 });
 
+test("a change of meaning that leaves the text is told", async () => {
+  const dir = bundleOf();
+  const on = ["--add", "depends_on=/m/weekly.md", "--reviewed"];
+  await does(dir, "link", CR, ...on, ...at(2), "--write");
+  await decide(dir, "approved", ...at(3), "--write");
+  const { content_sha256 } = await frontmatter(dir);
+  // What it depends on changed, and with it what the request means.
+  const weekly = "m/weekly.md";
+  writeFileSync(join(dir, weekly), `${text(dir, weekly)}\nMore.\n`);
+  await does(dir, "stamp", weekly, "--write");
+  expect(await changed(dir)).toBe(0);
+  const review = ["review", CR, "--meaning-changed", "--ack", weekly];
+  await does(dir, ...review, "--write");
+  expect((await frontmatter(dir)).content_sha256).toEqual(content_sha256);
+  expect(await changed(dir)).toBe(1);
+});
+
+test("a text a merge brought that was not approved is told", async () => {
+  // Changed in meaning on one branch, then approved as it was on another.
+  const [ours, theirs] = [bundleOf(), bundleOf()];
+  await decide(ours, "approved", ...at(5), "--write");
+  writeFileSync(join(theirs, CR), `${text(theirs)}\nTwice as much.\n`);
+  await does(theirs, "review", CR, "--meaning-changed", ...at(4), "--write");
+  const line = (of: string) => /\ndecisions:\n.*\n/.exec(of)?.[0] ?? "";
+  writeFileSync(
+    join(theirs, CR),
+    text(theirs).replace("\nmodified:", `${line(text(ours))}modified:`),
+  );
+  expect((await frontmatter(theirs)).decisions).toHaveLength(1);
+  expect(await changed(theirs)).toBe(1);
+});
+
+test("--expect-sha256 records a decision only on what the preview showed", async () => {
+  const dir = bundleOf();
+  const { readSha256 } = (await decide(dir, "approved")).json;
+  writeFileSync(join(dir, CR), `${text(dir)}\nTwice as much.\n`);
+  await does(dir, "review", CR, "--meaning-changed", "--write");
+  const expected = ["--write", "--expect-sha256"];
+  const late = await refused(dir, "--expect-sha256", readSha256);
+  expect(late.code).toBe("changed-after-read");
+  const again = (await decide(dir, "approved")).json.readSha256;
+  expect((await decide(dir, "approved", ...expected, again)).code).toBe(0);
+});
+
 test("a change of meaning is not recorded at the time of the decision", async () => {
   const dir = bundleOf();
   await decide(dir, "approved", ...at(3), "--write");
@@ -380,6 +424,9 @@ test("validate --strict asks for the agreement of the last decision", async () =
     ...["--agreed-by", "Tanaka", "--agreed-at", "2026-01-04"],
     ...["--basis", "/m/weekly.md", ...at(5), "--write"],
   );
+  expect(await issues(dir, "missing-agreement", true)).toEqual([]);
+  // Nobody agrees on one that is open again.
+  await decide(dir, "proposed", ...at(6), "--write");
   expect(await issues(dir, "missing-agreement", true)).toEqual([]);
   // One migrated has no decisions: nothing is asked for.
   expect(await issues(bundleOf(), "missing-agreement", true)).toEqual([]);

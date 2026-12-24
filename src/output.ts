@@ -455,6 +455,8 @@ export interface DecideResult {
   errors: boolean;
   written: boolean;
   writeError: string | null;
+  // Not from the tools, which write nothing.
+  readSha256?: string;
 }
 
 export function decideToJson({ change, ...result }: DecideResult) {

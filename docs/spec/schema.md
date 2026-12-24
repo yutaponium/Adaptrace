@@ -171,7 +171,7 @@ finalized: { by: human:sato, at: 2026-11-20T10:00:00+09:00, supersedes: /decisio
 | warning | `invalid-review-requested` | `review_requested` がリストでない。または、空でない `by` か、UTCオフセット付きの `at` がない項目や、`/` で始まらない `because` がある。`because` は省略するか `null` にしてもよい。`because` の文書が今ないことは警告しない（[ADR-065](../../.adaptrace/decisions/adr-065-review-requested.md)） |
 | warning | `stale-generated` | 内容（本文、`title`、依存関係のキー、`sources`）を変えたのに、`generated` も `verified` も変えていない（下の「更新漏れの検出」）。CLIとMCPの `validate` だけが調べる。`content_sha256` で調べる。`content_sha256` がない文書は調べない（`missing-content-hash`） |
 | warning | `missing-recommended` | 型の推奨キーがない（下の「推奨キー」）。`--strict` のときだけ調べる |
-| warning | `missing-agreement` | 変更要求の最後の判断に、`agreed_by`、`agreed_at`、`basis` のどれかがない（段階の検査）。`--strict` のときだけ調べる |
+| warning | `missing-agreement` | 変更要求の最後の判断に、`agreed_by`、`agreed_at`、`basis` のどれかがない（段階の検査）。未決を意味する値は除く。`--strict` のときだけ調べる |
 | warning | `invalid-dependency-versions` | `dependency_versions` が、`/` で始まるパスから、`by`、`at`、`verified`、`standing`、`to`、`amended`、`of` を持つ項目への写像でない（下の「依存先の見直しの記録」） |
 | warning | `invalid-health-kept` | `health_kept` が、`{ code, kind, to, reason, by, at }` のリストでない（下の「残すと決めた提案の記録」）。`health` はその値を読まない |
 | warning | `invalid-content-hash` | `content_sha256` が、`frontmatter` と `body` の2つのキーを持つマッピングでない。または、`v1:` か `v2:` の値が小文字の16進数64桁でない。方式名で始まらない値がある場合も含む（下の「内容のハッシュ」） |
@@ -593,7 +593,7 @@ if you checked that its content is as its record records, add the hash with adap
 - 比べるのは内容です。日時では比べません。内容が読んだときと同じに戻っていれば、変わっていないとみなします
 - 断るときは、変わったファイルを挙げ、もう一度実行するよう示します。終了コードは1です。何も書いていないので、`--format json` では、いつもの出力に加えて、`refused` にも断った理由（`changed-after-read`、下の「断るときの出力」）を示します
 - ロックは使いません。確認してから書き終えるまでの短い間の変更は防げません
-- この確認は、1回の実行の中だけです。プレビューと書き込みを別に実行するときは、`review` と `stamp` の `--expect-sha256` を使います（[ADR-130](../../.adaptrace/decisions/adr-130-record-quick-fix.md)）。`--format json` のプレビューは、記録の計画に使った内容のSHA-256を、出力の一番上の `readSha256` で返します。対象は、記録する文書、その依存関係のキーが指す文書、ほかに書き込む文書です。依存先の版は `dependency_versions` に書かれるので、依存先も含めます。ほかに書き込む文書は、`stamp` の初回の記録で版を書く依存元です。書き込むときに、その値を `--expect-sha256` に渡します。どれかの内容が変わっていれば、何も書かずに `changed-after-read` で断ります。依存先がその間に記録し直された場合も断ります。`--body-file` の本文と、`--files` で記録するファイルは対象にしないので、`--expect-sha256` はこの2つと同時に指定できません。使い方の誤り（終了コード2）です
+- この確認は、1回の実行の中だけです。プレビューと書き込みを別に実行するときは、`review`、`stamp`、`decide` の `--expect-sha256` を使います（[ADR-130](../../.adaptrace/decisions/adr-130-record-quick-fix.md)）。`--format json` のプレビューは、記録の計画に使った内容のSHA-256を、出力の一番上の `readSha256` で返します。対象は、記録する文書、その依存関係のキーが指す文書、ほかに書き込む文書です。依存先の版は `dependency_versions` に書かれるので、依存先も含めます。ほかに書き込む文書は、`stamp` の初回の記録で版を書く依存元です。書き込むときに、その値を `--expect-sha256` に渡します。どれかの内容が変わっていれば、何も書かずに `changed-after-read` で断ります。依存先がその間に記録し直された場合も断ります。`--body-file` の本文と、`--files` で記録するファイルは対象にしないので、`--expect-sha256` はこの2つと同時に指定できません。使い方の誤り（終了コード2）です
 - 新しい文書だけを作るコマンド（`new`、`extract --write`、`meeting --write`、`init`）は、すでにあるファイルを上書きしないので、この確認を行いません
 
 ### 既存のファイルの置き換え
@@ -849,9 +849,10 @@ decisions:
   - `--at` が、その文書の最新の記録、`modified`、最後の判断より前の場合（`at-before-record`）
   - `decisions` の形が正しくない文書（`unsafe-edit`）。先に手で修正します
 - `generated` と `content_sha256` は変えません。依存元は見直しの対象になりません
-- 承認の後に、意味の変更を記録したか、依存関係（`changes` を含む）を変えると、`validate` が `changed-after-approval` で警告します。意味の変更の `--at` には、最後の判断より後の日時を指定します。同じ日時は `at-before-record` で断ります。誤字の修正など、`verified` に記録した変更では警告しません。内容を承認の時点に戻すか、`decide` で判断をもう一度記録すると、警告は消えます。廃止した変更要求と、`decisions` のない変更要求は調べません
+- 承認の後に、意味の変更を記録したか、依存関係（`changes` を含む）を変えると、`validate` が `changed-after-approval` で警告します。意味の変更の `--at` には、最後の判断より後の日時を指定します。同じ日時は `at-before-record` で断ります。誤字の修正など、`verified` に記録した変更では警告しません。本文が承認した時点と違うのに、承認の後の `verified` がない場合も警告します。承認していない本文が、マージで入った場合などです。`decide` で判断をもう一度記録すると、警告は消えます。廃止した変更要求と、`decisions` のない変更要求は調べません
 - 既定では差分を示すだけです。`--write` を付けると書き込みます
-- `--format json`：`path`、`decision_state`、`decision`（追加した1件）、`confirm`、`diff`、`newIssues`、`errors`、`written`、`writeError` を返します
+- `--format json`：`path`、`decision_state`、`decision`（追加した1件）、`confirm`、`diff`、`newIssues`、`errors`、`written`、`writeError`、`readSha256` を返します
+- プレビューで確認した内容に対する判断だけを記録するには、プレビューの `readSha256` を `--expect-sha256` に渡します（上の「書き込む直前の確認」）
 - 終了コードは `stamp` と同じです
 - MCPの `propose_decide` は、同じ処理で案を作ります
 
