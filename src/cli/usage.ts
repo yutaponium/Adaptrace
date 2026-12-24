@@ -121,7 +121,8 @@ Commands:
   decide <document>   Record what was decided about a change request with --decision-state:
                       an entry is added to decisions, with the content it was decided
                       on, and the earlier ones stay; --agreed-by, --agreed-at and
-                      --basis tell the agreement (shows the change; --write applies it)
+                      --basis tell the agreement (shows the change; --write applies it).
+                      The files of resource and sources are not covered: see stale first
   mcp [bundle]        Run an MCP server over stdio for AI agents (read and propose only)
 
 Options:

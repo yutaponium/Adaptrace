@@ -342,10 +342,46 @@ test("a text a merge brought that was not approved is told", async () => {
   const decisions = /\ndecisions:\n.*(?=\n)/.exec(text(ours))?.[0] ?? "";
   writeFileSync(
     join(theirs, CR),
-    text(theirs).replace("\nmodified:", `${decisions}\nmodified:`),
+    text(theirs)
+      .replace("\nmodified:", `${decisions}\nmodified:`)
+      .replace("decision_state: proposed", "decision_state: approved"),
   );
   expect((await frontmatter(theirs)).decisions).toHaveLength(1);
   expect(await changed(theirs)).toBe(1);
+});
+
+test("a last entry that is not the latest, or not decision_state, is told", async () => {
+  const dir = bundleOf();
+  await decide(dir, "approved", ...at(3), "--write");
+  await decide(dir, "rejected", ...at(4), "--write");
+  const good = text(dir);
+  const told = async (of: string) => {
+    writeFileSync(join(dir, CR), of);
+    return (await issues(dir, "invalid-decisions")).length;
+  };
+  expect(await told(good)).toBe(0);
+  const by = /^decision_state: rejected$/m;
+  expect(await told(good.replace(by, "decision_state: approved"))).toBe(1);
+  // Both lines kept in a merge, in the wrong order.
+  const swapped = good.replace(/^( {2}- .*\n)( {2}- .*\n)/m, "$2$1");
+  expect(swapped).not.toBe(good);
+  expect(await told(swapped.replace(by, "decision_state: approved"))).toBe(1);
+  // A new decision settles it.
+  await decide(dir, "approved", ...at(5), "--write");
+  expect(await told(text(dir))).toBe(0);
+});
+
+test("an approval of a request changed since the last one says so", async () => {
+  const dir = bundleOf();
+  await decide(dir, "approved", ...at(3), "--write");
+  const agreed = ["--agreed-by", "A", "--agreed-at", "2026-01-03"];
+  expect((await decide(dir, "approved", ...agreed)).json.confirm).toEqual([]);
+  writeFileSync(join(dir, CR), `${text(dir)}\nTwice as much.\n`);
+  await does(dir, "review", CR, "--meaning-changed", ...at(4), "--write");
+  expect((await decide(dir, "approved", ...agreed)).json.confirm).toEqual([
+    expect.stringContaining("changed after it was approved"),
+  ]);
+  expect((await decide(dir, "rejected")).json.confirm).toEqual([]);
 });
 
 test("--expect-sha256 records a decision only on what the preview showed", async () => {
@@ -401,7 +437,10 @@ test("decisions that cannot be read are told", async () => {
       await issues(bundleOf({ decisions }), "invalid-decisions"),
     ).toHaveLength(1);
   expect(
-    await issues(bundleOf({ decisions: [good] }), "invalid-decisions"),
+    await issues(
+      bundleOf({ decision_state: "approved", decisions: [good] }),
+      "invalid-decisions",
+    ),
   ).toEqual([]);
 });
 

@@ -9,6 +9,7 @@ import {
   readConfig,
   readDecisionStates,
 } from "../core/config";
+import type { Frontmatter } from "../core/frontmatter";
 import { dependencyTargets } from "../core/graph";
 import { baselineHash, OLDER_METHOD } from "../core/hash";
 import {
@@ -21,7 +22,7 @@ import {
 import { pathTo, resolvePath } from "../core/links";
 import { stateKeysOf } from "../core/schema";
 import { recordTime } from "../core/stamps";
-import { decisionsOf, outcomeOf } from "../core/state";
+import { type Decided, decisionsOf, outcomeOf } from "../core/state";
 import { ownOf } from "../core/version";
 import type { Issue } from "./issue";
 import { migrateBundleCommand } from "./next-command";
@@ -245,15 +246,37 @@ function lastDecision(lc: Lifecycle, { path, frontmatter: fm }: Concept) {
   return decisionsOf(fm)?.at(-1);
 }
 
-// A request that is no longer what was approved (ADR-136): a change of meaning
-// was recorded after it (generated), of the text or not, or a dependency
-// changed, which may write no generated (the frontmatter side of the hash). A
-// body alone that differs is a fix of the wording, which leaves a verified
-// after generated; without one, a merge brought a text that was not approved.
-// Where a review followed on either branch, the two look the same.
+// Whether a request is no longer what `last` approved (ADR-136): a change of
+// meaning was recorded after it (generated), of the text or not, or a
+// dependency changed, which may write no generated (the frontmatter side of the
+// hash). A body alone that differs is a fix of the wording, which leaves a
+// verified after generated; without one, a merge brought a text that was not
+// approved. Where a review followed on either branch, the two look the same.
+export function changedSinceApproval(
+  { generated, verified, ...fm }: Frontmatter,
+  last: Decided | undefined,
+  states: Parameters<typeof outcomeOf>[1],
+): last is Decided {
+  if (last === undefined || outcomeOf(last.state, states) !== "approved") {
+    return false;
+  }
+  const now = ownOf({ generated, verified, ...fm });
+  if (now === null) return false;
+  const links = (of: string) => of.split("/")[0];
+  const reviewed = [verified]
+    .flat()
+    .some((v) => recordTime(v) >= recordTime(generated));
+  return (
+    recordTime(generated) > recordTime(last) ||
+    links(now) !== links(last.content) ||
+    (now !== last.content && !reviewed && generated !== undefined)
+  );
+}
+
 function checkApproval(lc: Lifecycle, concept: Concept, tell: Tell) {
-  const { type } = concept.frontmatter;
-  if (type === "Change Request" && decisionsOf(concept.frontmatter) === null) {
+  const { frontmatter: fm } = concept;
+  const all = decisionsOf(fm);
+  if (fm.type === "Change Request" && all === null) {
     tell(
       "warning",
       "invalid-decisions",
@@ -265,22 +288,22 @@ function checkApproval(lc: Lifecycle, concept: Concept, tell: Tell) {
   }
   const last = lastDecision(lc, concept);
   if (last === undefined) return;
-  const states = readDecisionStates(lc.bundle.root);
-  if (!states.ok || outcomeOf(last.state, states.value) !== "approved") return;
-  const { generated, verified } = concept.frontmatter;
-  const now = ownOf(concept.frontmatter);
-  if (now === null) return;
-  const links = (of: string) => of.split("/")[0];
-  const reviewed = [verified]
-    .flat()
-    .some((v) => recordTime(v) >= recordTime(generated));
-  if (
-    !(recordTime(generated) > recordTime(last)) &&
-    links(now) === links(last.content) &&
-    (now === last.content || reviewed || generated === undefined)
-  ) {
+  // decide writes both, the latest last: a merge or an edit by hand did this.
+  const late = all?.some((d) => recordTime(d) > recordTime(last)) ?? false;
+  if (late || String(fm.decision_state ?? "").trim() !== last.state) {
+    tell(
+      "warning",
+      "invalid-decisions",
+      "decisions",
+      late
+        ? "the last entry of decisions is not the latest one, so what was decided is not clear"
+        : `decision_state is not what the last entry of decisions tells ('${last.state}')`,
+      "put the entries in the order of at, and decision_state to the state of the last one, or record what was decided with adaptrace decide",
+    );
     return;
   }
+  const states = readDecisionStates(lc.bundle.root);
+  if (!states.ok || !changedSinceApproval(fm, last, states.value)) return;
   tell(
     "warning",
     "changed-after-approval",
@@ -312,7 +335,7 @@ export function agreementIssues(bundle: Bundle): Issue[] {
     const summary = `the last decision has no ${lacks.join(", ")}`;
     // A new entry takes nothing from the one before it.
     const advice =
-      "record the decision again with adaptrace decide, with all of --agreed-by, --agreed-at and --basis, those it has too; ask for what is not known, do not guess";
+      "record the decision again with adaptrace decide, with all of --agreed-by, --agreed-at and --basis, those it has too; it is then about the request as it is now; ask for what is not known, do not guess";
     return [
       {
         severity: "warning" as const,

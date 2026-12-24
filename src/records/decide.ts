@@ -4,6 +4,7 @@
 // stay; decision_state is what the last one says.
 import { entryCheck } from "../checks/conformance";
 import { hashDrift } from "../checks/drift";
+import { changedSinceApproval } from "../checks/lifecycle-check";
 import { stampCommand } from "../checks/next-command";
 import { type Failure, usageError, why } from "../checks/refusal";
 import type { Bundle } from "../core/bundle";
@@ -173,6 +174,17 @@ export function planDecide(
   }
   const confirm = toldOf([allowed]);
   const states = readDecisionStates(bundle.root);
+  const last = had.at(-1);
+  // The new entry ends the warning of validate (changed-after-approval).
+  if (
+    states.ok &&
+    outcomeOf(state, states.value) === "approved" &&
+    changedSinceApproval(fm, last, states.value)
+  ) {
+    confirm.push(
+      `the request changed after it was approved (${last.at}): check that this approval is of the request as it is now`,
+    );
+  }
   if (states.ok && outcomeOf(state, states.value) === "undecided") {
     confirm.push(
       `'${state}' does not mean approved, rejected or deferred, so the request stays undecided; if it does mean one, list it in decision_states of adaptrace.yml`,
