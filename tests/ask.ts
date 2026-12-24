@@ -46,7 +46,7 @@ export interface Tools {
     name: string,
     args?: Record<string, unknown>,
     // biome-ignore lint/suspicious/noExplicitAny: the result of any tool
-  ) => Promise<{ isError: boolean; json: any; text: string }>;
+  ) => Promise<{ isError: boolean; json: any; text: string; more: string }>;
   close: () => Promise<void>;
 }
 export async function tools(dir: string): Promise<Tools> {
@@ -65,6 +65,7 @@ export async function tools(dir: string): Promise<Tools> {
         isError: r.isError === true,
         json: JSON.parse(text),
         text: r.content[0]?.text ?? "",
+        more: r.content[1]?.text ?? "",
       };
     },
     close: () => client.close(),

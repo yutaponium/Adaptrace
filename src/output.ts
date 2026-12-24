@@ -7,6 +7,7 @@ import type { Bundle } from "./core/bundle";
 import type { Graph } from "./core/graph";
 import type { Updated } from "./core/history";
 import type { ImpactReport, StaleReport } from "./core/impact";
+import { untold } from "./core/lifecycle";
 import type { Against } from "./core/look";
 import { type States, statesIn } from "./core/state";
 import { code, escapeMarkdown } from "./core/text";
@@ -234,6 +235,22 @@ export function indent(text: string, prefix: string): string[] {
     .map((l) => `${prefix}${l}`);
 }
 
+// The documents whose phase cannot be told (ADR-145), beside a result that
+// may take them for ones in use: a line for each reason.
+export function untoldLines(bundle: Bundle): string[] {
+  const by = new Map<string, string[]>();
+  for (const { path, reason } of untold(bundle)) {
+    by.set(reason, [...(by.get(reason) ?? []), path]);
+  }
+  return [...by].map(([reason, paths]) => {
+    const some =
+      paths.length > 3
+        ? `${paths.slice(0, 3).join(", ")} and ${paths.length - 3} more`
+        : paths.join(", ");
+    return `whether these are retired cannot be told, so this result may be wrong for them: ${some}: ${reason}`;
+  });
+}
+
 export function assessToJson(
   ctx: AssessContext,
   assessments: Assessment[] | null,
@@ -250,6 +267,8 @@ export function assessToJson(
       ...againstJson(item.against),
       baseline: item.baseline,
       change: item.change,
+      // What replaced the target or amends it, in effect.
+      related: item.related.map(({ path, relation }) => ({ path, relation })),
       // True when the target had not changed, by its version and in git,
       // with no review request: nothing to review, so no LLM is asked and
       // nothing is proposed (ADR-101).

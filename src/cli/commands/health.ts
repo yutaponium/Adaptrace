@@ -16,6 +16,7 @@ import {
   readerFor,
   requiredBy,
   UsageError,
+  warnUntold,
   writeChanges,
 } from "../shared";
 
@@ -33,6 +34,7 @@ export async function runHealth(context: Context): Promise<number> {
     throw new UsageError(`--${writing} needs --keep or --unkeep`);
   }
   const bundle = await openBundle(bundleDir);
+  warnUntold(bundle);
   const findings = health(bundle, buildGraph(bundle));
   console.log(
     format === "json"

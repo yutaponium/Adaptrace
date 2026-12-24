@@ -10,6 +10,7 @@ import { buildGraph } from "../src/core/graph";
 import { baselineHash, documentHash } from "../src/core/hash";
 import { lastUpdated } from "../src/core/history";
 import { stale } from "../src/core/impact";
+import { asked, putDocs } from "./ask";
 import { hashRecords, stampFixture } from "./hashed";
 
 afterEach(() => {
@@ -1287,4 +1288,72 @@ test("link --dedupe leaves a target written twice once, writing only modified (A
     expect(refused.err()).not.toBe("");
     mock.restore();
   }
+});
+
+const dated = { generated: { by: "human:a", at: "2026-01-02T10:00:00+09:00" } };
+const settled = {
+  type: "Decision",
+  ...dated,
+  decision_state: "accepted",
+  finalized: dated.generated,
+};
+
+test("link judges each --add with those before it: amends names one document", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-link-"));
+  putDocs(dir, {
+    "d/a.md": settled,
+    "d/b.md": settled,
+    "d/n.md": { type: "Decision", ...dated },
+    "d/two.md": { type: "Decision", ...dated, amends: ["/d/a.md", "/d/b.md"] },
+    "d/one.md": { type: "Decision", ...dated, amends: "/d/a.md" },
+  });
+  const link = (path: string, ...args: string[]) =>
+    asked(["link", path, ...args, "--by", "human:a", "--bundle", dir]);
+  const both = await link(
+    "d/n.md",
+    "--add",
+    "amends=/d/a.md",
+    "--add",
+    "amends=/d/b.md",
+  );
+  expect(both.code).toBe(1);
+  expect(both.json.refused).toMatchObject([{ code: "phase-not-allowed" }]);
+  expect(both.err).toContain("amends only one");
+  // Changed for another in one command.
+  const other = await link(
+    "d/one.md",
+    "--remove",
+    "amends=/d/a.md",
+    "--add",
+    "amends=/d/b.md",
+  );
+  expect(other).toMatchObject({
+    code: 0,
+    json: { added: [{ to: "/d/b.md" }] },
+  });
+  const { json } = await asked(["validate", dir]);
+  expect(json).toContainEqual(
+    expect.objectContaining({ code: "invalid-replacement", file: "d/two.md" }),
+  );
+  await rm(dir, { recursive: true, force: true });
+});
+
+test("link judges --add without what the same command removes: it breaks a cycle", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-link-"));
+  const task = { type: "Task", ...dated };
+  putDocs(dir, {
+    "t/x.md": { ...task, depends_on: "/t/y.md" },
+    "t/y.md": { ...task, depends_on: "/t/x.md" },
+    "t/z.md": task,
+  });
+  const args = ["link", "t/x.md", "--by", "human:a", "--bundle", dir];
+  const add = ["--add", "depends_on=/t/z.md"];
+  const swapped = await asked([
+    ...args,
+    "--remove",
+    "depends_on=/t/y.md",
+    ...add,
+  ]);
+  expect(swapped).toMatchObject({ code: 0, json: { written: false } });
+  await rm(dir, { recursive: true, force: true });
 });

@@ -9,7 +9,12 @@ import { hashDrift, staleGenerated } from "../checks/drift";
 import { stampCommand } from "../checks/next-command";
 import { type Failure, usageError, why } from "../checks/refusal";
 import { validate } from "../checks/validate";
-import { type Bundle, withFiles } from "../core/bundle";
+import {
+  type Bundle,
+  type Concept,
+  withConcepts,
+  withFiles,
+} from "../core/bundle";
 import {
   addReviewRequest,
   comments,
@@ -67,6 +72,34 @@ export interface LinkChange {
   unreviewed: { dependency: string; since: Since[] }[];
   // What a person confirms of this change (ADR-134).
   confirm: string[];
+}
+
+// The bundle with `path` as these options leave its dependencies: what the
+// next one is judged against. One that names nothing is told of later.
+function withLinks(
+  bundle: Bundle,
+  doc: Concept,
+  remove: readonly LinkOption[],
+  add: readonly LinkOption[],
+): Bundle {
+  if (remove.length === 0 && add.length === 0) return bundle;
+  const frontmatter = { ...doc.frontmatter };
+  const named = (value: string) =>
+    namedDocument(bundle, value) ?? givenAs(value);
+  for (const { key, value } of remove) {
+    frontmatter[key] = (dependencyTargets(frontmatter[key]) ?? []).filter(
+      (v) =>
+        (dependencyTarget(bundle, v, doc.path) ?? writtenAs(v, doc.path)) !==
+        named(value),
+    );
+  }
+  for (const { key, value } of add) {
+    frontmatter[key] = [
+      ...(dependencyTargets(frontmatter[key]) ?? []),
+      `/${named(value)}`,
+    ];
+  }
+  return withConcepts(bundle, [{ ...doc, frontmatter }]);
 }
 
 // A single value stays a scalar if it was written as one, or is new.
@@ -249,11 +282,15 @@ export function planLink(
   if (refused !== null) return refused;
   const fm = doc.frontmatter;
   const judged = [
-    ...add.map((o) =>
-      permitted(bundle, path, "link-add", {
-        key: o.key as DependencyKey,
-        target: o.value,
-      }),
+    // Each as the document is by then: without those taken out, and with
+    // those added before it.
+    ...add.map((o, i) =>
+      permitted(
+        withLinks(bundle, doc, remove, add.slice(0, i)),
+        path,
+        "link-add",
+        { key: o.key as DependencyKey, target: o.value },
+      ),
     ),
     // One left once is judged as one taken out: both write the key anew.
     ...[...remove, ...dedupe].map((o) =>

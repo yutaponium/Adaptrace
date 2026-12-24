@@ -447,6 +447,10 @@ export function isRejected(bundle: Bundle, path: string): boolean {
   return standing.ok && standing.standing === "rejected";
 }
 
+export function isTold(bundle: Bundle, path: string): boolean {
+  return toldPhase(bundle, path) !== null;
+}
+
 export interface Untold {
   path: string;
   reason: string;

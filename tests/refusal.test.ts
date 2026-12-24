@@ -458,23 +458,36 @@ test("the spec's table gives each code the action of REFUSAL_CODES", () => {
   }
 });
 
-test("migrate is suggested with --no-git outside git", async () => {
-  const dir = await bundle(true);
-  await Bun.write(join(dir, "adaptrace.yml"), "format: 1\n");
-  const r = await cli([
-    "stamp",
-    "tasks/setup.md",
-    "--by",
-    "human:a",
-    "--bundle",
-    dir,
-    "--format",
-    "json",
-  ]);
-  expect(refusedOf(r.out)).toMatchObject([
-    { code: "older-format", command: `adaptrace migrate ${dir} --no-git` },
-  ]);
-});
+// The migration of format 1 does not look at git, and refuses --no-git.
+test.each([
+  [1, ""],
+  [2, " --no-git"],
+])(
+  "migrate is suggested to format %i outside git as it runs",
+  async (format, flag) => {
+    const dir = await bundle(true);
+    await Bun.write(join(dir, "adaptrace.yml"), `format: ${format}\n`);
+    const r = await cli([
+      "stamp",
+      "tasks/setup.md",
+      "--by",
+      "human:a",
+      "--bundle",
+      dir,
+      "--format",
+      "json",
+    ]);
+    expect(refusedOf(r.out)).toMatchObject([
+      { code: "older-format", command: `adaptrace migrate ${dir}${flag}` },
+    ]);
+    const plan = await cli([
+      "migrate",
+      dir,
+      ...flag.trim().split(" ").filter(Boolean),
+    ]);
+    expect(plan.err).not.toContain("--no-git");
+  },
+);
 
 test("the actions are the ones the skills know", () => {
   expect(REFUSAL_ACTIONS).toEqual([

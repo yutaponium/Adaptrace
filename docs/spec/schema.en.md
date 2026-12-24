@@ -140,7 +140,7 @@ Links are read as the CommonMark specification reads them ([ADR-121](../../.adap
 | error | `dependency-cycle` | The review chain (`depends_on`, `derived_from`, `satisfies`) or `supersedes` forms a cycle. For the review chain, only a cycle of documents neither finalized nor retired counts |
 | error | `invalid-finalized` | The form of `finalized` is wrong (lifecycle) |
 | error | `phase-unknown` | The phase of a document cannot be told for another reason, such as a wrong copy. When `record_types` or `decision_states` of `adaptrace.yml` cannot be read, this is told once, of `adaptrace.yml` (lifecycle) |
-| error | `invalid-replacement` | A document of a type kept up to date has `supersedes` or `amends`, or is named by one (lifecycle) |
+| error | `invalid-replacement` | A document of a type kept up to date has `supersedes` or `amends`, or is named by one. Or `amends` names more than one document (lifecycle) |
 | error | `target-not-finalized` | `supersedes` or `amends` of `finalized` names a document with no `finalized` (lifecycle) |
 | error | `finalized-mismatch` | `supersedes` or `amends` of a finalized document is not what its `finalized` records. A rejected decision is not checked (lifecycle) |
 | warning | `copy-mismatch` | A copy (`status`, `superseded_by`, `amended_by`) is not what the documents that replace or amend this one tell (lifecycle) |
@@ -841,6 +841,8 @@ Lists documents that match any of the following. The exit code is 0 even if old 
 
 Retired documents are not listed. A dependency on a retired document is compared like any other.
 If the same target is pointed to by several keys, the reasons are merged into one.
+`coverage`, `list`, `board`, `health`, `conflicts`, `estimate` and `meeting` warn on standard error about the documents whose phase cannot be told, as their results take them for ones not retired. The matching MCP tools tell it in another text after the result.
+
 Documents that cannot be compared with their dependencies are in `unknown` with the reason (`path` and `reason` in JSON): one without a record, one whose phase cannot be told, and one whose `content_sha256` is of `v1`.
 
 A document whose `work_state` is a done value is finished work ([ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)): a Task done, a Risk closed, a change request implemented and so on. A change upstream may mean reopening the work, so it is not left out. It is shown apart, after the other documents, under a "Done" heading. In JSON, its `done` is `true`. A draft is not approved, so it is not shown as done, whatever its `work_state`.
@@ -1035,6 +1037,7 @@ For each direct dependent (`depends_on`, `derived_from`, `satisfies`) of the cha
 - Indirect dependents are not covered. Update the direct dependents first, then run `assess` on those documents
 - For each dependent, it shows the diff of the target. It compares the target at the git commit that last changed the dependent with the target in the current working tree. If the dependent has no commit, or the target does not exist in that commit, the previous version is "unknown"
 - Whether the target changed is told by the version in `dependency_versions`, as `stale` tells it. The git diff only shows what changed ([ADR-101](../../.adaptrace/decisions/adr-101-assess-versions.md)). When the version changed and the target in the commit that last changed the dependent is not the version the dependent was reviewed against, the previous version is "unknown", as the diff would show only a part of the change, or none; for example, when the change of the target and that of the dependent were committed together
+- The documents that replaced the changed document, and those that amend a part of it, are in `related`, with `path` and `relation` (`replaces` or `amends`). The prompt for the LLM has their text too, and what differs from the last review
 - Each item in JSON has `to`, `version`, `reviewedVersion` and `since`, as in `impact`
 
 ### Judgment by an LLM
@@ -1401,6 +1404,7 @@ In JSON, each requirement's status is in `coverage`, and the number of requireme
   - A document of a requirement type: done when that requirement is `covered`. Its status is shown in `coverage` in JSON
   - Milestone: like a Task, done when its `work_state` is a done value. It is not judged from the work in its scope. When a release is finished, set the Milestone's `work_state` to a done value
   - Others (such as a Decision): satisfy the requirement if they exist. `done` is `null`
+  - A document whose phase cannot be told is not done, since it may be retired ([ADR-145](../../.adaptrace/decisions/adr-145-copy-out-of-place.md))
   - A draft is not done, whatever its type, because it is not approved ([ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)). An example is a decision proposed by `extract`. A requirement satisfied only by drafts is `open`, not `uncovered`, so the documents waiting for approval are seen. In the milestone's work list (`scope`), they are not done either. In JSON, its `draft` is `true`, and the output says `draft`. For a type kept up to date, remove its `status` when it is approved, and set it to `status: deprecated` when it is not taken
 - With `--milestone <document>`, only the milestone's scope is shown. The document is a `type: Milestone` document that is not retired
   - The scope starts from the documents the milestone waits for (`depends_on` and `blocks`) and is followed nearest first. The direction is the same as in `board`

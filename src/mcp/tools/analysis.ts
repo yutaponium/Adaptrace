@@ -38,6 +38,7 @@ import {
   fail,
   failUsage,
   json,
+  jsonOf,
   READ_ONLY,
   SETTLED_DESCRIPTION,
   type ToolContext,
@@ -109,7 +110,7 @@ export function registerConflicts(
     },
     async ({ settled }) => {
       const bundle = await open();
-      return json(conflicts(bundle, buildGraph(bundle), settled));
+      return jsonOf(bundle, conflicts(bundle, buildGraph(bundle), settled));
     },
   );
 }
@@ -185,7 +186,7 @@ export function registerHealth(server: McpServer, { open }: ToolContext): void {
     },
     async () => {
       const bundle = await open();
-      return json(healthToJson(health(bundle, buildGraph(bundle))));
+      return jsonOf(bundle, healthToJson(health(bundle, buildGraph(bundle))));
     },
   );
 }
@@ -236,7 +237,8 @@ export function registerCoverage(
         }
         found = path;
       }
-      return json(
+      return jsonOf(
+        bundle,
         coverage(bundle, buildGraph(bundle), {
           milestone: found,
           types,
@@ -269,7 +271,7 @@ export function registerBoard(
     async ({ done }) => {
       const bundle = await open();
       const config = (await readConfig()) ?? defaultBacklogConfig();
-      return json({
+      return jsonOf(bundle, {
         columns: board(
           bundle,
           buildGraph(bundle),

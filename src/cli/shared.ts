@@ -28,6 +28,7 @@ import { CLOCK_AHEAD_MS } from "../core/stamps";
 import { realDay, zonedSeconds } from "../core/time";
 import { replaceFile } from "../core/write-file";
 import { DEFAULT_JOBS } from "../llm/llm";
+import { untoldLines } from "../output";
 import { conceptPath, isNullText } from "../records/propose";
 
 export const DEFAULT_BUNDLE = ".adaptrace";
@@ -351,6 +352,11 @@ export function warnUnknown(unknown: readonly Unknown[]): void {
   for (const { path, reason } of unknown) {
     warn(`${path} cannot be told to need a review or not: ${reason}`);
   }
+}
+
+// Of the commands with no such list in their results.
+export function warnUntold(bundle: Bundle): void {
+  for (const line of untoldLines(bundle)) warn(line);
 }
 
 export async function isDirectory(path: string): Promise<boolean> {

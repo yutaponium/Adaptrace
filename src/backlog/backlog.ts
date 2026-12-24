@@ -6,7 +6,12 @@ import { posix } from "node:path";
 import { adviceOf, formIssueOf } from "../checks/conformance";
 import { hashDrift, staleGenerated } from "../checks/drift";
 import { type Failure, usageError, why } from "../checks/refusal";
-import { type Bundle, type Concept, withFiles } from "../core/bundle";
+import {
+  type Bundle,
+  type Concept,
+  withConcepts,
+  withFiles,
+} from "../core/bundle";
 import { bundleTimeZone } from "../core/config";
 import { type Frontmatter, parseDocument } from "../core/frontmatter";
 import { BASELINE_KEY, contentHash, hashable } from "../core/hash";
@@ -1137,7 +1142,9 @@ export function leaveOutDependents(
 // The imports that judge() refuses in a document there now, left out with the
 // reason: each key they change is judged as set and link judge it, and a body
 // as stamp does. Against the bundle with the new tasks of this run, as one may
-// come to depend on them.
+// come to depend on them, and without the dependencies its other imports take
+// out, as two tasks may come to depend the other way round. One left out keeps
+// its dependencies, so the rest is judged again.
 function leaveOutRefused(bundle: Bundle, plan: SyncPlan): void {
   const isNew = (w: Write) =>
     w.side === "adaptrace" && !bundle.concepts.has(w.path);
@@ -1146,35 +1153,65 @@ function leaveOutRefused(bundle: Bundle, plan: SyncPlan): void {
     plan.writes.filter(isNew).map((w) => ({ path: w.path, text: textOf(w) })),
   );
   const refused = new Set<string>();
-  for (const w of plan.writes) {
-    const concept = bundle.concepts.get(w.path);
-    if (w.side !== "adaptrace" || w.kind === undefined || !concept) continue;
-    const before = concept.frontmatter;
-    const { added, removed } = dependsOnChange(before, w.frontmatter, w.path);
-    const key = "depends_on" as const;
-    const judged = [
-      ...["title", "work_state", "tags", "backlog"]
-        .filter((k) => !Bun.deepEquals(before[k], w.frontmatter[k]))
-        .map((k) =>
-          permitted(withNew, w.path, "set", {
-            key: k,
-            value: w.frontmatter[k],
-          }),
-        ),
-      ...added.map((target) =>
-        permitted(withNew, w.path, "link-add", { key, target }),
-      ),
-      ...[...removed].map((target) =>
-        permitted(withNew, w.path, "link-remove", { key, target }),
-      ),
-      ...(bodyText(concept.body) === bodyText(w.body)
+  const key = "depends_on" as const;
+  for (let more = true; more; ) {
+    more = false;
+    const imports = plan.writes.flatMap((w) => {
+      const concept = bundle.concepts.get(w.path);
+      return w.side !== "adaptrace" ||
+        w.kind === undefined ||
+        !concept ||
+        refused.has(w.path)
         ? []
-        : [permitted(withNew, w.path, "stamp", { bodyChanged: true })]),
-    ];
-    const no = judged.find((j) => "error" in j);
-    if (no === undefined || !("error" in no)) continue;
-    refused.add(w.path);
-    plan.errors.push({ path: w.path, message: `not imported: ${no.error}` });
+        : [
+            {
+              w,
+              concept,
+              ...dependsOnChange(concept.frontmatter, w.frontmatter, w.path),
+            },
+          ];
+    });
+    const without = withConcepts(
+      withNew,
+      imports
+        .filter((i) => i.removed.size > 0)
+        .map(({ w, concept, added }) => ({
+          ...concept,
+          frontmatter: {
+            ...concept.frontmatter,
+            [key]: strings(w.frontmatter[key]).filter(
+              (v) => !added.includes(v),
+            ),
+          },
+        })),
+    );
+    for (const { w, concept, added, removed } of imports) {
+      const before = concept.frontmatter;
+      const judged = [
+        ...["title", "work_state", "tags", "backlog"]
+          .filter((k) => !Bun.deepEquals(before[k], w.frontmatter[k]))
+          .map((k) =>
+            permitted(withNew, w.path, "set", {
+              key: k,
+              value: w.frontmatter[k],
+            }),
+          ),
+        ...added.map((target) =>
+          permitted(without, w.path, "link-add", { key, target }),
+        ),
+        ...[...removed].map((target) =>
+          permitted(withNew, w.path, "link-remove", { key, target }),
+        ),
+        ...(bodyText(concept.body) === bodyText(w.body)
+          ? []
+          : [permitted(withNew, w.path, "stamp", { bodyChanged: true })]),
+      ];
+      const no = judged.find((j) => "error" in j);
+      if (no === undefined || !("error" in no)) continue;
+      refused.add(w.path);
+      more = true;
+      plan.errors.push({ path: w.path, message: `not imported: ${no.error}` });
+    }
   }
   plan.writes = plan.writes.filter((w) => !refused.has(w.path));
   plan.actions = plan.actions.filter(

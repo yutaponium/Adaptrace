@@ -18,6 +18,7 @@ import {
   parseTimeout,
   pickFormat,
   UsageError,
+  warnUntold,
 } from "../shared";
 
 export async function runConflicts({
@@ -38,6 +39,7 @@ export async function runConflicts({
   const timeout = parseTimeout(values.timeout);
   const jobs = parseJobs(values.jobs);
   const bundle = await openBundle(bundleDir);
+  warnUntold(bundle);
   const report = conflicts(bundle, buildGraph(bundle), settled);
   const llm = llmCommand(values.llm);
   const judged =

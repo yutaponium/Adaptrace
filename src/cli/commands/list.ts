@@ -16,6 +16,7 @@ import {
   pickFormat,
   pickOption,
   UsageError,
+  warnUntold,
 } from "../shared";
 
 export async function runList({ bundleDir, values }: Context): Promise<number> {
@@ -46,6 +47,7 @@ export async function runList({ bundleDir, values }: Context): Promise<number> {
     pickOption("--status", values.status, [...LIFECYCLE_STATUSES]);
   }
   const bundle = await openBundle(bundleDir);
+  warnUntold(bundle);
   // Git is read only when the last update is shown or sorted on.
   const needsUpdated =
     sort === UPDATED || (columns ?? DEFAULT_COLUMNS).includes(UPDATED);

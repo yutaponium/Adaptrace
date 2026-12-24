@@ -13,6 +13,7 @@ import {
   openBundle,
   pickFormat,
   UsageError,
+  warnUntold,
 } from "../shared";
 
 export async function runCoverage({
@@ -22,6 +23,7 @@ export async function runCoverage({
   const format = pickFormat(values.format, ["text", "markdown", "json"]);
   const done = await doneStates(values.done, values.backlog);
   const bundle = await openBundle(bundleDir);
+  warnUntold(bundle);
   let milestone: string | undefined;
   if (values.milestone !== undefined) {
     const found = findConcept(bundle, values.milestone);

@@ -46,6 +46,7 @@ import {
   pickFormat,
   pickOption,
   UsageError,
+  warnUntold,
 } from "../shared";
 
 export async function runMeeting({
@@ -106,6 +107,7 @@ export async function runMeeting({
   const timeout = parseTimeout(values.timeout);
   const jobs = parseJobs(values.jobs);
   const bundle = await openBundle(bundleDir);
+  warnUntold(bundle);
   const requests = [...new Set([dir, ...rest])].map((arg) => {
     const found = findConcept(bundle, arg);
     if (found === null) {

@@ -135,6 +135,17 @@ function checkReplacements(lc: Lifecycle, concept: Concept, tell: Tell) {
         `it has no effect; remove it${facts.record ? "" : ", or take what it changes to a document that is finalized"}`,
       );
     }
+    // With two, the phase could not be told when one of them retires
+    // (ADR-143). finalized.amends is checked where it is read.
+    if (key === "amends" && facts.record && now.size > 1) {
+      tell(
+        "error",
+        "invalid-replacement",
+        key,
+        `amends names ${[...now].map(pathTo).join(", ")}, and a document amends only one`,
+        "leave the one it changes a part of; make another document for each of the others",
+      );
+    }
     const open = [...did].filter((p) => {
       const target = lc.facts.get(p);
       return target?.record === true && !target.finalized;

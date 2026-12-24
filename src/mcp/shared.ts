@@ -10,6 +10,7 @@ import {
 } from "../checks/refusal";
 import type { Bundle } from "../core/bundle";
 import { parseDocument } from "../core/frontmatter";
+import { untoldLines } from "../output";
 import { proposal } from "../records/propose";
 import { forTools } from "./words";
 
@@ -28,6 +29,21 @@ export function json(value: unknown): ToolResult {
   return {
     content: [{ type: "text", text: JSON.stringify(forTools(value), null, 2) }],
   };
+}
+
+// The same, then what cannot be told of the bundle as another text: the CLI
+// tells it on stderr.
+export function jsonOf(bundle: Bundle, value: unknown): ToolResult {
+  const result = json(value);
+  const unknown = untoldLines(bundle);
+  return unknown.length === 0
+    ? result
+    : {
+        content: [
+          ...result.content,
+          { type: "text", text: `Warning: ${unknown.join("\n")}` },
+        ],
+      };
 }
 
 // A tool's refusal: the message, then the refusal as JSON (ADR-107),

@@ -1031,3 +1031,57 @@ test("a draft's dependency on a task imported in the same sync is left to review
   expect(target).toBeDefined();
   expect(text).not.toContain("dependency_versions");
 });
+
+test("two tasks that come to depend the other way round are imported together", async () => {
+  for (const name of ["design", "build"]) {
+    const path = join(dir, `.adaptrace/tasks/${name}.md`);
+    const text = await readFile(path, "utf8");
+    await writeFile(
+      path,
+      text.replace(
+        "type: Task\n",
+        "type: Task\ngenerated: { by: human:a, at: 2026-10-01T00:00:00Z }\n",
+      ),
+    );
+  }
+  await hashRecords(join(dir, ".adaptrace"));
+  await sync();
+  const { bundle, backlog } = await plan();
+  const idOf = (path: string) =>
+    (
+      bundle.concepts.get(path)?.frontmatter.backlog as
+        | { id: string }
+        | undefined
+    )?.id ?? "";
+  const [design, build] = [idOf("tasks/design.md"), idOf("tasks/build.md")];
+  const file = async (id: string) =>
+    join(
+      backlog.root,
+      "tasks",
+      (await readdir(join(backlog.root, "tasks"))).find((f) =>
+        f.toLowerCase().startsWith(`${id.toLowerCase()} `),
+      ) ?? "",
+    );
+  const depend = async (id: string, on: string | null) => {
+    const text = await readFile(await file(id), "utf8");
+    const rest = text.replace(/^dependencies:.*\n(?:\s+- .*\n)*/m, "");
+    await writeFile(
+      await file(id),
+      on === null
+        ? rest
+        : rest.replace(/^title:.*\n/m, (l) => `${l}dependencies:\n  - ${on}\n`),
+    );
+  };
+  await depend(build, null);
+  await depend(design, build);
+  const p = await sync();
+  expect(p.errors).toEqual([]);
+  expect(kinds(p).sort()).toEqual([
+    "import tasks/build.md",
+    "import tasks/design.md",
+  ]);
+  const fm = (await loadBundle(join(dir, ".adaptrace"))).concepts;
+  expect(fm.get("tasks/design.md")?.frontmatter.depends_on).toEqual([
+    "/tasks/build.md",
+  ]);
+});

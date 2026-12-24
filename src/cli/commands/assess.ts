@@ -5,7 +5,12 @@ import { findConcept } from "../../core/impact";
 import { zonedSeconds } from "../../core/time";
 import type { AssessContext } from "../../llm/assess";
 import { assessContext } from "../../llm/assess";
-import { type Assessment, assess, withoutFrontmatter } from "../../llm/llm";
+import {
+  type Assessment,
+  assess,
+  differsBeside,
+  withoutFrontmatter,
+} from "../../llm/llm";
 import { assessToJson, day, indent, plural } from "../../output";
 import {
   type Command,
@@ -99,12 +104,20 @@ export function formatAssess(
           `  The earlier version of ${ctx.target} is unknown (${item.path} has no commit, or ${ctx.target} was not in it).`,
         );
       } else if (item.change === "") {
-        lines.push(`  ${ctx.target} has not changed since then.`);
+        lines.push(`  The text of ${ctx.target} has not changed since then.`);
       } else {
         lines.push(
           `  Changes since ${item.baseline?.commit.slice(0, 7)} (${item.baseline?.at}):`,
         );
         lines.push(...indent(item.change, "    "));
+      }
+      for (const what of differsBeside(item)) {
+        lines.push(`  Differs since the review: ${what}`);
+      }
+      for (const r of item.related) {
+        lines.push(
+          `  ${r.relation === "amends" ? "Amended" : "Replaced"} by ${r.path}`,
+        );
       }
       continue;
     }

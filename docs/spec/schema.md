@@ -145,7 +145,7 @@ finalized: { by: human:sato, at: 2026-11-20T10:00:00+09:00, supersedes: /decisio
 | error | `dependency-cycle` | 見直しの連鎖（`depends_on`・`derived_from`・`satisfies`）か `supersedes` が循環している。見直しの連鎖は、確定も廃止もしていない文書どうしの循環だけを数える |
 | error | `invalid-finalized` | `finalized` の形が正しくない（段階の検査） |
 | error | `phase-unknown` | 写しのキーの誤りなど、ほかの理由で文書の段階を判定できない。`adaptrace.yml` の `record_types` か `decision_states` を読めない場合は、`adaptrace.yml` の指摘として1件だけ示す（段階の検査） |
-| error | `invalid-replacement` | 更新を続ける型の文書が、`supersedes` か `amends` を持つか、指されている（段階の検査） |
+| error | `invalid-replacement` | 更新を続ける型の文書が、`supersedes` か `amends` を持つか、指されている。または、`amends` が2つ以上の文書を指す（段階の検査） |
 | error | `target-not-finalized` | `finalized` の `supersedes` か `amends` が、`finalized` のない文書を指している（段階の検査） |
 | error | `finalized-mismatch` | 確定した文書の `supersedes` か `amends` が、`finalized` の記録と違う。却下した決定は調べない（段階の検査） |
 | warning | `copy-mismatch` | `status`、`superseded_by`、`amended_by` の写しが、正本から求めた値と違う（段階の検査） |
@@ -846,6 +846,8 @@ adaptrace review tasks/sender.md --keep-requests --by human:sato                
 
 廃止した文書は列挙しません。廃止した文書への依存は、ほかの依存と同じく比べます。
 同じ依存先を複数のキーで指していても、理由は1つにまとめます。
+`coverage`、`list`、`board`、`health`、`conflicts`、`estimate`、`meeting` は、段階を判定できない文書を、標準エラー出力の警告で示します。結果では、廃止していないものとして扱うためです。対応するMCPのツールは、結果の後に別のテキストで示します。
+
 依存先と比べられない文書は、理由とともに `unknown` に示します。JSONでは `path` と `reason` です。記録のない文書、段階を判定できない文書、`content_sha256` が `v1` の文書です。
 
 `work_state` が完了の値の文書は、終わった作業です（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)）。終わったTask、閉じたRisk、実装済みの変更要求などです。依存先が変わると作業の再開が要る場合があるので、対象から外さずに示します。ただし、ほかの文書の後に「Done」の見出しを付けて分けて示します。JSONでは `done` が `true` です。下書きの文書は、承認されていないので、`work_state` が完了の値でも完了として示しません。
@@ -1040,6 +1042,7 @@ adaptrace health --unkeep tasks/a.md:redundant-dependency=depends_on:/tasks/c.md
 - 間接の依存元は対象にしません。直接の依存元を更新してから、その文書について `assess` を実行します
 - 依存元ごとに、依存先の差分を示します。比較するのは、その依存元を最後に変えたgitのコミットでの依存先と、今の作業ツリーの依存先です。依存元にコミットがないか、そのコミットに依存先がなければ、前の版は「不明」です
 - 依存先が変わったかは、`stale` と同じく `dependency_versions` の版で判定します。gitの差分は、何が変わったかを示す材料にだけ使います（[ADR-101](../../.adaptrace/decisions/adr-101-assess-versions.md)）。版が変わっていて、依存元を最後に変えたコミットの依存先が、依存元が見直したときの版でなければ、前の版を「不明」とします。差分が変更の一部しか示さないか、何も示さないためです。依存先の変更と依存元の変更を、1つのコミットに入れた場合などです
+- 変わった文書を置き換えた文書と、その一部を改めた文書があれば、`related` に `path` と `relation`（`replaces` か `amends`）で示します。LLMに渡す指示にも、その内容と、前の見直しから変わった点を含めます
 - JSONの各要素には、`impact` と同じ `to`、`version`、`reviewedVersion`、`since` を示します
 
 ### LLMによる判定
@@ -1406,6 +1409,7 @@ JSONでは、要件ごとの状況を `coverage` に、状況ごとの件数を 
   - 要件の型の文書：その要件が `covered` なら、終わったとみなします。JSONの `coverage` に、その要件の状況を示します
   - Milestone：Taskと同じく、`work_state` が完了の値なら終わったとみなします。マイルストーンの範囲の作業から判断はしません。リリースが終わったら、Milestoneの `work_state` を終わった値にしてください
   - それ以外（Decisionなど）：あれば満たしているとみなします。`done` は `null` です
+  - 段階を判定できない文書は、廃止しているかもしれないので、終わっていないとみなします（[ADR-145](../../.adaptrace/decisions/adr-145-copy-out-of-place.md)）
   - 下書きの文書は、型にかかわらず、終わっていないとみなします。承認されていないためです（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)）。`extract` が作った判断の案などです。下書きだけが満たす要件は、`uncovered` ではなく `open` になり、承認を待つ文書があることが分かります。範囲の作業の一覧（`scope`）でも、終わっていないとみなします。JSONの `draft` が `true` で、出力では `draft` と示します。更新を続ける型の下書きは、承認したら `status` を外し、採用しないなら `status: deprecated` にします
 - `--milestone <文書>` を付けると、マイルストーンの範囲だけを示します。文書は、廃止していない `type: Milestone` の文書です
   - 範囲は、マイルストーンが待っている文書（`depends_on` と `blocks`）から始めて、近い順にたどります。向きは `board` と同じです

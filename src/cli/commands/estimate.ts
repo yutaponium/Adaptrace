@@ -5,6 +5,7 @@ import { finishedStates } from "../../backlog/backlog-files";
 import { why } from "../../checks/refusal";
 import { buildGraph } from "../../core/graph";
 import { byReviewOrder, findConcept, type Order } from "../../core/impact";
+import { leadingGraph } from "../../core/lifecycle";
 import { code, safeWords } from "../../core/text";
 import { counts, docLink, plural, stateWords } from "../../output";
 
@@ -21,6 +22,7 @@ import {
   pickFormat,
   pickOrder,
   UsageError,
+  warnUntold,
 } from "../shared";
 
 export async function runEstimate({
@@ -39,6 +41,7 @@ export async function runEstimate({
   const timeout = parseTimeout(values.timeout);
   const jobs = parseJobs(values.jobs);
   const bundle = await openBundle(bundleDir);
+  warnUntold(bundle);
   const find = (arg: string) => {
     const found = findConcept(bundle, arg);
     if (found === null) {
@@ -50,7 +53,7 @@ export async function runEstimate({
   // Without starting documents, the request's changes (ADR-023).
   const targets =
     dir === undefined && request !== null
-      ? changedBy(buildGraph(bundle), request)
+      ? changedBy(leadingGraph(bundle, buildGraph(bundle)), request)
       : [...new Set([dir ?? "", ...rest].map(find))];
   if (targets.length === 0) {
     throw failure({

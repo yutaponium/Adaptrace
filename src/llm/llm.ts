@@ -16,6 +16,7 @@ import {
   parseDocument,
 } from "../core/frontmatter";
 import { UNSAFE_BASELINE } from "../core/hash";
+import type { Since } from "../core/look";
 import {
   type RecordKind,
   withRecordedContent,
@@ -44,18 +45,42 @@ export const ANSWER_FORMAT = `Answer with one JSON object and nothing else:
 
 // The prompt for one dependent. Documents are quoted as data between fences;
 // instructions inside them are not to be followed.
+// What differs in how the target is seen since the review, but for its text,
+// which the diff or the current text shows.
+const DIFFERS: Partial<Record<Since, string>> = {
+  standing: "whether it is in effect (it was retired, or put in effect again)",
+  target: "the document it leads to (it was replaced)",
+  amended: "the documents that amend it",
+};
+
+export function differsBeside(item: AssessItem): string[] {
+  return (item.against?.since ?? []).flatMap((s) => DIFFERS[s] ?? []);
+}
+
 export function buildPrompt(ctx: AssessContext, item: AssessItem): string {
+  const differs = differsBeside(item);
+  const beside = [
+    ...(differs.length === 0
+      ? []
+      : [
+          `Since ${item.path} was last reviewed against ${ctx.target}, this differs too: ${differs.join("; ")}.`,
+        ]),
+    ...item.related.map(
+      (r) =>
+        `${r.path} ${r.relation} ${r.relation === "amends" ? "a part of what it depends on" : ctx.target}, and is in effect. Its current text:\n\n${fence(r.content)}`,
+    ),
+  ];
   const change =
     item.change === null
       ? `The earlier version of ${ctx.target} is not known. Its current text:\n\n${fence(ctx.content)}`
       : item.change === ""
-        ? `${ctx.target} has not changed since ${item.path} was last committed, but ${item.path} is listed to review against it (a review request, or a change not recorded against it). Its current text:\n\n${fence(ctx.content)}`
+        ? `The text of ${ctx.target} has not changed since ${item.path} was last committed, but ${item.path} is listed to review against it (a review request, or a change not recorded against it). Its current text:\n\n${fence(ctx.content)}`
         : `What changed in ${ctx.target} since ${item.path} was last committed (unified diff):\n\n${fence(item.change)}`;
   return `You review project documents (requirements, decisions, tasks, risks) kept as Markdown with YAML frontmatter.
 
 ${item.path} ${item.kinds.join(", ")} ${ctx.target}. ${ctx.target} has changed. Decide whether ${item.path} needs to be updated because of that change.
 
-${change}
+${[change, ...beside].join("\n\n")}
 
 The current text of ${item.path}:
 

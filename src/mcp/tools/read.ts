@@ -11,7 +11,13 @@ import { statesIn } from "../../core/state";
 import { graphToJson } from "../../output";
 import { showDocument } from "../../records/show";
 
-import { failUsage, json, READ_ONLY, type ToolContext } from "../shared";
+import {
+  failUsage,
+  json,
+  jsonOf,
+  READ_ONLY,
+  type ToolContext,
+} from "../shared";
 
 export function registerValidate(
   server: McpServer,
@@ -86,7 +92,7 @@ export function registerListDocuments(
               d.decision_state === decision_state) &&
             (status === undefined || d.status === status),
         );
-      return json(docs);
+      return jsonOf(bundle, docs);
     },
   );
 }

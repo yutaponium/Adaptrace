@@ -10,6 +10,7 @@ import { parseDocument } from "../core/frontmatter";
 import type { EdgeKind, Graph } from "../core/graph";
 import { git, type Updated } from "../core/history";
 import { impact, propagates } from "../core/impact";
+import { amendedBy, followed, lifecycle } from "../core/lifecycle";
 import type { Against } from "../core/look";
 import { sameVersion, versionOf } from "../core/version";
 
@@ -44,6 +45,16 @@ export interface AssessItem {
   // that is not the version reviewed (both changes in one commit, for one:
   // the diff would show only a part of the change, or none; ADR-101).
   change: string | null;
+  // The documents in effect that tell what the target says now, beside it:
+  // what replaced it, in order, and what amends the last of them. The diff
+  // of the target shows none of these.
+  related: Related[];
+  content: string;
+}
+
+export interface Related {
+  path: string;
+  relation: "replaces" | "amends";
   content: string;
 }
 
@@ -101,6 +112,15 @@ export async function assessContext(
   const report = impact(bundle, graph, updated, target);
   const current = await readFile(join(bundle.root, target), "utf8");
   const items: AssessItem[] = [];
+  const lc = lifecycle(bundle);
+  const readAll = (paths: readonly string[], relation: Related["relation"]) =>
+    Promise.all(
+      paths.map(async (path) => ({
+        path,
+        relation,
+        content: await readFile(join(bundle.root, path), "utf8"),
+      })),
+    );
   for (const a of report.affected) {
     if (a.depth !== 1 || (!a.needsReview && !options.all)) continue;
     const kinds = graph.edges
@@ -124,6 +144,7 @@ export async function assessContext(
     const whole =
       !changed ||
       (reviewed !== null && from !== null && sameVersion(from, reviewed));
+    const led = followed(lc, target, a.path);
     items.push({
       path: a.path,
       // None of its own: it named a document the target replaced.
@@ -135,6 +156,13 @@ export async function assessContext(
       against: a.against,
       unchanged: since?.length === 0 && !a.requested && diff === "",
       change: whole ? diff : null,
+      related: [
+        ...(await readAll(led.slice(1), "replaces")),
+        ...(await readAll(
+          amendedBy(lc, led.at(-1) ?? target).filter((p) => p !== a.path),
+          "amends",
+        )),
+      ],
       content: await readFile(join(bundle.root, a.path), "utf8"),
     });
   }

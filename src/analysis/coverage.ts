@@ -14,6 +14,7 @@ import {
   isDraft as isDraftIn,
   isRejected,
   isRetired,
+  isTold,
   leadingGraph,
 } from "../core/lifecycle";
 import { DONE_STATES, type FinishedStates, statesFor } from "../core/schema";
@@ -139,7 +140,7 @@ export function coverage(
   const isDone = (path: string): boolean | null => {
     const t = typeOf(path);
     if (t !== "Task" && t !== "Milestone") return null;
-    if (isDraft(path)) return false;
+    if (isDraft(path) || !isTold(bundle, path)) return false;
     return isDoneIn(fm(path), done);
   };
   const isRequirement = (path: string) => {
@@ -267,7 +268,8 @@ export function coverage(
 
   // Whether a satisfier is done: a Task or a Milestone by its state; a
   // requirement by being covered; others track no work (null). A draft is
-  // not done, whatever its type: it is not approved (ADR-063). A cycle of
+  // not done, whatever its type: it is not approved (ADR-063). Nor is one whose
+  // phase cannot be told: it may be retired (ADR-145). A cycle of
   // requirements counts as not done.
   // With a milestone, a requirement that is shown counts only the work in the
   // scope ("scoped"); a requirement that satisfies one of them and is not
@@ -277,7 +279,7 @@ export function coverage(
   const visiting = new Set<string>();
   // A shown requirement has one status: scoped, wherever it is reached.
   const satisfied = (path: string): boolean | null =>
-    isDraft(path)
+    isDraft(path) || !isTold(bundle, path)
       ? false
       : isRequirement(path)
         ? statusOf(path, shown?.has(path) === true) === "covered"
