@@ -4,9 +4,7 @@ import { afterEach, expect, mock, spyOn, test } from "bun:test";
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { validateAll } from "../src/checks/drift";
 import { run } from "../src/cli";
-import { loadBundle } from "../src/core/bundle";
 import { hashRecords } from "./hashed";
 
 afterEach(() => {
@@ -44,8 +42,9 @@ test("a bundle without adaptrace.yml, or with one newer or unreadable, is refuse
   try {
     const cases: [string | null, string][] = [
       [null, "the bundle has no adaptrace.yml"],
-      ["format: 3\n", "adaptrace.yml has format 3, newer than 2"],
-      ["format: 1\n", "adaptrace.yml has format 1, older than 2"],
+      ["format: 4\n", "adaptrace.yml has format 4, newer than 3"],
+      ["format: 1\n", "adaptrace.yml has format 1, older than 3"],
+      ["format: 2\n", "adaptrace.yml has format 2, older than 3"],
       ["format: [\n", "fix it by hand"],
     ];
     for (const [config, message] of cases) {
@@ -54,60 +53,19 @@ test("a bundle without adaptrace.yml, or with one newer or unreadable, is refuse
       const err = capture();
       expect(await run(args)).toBe(1);
       expect(err()).toContain(message);
-      if (config === null || config === "format: 1\n") {
+      if (config === null || /[12]/.test(config)) {
         expect(err()).toContain("adaptrace migrate");
       }
       mock.restore();
     }
     await expect(readFile(join(dir, "tasks/entry.md"))).rejects.toThrow();
-    // With format 2, the same command writes the document.
-    await writeFile(join(dir, "adaptrace.yml"), "format: 2\n");
+    // With format 3, the same command writes the document.
+    await writeFile(join(dir, "adaptrace.yml"), "format: 3\n");
     capture();
     expect(await run(args)).toBe(0);
     expect(await readFile(join(dir, "tasks/entry.md"), "utf8")).toContain(
       "sha256:",
     );
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
-
-test("supersede writes content_sha256 with the request on a relinked document never recorded", async () => {
-  const dir = await copy("tests/fixtures/supersede");
-  try {
-    // tasks/sender.md has no record at all: it follows the rules, and
-    // nothing it hides can be taken as recorded.
-    const sender = join(dir, "tasks/sender.md");
-    await writeFile(
-      sender,
-      (await readFile(sender, "utf8")).replace(/^generated: .*\n/m, ""),
-    );
-    capture();
-    expect(
-      await run([
-        "supersede",
-        "--by",
-        "adaptrace/test",
-        "decisions/mail.md",
-        "decisions/sns.md",
-        "--bundle",
-        dir,
-        "--write",
-      ]),
-    ).toBe(0);
-    const text = await readFile(sender, "utf8");
-    expect(text).toMatch(
-      /review_requested:\n {2}- \{ by: adaptrace\/supersede, at: [^,]+, because: \/decisions\/sns.md \}\n/,
-    );
-    expect(text).toMatch(
-      /\ncontent_sha256: \{ frontmatter: "v1:[0-9a-f]{64}", body: "v1:[0-9a-f]{64}" \}\n/,
-    );
-    // The hash is of the content after the rewrite: no stale-generated.
-    expect(
-      validateAll(await loadBundle(dir)).filter(
-        (i) => i.file === "tasks/sender.md" && i.code === "stale-generated",
-      ),
-    ).toEqual([]);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -137,105 +95,6 @@ test("a new document is checked for its records, and validate's errors in it are
     const out = log.mock.calls.map((c) => String(c[0])).join("\n");
     expect(out).toContain("[dependency-cycle]");
     expect(out).not.toContain("adaptrace migrate");
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
-
-test("supersede refuses a document never recorded whose content changed after its request", async () => {
-  const dir = await copy("tests/fixtures/supersede");
-  try {
-    const sender = join(dir, "tasks/sender.md");
-    await writeFile(
-      sender,
-      (await readFile(sender, "utf8")).replace(/^generated: .*\n/m, ""),
-    );
-    capture();
-    expect(
-      await run([
-        "supersede",
-        "--by",
-        "adaptrace/test",
-        "decisions/mail.md",
-        "decisions/sns.md",
-        "--bundle",
-        dir,
-        "--write",
-      ]),
-    ).toBe(0);
-    // Changed by hand after the hashed request, then relinked again.
-    await writeFile(sender, `${await readFile(sender, "utf8")}\nBy hand.\n`);
-    const text = await readFile(sender, "utf8");
-    await writeFile(
-      sender,
-      text.replace(
-        "  - /decisions/sns.md\n",
-        "  - /decisions/sns.md\n  - /decisions/sms.md\n",
-      ),
-    );
-    mock.restore();
-    const err = capture();
-    expect(
-      await run([
-        "supersede",
-        "--by",
-        "adaptrace/test",
-        "decisions/sms.md",
-        "decisions/sns.md",
-        "--bundle",
-        dir,
-        "--write",
-      ]),
-    ).toBe(1);
-    expect(err()).toContain(
-      "tasks/sender.md: the content (body) changed after Adaptrace last wrote or recorded it (content_sha256)",
-    );
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
-
-test("supersede refuses a new document never recorded whose content changed after its request", async () => {
-  const dir = await copy("tests/fixtures/supersede");
-  try {
-    const sender = join(dir, "tasks/sender.md");
-    await writeFile(
-      sender,
-      (await readFile(sender, "utf8")).replace(/^generated: .*\n/m, ""),
-    );
-    capture();
-    expect(
-      await run([
-        "supersede",
-        "--by",
-        "adaptrace/test",
-        "decisions/mail.md",
-        "decisions/sns.md",
-        "--bundle",
-        dir,
-        "--write",
-      ]),
-    ).toBe(0);
-    // Changed by hand after the hashed request: supersede would record
-    // that edit in the generated it writes on the new document.
-    await writeFile(sender, `${await readFile(sender, "utf8")}\nBy hand.\n`);
-    mock.restore();
-    const err = capture();
-    expect(
-      await run([
-        "supersede",
-        "--by",
-        "adaptrace/test",
-        "tasks/old.md",
-        "tasks/sender.md",
-        "--bundle",
-        dir,
-        "--write",
-      ]),
-    ).toBe(1);
-    expect(err()).toContain(
-      "tasks/sender.md: its content changed after Adaptrace last wrote it (content_sha256) with no record",
-    );
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -318,111 +177,6 @@ test("link removes a dependency that closes a cycle: validate's errors are check
     expect(await readFile(join(dir, "tasks/ca.md"), "utf8")).not.toContain(
       "depends_on",
     );
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
-
-test("new shows its preview in a bundle without adaptrace.yml, and refuses to write there", async () => {
-  const dir = await copy("tests/fixtures/supersede");
-  try {
-    await rm(join(dir, "adaptrace.yml"));
-    const args = [
-      "new",
-      "tasks/x.md",
-      "--type",
-      "Task",
-      "--title",
-      "X",
-      "--by",
-      "human:sato",
-      "--bundle",
-      dir,
-    ];
-    capture();
-    expect(await run(args)).toBe(0);
-    mock.restore();
-    const err = capture();
-    expect(await run([...args, "--write"])).toBe(1);
-    expect(err()).toContain("the bundle has no adaptrace.yml");
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
-
-test("supersede refuses a document never recorded whose content changed by hand after its request (ADR-086)", async () => {
-  const dir = await copy("tests/fixtures/supersede");
-  try {
-    const sender = join(dir, "tasks/sender.md");
-    await writeFile(
-      sender,
-      (await readFile(sender, "utf8")).replace(/^generated: .*\n/m, ""),
-    );
-    capture();
-    expect(
-      await run([
-        "supersede",
-        "--by",
-        "adaptrace/test",
-        "decisions/mail.md",
-        "decisions/sns.md",
-        "--bundle",
-        dir,
-        "--write",
-      ]),
-    ).toBe(0);
-    // The body changed by hand after the request: content_sha256 tells it.
-    await writeFile(sender, `${await readFile(sender, "utf8")}\nBy hand.\n`);
-    mock.restore();
-    const err = capture();
-    expect(
-      await run([
-        "supersede",
-        "--by",
-        "adaptrace/test",
-        "tasks/old.md",
-        "tasks/sender.md",
-        "--bundle",
-        dir,
-      ]),
-    ).toBe(1);
-    expect(err()).toContain(
-      "its content changed after Adaptrace last wrote it (content_sha256)",
-    );
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
-
-test("supersede tells the entry check's remedy for a request without content_sha256, not stamp", async () => {
-  const dir = await copy("tests/fixtures/supersede");
-  try {
-    await writeFile(join(dir, "adaptrace.yml"), "format: 2\n");
-    const sender = join(dir, "tasks/sender.md");
-    await writeFile(
-      sender,
-      // A request an earlier version wrote, before content_sha256.
-      (await readFile(sender, "utf8"))
-        .replace(/^content_sha256: .*\n/m, "")
-        .replace(
-          /^generated: .*\n/m,
-          "review_requested:\n  - { by: human:a, at: 2026-01-01T00:00:00Z }\n",
-        ),
-    );
-    const err = capture();
-    expect(
-      await run([
-        "supersede",
-        "--by",
-        "adaptrace/test",
-        "tasks/old.md",
-        "tasks/sender.md",
-        "--bundle",
-        dir,
-      ]),
-    ).toBe(1);
-    expect(err()).toContain("--reviewed");
-    expect(err()).not.toContain("record it with adaptrace stamp");
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

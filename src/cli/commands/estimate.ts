@@ -6,7 +6,7 @@ import { why } from "../../checks/refusal";
 import { buildGraph } from "../../core/graph";
 import { byReviewOrder, findConcept, type Order } from "../../core/impact";
 import { code, safeWords } from "../../core/text";
-import { counts, docLink, plural } from "../../output";
+import { counts, docLink, plural, stateWords } from "../../output";
 
 import {
   backlogConfig,
@@ -144,7 +144,7 @@ export function formatEstimate(
         : "";
     const hours =
       typeof s?.sizing?.hours === "number" ? String(s.sizing.hours) : "";
-    const state = `${i.state ?? ""}${i.reopens ? " (reopens)" : ""}`;
+    const state = `${stateWords(i)}${i.reopens ? " (reopens)" : ""}`;
     if (markdown) {
       lines.push(
         // docLink already escapes the title for Markdown.

@@ -19,7 +19,14 @@ async function report(options: ListOptions = {}) {
 
 test("lists live documents with the default columns, by path", async () => {
   const r = await report();
-  expect(r.columns).toEqual(["type", "state", "owner", "due", "updated"]);
+  expect(r.columns).toEqual([
+    "type",
+    "work_state",
+    "decision_state",
+    "owner",
+    "due",
+    "updated",
+  ]);
   // risks/old.md is deprecated.
   expect(r.rows.map((row) => row.path)).toEqual([
     "change-requests/cr-001.md",
@@ -34,6 +41,7 @@ test("lists live documents with the default columns, by path", async () => {
     values: [
       "Risk",
       "open",
+      "",
       "sato, tanaka",
       "2026-12-15",
       "2026-11-01T10:00:00+09:00",
@@ -42,8 +50,14 @@ test("lists live documents with the default columns, by path", async () => {
 });
 
 test("filters by type, state and status; the type column goes when filtered on", async () => {
-  const open = await report({ type: "Risk", state: "open" });
-  expect(open.columns).toEqual(["state", "owner", "due", "updated"]);
+  const open = await report({ type: "Risk", workState: "open" });
+  expect(open.columns).toEqual([
+    "work_state",
+    "decision_state",
+    "owner",
+    "due",
+    "updated",
+  ]);
   expect(open.rows.map((row) => row.path)).toEqual([
     "risks/lockin.md",
     "risks/sim-swap.md",
@@ -77,34 +91,36 @@ test("picks columns, reads nested keys, and sorts numbers as numbers with empty 
 });
 
 test("text lines up wide characters; markdown and csv escape their values", async () => {
-  const r = await report({ columns: ["state", "owner"] });
+  const r = await report({
+    columns: ["decision_state", "work_state", "owner"],
+  });
   const text = formatList(r, "text");
   const lines = text.split("\n");
   // The title of cr-001.md is Japanese: two cells per character.
   expect(lines[0]).toBe(
-    "path                       title                                 state     owner",
+    "path                       title                                 decision_state  work_state  owner",
   );
   expect(lines[1]).toBe(
-    "change-requests/cr-001.md  SMS でもコードを受け取れるようにする  approved  sato",
+    "change-requests/cr-001.md  SMS でもコードを受け取れるようにする  approved                    sato",
   );
   expect(text.endsWith("4 documents")).toBe(true);
   const md = formatList(r, "markdown", "https://example.com/b");
   expect(md.split("\n").slice(0, 2)).toEqual([
-    "| Document | state | owner |",
-    "| --- | --- | --- |",
+    "| Document | decision\\_state | work\\_state | owner |",
+    "| --- | --- | --- | --- |",
   ]);
   expect(md).toContain(
-    "| [Locked in to IdP-X](https://example.com/b/risks/lockin.md) | open | sato, tanaka |",
+    "| [Locked in to IdP-X](https://example.com/b/risks/lockin.md) |  | open | sato, tanaka |",
   );
   const csv = formatList(r, "csv").split("\r\n");
-  expect(csv[0]).toBe("path,title,state,owner");
+  expect(csv[0]).toBe("path,title,decision_state,work_state,owner");
   expect(csv).toContain(
-    'risks/sim-swap.md,"SIM swap, ""port-out"" fraud",open,suzuki',
+    'risks/sim-swap.md,"SIM swap, ""port-out"" fraud",,open,suzuki',
   );
   expect(csv).toContain(
-    'risks/lockin.md,Locked in to IdP-X,open,"sato, tanaka"',
+    'risks/lockin.md,Locked in to IdP-X,,open,"sato, tanaka"',
   );
-  expect(formatList({ columns: ["state"], rows: [] }, "text")).toBe(
+  expect(formatList({ columns: ["work_state"], rows: [] }, "text")).toBe(
     "No documents.",
   );
 });
@@ -273,7 +289,7 @@ test("control characters are blanked; empty markdown says so; an unknown sort ke
   ]);
   const r = list(bundle, new Map(), { type: "Item", columns: ["owner"] });
   expect(formatList(r, "text").split("\n")[1]).toBe("items/c.md  a [2Jb  x y");
-  expect(formatList({ columns: ["state"], rows: [] }, "markdown")).toBe(
+  expect(formatList({ columns: ["work_state"], rows: [] }, "markdown")).toBe(
     "No documents.",
   );
   spyOn(console, "log").mockImplementation(() => {});

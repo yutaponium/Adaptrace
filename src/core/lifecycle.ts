@@ -7,9 +7,15 @@
 // may have done. No date is compared and nothing is written.
 import { posix } from "node:path";
 import type { Bundle, Concept } from "./bundle";
-import { CONFIG_FILE, type DecisionOutcome, type Setting } from "./config";
+import {
+  CONFIG_FILE,
+  type DecisionOutcome,
+  readDecisionStates,
+  readRecordTypes,
+  type Setting,
+} from "./config";
 import { comments, parseDocument, safeEdit } from "./frontmatter";
-import { dependencyTargets } from "./graph";
+import { dependencyTargets, type Edge, type Graph } from "./graph";
 import { HASH_METHOD, type HashMethod } from "./hash";
 import { pathTo, resolvePath } from "./links";
 import { RESERVED_FILENAMES } from "./schema";
@@ -24,7 +30,11 @@ export type Standing = "live" | "rejected" | "retired";
 // Why something cannot be told. The codes are those of a refusal for the
 // same cause (checks/refusal.ts). `path` is the file to fix.
 export interface Problem {
-  code: "record-to-fix" | "unreadable-frontmatter" | "invalid-config";
+  code:
+    | "record-to-fix"
+    | "unreadable-frontmatter"
+    | "invalid-config"
+    | "older-hash-method";
   path: string;
   message: string;
 }
@@ -403,10 +413,70 @@ function retirement(
   return { ok: true, reason: null };
 }
 
-// Whether a document is retired, as format 2 tells it: by its status alone.
-// The commands ask this one place, until they are told by phaseOf (specs/004).
+// The lifecycle of a bundle by its settings, worked out once: a bundle does
+// not change (withFiles gives another one).
+const lifecycles = new WeakMap<Bundle, Lifecycle>();
+export function lifecycle(bundle: Bundle): Lifecycle {
+  const known = lifecycles.get(bundle);
+  if (known !== undefined) return known;
+  const lc = lifecycleOf(
+    bundle,
+    readRecordTypes(bundle.root),
+    readDecisionStates(bundle.root),
+  );
+  lifecycles.set(bundle, lc);
+  return lc;
+}
+
+// What the commands ask of a document in a word. Of one nothing is told of,
+// none of these holds: untold lists it, beside the result.
+function toldPhase(bundle: Bundle, path: string): PhaseOf | null {
+  if (!bundle.concepts.has(path)) return null;
+  const phase = phaseOf(lifecycle(bundle), path);
+  return phase.ok ? phase : null;
+}
 export function isRetired(bundle: Bundle, path: string): boolean {
-  return bundle.concepts.get(path)?.frontmatter.status === "deprecated";
+  return toldPhase(bundle, path)?.phase === "retired";
+}
+export function isDraft(bundle: Bundle, path: string): boolean {
+  return toldPhase(bundle, path)?.phase === "draft";
+}
+export function isRejected(bundle: Bundle, path: string): boolean {
+  if (!bundle.concepts.has(path)) return false;
+  const standing = standingOf(lifecycle(bundle), path);
+  return standing.ok && standing.standing === "rejected";
+}
+
+export interface Untold {
+  path: string;
+  reason: string;
+}
+// The documents whose phase cannot be told, by path, with why.
+export function untold(bundle: Bundle): Untold[] {
+  const lc = lifecycle(bundle);
+  return [...bundle.concepts.keys()].sort(byPath).flatMap((path) => {
+    const phase = phaseOf(lc, path);
+    return phase.ok ? [] : [{ path, reason: phase.problem.message }];
+  });
+}
+
+// The graph with each dependency on the document it leads to now, for what
+// the commands work out from it. What a document replaces or amends, and the
+// links of a body, name the document itself.
+export function leadingGraph(bundle: Bundle, graph: Graph): Graph {
+  const lc = lifecycle(bundle);
+  const edges = graph.edges.map((e) =>
+    ["references", "supersedes", "amends"].includes(e.kind)
+      ? e
+      : { ...e, to: destinationOf(lc, e.to, e.from) },
+  );
+  const backlinks = new Map<string, Edge[]>();
+  for (const e of edges) {
+    const incoming = backlinks.get(e.to);
+    if (incoming === undefined) backlinks.set(e.to, [e]);
+    else incoming.push(e);
+  }
+  return { ...graph, edges, backlinks };
 }
 
 export function phaseOf(lc: Lifecycle, path: string): Told<PhaseOf> {

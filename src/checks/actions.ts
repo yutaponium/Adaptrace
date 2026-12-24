@@ -24,8 +24,7 @@ import { word } from "./next-command";
 import { type Refusal, type RefusalCode, refusal } from "./refusal";
 import { refusedKey } from "./set-keys";
 
-// amends is not one of DEPENDENCY_KEYS until format 3.
-export type LinkKey = DependencyKey | "amends";
+export type LinkKey = DependencyKey;
 
 // What may be told of each operation. Without it, judge() answers for the
 // operation as a whole: conditional when some of it would be refused.
@@ -793,36 +792,11 @@ function conditionsOfSet(s: Subject): string[] {
   if (s.is.phase === "fixed") out.push("sources only gains entries");
   return out;
 }
-// As refusedKey, for the keys that format 3 adds, or changes with another
-// command (ADR-134 to ADR-139). What a connector writes (ADR-137) comes with it.
-const LIFECYCLE_KEYS = new Map([
-  // What a document may have and become follows from it (ADR-147).
-  [
-    "type",
-    "'type' is given when a document is made: make a new one of the type, and cancel this one if it is no longer needed",
-  ],
-  [
-    "state",
-    "'state' is two keys: use work_state for progress, or decision_state for a decision",
-  ],
-  ["amends", "'amends' is a dependency key: use adaptrace link"],
-  ["supersedes", "'supersedes' is a dependency key: use adaptrace link"],
-  ["decisions", "'decisions' is a record: use adaptrace decide"],
-  ["work_events", "'work_events' is a record: use adaptrace event"],
-  ["origin", "'origin' is a record of where the document came from"],
-  ["snapshot", "'snapshot' is a record: use adaptrace snapshot"],
-  ["finalized", "'finalized' is a record: use adaptrace finalize"],
-  ["moved", "'moved' is a record: use adaptrace move"],
-  ["superseded_by", "'superseded_by' is a copy: finalize writes it"],
-  ["amended_by", "'amended_by' is a copy: finalize writes it"],
-]);
 
 // Null when the key may be set.
 function setKey(s: Subject, d: Details["set"]): Judgement | null {
   const { key, value } = d;
-  // One left after the migration may go.
-  if (key === "state" && value === undefined) return null;
-  const why = LIFECYCLE_KEYS.get(key) ?? refusedKey(key);
+  const why = refusedKey(key, value === undefined);
   if (why !== null) return usage(s, why, "leave it out of set");
   if (key === "decision_state" && has(s.fm.finalized)) {
     return tooLate(s, "its decision_state cannot change");

@@ -20,9 +20,9 @@ export interface HealthFinding {
   message: string;
   // deprecated-target and redundant-dependency: the edge in question.
   edge?: Edge;
-  // deprecated-target: the live documents that supersede the target,
-  // directly or through other deprecated ones.
-  replacedBy?: string[];
+  // deprecated-target: the retired document the dependency leads to: its
+  // target, or what replaced that.
+  leadsTo?: string;
   // redundant-dependency: the longer path that reaches the same document.
   via?: Edge[];
   // The record of keeping this suggestion (ADR-106); for unmatched-kept,

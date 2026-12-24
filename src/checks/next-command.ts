@@ -3,7 +3,6 @@
 // for a bundle outside git. <you> is what a person decides.
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { readConfig } from "../core/config";
 
 // Whether a .git (a directory, or a file for a worktree) is at `dir` or
 // above it.
@@ -24,12 +23,10 @@ export function word(text: string): string {
     : `'${text.replaceAll("'", "'\\''")}'`;
 }
 
-// migrate on the whole bundle. --no-git is for the first migration of a
-// bundle outside git, the one with no adaptrace.yml: a migrated bundle
-// refuses it (ADR-085).
+// migrate on the whole bundle. --no-git is for a bundle outside git (ADR-085):
+// it is told only where there is something to migrate.
 export function migrateBundleCommand(root: string): string {
-  const noGit = readConfig(root).state === "missing" && !insideRepository(root);
-  return `adaptrace migrate ${word(root)}${noGit ? " --no-git" : ""}`;
+  return `adaptrace migrate ${word(root)}${insideRepository(root) ? "" : " --no-git"}`;
 }
 
 // migrate --reviewed on one document, after a person reviewed it whole.

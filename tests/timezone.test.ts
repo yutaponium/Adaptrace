@@ -88,27 +88,27 @@ test("a time is written in a time zone's offset, and UTC with Z", () => {
 });
 
 test("adaptrace.yml takes a timezone, and refuses one that is not a time zone", () => {
-  expect(parseConfig("format: 2\ntimezone: Asia/Tokyo\n")).toEqual({
+  expect(parseConfig("format: 3\ntimezone: Asia/Tokyo\n")).toEqual({
     state: "ok",
-    format: 2,
+    format: 3,
     timezone: "Asia/Tokyo",
   });
-  expect(parseConfig("format: 2\ntimezone: UTC\n")).toEqual({
+  expect(parseConfig("format: 3\ntimezone: UTC\n")).toEqual({
     state: "ok",
-    format: 2,
+    format: 3,
     timezone: "UTC",
   });
-  expect(parseConfig("format: 2\n")).toEqual({ state: "ok", format: 2 });
+  expect(parseConfig("format: 3\n")).toEqual({ state: "ok", format: 3 });
   for (const text of [
-    "format: 2\ntimezone: Asia/Tokio\n",
+    "format: 3\ntimezone: Asia/Tokio\n",
     // An offset, an abbreviation or a link name of no region (ADR-114).
-    "format: 2\ntimezone: '+09:00'\n",
-    "format: 2\ntimezone: JST\n",
-    "format: 2\ntimezone: Japan\n",
-    "format: 2\ntimezone: 9\n",
-    "format: 2\ntimezone: [Asia/Tokyo]\n",
-    "format: 2\ntimezone: Asia/Tokyo\ntimezone: UTC\n",
-    "{ format: 2, timezone: UTC }\n",
+    "format: 3\ntimezone: '+09:00'\n",
+    "format: 3\ntimezone: JST\n",
+    "format: 3\ntimezone: Japan\n",
+    "format: 3\ntimezone: 9\n",
+    "format: 3\ntimezone: [Asia/Tokyo]\n",
+    "format: 3\ntimezone: Asia/Tokyo\ntimezone: UTC\n",
+    "{ format: 3, timezone: UTC }\n",
   ]) {
     expect(parseConfig(text).state).toBe("invalid");
   }
@@ -117,7 +117,7 @@ test("adaptrace.yml takes a timezone, and refuses one that is not a time zone", 
 test("stamp writes now in the bundle's time zone, and a time moved past a record keeps it", async () => {
   // A record a little ahead of the clock: the time written moves past it.
   const ahead = isoSeconds(Date.now() + 30_000);
-  const dir = await bundle("format: 2\ntimezone: Asia/Tokyo\n", ahead);
+  const dir = await bundle("format: 3\ntimezone: Asia/Tokyo\n", ahead);
   const args = ["stamp", "a", "--bundle", dir, "--by", "human:sato"];
   expect((await cli([...args, "--write"])).code).toBe(0);
   const at = generatedAt(await readFile(join(dir, "a.md"), "utf8"));
@@ -125,7 +125,7 @@ test("stamp writes now in the bundle's time zone, and a time moved past a record
   expect(Date.parse(at ?? "")).toBe(Date.parse(ahead) + 1000);
 
   // Without a time zone, UTC as before.
-  const utc = await bundle("format: 2\n", "2026-11-01T10:00:00+09:00");
+  const utc = await bundle("format: 3\n", "2026-11-01T10:00:00+09:00");
   expect(
     (
       await cli([
@@ -143,7 +143,7 @@ test("stamp writes now in the bundle's time zone, and a time moved past a record
 
   // --at is written as given.
   const given = await bundle(
-    "format: 2\ntimezone: Asia/Tokyo\n",
+    "format: 3\ntimezone: Asia/Tokyo\n",
     "2026-11-01T10:00:00+09:00",
   );
   expect(
@@ -168,7 +168,7 @@ test("stamp writes now in the bundle's time zone, and a time moved past a record
 
 test("a timezone that is not a time zone refuses every write", async () => {
   const dir = await bundle(
-    "format: 2\ntimezone: Asia/Tokio\n",
+    "format: 3\ntimezone: Asia/Tokio\n",
     "2026-11-01T10:00:00+09:00",
   );
   const before = await readFile(join(dir, "a.md"), "utf8");
@@ -197,8 +197,8 @@ test("init writes the machine's time zone into adaptrace.yml", async () => {
   const written = isTimeZoneName(machine) ? machine : undefined;
   expect(readConfig(root)).toEqual(
     written === undefined
-      ? { state: "ok", format: 2 }
-      : { state: "ok", format: 2, timezone: written },
+      ? { state: "ok", format: 3 }
+      : { state: "ok", format: 3, timezone: written },
   );
   const log = await readFile(join(root, "log.md"), "utf8");
   expect(log).toContain(`## ${zonedDate(written, new Date())}`);
@@ -206,7 +206,7 @@ test("init writes the machine's time zone into adaptrace.yml", async () => {
 
 test("today prints today's date in the bundle's time zone, or in --timezone (ADR-114)", async () => {
   const dir = await bundle(
-    "format: 2\ntimezone: Asia/Tokyo\n",
+    "format: 3\ntimezone: Asia/Tokyo\n",
     "2026-11-01T10:00:00+09:00",
   );
   const out = async (args: string[]) => {
@@ -262,7 +262,7 @@ test("today prints today's date in the bundle's time zone, or in --timezone (ADR
     action: "update-adaptrace",
   });
   // No timezone: refused, for the person to tell theirs.
-  await writeFile(join(dir, "adaptrace.yml"), "format: 2\n");
+  await writeFile(join(dir, "adaptrace.yml"), "format: 3\n");
   const none = await out(["today", "--bundle", dir, "--format", "json"]);
   expect(none.code).toBe(1);
   expect(JSON.parse(none.text).refused[0]).toMatchObject({

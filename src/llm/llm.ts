@@ -22,8 +22,9 @@ import {
   withRecordedDependencies,
 } from "../core/record-kind";
 import { latestRecords } from "../core/record-read";
-import { UNSAFE_SEEN } from "../core/seen";
 import { contentChanged, withModified } from "../core/stamps";
+import { UNSAFE_SEEN } from "../core/version";
+import { copied, permitted } from "../records/permit";
 import { type Proposal, proposal } from "../records/propose";
 import { hiddenDependencies, recordStamp } from "../records/stamp";
 import type { AssessContext, AssessItem } from "./assess";
@@ -388,6 +389,28 @@ export async function assess(
         proposal: null,
       };
     }
+    // What its phase allows, as review asks it (ADR-134).
+    const judged = reviewed
+      ? permitted(bundle, item.path, "review", {
+          bodyChanged: contentChanged(item.content, reworded, item.path),
+          meaningChanged: moves,
+        })
+      : null;
+    const start = reviewed ? copied(bundle, item.path, reworded) : reworded;
+    const refusal =
+      judged !== null && "error" in judged
+        ? judged
+        : typeof start === "string"
+          ? null
+          : start;
+    if (refusal !== null || typeof start !== "string") {
+      return {
+        ...base,
+        judgment,
+        withheld: `no record proposed: ${refusal?.error}`,
+        proposal: null,
+      };
+    }
     // Never recorded: verified alone would be left, which validate warns
     // about; as review refuses it (ADR-097).
     if (
@@ -405,11 +428,10 @@ export async function assess(
     }
     // verified would also count as a review against the other dependencies
     // changed since, which this assessment did not look at (ADR-072).
-    const hidden =
-      reviewed && !moves
-        ? hiddenDependencies(bundle, item.path, [ctx.target])
-        : [];
-    if (hidden.length > 0) {
+    const hidden = reviewed
+      ? hiddenDependencies(bundle, item.path, [ctx.target])
+      : [];
+    if (hidden.length > 0 && !moves) {
       return {
         ...base,
         judgment,
@@ -419,21 +441,22 @@ export async function assess(
     }
     const recorded =
       !reviewed || stamp === null
-        ? reworded
+        ? start
         : moves
-          ? editFrontmatter(reworded, { generated: stamp }, ["timestamp"])
-          : addVerified(reworded, stamp);
-    // The content recorded, in content_sha256 (ADR-086). A generated
-    // proposal is a change of meaning, which records the dependency
-    // assessed only; a verified one, a review (ADR-088).
-    const kind: RecordKind = moves ? "changed" : "reviewed";
+          ? editFrontmatter(start, { generated: stamp }, ["timestamp"])
+          : addVerified(start, stamp);
+    // The content recorded, in content_sha256 (ADR-086). It was looked at
+    // against the dependency assessed: a review (ADR-088), but for an update
+    // of a document that others changed under too, which stays to review.
+    const kind: RecordKind = !moves
+      ? "reviewed"
+      : hidden.length === 0
+        ? "reviewed-changed"
+        : "changed";
     const baselined =
       stamp === null || !reviewed || recorded === null
         ? null
         : withRecordedContent(withModified(recorded, stamp), item.path);
-    // The dependencies reviewed, in dependency_versions (ADR-088): all for a
-    // verified (none other is hidden, as checked above); for an update,
-    // only the one assessed, which the update answers.
     const text =
       baselined === null
         ? null
@@ -443,7 +466,6 @@ export async function assess(
             bundle,
             kind,
             concept?.frontmatter ?? null,
-            [ctx.target],
           );
     if (reviewed && text === null) {
       return {

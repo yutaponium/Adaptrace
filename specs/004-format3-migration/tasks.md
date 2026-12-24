@@ -97,13 +97,13 @@ description: "format: 3 への移行と、共通の判定への切り替えの�
 
 ### Implementation for User Story 2
 
-- [ ] T031 [US2] `src/core/config.ts` の `FORMAT` を `3` に上げ、`src/core/hash.ts` の既定を `v2` にする。`src/core/stamps.ts` の `CONTENT_KEYS` にも `amends` を加え、`amends` だけの変更で `generated` が進むことを確認する。`src/core/schema.ts` に、`data-model.md` の「加わるキーと変わるキー.work_state」「加わるキーと変わるキー.decision_state」「加わるキーと変わるキー.decisions」「加わるキーと変わるキー.finalized」「加わるキーと変わるキー.amends」「加わるキーと変わるキー.superseded_by」「加わるキーと変わるキー.amended_by」「加わるキーと変わるキー.content_sha256」「加わるキーと変わるキー.dependency_versions」を加え、「加わるキーと変わるキー.state」を外す。`src/cli/commands/migrate.ts` から `planFormat3` を使い、`from`、`to`、`confirm`、`refused` を出力する。`adaptrace.yml` を最後に書き、途中で失敗したら、書いた文書と、gitかコピーから元に戻す手順を示す。プレビューには、全員の環境とCIをv4.0に上げてから移行するという案内も出す（FR-001、FR-004、FR-005、FR-007）
-- [ ] T032 [US2] `src/checks/conformance.ts` の `newerFormatRefusal` を、移行の前のバンドルも断る形に変える。`src/cli/shared.ts`、`src/mcp.ts` で使い、`compareWarning` を削除する（FR-026、R6）
-- [ ] T033 [US2] `src/core/lifecycle.ts` の `isRetired` の中身を `phaseOf` に変える。`readRecordTypes` の一覧（既定はER-001）を渡す。判定できない文書を、各コマンドの結果とは別に返せるようにする（FR-020、FR-035、R4）
-- [ ] T034 [US2] `src/core/impact.ts` と `src/cli/commands/stale.ts` を `needsReview` と `reviewStateOf` に切り替える。`since`、`to`、`unknown` を出力する（FR-022、`contracts/cli.md`）
-- [ ] T035 [US2] `src/analysis/progress.ts` と `src/analysis/health.ts` を切り替える。`health` は、依存元が固定でなく、行き先が廃止のときだけ示す
-- [ ] T036 [US2] `src/analysis/conflicts.ts`、`src/analysis/coverage.ts`、`src/analysis/estimate.ts`、`src/analysis/meeting.ts`、`src/backlog/board.ts`、`src/core/graph.ts`、`src/llm/assess.ts` で、依存先を行き先の文書に読み替える。却下した決定は `coverage` に数えない（FR-020、ER-005c）
-- [ ] T037 [US2] `src/mcp/tools/read.ts`、`src/mcp/tools/analysis.ts`、`src/mcp/tools/context.ts` の出力を、CLIと同じにする（`contracts/mcp.md`）
+- [X] T031 [US2] `src/core/config.ts` の `FORMAT` を `3` に上げ、`src/core/hash.ts` の既定を `v2` にする。`src/core/stamps.ts` の `CONTENT_KEYS` にも `amends` を加え、`amends` だけの変更で `generated` が進むことを確認する。`src/core/schema.ts` に、`data-model.md` の「加わるキーと変わるキー.work_state」「加わるキーと変わるキー.decision_state」「加わるキーと変わるキー.decisions」「加わるキーと変わるキー.finalized」「加わるキーと変わるキー.amends」「加わるキーと変わるキー.superseded_by」「加わるキーと変わるキー.amended_by」「加わるキーと変わるキー.content_sha256」「加わるキーと変わるキー.dependency_versions」を加え、「加わるキーと変わるキー.state」を外す。`src/cli/commands/migrate.ts` から `planFormat3` を使い、`from`、`to`、`confirm`、`refused` を出力する。`adaptrace.yml` を最後に書き、途中で失敗したら、書いた文書と、gitかコピーから元に戻す手順を示す。プレビューには、全員の環境とCIをv4.0に上げてから移行するという案内も出す（FR-001、FR-004、FR-005、FR-007）
+- [X] T032 [US2] `src/checks/conformance.ts` の `newerFormatRefusal` を、移行の前のバンドルも断る形に変える。`src/cli/shared.ts`、`src/mcp.ts` で使い、`compareWarning` を削除する（FR-026、R6）
+- [X] T033 [US2] `src/core/lifecycle.ts` の `isRetired` の中身を `phaseOf` に変える。`readRecordTypes` の一覧（既定はER-001）を渡す。判定できない文書を、各コマンドの結果とは別に返せるようにする（FR-020、FR-035、R4）
+- [X] T034 [US2] `src/core/impact.ts` と `src/cli/commands/stale.ts` を `needsReview` と `reviewStateOf` に切り替える。`since`、`to`、`unknown` を出力する（FR-022、`contracts/cli.md`）
+- [X] T035 [US2] `src/analysis/progress.ts` と `src/analysis/health.ts` を切り替える。`health` は、依存元が固定でなく、行き先が廃止のときだけ示す
+- [X] T036 [US2] `src/analysis/conflicts.ts`、`src/analysis/coverage.ts`、`src/analysis/estimate.ts`、`src/analysis/meeting.ts`、`src/backlog/board.ts`、`src/core/graph.ts`、`src/llm/assess.ts` で、依存先を行き先の文書に読み替える。却下した決定は `coverage` に数えない（FR-020、ER-005c）
+- [X] T037 [US2] `src/mcp/tools/read.ts`、`src/mcp/tools/analysis.ts`、`src/mcp/tools/context.ts` の出力を、CLIと同じにする（`contracts/mcp.md`）
 - [ ] T038 [US2] `tests/fixtures/`、`examples/pmbok/`、各テストの中の `format: 2` のバンドルを移行し、差分を確認する。移行を対象とするテストは `format: 2` のまま残す。`tests/concepts.test.ts` と `docs/spec/schema.md` の「概念とコマンドの対応表」も更新する
 
 **Checkpoint**: 照会のコマンドが、すべて共通の判定を使う
@@ -119,10 +119,10 @@ description: "format: 3 への移行と、共通の判定への切り替えの�
 ### 状態の分割（切り替えのPRに含める）
 
 - [ ] T039 [US3] `tests/list.test.ts`、`tests/coverage.test.ts`、`tests/conflicts.test.ts`、`tests/board.test.ts`、`tests/backlog.test.ts` の期待値を、2つのキーに変える。`list --state` が使い方の誤りになるテストも加える
-- [ ] T040 [US3] `src/analysis/list.ts`、`src/cli/commands/list.ts`、`src/output.ts`、`src/mcp/tools/read.ts` で、`work_state` と `decision_state` による絞り込みと出力を作る。`src/features.ts` に、状態の分割を示す名前を加える（FR-019）
-- [ ] T041 [US3] `src/analysis/coverage.ts`、`src/analysis/estimate.ts`、`src/analysis/conflicts.ts`、`src/analysis/meeting.ts`、`src/backlog/board.ts`、`src/core/impact.ts` の完了と判断の判定を、`src/core/state.ts` に置き換える（FR-014）
-- [ ] T042 [US3] `src/backlog/backlog.ts` と `src/cli/commands/sync.ts` で、`work_state` を読み書きする。`backlog` キーは変えない。書く文書の写しは `withCopies` でそろえる（FR-025、FR-030）
-- [ ] T043 [P] [US3] `src/llm/extract.ts`、`src/records/propose.ts`、`src/cli/commands/new.ts`、`src/checks/recommended.ts` で、`state` の代わりに型に合うキーを使う。`new --set state=` を断る
+- [X] T040 [US3] `src/analysis/list.ts`、`src/cli/commands/list.ts`、`src/output.ts`、`src/mcp/tools/read.ts` で、`work_state` と `decision_state` による絞り込みと出力を作る。`src/features.ts` に、状態の分割を示す名前を加える（FR-019）
+- [X] T041 [US3] `src/analysis/coverage.ts`、`src/analysis/estimate.ts`、`src/analysis/conflicts.ts`、`src/analysis/meeting.ts`、`src/backlog/board.ts`、`src/core/impact.ts` の完了と判断の判定を、`src/core/state.ts` に置き換える（FR-014）
+- [X] T042 [US3] `src/backlog/backlog.ts` と `src/cli/commands/sync.ts` で、`work_state` を読み書きする。`backlog` キーは変えない。書く文書の写しは `withCopies` でそろえる（FR-025、FR-030）
+- [X] T043 [P] [US3] `src/llm/extract.ts`、`src/records/propose.ts`、`src/cli/commands/new.ts`、`src/checks/recommended.ts` で、`state` の代わりに型に合うキーを使う。`new --set state=` を断る
 
 ### 判断の記録（後のPRに含める）
 
@@ -149,12 +149,12 @@ description: "format: 3 への移行と、共通の判定への切り替えの�
 
 ### Implementation for User Story 4
 
-- [ ] T051 [US4] `src/records/review.ts` と `src/records/stamp.ts` を切り替える。`judge` を先に呼び、`withCopies` と `writeLooks` を使う。`resource` のファイルが変わっていれば、本文が同じでも `--files --meaning-changed` を受け付ける（FR-021、FR-023、FR-025、ADR-134の6）
-- [ ] T052 [US4] `src/records/link.ts` と `src/records/first-version.ts` を切り替える。`amends` を扱い、外す依存先の見直していない変化を示し、循環の経路と候補を返す。`judge` を先に呼び、`withCopies` と `writeLooks` を使う（FR-021、FR-024、FR-025、ER-012）
-- [ ] T053 [US4] `src/records/set.ts`、`src/checks/set-keys.ts`、`src/mcp/tools/propose.ts` を切り替える。`type`、`state`、記録と写しのキー、変更要求の `decision_state` を断る。`judge` を先に呼び、`withCopies` を使う（FR-018、FR-021、FR-025）
-- [ ] T054 [US4] `src/records/supersede.ts`、`src/cli/commands/supersede.ts`、`src/mcp/tools/records.ts` で、いつも断って代わりの方法を示す。使わなくなった処理とテストは削除する（FR-029）
+- [X] T051 [US4] `src/records/review.ts` と `src/records/stamp.ts` を切り替える。`judge` を先に呼び、`withCopies` と `writeLooks` を使う。`resource` のファイルが変わっていれば、本文が同じでも `--files --meaning-changed` を受け付ける（FR-021、FR-023、FR-025、ADR-134の6）
+- [X] T052 [US4] `src/records/link.ts` と `src/records/first-version.ts` を切り替える。`amends` を扱い、外す依存先の見直していない変化を示し、循環の経路と候補を返す。`judge` を先に呼び、`withCopies` と `writeLooks` を使う（FR-021、FR-024、FR-025、ER-012）
+- [X] T053 [US4] `src/records/set.ts`、`src/checks/set-keys.ts`、`src/mcp/tools/propose.ts` を切り替える。`type`、`state`、記録と写しのキー、変更要求の `decision_state` を断る。`judge` を先に呼び、`withCopies` を使う（FR-018、FR-021、FR-025）
+- [X] T054 [US4] `src/records/supersede.ts`、`src/cli/commands/supersede.ts`、`src/mcp/tools/records.ts` で、いつも断って代わりの方法を示す。使わなくなった処理とテストは削除する（FR-029）
 - [ ] T055 [US4] `src/backlog/backlog.ts` の書き込みは、変えるキーごとに `judge` の `set` の判定を先に使う。`src/cli/commands/health.ts` の `--keep` と `--unkeep` は、内容に含めないキーだけを書くので、どの段階でも断らず、写しだけを `withCopies` でそろえる（ADR-134の操作の表）。`tests/commands-agree.test.ts` に2つを加える（FR-021、FR-025）
-- [ ] T056 [US4] `src/core/seen.ts` を削除し、残っている読み込みを `src/core/version.ts` と `src/core/look.ts` に変える。`tests/dependency-versions.test.ts`、`tests/impact.test.ts`、`tests/lifecycle.test.ts`、`tests/hashed.ts`、`tests/model/bundle.ts` の読み込みも変え、`format: 2` だけのテストは `src/records/migrate/format2/` を対象にする。T051〜T055の後に行う
+- [X] T056 [US4] `src/core/seen.ts` を削除し、残っている読み込みを `src/core/version.ts` と `src/core/look.ts` に変える。`tests/dependency-versions.test.ts`、`tests/impact.test.ts`、`tests/lifecycle.test.ts`、`tests/hashed.ts`、`tests/model/bundle.ts` の読み込みも変え、`format: 2` だけのテストは `src/records/migrate/format2/` を対象にする。T051〜T055の後に行う
 - [ ] T057 [US4] `src/records/show.ts` と `src/cli/commands/show.ts` を作り、`src/mcp/tools/read.ts` の `read_document` も同じ関数を使う。`src/features.ts` にも登録する。`tests/show.test.ts` で、両方の結果が一致し、まだコマンドのない操作が `actions` に出ないことを確認する（FR-027、`contracts/cli.md` の `show`）
 
 **Checkpoint**: どのコマンドも、同じ文書と操作に同じ答えを返す
@@ -169,10 +169,10 @@ description: "format: 3 への移行と、共通の判定への切り替えの�
 
 - [ ] T058 [US5] `tests/lifecycle-check.test.ts` と `tests/fixtures/lifecycle-check/` に、`contracts/cli.md` の `validate` の表の、`changed-after-approval` と `missing-agreement` を除く全行のテストを書く。却下した文書を `finalized-mismatch` にしないことも確認する
 - [ ] T059 [US5] `src/checks/lifecycle-check.ts` に、エラーの5行を作り、`src/checks/validate.ts` から呼ぶ。段階は `phaseOf` の結果を使う（FR-031）
-- [ ] T060 [US5] `tests/model/lifecycle.ts` に、古い方式のハッシュを持つ文書を加える。記録する操作を断り、その文書と、それに依存する文書の関係を判定できないとする。`tests/model/walk.ts`、`tests/model/mutants.ts`、`tests/model/bundle.ts`、`tests/model/agree.test.ts`、`tests/model/README.md` も合わせて変え、`bun test tests/model` のモデルだけの検査が合格することを確認する。実装との照合は、T061で合格させる（原則VIII、IX、R6）
-- [ ] T061 [US5] `src/core/hash.ts` で `v1` を古い方式と見分け、`src/checks/conformance.ts` で、その文書への記録を `older-hash-method` で断る。コードは `src/checks/refusal.ts` に加える。`src/core/look.ts` と照会のコマンドは、その文書を `unknown` に示す。`tests/migrate-format3.test.ts` で、記録を断ることと `unknown` に示すことを確認する（FR-026、R6）
+- [X] T060 [US5] `tests/model/lifecycle.ts` に、古い方式のハッシュを持つ文書を加える。記録する操作を断り、その文書と、それに依存する文書の関係を判定できないとする。`tests/model/walk.ts`、`tests/model/mutants.ts`、`tests/model/bundle.ts`、`tests/model/agree.test.ts`、`tests/model/README.md` も合わせて変え、`bun test tests/model` のモデルだけの検査が合格することを確認する。実装との照合は、T061で合格させる（原則VIII、IX、R6）
+- [X] T061 [US5] `src/core/hash.ts` で `v1` を古い方式と見分け、`src/checks/conformance.ts` で、その文書への記録を `older-hash-method` で断る。コードは `src/checks/refusal.ts` に加える。`src/core/look.ts` と照会のコマンドは、その文書を `unknown` に示す。`tests/migrate-format3.test.ts` で、記録を断ることと `unknown` に示すことを確認する（FR-026、R6）
 - [ ] T062 [US5] `src/checks/lifecycle-check.ts` に、警告の `copy-mismatch`、`legacy-state`、`older-hash-method`、`decision-state-mismatch` を加える（FR-032）
-- [ ] T063 [P] [US5] `src/core/spelling.ts` から、`superseded_by` を書き間違いとする警告を外し、`tests/spelling.test.ts` を更新する（FR-034）
+- [X] T063 [P] [US5] `src/core/spelling.ts` から、`superseded_by` を書き間違いとする警告を外し、`tests/spelling.test.ts` を更新する（FR-034）
 - [ ] T064 [US5] `src/records/migrate/index.ts` で、`format: 3` のバンドルにある `v1` の文書だけを移せるようにする。`tests/migrate-format3.test.ts` に、マージで入った場合と、記録のない変更がある `v1` の文書を `migrate <文書> --stamp` で記録してから移す場合のテストを加える（ER-014）
 - [ ] T065 [US5] `src/checks/lifecycle-check.ts` に `changed-after-approval` と、`--strict` の `missing-agreement` を加え、`tests/decide.test.ts` で確認する。条件はR8に従う。T045の後に行い、判断の記録のPRに含める（FR-032、FR-033）
 
@@ -190,7 +190,7 @@ description: "format: 3 への移行と、共通の判定への切り替えの�
 
 - [ ] T066 [US6] このリポジトリの `.adaptrace/` を `migrate --write` で移行する。移行だけのコミットに分け、本文が変わっていないこと、検証のエラーが0件で終了コードが0であることを確認する（FR-039、SC-008）
 - [ ] T067 [P] [US6] `editors/vscode/src/report.ts`、`editors/vscode/src/record.ts`、`hooks/adaptrace-check.sh` を、新しいコード、`since` の値、`state` の分割に合わせる。hookは、`older-format` と `no-config` で断られたときに、`migrate` を利用者に案内する。`tests/hook.test.ts` で確認する（FR-037）
-- [ ] T068 [US6] `tests/skills/` の既存の12のskillの、模擬のリポジトリ、期待する結果、`check.ts` を `format: 3` に移す。`bun test tests/skills.test.ts` が合格することを確認する。skillの手順の変更に伴う期待値は、T072で変える（FR-037）
+- [X] T068 [US6] `tests/skills/` の既存の12のskillの、模擬のリポジトリ、期待する結果、`check.ts` を `format: 3` に移す。`bun test tests/skills.test.ts` が合格することを確認する。skillの手順の変更に伴う期待値は、T072で変える（FR-037）
 
 ### skillとガイドのPRに含める
 

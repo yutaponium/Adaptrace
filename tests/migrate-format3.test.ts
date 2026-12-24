@@ -1,5 +1,5 @@
 // The migration of a bundle of format 2 to format 3 (specs/004): the plan,
-// asked for by `latest`, as this version still writes format 2.
+// and of the documents of format 2 that a merge brings into one of format 3.
 import { afterAll, expect, test } from "bun:test";
 import {
   cpSync,
@@ -284,7 +284,8 @@ test("meaningChanges tells a retired state, a replacement and a review that diff
   const before = await loadBundle(copy("ok"));
   const dir = copy("ok");
   const bundle = await migrated(dir);
-  expect(meaningChanges(before, lifecycle(bundle))).toEqual([]);
+  const all = new Set(before.concepts.keys());
+  expect(meaningChanges(before, lifecycle(bundle), all)).toEqual([]);
   const edit = (path: string, from: RegExp | string, to: string) => {
     const text = readFileSync(join(dir, path), "utf8");
     const next = text.replace(from, to);
@@ -299,7 +300,7 @@ test("meaningChanges tells a retired state, a replacement and a review that diff
     ", migrated",
   );
   edit("tasks/login.md", /dependency_versions:\n.*\n/, "");
-  const wrong = meaningChanges(before, lifecycle(await loadBundle(dir)));
+  const wrong = meaningChanges(before, lifecycle(await loadBundle(dir)), all);
   const told = new Map(wrong.map((w) => [w.path, w.message]));
   expect(told.get("requirements/fax.md")).toContain("in effect again");
   expect(told.get("decisions/sms.md")).toContain(

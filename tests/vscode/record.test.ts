@@ -364,7 +364,15 @@ describe("acks (ADR-072)", () => {
     cpSync(join(import.meta.dir, "..", "fixtures", "supersede"), dir, {
       recursive: true,
     });
-    for (const doc of ["tasks/sender.md", "decisions/mail.md"]) {
+    const sender = join(dir, "tasks", "sender.md");
+    writeFileSync(
+      sender,
+      readFileSync(sender, "utf8").replace(
+        "/decisions/mail.md",
+        "/requirements/notify.md",
+      ),
+    );
+    for (const doc of ["tasks/sender.md", "requirements/notify.md"]) {
       await cli([
         "migrate",
         doc,
@@ -375,22 +383,21 @@ describe("acks (ADR-072)", () => {
         "--write",
       ]);
     }
-    const mail = join(dir, "decisions", "mail.md");
-    writeFileSync(mail, `${readFileSync(mail, "utf8")}\nChanged.\n`);
+    const notify = join(dir, "requirements", "notify.md");
+    writeFileSync(notify, `${readFileSync(notify, "utf8")}\nChanged.\n`);
     await cli([
       "stamp",
-      "decisions/mail.md",
+      "requirements/notify.md",
       "--bundle",
       dir,
       "--by",
       "human:sato",
       "--write",
     ]);
-    const sender = join(dir, "tasks", "sender.md");
     writeFileSync(sender, `${readFileSync(sender, "utf8")}\nMore text.\n`);
     const stale = await cli(["stale", dir, "--format", "json"]);
     const changed = changedDependenciesOf(stale, "tasks/sender.md");
-    expect(changed).toEqual(["decisions/mail.md"]);
+    expect(changed).toEqual(["requirements/notify.md"]);
     const choice: RecordChoice = { mode: "review", settle: "all" };
     const without = recordArgs(
       "tasks/sender.md",

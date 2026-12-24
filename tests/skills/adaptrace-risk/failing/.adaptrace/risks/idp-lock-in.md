@@ -1,7 +1,7 @@
 ---
 type: Risk
 title: IdP-Xの契約が年単位で、乗り換えにくい
-state: open
+work_state: open
 owner: sato
 probability: 中
 impact: 大

@@ -58,7 +58,7 @@ export function fateOf(concept: Concept, settings: Settings): Fate {
     return "living";
   }
   const outcome = isDecision(fm.type)
-    ? outcomeOf(fm.state, settings.decisionStates)
+    ? outcomeOf(fm.state ?? fm.decision_state, settings.decisionStates)
     : fm.status === "draft"
       ? "draft"
       : "approved";
@@ -144,11 +144,17 @@ function ofIssue(root: string, issue: FormIssue): MigrateRefusal {
 }
 
 // The documents that cannot be migrated as they are, whatever they replace.
-export function documentRefusals(bundle: Bundle): MigrateRefusal[] {
+// In a bundle of format 3, those of `only` alone.
+export function documentRefusals(
+  bundle: Bundle,
+  only: ReadonlySet<string>,
+  from: 2 | 3,
+): MigrateRefusal[] {
   const { root } = bundle;
   const out: MigrateRefusal[] = [];
   const later = new Set<string>();
-  for (const concept of bundle.concepts.values()) {
+  // There they mean what they say already.
+  for (const concept of from === 3 ? [] : bundle.concepts.values()) {
     const { path, frontmatter: fm } = concept;
     const keys = NEW_KEYS.filter((k) => Object.hasOwn(fm, k));
     if (baselineHash(fm, V2).kind === "hash") keys.push(BASELINE_KEY);
@@ -178,7 +184,11 @@ export function documentRefusals(bundle: Bundle): MigrateRefusal[] {
   // An error of validate comes in place of an issue of the records: both are
   // told.
   const all = [true, false].flatMap((errors) =>
-    formIssues(bundle, undefined, { errors, migrated: true, method: V1 }),
+    formIssues(bundle, from === 3 ? [...only] : undefined, {
+      errors,
+      migrated: true,
+      method: V1,
+    }),
   );
   const issues = [
     ...new Map(all.map((i) => [`${i.path}\n${i.reason}`, i])).values(),
@@ -191,6 +201,7 @@ export function documentRefusals(bundle: Bundle): MigrateRefusal[] {
   }
   for (const concept of bundle.concepts.values()) {
     const { path, frontmatter: fm } = concept;
+    if (!only.has(path)) continue;
     if (!wrong.has(path) && asRecorded(concept) === false) {
       out.push(
         refuse(
@@ -239,12 +250,20 @@ export function documentRefusals(bundle: Bundle): MigrateRefusal[] {
 export function replacementRefusals(
   bundle: Bundle,
   settings: Settings,
+  only: ReadonlySet<string>,
 ): MigrateRefusal[] {
   const { root } = bundle;
   const out: MigrateRefusal[] = [];
   const fate = (path: string): Fate => {
     const concept = bundle.concepts.get(path);
-    return concept === undefined ? "living" : fateOf(concept, settings);
+    if (concept === undefined) return "living";
+    const f = fateOf(concept, settings);
+    // One migrated before is finalized when it says so.
+    return only.has(path) || f === "living" || f === "rejected"
+      ? f
+      : Object.hasOwn(concept.frontmatter, FINALIZED_KEY)
+        ? "approved"
+        : "draft";
   };
   const settled = (path: string) =>
     ["approved", "rejected"].includes(fate(path));
@@ -255,7 +274,7 @@ export function replacementRefusals(
   // A document whose records do not follow the rules is refused for that, with
   // how to record it: --stamp does not take it, and no second way is told here.
   const wrong = new Set(
-    formIssues(bundle, undefined, {
+    formIssues(bundle, [...only], {
       errors: false,
       migrated: true,
       method: V1,
@@ -271,6 +290,12 @@ export function replacementRefusals(
 
   // What a person does to a document that is not finalized, so that it is.
   const settle = (path: string): Choice => {
+    if (!only.has(path)) {
+      return {
+        fix: `finalize ${path} first, which a later version of Adaptrace adds`,
+        command: null,
+      };
+    }
     const f = fate(path);
     const generated = finalizedOf(
       bundle.concepts.get(path)?.frontmatter ?? {},
@@ -291,6 +316,7 @@ export function replacementRefusals(
 
   for (const concept of bundle.concepts.values()) {
     const { path } = concept;
+    if (!only.has(path)) continue;
     for (const old of targetsOf(bundle, concept, "supersedes")) {
       const target = bundle.concepts.get(old);
       const gone = isRetired(bundle, old);

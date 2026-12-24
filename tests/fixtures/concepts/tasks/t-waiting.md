@@ -1,7 +1,7 @@
 ---
 type: Task
 title: Waiting
-state: to_do
+work_state: to_do
 owner: null
 derived_from: null
 depends_on:

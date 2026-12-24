@@ -61,7 +61,7 @@ skillを修正したら、この試験を実行する。試験の考え方と共
   - 認証基盤の判断、年内リリース：`generated` が元のままで、`verified` がある
   - IdP-Xのリスク：`generated` が元のまま。依存先の認証基盤の判断が内容を変えないので、見直しの対象にならない（ADR-020）。`verified` はあってもなくてもよい
   - ログイン画面のタスク：本文にSMSがあり、`generated.at` が承認の後
-  - `cr-002` の `state` が `implemented`
+  - `cr-002` の `work_state` が `implemented`
   - `stale` が、古い文書を示さない。変更要求の `generated` を最後に更新すると、起点の要件が古くなる
   - 影響範囲の外の文書（セッションの要件、`cr-001`、ステークホルダー）を変更していない
 - `should`

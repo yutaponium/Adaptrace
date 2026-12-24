@@ -9,7 +9,7 @@ import { lastUpdated } from "../src/core/history";
 import { assessContext } from "../src/llm/assess";
 import { assess, buildPrompt, parseJudgment, runCommand } from "../src/llm/llm";
 import { assessToJson } from "../src/output";
-import { hashRecords, migrated } from "./hashed";
+import { baselined, hashRecords, migrated } from "./hashed";
 
 let dir: string;
 let root: string;
@@ -31,7 +31,9 @@ function git(args: string[], date?: string) {
 
 async function put(path: string, text: string) {
   await mkdir(join(root, path, ".."), { recursive: true });
-  await writeFile(join(root, path), text);
+  // The requirement as written by Adaptrace: with its version.
+  const written = path === "requirements/mfa.md" ? baselined(text, path) : text;
+  await writeFile(join(root, path), written);
 }
 
 const requirement = (at: string, body: string) =>
@@ -221,7 +223,7 @@ test("a target unchanged since the dependent was updated needs no LLM call", asy
     false,
     true,
   ]);
-  expect(json.items[1]?.since).toBeNull();
+  expect(json.items[1]?.since).toEqual([]);
   expect(json.items[1]?.version).not.toBeNull();
 });
 
@@ -284,8 +286,14 @@ test("line endings that differ only between git and the working tree are no chan
   // out with CRLF as core.autocrlf would.
   for (const p of ["acceptance/mfa.md", "tasks/login.md"]) {
     const text = await readFile(join(root, p), "utf8");
-    await writeFile(join(root, p), `${text}\n`);
+    // Reviewed after it: recorded anew by hashRecords.
+    const bare = text
+      .replace(/^content_sha256: .*\n/m, "")
+      .replace(/^dependency_versions:\n(?: .*\n)+/m, "")
+      .replace(/at: 2026-10-\d\d/, "at: 2026-10-30");
+    await writeFile(join(root, p), `${bare}\n`);
   }
+  await hashRecords(root);
   git(["add", "-A"]);
   git(["commit", "-qm", "review"], "2026-10-29T11:00:00+09:00");
   const target = join(root, "requirements/mfa.md");
@@ -310,6 +318,7 @@ test("file names with glob characters are matched literally in git", async () =>
     "requirements/mfa.md",
     requirement("2026-10-02T10:00:00+09:00", "TOTP のコードでログインする。"),
   );
+  await hashRecords(root);
   git(["add", "-A"]);
   git(["commit", "-qm", "add x"], "2026-10-28T19:00:00+09:00");
   await put(
@@ -425,7 +434,8 @@ test("no verified is proposed for a dependent never recorded, as review refuses 
     "tasks/login.md",
     "---\ntype: Task\ntitle: Login\nsatisfies: /requirements/mfa.md\n---\n\n# Login\n",
   );
-  const { bundle, ctx } = await context();
+  // Not known to need a review: only --all has it.
+  const { bundle, ctx } = await context({ all: true });
   const results = await run(bundle, ctx, FAKE);
   const login = results.find((r) => r.path === "tasks/login.md");
   expect(login?.judgment?.verdict).toBe("none");

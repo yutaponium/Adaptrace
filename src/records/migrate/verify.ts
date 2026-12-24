@@ -4,7 +4,7 @@
 // format 2, and after by the shared ones; not by the rules to3.ts migrates
 // by, so that one missing there does not change a meaning.
 import type { Bundle, Concept } from "../../core/bundle";
-import { type Lifecycle, phaseOf } from "../../core/lifecycle";
+import { type Lifecycle, lifecycle, phaseOf } from "../../core/lifecycle";
 import { reviewStateOf } from "../../core/look";
 import { dependencyState, propagatingTargets } from "./format2/seen";
 import { isRetired, namedBy } from "./format2/standing";
@@ -29,10 +29,12 @@ function toReview(before: Bundle, { path, frontmatter }: Concept): string[] {
   );
 }
 
-// What differs, by path; none for a migration that keeps the meaning.
+// What differs, by path; none for a migration that keeps the meaning. `only`
+// are the documents that were migrated.
 export function meaningChanges(
   before: Bundle,
   after: Lifecycle,
+  only: ReadonlySet<string>,
 ): MeaningChange[] {
   const out: MeaningChange[] = [];
   const named = namedBy(before);
@@ -44,7 +46,9 @@ export function meaningChanges(
       tell(`its phase could not be told: ${phase.problem.message}`);
       continue;
     }
-    const was = isRetired(before, path);
+    // One migrated before says itself what it is.
+    const own = only.has(path) ? null : phaseOf(lifecycle(before), path);
+    const was = own?.ok ? own.phase === "retired" : isRetired(before, path);
     const is = phase.phase === "retired";
     if (was !== is) {
       tell(
@@ -53,6 +57,7 @@ export function meaningChanges(
           : "it is in effect, and would be retired",
       );
     }
+    if (!only.has(path)) continue;
     const replaced = was ? (named.get(path) ?? []) : [];
     const replaces = [...(after.replacers.get(path) ?? [])].sort();
     if (!same(replaced, replaces)) {

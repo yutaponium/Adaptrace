@@ -1,7 +1,7 @@
 ---
 type: Task
 title: パスワード再設定メールの文面を直す
-state: to_do
+work_state: to_do
 tags:
   - mail
 backlog:

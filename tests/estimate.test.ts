@@ -203,7 +203,7 @@ test("deprecated starting documents and finished milestones are left out", async
   const bundle = withFiles(base, [
     {
       path: "milestones/release.md",
-      text: "---\ntype: Milestone\ntitle: R\nstate: done\ndepends_on: /tasks/e2e.md\n---\n",
+      text: "---\ntype: Milestone\ntitle: R\nwork_state: done\ndepends_on: /tasks/e2e.md\n---\n",
     },
   ]);
   const done = estimate(bundle, buildGraph(bundle), ["requirements/mfa.md"]);

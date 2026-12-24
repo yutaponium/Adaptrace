@@ -1,7 +1,7 @@
 ---
 type: Task
 title: SMSで確認コードを送信する
-state: to_do
+work_state: to_do
 tags:
   - auth
 satisfies: /requirements/req-1-mfa.md

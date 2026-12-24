@@ -63,9 +63,11 @@ Commands:
                       covered); with --milestone, only its scope: what it waits for
                       through depends_on and blocks, followed on through its work, and
                       what that work satisfies
-  list [bundle]       A table of documents (a register or a log): --type, --state, --status
-                      filter; --columns picks the frontmatter keys; deprecated ones are
-                      left out unless --status is given
+  list [bundle]       A table of documents (a register or a log): --type, --work-state,
+                      --decision-state, --status filter; --columns picks the frontmatter
+                      keys; retired ones are left out unless --status is given
+  show <document>     One document: its content, its dependencies, its phase, and what may
+                      be done to it
   today [bundle]      Today's date in adaptrace.yml's timezone, or in --timezone (ADR-114);
                       refused when neither gives one
   info [bundle]       What a skill checks first, writing nothing (ADR-115): the version and
@@ -89,10 +91,8 @@ Commands:
                       it, its issues and the recommended keys of its type it lacks;
                       --write creates it (not when it would have errors)
   supersede <old> <new>
-                      Replace <old> with <new>: <new> supersedes <old> and takes over what
-                      it satisfies, depends on and blocks; <old> becomes deprecated; live
-                      documents that point at <old> point at <new> (shows the changes;
-                      --write applies them, not when they would have errors)
+                      Always refused: a document replaces another when its supersedes is
+                      finalized, which a later version adds; tells what to do instead
   stamp <document>... Record that the content was changed, with no review (generated);
                       content_sha256 becomes the hash of the content as it is now;
                       modified too (shows the changes; --write applies them). A document
@@ -107,8 +107,8 @@ Commands:
                       (key=/path): a new dependency gets a review request, or, with
                       --reviewed, a review (verified); removing alone is an edit
                       (modified only); with --meaning-changed, the change changed
-                      its meaning (generated); a draft gets generated; supersedes is
-                      only removed (shows the change; --write applies it)
+                      its meaning (generated); a draft gets generated (shows the
+                      change; --write applies it)
   review <document>   Record the review of <document>: verified (a body edited by hand
                       counts as a wording fix where it has content_sha256), or
                       generated with --meaning-changed; a title, dependency or sources
@@ -121,7 +121,7 @@ Commands:
 Options:
   --format <format>   validate, impact, assess, extract, stale, health, unrecorded, sync,
                       migrate, new, supersede, stamp, set, link, review, today, info, log,
-                      config, body, index:
+                      config, body, index, show:
                       text | json (default text)
                       graph: mermaid | json (default mermaid)
                       board, estimate, progress: text | markdown | json (default text)
@@ -137,10 +137,10 @@ Options:
                       migrate: write the documents and adaptrace.yml
                       body: write the body to <document>.body
                       index: write the index.md files
-                      supersede, stamp, set, link, review, health --keep: write the
-                      changes
+                      stamp, set, link, review, health --keep: write the changes
   --add <key=/path>   link: a dependency to add (depends_on, derived_from, satisfies,
-                      blocks, changes); can be given more than once
+                      blocks, changes, and supersedes and amends in a draft to be
+                      finalized); can be given more than once
   --remove <key=/path>
                       link: a dependency to remove; can be given more than once
                       index: a path (tasks/x.md) whose links to remove from the index.md
@@ -225,15 +225,19 @@ Options:
                       are taken out, with --done too (not when the last converts to
                       nothing)
                       (default done,closed,implemented)
-  --state <state>     list: only documents in this state
+  --work-state <state>
+                      list: only documents with this work_state
+  --decision-state <state>
+                      list: only documents with this decision_state
   --status <status>   list: only documents with this status (draft | stable | deprecated)
   --columns <keys>    list: comma-separated frontmatter keys ("generated.by" reads a nested
-                      key; "updated" is the last update) (default type,state,owner,due,updated)
+                      key; "updated" is the last update) (default
+                      type,work_state,decision_state,owner,due,updated)
   --sort <key>        list: sort by this column (numbers as numbers, empty values last)
   --audience <who>    meeting: internal (the team, first) | customer (with the customer)
-  --settled <states>  conflicts: comma-separated state values that mean a request is decided,
-                      in any case (default approved,accepted,rejected,deferred,implemented,
-                      closed,done)
+  --settled <states>  conflicts: comma-separated decision_state values that mean a request is
+                      decided, in any case (default those that mean approved, rejected or
+                      deferred)
   --order <order>     impact, estimate: depth (nearest first) | review (upstream first, so
                       each document is reviewed once, after what it depends on) (default depth)
   --title <title>     init: the title in index.md (default: the current directory's name)
@@ -241,8 +245,8 @@ Options:
                       meeting: the title of the Meeting draft, such as the meeting's name
   --date <day>        meeting: the day the meeting is planned for (needed with --write)
   --name <name>       meeting: the meeting's name in the path, lowercase letters, digits and '-'
-                      (needed with --write); a change of day or name is a new draft that
-                      supersedes the old one
+                      (needed with --write); a change of day or name is a new draft, and
+                      the old one is cancelled
   --llm <command>     assess, extract, estimate, conflicts, meeting: a command that reads a prompt on
                       stdin and prints a JSON answer (default: $ADAPTRACE_LLM). Nothing is
                       written without --write (extract and meeting), nor drafts
@@ -252,17 +256,14 @@ Options:
                       (default adaptrace/<version>)
                       assess: by of modified, and of generated or verified (needed with
                       --llm)
-                      supersede: by of modified, and of generated of the new document
-                      (needed)
                       stamp, set, link, review: by of the record and of modified
                       (needed)
                       migrate: by of modified (default adaptrace/<version>); with documents,
                       who checked or reviewed them (needed)
                       health --keep, --unkeep: who decided, by of the record and of
                       modified (needed)
-  --at <datetime>     supersede: generated.at of the new document and modified.at of each one
-                      written, with a UTC offset (default now, in adaptrace.yml's timezone or UTC)
-                      new: at of created, modified and generated (default now, in adaptrace.yml's timezone or UTC)
+  --at <datetime>     new: at of created, modified and generated, with a UTC offset
+                      (default now, in adaptrace.yml's timezone or UTC)
   --created-at <datetime>
                       new: at of created, when made before the content was last changed
                       (not later than --at; default --at)

@@ -13,22 +13,22 @@ test("a stopped task (deprecated) is not waited for", async () => {
     {
       path: "tasks/w.md",
       text: task(
-        "state: to_do\ndepends_on:\n  - /tasks/open.md\n  - /tasks/stopped.md\n  - /tasks/finished.md\n",
+        "work_state: to_do\ndepends_on:\n  - /tasks/open.md\n  - /tasks/stopped.md\n  - /tasks/finished.md\n",
       ),
     },
-    { path: "tasks/open.md", text: task("state: in_progress\n") },
-    { path: "tasks/finished.md", text: task("state: done\n") },
+    { path: "tasks/open.md", text: task("work_state: in_progress\n") },
+    { path: "tasks/finished.md", text: task("work_state: done\n") },
     {
       path: "tasks/stopped.md",
-      text: task("state: in_progress\nstatus: deprecated\n"),
+      text: task("work_state: in_progress\nstatus: deprecated\n"),
     },
     {
       path: "tasks/blocker.md",
       text: task(
-        "state: in_progress\nstatus: deprecated\nblocks: /tasks/b.md\n",
+        "work_state: in_progress\nstatus: deprecated\nblocks: /tasks/b.md\n",
       ),
     },
-    { path: "tasks/b.md", text: task("state: to_do\n") },
+    { path: "tasks/b.md", text: task("work_state: to_do\n") },
   ]);
   const tasks = board(bundle, buildGraph(bundle)).flatMap((c) => c.tasks);
   const waiting = (path: string) =>

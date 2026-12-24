@@ -1,7 +1,7 @@
 ---
 type: Change Request
 title: SMS でもコードを受け取る
-state: proposed
+decision_state: proposed
 ---
 
 SMS でもワンタイムコードを受け取れるようにしてほしい。

@@ -44,7 +44,7 @@ async function bundleWith(text: string) {
     join(dir, "index.md"),
     '---\nokf_version: "0.2"\n---\n\n# Bundle\n',
   );
-  await Bun.write(join(dir, "adaptrace.yml"), "format: 2\n");
+  await Bun.write(join(dir, "adaptrace.yml"), "format: 3\n");
   await Bun.write(join(dir, "req/b.md"), doc(""));
   await Bun.write(join(dir, "req/a.md"), text);
   const commit = () => {
@@ -107,6 +107,8 @@ async function follow(dir: string, commit: () => void): Promise<string[]> {
         // Only validate's errors and a frontmatter that cannot be read or
         // edited are left to a person (ADR-084).
         throw new Error(`a record or request left to a hand fix: ${advice}`);
+      case "older":
+        throw new Error("a record of format 2 is migrated with the bundle");
       case "update":
         throw new Error("a later version's record is read by that version");
     }

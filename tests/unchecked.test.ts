@@ -36,6 +36,7 @@ async function cli(args: string[]) {
 test("validate reports a record without a hash, and --strict fails on it", async () => {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-unchecked-"));
   dirs.push(dir);
+  await writeFile(join(dir, "adaptrace.yml"), "format: 3\n");
   await writeFile(
     join(dir, "a.md"),
     "---\ntype: Note\ntitle: A\ncreated: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }\nmodified: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }\ngenerated: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }\n---\n\n# A\n",
@@ -150,34 +151,10 @@ test("the write commands refuse a review request without content_sha256, and a l
   );
 });
 
-test("supersede refuses a new document whose latest record has no hash", async () => {
-  const dir = await copy();
-  await hashRecords(dir, (p) => p !== "decisions/sns.md");
-  const before = await readFile(join(dir, "tasks/sender.md"), "utf8");
-  const args = [
-    "supersede",
-    "decisions/mail.md",
-    "decisions/sns.md",
-    "--by",
-    "human:sato",
-    "--bundle",
-    dir,
-    "--write",
-  ];
-  const r = await cli(args);
-  expect(r.code).toBe(1);
-  expect(r.err).toContain("decisions/sns.md: it has no content_sha256");
-  expect(r.err).toContain("adaptrace migrate");
-  // Nothing written.
-  expect(await readFile(join(dir, "tasks/sender.md"), "utf8")).toBe(before);
-  // With the hash, supersede goes on.
-  await hashRecords(dir, (p) => p === "decisions/sns.md");
-  expect((await cli(args)).code).toBe(0);
-});
-
 test("validate tells a body changed by hand after a review request (ADR-086)", async () => {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-unchecked-"));
   dirs.push(dir);
+  await writeFile(join(dir, "adaptrace.yml"), "format: 3\n");
   const p = join(dir, "a.md");
   await writeFile(
     p,
@@ -203,10 +180,11 @@ test("validate tells a body changed by hand after a review request (ADR-086)", a
 test("a content_sha256 of an unknown method is not checked, and fails --strict", async () => {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-unchecked-"));
   dirs.push(dir);
-  const v2 = `"v2:${"0".repeat(64)}"`;
+  await writeFile(join(dir, "adaptrace.yml"), "format: 3\n");
+  const v9 = `"v9:${"0".repeat(64)}"`;
   await writeFile(
     join(dir, "a.md"),
-    `---\ntype: Note\ntitle: A\ncreated: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }\nmodified: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }\ngenerated: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }\ncontent_sha256: { frontmatter: ${v2}, body: ${v2} }\n---\n\n# A\n`,
+    `---\ntype: Note\ntitle: A\ncreated: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }\nmodified: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }\ngenerated: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }\ncontent_sha256: { frontmatter: ${v9}, body: ${v9} }\n---\n\n# A\n`,
   );
   const r = await cli(["validate", dir, "--strict"]);
   expect(r.out).toContain("[unknown-hash-method]");

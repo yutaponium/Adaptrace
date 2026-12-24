@@ -12,7 +12,7 @@ afterEach(async () => {
   for (const d of dirs.splice(0)) await rm(d, { recursive: true, force: true });
 });
 
-async function bundle(config = "format: 2\ntimezone: Asia/Tokyo\n") {
+async function bundle(config = "format: 3\ntimezone: Asia/Tokyo\n") {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-log-"));
   dirs.push(dir);
   if (config !== "") await writeFile(join(dir, "adaptrace.yml"), config);
@@ -21,7 +21,7 @@ async function bundle(config = "format: 2\ntimezone: Asia/Tokyo\n") {
 
 async function log(args: string[]) {
   const out = spyOn(console, "log").mockImplementation(() => {});
-  const err = spyOn(console, "error").mockImplementation(() => {});
+  const _err = spyOn(console, "error").mockImplementation(() => {});
   const code = await run(["log", ...args, "--format", "json"]);
   const text = out.mock.calls.map((c) => String(c[0])).join("\n");
   mock.restore();
@@ -115,7 +115,7 @@ test("log shows the line, writes it with --write, and not twice", async () => {
 });
 
 test("log creates log.md, and takes --timezone in place of adaptrace.yml's", async () => {
-  const dir = await bundle("format: 2\n");
+  const dir = await bundle("format: 3\n");
   const { code, json } = await log([
     dir,
     "--label",
@@ -144,7 +144,7 @@ test("log refuses a bundle not migrated or without a time zone, and a wrong line
     code: 1,
     code0: "older-format",
   });
-  expect(await refused(await bundle("format: 2\n"))).toEqual({
+  expect(await refused(await bundle("format: 3\n"))).toEqual({
     code: 1,
     code0: "no-timezone",
   });

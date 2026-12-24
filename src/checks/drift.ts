@@ -8,7 +8,7 @@ import { posix } from "node:path";
 import { type Bundle, type Concept, findLine } from "../core/bundle";
 import { baselineHash, changedSides, conceptHash } from "../core/hash";
 import { hasContentDate } from "../core/history";
-import { isRetired } from "../core/lifecycle";
+import { isDraft, isRetired } from "../core/lifecycle";
 import { hasRequests, latestRecords } from "../core/record-read";
 import { DATETIME, writtenNullKeys } from "../core/schema";
 import {
@@ -104,7 +104,7 @@ function recordAdvice(
   const advice: string[] = [];
   if (frontmatter) {
     advice.push(
-      "the frontmatter is changed with commands: undo the change and make it with adaptrace set (title, sources; a source with a resource or url is recorded with stamp), adaptrace link (dependency keys; it removes supersedes) or adaptrace supersede (adds supersedes), or record it with adaptrace stamp (generated)",
+      "the frontmatter is changed with commands: undo the change and make it with adaptrace set (title, sources; a source with a resource or url is recorded with stamp), adaptrace link (dependency keys), or record it with adaptrace stamp (generated)",
     );
   }
   if (body) {
@@ -210,9 +210,7 @@ function dateIssues(bundle: Bundle): Issue[] {
 // and a deprecated one is no longer kept up to date.
 export function recommendedIssues(bundle: Bundle): Issue[] {
   return [...bundle.concepts.values()]
-    .filter(
-      (c) => c.frontmatter.status !== "draft" && !isRetired(bundle, c.path),
-    )
+    .filter((c) => !isDraft(bundle, c.path) && !isRetired(bundle, c.path))
     .flatMap((c) =>
       missingRecommended(
         c.path,

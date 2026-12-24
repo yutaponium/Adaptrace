@@ -18,7 +18,7 @@ import {
   withBaseline,
 } from "../src/core/hash";
 import { canonical } from "../src/core/stamps";
-import { hashRecords, runWithBackfill as run, stampFixture } from "./hashed";
+import { hashRecords, runWithBackfill as run } from "./hashed";
 
 afterEach(() => {
   mock.restore();
@@ -49,9 +49,11 @@ async function copy(
 }
 
 const HASH =
-  /sha256: \{ frontmatter: "v1:[0-9a-f]{64}", body: "v1:[0-9a-f]{64}" \}/;
+  /sha256: \{ frontmatter: "v2:[0-9a-f]{64}", body: "v2:[0-9a-f]{64}" \}/;
+// What migrate wrote before format 3.
+const HASH_V1 = new RegExp(HASH.source.replaceAll("v2", "v1"));
 
-test("v1: the body as compared, the content keys as read", () => {
+test("the body as compared, the content keys as read", () => {
   const base = contentHash(
     { title: "A", depends_on: ["/b.md"] },
     "\n# A\n\ntext\n",
@@ -99,7 +101,7 @@ test("v1: the body as compared, the content keys as read", () => {
   );
   expect(other.frontmatter).not.toBe(base.frontmatter);
   expect(other.body).toBe(base.body);
-  expect(base.frontmatter).toMatch(/^v1:[0-9a-f]{64}$/);
+  expect(base.frontmatter).toMatch(/^v2:[0-9a-f]{64}$/);
 });
 
 test("v1: the frontmatter side is JSON.stringify of the values, as the spec writes it", () => {
@@ -113,7 +115,7 @@ test("v1: the frontmatter side is JSON.stringify of the values, as the spec writ
   // characters as they are.
   const doc =
     '---\ntitle: "a\\"b\\\\c é"\nsources:\n  - { title: x, "10": 1, "2": 2, "-1": 3, "4294967295": 4, c: 1.0, d: 2026-12-01 }\n---\n';
-  expect(documentHash(doc, "a.md")?.frontmatter).toBe(
+  expect(documentHash(doc, "a.md", V1)?.frontmatter).toBe(
     sha(
       keys(
         '"a\\"b\\\\c é"',
@@ -270,7 +272,7 @@ test("validate warns about a malformed content_sha256 and, with --strict, a reco
     path,
     text.replace(
       "generated: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }",
-      "generated: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }\ncontent_sha256: { frontmatter: v2:x, body: v2:y }",
+      "generated: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }\ncontent_sha256: { frontmatter: v9:x, body: v9:y }",
     ),
   );
   issues = validateAll(await loadBundle(dir));
@@ -292,150 +294,6 @@ test("validate warns about a malformed content_sha256 and, with --strict, a reco
       (i) => i.code === "missing-content-hash" && i.file === "tasks/old.md",
     ),
   ).toBe(true);
-});
-
-test("supersede records the rewrite in content_sha256, so it is no stale-generated", async () => {
-  const dir = await copy(undefined, false);
-  await hashRecords(
-    dir,
-    (p) =>
-      ![
-        "tasks/sender.md",
-        "tasks/account.md",
-        "acceptance/mail.md",
-        "decisions/sns.md",
-      ].includes(p),
-  );
-  capture();
-  const relinked = [
-    "tasks/sender.md",
-    "tasks/account.md",
-    "acceptance/mail.md",
-  ];
-  await stampFixture(dir, [...relinked, "decisions/sns.md"], {
-    by: "human:sato",
-    at: "2026-11-25T10:00:00+09:00",
-  });
-  expect(
-    await run([
-      "supersede",
-      "--by",
-      "adaptrace/test",
-      "decisions/mail.md",
-      "decisions/sns.md",
-      "--at",
-      "2026-11-30T10:00:00+09:00",
-      "--bundle",
-      dir,
-      "--write",
-    ]),
-  ).toBe(0);
-  for (const p of relinked) {
-    expect(await read(dir, p)).toMatch(
-      /- \{ by: adaptrace\/supersede, at: [^,]+, because: \/decisions\/sns.md \}/,
-    );
-  }
-  // The new document's generated records its new content.
-  expect(await read(dir, "decisions/sns.md")).toMatch(
-    /generated: \{ by: adaptrace\/test, at: 2026-11-30T10:00:00\+09:00 \}/,
-  );
-  const drift = async () =>
-    driftIssues(await loadBundle(dir)).filter((i) =>
-      [...relinked, "decisions/sns.md"].includes(i.file),
-    );
-  expect(await drift()).toEqual([]);
-  // A change after the rewrite is no longer the rewrite.
-  const sender = join(dir, "tasks/sender.md");
-  await writeFile(sender, `${await readFile(sender, "utf8")}\nMore.\n`);
-  expect((await drift()).map((i) => i.file)).toEqual(["tasks/sender.md"]);
-  // Removing the request by hand is no change of the content: the rewrite
-  // is in content_sha256 (ADR-086), so drift does not tell it.
-  await writeFile(
-    sender,
-    (await readFile(sender, "utf8"))
-      .replace(/review_requested:\n {2}- [^\n]+\n/, "")
-      .replace("\nMore.\n", ""),
-  );
-  expect(await drift()).toEqual([]);
-});
-
-test("supersede refuses to relink a document whose content changed before without a record", async () => {
-  const dir = await copy(undefined, false);
-  await hashRecords(dir, (p) => p !== "tasks/sender.md");
-  // The documents follow the rules (ADR-082); the dependency is recorded.
-  capture();
-  await stampFixture(dir, ["tasks/sender.md"], {
-    by: "human:sato",
-    at: "2026-11-25T10:00:00+09:00",
-  });
-  const sender = join(dir, "tasks/sender.md");
-  await writeFile(
-    sender,
-    `${await readFile(sender, "utf8")}\nChanged by hand.\n`,
-  );
-  const before = await readFile(sender, "utf8");
-  expect(
-    await run([
-      "supersede",
-      "--by",
-      "adaptrace/test",
-      "decisions/mail.md",
-      "decisions/sns.md",
-      "--at",
-      "2026-11-30T10:00:00+09:00",
-      "--bundle",
-      dir,
-      "--write",
-    ]),
-  ).toBe(1);
-  // A request without a hash would hide the change (no git check in v3.0.0).
-  expect(await readFile(sender, "utf8")).toBe(before);
-});
-
-test("a new document and supersede at the same time, as the skills run them, leave no stale-generated", async () => {
-  const dir = await copy();
-  capture();
-  const at = "2026-11-30T10:00:00+09:00";
-  expect(
-    await run([
-      "new",
-      "decisions/push.md",
-      "--type",
-      "Decision",
-      "--title",
-      "Push notices",
-      "--set",
-      "derived_from=null",
-      "--by",
-      "human:sato",
-      "--bundle",
-      dir,
-      "--write",
-    ]),
-  ).toBe(0);
-  // new writes now; give the same instant to supersede, as the skills do.
-  const created = /generated: \{ by: human:sato, at: ([^,} ]+)/.exec(
-    await read(dir, "decisions/push.md"),
-  )?.[1];
-  expect(created).toBeDefined();
-  expect(
-    await run([
-      "supersede",
-      "--by",
-      "adaptrace/test",
-      "decisions/sns.md",
-      "decisions/push.md",
-      "--at",
-      created ?? at,
-      "--bundle",
-      dir,
-      "--write",
-    ]),
-  ).toBe(0);
-  const issues = driftIssues(await loadBundle(dir)).filter(
-    (i) => i.file === "decisions/push.md",
-  );
-  expect(issues).toEqual([]);
 });
 
 test("stamp --backfill adds the hash where git shows no change after the record", async () => {
@@ -493,14 +351,14 @@ test("stamp --backfill adds the hash where git shows no change after the record"
     ["b.md", "verified"],
   ]);
   expect(result.skipped.map((s) => s.path)).toEqual(["c.md"]);
-  expect(await read(dir, "a.md")).toMatch(HASH);
+  expect(await read(dir, "a.md")).toMatch(HASH_V1);
   // The latest record gets it: the review in b, not its generated.
   expect(await read(dir, "b.md")).toMatch(
     new RegExp(
-      `- \\{ by: human:ito, at: [^ ]+ \\}\\n(?:[^\\n]*\\n)*content_${HASH.source}`,
+      `- \\{ by: human:ito, at: [^ ]+ \\}\\n(?:[^\\n]*\\n)*content_${HASH_V1.source}`,
     ),
   );
-  expect(await read(dir, "c.md")).not.toMatch(HASH);
+  expect(await read(dir, "c.md")).not.toMatch(HASH_V1);
   // a and b are checked by the hash now. c, left without one, is not
   // checked, and validate says so (v3.0.0).
   const bundle = await loadBundle(dir);
@@ -582,10 +440,10 @@ test("stamp --backfill skips what git cannot check, and keeps the comments of th
   // stay as they are (ADR-086).
   expect(result.changes.map((c) => c.path).sort()).toEqual(["a.md", "b.md"]);
   expect(result.skipped.map((s) => s.path)).toEqual(["u.md"]);
-  expect(await read(dir, "u.md")).not.toMatch(HASH);
+  expect(await read(dir, "u.md")).not.toMatch(HASH_V1);
   expect(await read(dir, "a.md")).toContain("# kept");
   expect(await read(dir, "a.md")).toContain("# first review");
-  expect(await read(dir, "a.md")).toMatch(HASH);
+  expect(await read(dir, "a.md")).toMatch(HASH_V1);
 });
 
 test("propose_document records the hash of the body as the file reads back, CRLF and all", async () => {
@@ -607,60 +465,6 @@ test("propose_document records the hash of the body as the file reads back, CRLF
       (i) => i.file === "tasks/crlf.md",
     ),
   ).toEqual([]);
-});
-
-test("supersede refuses an --at before a later record of the new document", async () => {
-  const dir = await copy();
-  const io = capture();
-  await run([
-    "review",
-    "decisions/sns.md",
-    "--by",
-    "human:ito",
-    "--at",
-    "2026-11-28T10:00:00+09:00",
-    "--bundle",
-    dir,
-    "--write",
-  ]);
-  expect(
-    await run([
-      "supersede",
-      "--by",
-      "adaptrace/test",
-      "decisions/mail.md",
-      "decisions/sns.md",
-      "--at",
-      "2026-11-25T10:00:00+09:00",
-      "--bundle",
-      dir,
-      "--write",
-    ]),
-  ).toBe(1);
-  expect(io.err()).toContain("later than the time to write");
-});
-
-test("after supersede's rewrite, a body change is reported as the body only", async () => {
-  const dir = await copy();
-  capture();
-  await run([
-    "supersede",
-    "--by",
-    "adaptrace/test",
-    "decisions/mail.md",
-    "decisions/sns.md",
-    "--at",
-    "2026-11-30T10:00:00+09:00",
-    "--bundle",
-    dir,
-    "--write",
-  ]);
-  const sender = join(dir, "tasks/sender.md");
-  await writeFile(sender, `${await readFile(sender, "utf8")}\nMore.\n`);
-  const [issue] = driftIssues(await loadBundle(dir)).filter(
-    (i) => i.file === "tasks/sender.md",
-  );
-  expect(issue?.message).toContain("the content (body)");
 });
 
 test("stamp --backfill leaves a document with a review request to the person", async () => {
@@ -712,7 +516,7 @@ test("stamp --backfill leaves a document with a review request to the person", a
   // A rewrite nobody reviewed may be in t.md: it is no candidate, and the
   // entry check lists it with migrate --reviewed (ADR-086).
   expect(result.changes.map((c) => c.path)).toEqual(["u.md"]);
-  expect(await read(dir, "t.md")).not.toMatch(HASH);
+  expect(await read(dir, "t.md")).not.toMatch(HASH_V1);
   // modified does not go back to an --at in the past.
   expect(await read(dir, "u.md")).toContain(
     "modified: { by: human:sato, at: 2026-12-01T10:00:00+09:00 }",
@@ -734,6 +538,7 @@ test("v1 golden values", () => {
       },
       "\n\n# 仕様\n\nline  \nend\n\n",
       "x/a.md",
+      V1,
     ),
   ).toEqual({
     // {"blocks":[],"changes":[],"depends_on":["/b","/c"],"derived_from":[],
@@ -834,50 +639,6 @@ test("stamp refuses a generated for an unchanged content, and a quoted key", asy
   ).toBe("invalid");
 });
 
-test("stamp records generated after supersede's rewrite, and reads only the frontmatter's keys", async () => {
-  const dir = await copy();
-  capture();
-  await run([
-    "supersede",
-    "--by",
-    "adaptrace/test",
-    "decisions/mail.md",
-    "decisions/sns.md",
-    "--at",
-    "2026-11-30T10:00:00+09:00",
-    "--bundle",
-    dir,
-    "--write",
-  ]);
-  // The relink changed it: a person may record that as a new meaning.
-  expect(
-    await run([
-      "stamp",
-      "tasks/sender.md",
-      "--by",
-      "human:ito",
-      "--bundle",
-      dir,
-    ]),
-  ).toBe(0);
-  // A body line that looks like a key is not one.
-  const path = join(dir, "tasks/account.md");
-  await writeFile(
-    path,
-    `${await readFile(path, "utf8")}\n\`\`\`yaml\ngenerated: { by: x, at: 2026-01-01T00:00:00Z }\ntimestamp: 2026-01-01T00:00:00Z\n\`\`\`\n`,
-  );
-  expect(
-    await run([
-      "stamp",
-      "tasks/account.md",
-      "--by",
-      "human:ito",
-      "--bundle",
-      dir,
-    ]),
-  ).toBe(0);
-});
-
 test("a new record is not earlier than a later record (a later --at)", async () => {
   const dir = await copy();
   capture();
@@ -955,7 +716,7 @@ test("backfill takes content_sha256 from generated and verified at the same inst
   capture();
   expect(await run(["stamp", "--backfill", dir, "--write"])).toBe(0);
   const after = await readFile(join(dir, "a.md"), "utf8");
-  expect(after).toMatch(new RegExp(`\\ncontent_${HASH.source}\\n`));
+  expect(after).toMatch(new RegExp(`\\ncontent_${HASH_V1.source}\\n`));
   expect(after).toContain(`generated: { by: human:sato, at: ${at} }\n`);
   expect(after).toContain(`verified: { by: human:ito, at: ${at} }\n`);
 });
@@ -1055,7 +816,7 @@ test("stamp --backfill <document> keeps a record with a quoted key, and skips a 
   expect(result.changes.map((c) => c.path)).toEqual(["a.md"]);
   const a = await readFile(join(dir, "a.md"), "utf8");
   expect(a).toContain(`${generated}\n`);
-  expect(a).toMatch(new RegExp(`\\ncontent_${HASH.source}\\n`));
+  expect(a).toMatch(new RegExp(`\\ncontent_${HASH_V1.source}\\n`));
   expect(result.skipped.map((s) => s.path)).toEqual(["b.md"]);
 });
 
@@ -1172,8 +933,8 @@ test("v2: v1 and what the document amends", () => {
   expect(of({ amends: "c.md" })).toEqual(of({}));
   expect(of({ amends: null })).toEqual(of({ amends: undefined }));
   expect(of({ amends: "/d.md" })).not.toEqual(of({}));
-  // v1 is what is written and read unless another is asked for.
-  expect(contentHash(fm, "# A\n", "decisions/a.md")).toEqual(of({}, V1));
+  // v2 is what is written and read unless another is asked for.
+  expect(contentHash(fm, "# A\n", "decisions/a.md")).toEqual(of({}, V2));
 });
 
 test("a hash is read by the method asked for, and another is told apart", () => {
@@ -1184,10 +945,10 @@ test("a hash is read by the method asked for, and another is told apart", () => 
     return Bun.YAML.parse(line ?? "") as Record<string, unknown>;
   };
   const [v1, v2] = [of(V1), of(V2)];
-  expect(of()).toEqual(v1);
-  expect(baselineHash(v1).kind).toBe("hash");
-  expect(baselineHash(v1, V2).kind).toBe("unknown-method");
-  expect(baselineHash(v2).kind).toBe("unknown-method");
+  expect(of()).toEqual(v2);
+  expect(baselineHash(v2).kind).toBe("hash");
+  expect(baselineHash(v1).kind).toBe("older-method");
+  expect(baselineHash(v2, V1).kind).toBe("unknown-method");
   expect(baselineHash(v2, V2)).toEqual({
     kind: "hash",
     hash: documentHash(text, "a.md", V2) as never,

@@ -7,7 +7,6 @@ import {
   changedBy,
   conflicts,
   conflictsContext,
-  SETTLED_STATES,
 } from "../../analysis/conflicts";
 import { estimate, estimateContext } from "../../analysis/estimate";
 import {
@@ -21,7 +20,7 @@ import {
 } from "../../backlog/backlog-files";
 import { buildGraph } from "../../core/graph";
 import { lastUpdated } from "../../core/history";
-import { deprecatedNote, findConcept } from "../../core/impact";
+import { findConcept } from "../../core/impact";
 import { assessContext } from "../../llm/assess";
 import { extractContext } from "../../llm/extract";
 import { assessToJson } from "../../output";
@@ -31,6 +30,7 @@ import {
   failUsage,
   json,
   READ_ONLY,
+  SETTLED_DESCRIPTION,
   type ToolContext,
 } from "../shared";
 
@@ -38,7 +38,7 @@ const ASSESS_INSTRUCTIONS =
   'For each item, decide whether the document needs an update because of `change`: none (still correct), minor (wording or details) or major (its substance no longer holds). A null change means the earlier version is unknown; compare with `content` of the target. unchanged: true means the target is unchanged by its version and in git, with no review request: there is nothing to review or record, so leave it. Otherwise an empty change ("") means git shows no change, but there is a reason to review it (a review request, or no version to compare): judge from `content` of the target (ADR-101). Record the review with propose_review (ADR-077): for none, as it is; for minor, with body, the wording fixed (verified is added and generated stays, ADR-063); for major, with body and meaningChanged: true (generated moves, so its dependents are to be reviewed). It settles the document\'s review requests in the same write (because picks them). Change other frontmatter keys with propose_update, and dependencies with propose_link; each result is the whole new file, so apply such a change first and call propose_review after it, on the written file. Show the user the proposals; do not write files without their consent. propose_review is refused while the document is older than a dependency that is neither named in ack nor the document of a review request it settles: name in ack each dependency the document was reviewed against (the assessed document, for example), after reviewing it against any other one listed (ADR-072).';
 
 const EXTRACT_INSTRUCTIONS =
-  "Draft only what the meeting decided, assigned, required or flagged as a risk, and nothing that already exists in `documents` (link to those instead). Draft each with propose_document: frontmatter status: draft and derived_from: /<meeting path>, plus state, owner, due, depends_on, satisfies or blocks where the notes say so. Use the language of the notes. Show the user the drafts; do not write files without their consent.";
+  "Draft only what the meeting decided, assigned, required or flagged as a risk, and nothing that already exists in `documents` (link to those instead). Draft each with propose_document: frontmatter status: draft and derived_from: /<meeting path>, plus work_state (Task, Risk, Milestone) or decision_state (Decision), owner, due, depends_on, satisfies or blocks where the notes say so. Use the language of the notes. Show the user the drafts; do not write files without their consent.";
 
 const ESTIMATE_INSTRUCTIONS =
   "For each item, estimate how much the change affects it: size none, small (wording or a few lines), medium (a part) or large (its substance or most of its work redone), and the person-hours to update it and do the work it stands for, or unknown. Weigh finished tasks to reopen and milestones at risk. Present it as a rough estimate to support the decision, not a quote, and do not write files.";
@@ -74,10 +74,8 @@ export function registerAssessContext(
         { all },
       );
       const out = assessToJson(ctx, null);
-      const warning = deprecatedNote(bundle, target);
       return json({
         ...out,
-        ...(warning === null ? {} : { warning }),
         content: ctx.content,
         items: out.items.map((item, i) => ({
           ...item,
@@ -191,9 +189,7 @@ export function registerConflictsContext(
           .array(z.string())
           .min(1)
           .optional()
-          .describe(
-            `state values that mean decided, in any case (default ${SETTLED_STATES.join(", ")})`,
-          ),
+          .describe(SETTLED_DESCRIPTION),
       },
       annotations: READ_ONLY,
     },

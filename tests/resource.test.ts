@@ -324,7 +324,9 @@ test("MCP: an edit that leaves resource alone keeps its record, however it is wr
       const [first] = result.content as { text: string }[];
       return JSON.parse(first?.text ?? "{}").content as string;
     };
-    expect(await call({ set: { state: "done" } })).toContain("resource_sha256");
+    expect(await call({ set: { work_state: "done" } })).toContain(
+      "resource_sha256",
+    );
     await writeFile(
       join(dir, DOC),
       `---\ntype: Plan\nresource: ../../pm/schedule.mpp\nresource_sha256: ${sha("v1")}\n---\n`,

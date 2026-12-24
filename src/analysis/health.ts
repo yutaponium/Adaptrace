@@ -7,63 +7,45 @@ import { dedupeCommand } from "../checks/next-command";
 import type { Bundle } from "../core/bundle";
 import type { Edge, Graph } from "../core/graph";
 import { findConcept, propagates } from "../core/impact";
-import { isRetired } from "../core/lifecycle";
+import {
+  destinationOf,
+  isRetired,
+  leadingGraph,
+  lifecycle,
+  phaseOf,
+} from "../core/lifecycle";
 import { writtenNullKeys } from "../core/schema";
 import { keptMatches, keptSpec } from "./health-kept";
 
-// The live documents that replace `path`: follow supersedes backwards
-// through deprecated replacements until live ones.
-function replacements(bundle: Bundle, graph: Graph, path: string): string[] {
-  const found = new Set<string>();
-  const seen = new Set([path]);
-  const queue = [path];
-  for (let node = queue.shift(); node !== undefined; node = queue.shift()) {
-    for (const edge of graph.backlinks.get(node) ?? []) {
-      if (edge.kind !== "supersedes" || seen.has(edge.from)) continue;
-      seen.add(edge.from);
-      if (isRetired(bundle, edge.from)) queue.push(edge.from);
-      else found.add(edge.from);
-    }
-  }
-  return [...found].sort();
-}
-
-// Live documents that still point at a deprecated one. supersedes is left
-// out: pointing at what it replaces is what it is for. So is changes: what a
-// change request was about is its history, and the adaptrace-supersede
-// skill leaves it to a person (ADR-032).
-function dependsOnDeprecated(bundle: Bundle, graph: Graph): HealthFinding[] {
+// Documents still worked on whose dependency leads to a retired one: to the
+// document named, or to what replaced it. One that is finalized keeps what it
+// rested on as a record. supersedes and amends are left out: they name the
+// document itself. So is changes: what a change request was about is its
+// history, and a person decides on it (ADR-032).
+function dependsOnRetired(bundle: Bundle, graph: Graph): HealthFinding[] {
+  const lc = lifecycle(bundle);
   const findings: HealthFinding[] = [];
   for (const edge of graph.edges) {
-    if (
-      edge.kind === "references" ||
-      edge.kind === "supersedes" ||
-      edge.kind === "changes"
-    ) {
+    if (["references", "supersedes", "amends", "changes"].includes(edge.kind)) {
       continue;
     }
-    if (isRetired(bundle, edge.from) || !isRetired(bundle, edge.to)) {
+    const from = phaseOf(lc, edge.from);
+    if (!from.ok || from.phase === "fixed" || from.phase === "retired") {
       continue;
     }
-    // Not the document itself: it would be told to point at itself.
-    const all = replacements(bundle, graph, edge.to);
-    const replacedBy = all.filter((p) => p !== edge.from);
-    const others =
-      replacedBy.length > 0
-        ? ` (also superseded by ${replacedBy.join(", ")})`
-        : "";
-    const instead = all.includes(edge.from)
-      ? `. This document replaces it${others}: remove the entry, or keep it as history`
-      : replacedBy.length > 0
-        ? `. Superseded by ${replacedBy.join(", ")}: point there, remove the entry, or keep it as history`
-        : ". Remove the entry, point at what replaced it, or keep it as history";
+    const to = destinationOf(lc, edge.to, edge.from);
+    if (!isRetired(bundle, to)) continue;
+    const named =
+      to === edge.to
+        ? `${edge.to}, which is retired`
+        : `${edge.to}, which leads to ${to}, retired`;
     findings.push({
       code: "deprecated-target",
       file: edge.from,
       line: edge.line,
-      message: `${edge.kind} ${edge.to}, which is deprecated${instead}`,
+      message: `${edge.kind} ${named}. Remove the entry, point at what takes its place, or keep it as history`,
       edge,
-      replacedBy,
+      leadsTo: to,
     });
   }
   return findings;
@@ -216,7 +198,7 @@ function orphans(bundle: Bundle, graph: Graph): HealthFinding[] {
     if (edge.kind === "references" || edge.from === edge.to) continue;
     // What it replaces, or what a change request was about (ADR-032).
     if (
-      (edge.kind === "supersedes" || edge.kind === "changes") &&
+      ["supersedes", "amends", "changes"].includes(edge.kind) &&
       live(edge.from)
     ) {
       linked.add(edge.from);
@@ -279,9 +261,9 @@ function withKept(bundle: Bundle, found: HealthFinding[]): HealthFinding[] {
 
 export function health(bundle: Bundle, graph: Graph): HealthFinding[] {
   const found = [
-    ...dependsOnDeprecated(bundle, graph),
+    ...dependsOnRetired(bundle, graph),
     ...redundant(bundle, graph),
-    ...orphans(bundle, graph),
+    ...orphans(bundle, leadingGraph(bundle, graph)),
   ];
   return withKept(bundle, found).sort(
     (a, b) =>

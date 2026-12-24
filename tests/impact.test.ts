@@ -8,7 +8,8 @@ import { addVerified } from "../src/core/frontmatter";
 import { buildGraph } from "../src/core/graph";
 import { gitDate, lastUpdated } from "../src/core/history";
 import { findConcept, impact, stale } from "../src/core/impact";
-import { withSeen } from "../src/core/seen";
+import { lifecycle } from "../src/core/lifecycle";
+import { writeLooks } from "../src/core/look";
 import { staleToJson } from "../src/output";
 import { migrated } from "./hashed";
 
@@ -45,11 +46,16 @@ test("a review recorded in verified clears a document, but not what depends on i
   // r.md changed on 10-29. d.md was reviewed on 10-31 and needed no change:
   // verified moves, generated stays at 10-21, and the review records the
   // version of r.md it was reviewed against (ADR-088).
-  const reviewed = withSeen(
-    "---\ntype: Decision\ngenerated: { by: human:suzuki, at: 2026-10-21T10:00:00+09:00 }\nverified:\n  - { by: human:sato, at: 2026-10-25T10:00:00+09:00 }\n  - { by: human:sato, at: 2026-10-31T10:00:00+09:00 }\nderived_from:\n  - /requirements/r.md\n---\n",
+  const text =
+    "---\ntype: Decision\ngenerated: { by: human:suzuki, at: 2026-10-21T10:00:00+09:00 }\nverified:\n  - { by: human:sato, at: 2026-10-25T10:00:00+09:00 }\n  - { by: human:sato, at: 2026-10-31T10:00:00+09:00 }\nderived_from:\n  - /requirements/r.md\n---\n";
+  const reviewed = writeLooks(
+    text,
     "decisions/d.md",
-    base,
-    { kind: "review" },
+    lifecycle(withFiles(base, [{ path: "decisions/d.md", text }])),
+    {
+      kind: "review",
+      before: base.concepts.get("decisions/d.md")?.frontmatter ?? null,
+    },
   );
   if (reviewed === null) throw new Error("cannot write dependency_versions");
   const bundle = withFiles(base, [{ path: "decisions/d.md", text: reviewed }]);
@@ -145,11 +151,17 @@ test("impact lists direct and indirect dependents and marks older ones", async (
   ]);
 });
 
-test("impact marks every dependent when the changed document has no date", async () => {
-  const { bundle, graph } = await setup();
-  const report = impact(bundle, graph, new Map(), "requirements/r.md");
-  expect(report.updated).toBeNull();
-  expect(report.affected.every((a) => a.needsReview)).toBe(true);
+test("the marks do not come from the dates given: a document with no date has none shown", async () => {
+  const { bundle, graph, updated } = await setup();
+  const marks = (dates: typeof updated) =>
+    impact(bundle, graph, dates, "requirements/r.md").affected.map((a) => [
+      a.path,
+      a.needsReview,
+    ]);
+  expect(marks(new Map())).toEqual(marks(updated));
+  expect(
+    impact(bundle, graph, new Map(), "requirements/r.md").updated,
+  ).toBeNull();
 });
 
 test("dates without a UTC offset are not used", async () => {
@@ -185,7 +197,8 @@ test("stale finds documents older than a direct dependency or past stale_after",
   ).toEqual([
     ["decisions/d.md", ["older-than-dependency"]],
     ["risks/e.md", ["expired"]],
-    // after-old.md is older than tasks/old.md, but old.md is deprecated.
+    // tasks/old.md, which it depends on, is retired (ADR-142).
+    ["tasks/after-old.md", ["older-than-dependency"]],
     ["tasks/w.md", ["older-than-dependency"]],
   ]);
   // One reason for both keys that point at the same dependency.
@@ -193,7 +206,10 @@ test("stale finds documents older than a direct dependency or past stale_after",
     "depends_on",
     "satisfies",
   ]);
-  expect(report.unknown).toEqual(["tasks/bad-date.md", "tasks/n.md"]);
+  expect(report.unknown.map((u) => u.path)).toEqual([
+    "tasks/bad-date.md",
+    "tasks/n.md",
+  ]);
 });
 
 test("stale lists finished documents apart, by their state (ADR-063)", async () => {
@@ -204,7 +220,7 @@ test("stale lists finished documents apart, by their state (ADR-063)", async () 
       path: "risks/e.md",
       text: (await Bun.file(join(ROOT, "risks/e.md")).text()).replace(
         "type: Risk",
-        "type: Risk\nstate: Closed",
+        "type: Risk\nwork_state: Closed",
       ),
     },
   ]);
@@ -213,13 +229,14 @@ test("stale lists finished documents apart, by their state (ADR-063)", async () 
   expect(report.stale.map((d) => [d.path, d.done])).toEqual([
     ["decisions/d.md", false],
     ["risks/e.md", true],
+    ["tasks/after-old.md", false],
     ["tasks/w.md", false],
   ]);
   const text = formatStale(report);
   // Open ones first, then the finished ones under their heading.
   expect(text.indexOf("tasks/w.md")).toBeLessThan(text.indexOf("Done ("));
   expect(text.indexOf("Done (")).toBeLessThan(text.indexOf("risks/e.md"));
-  expect(text).toContain("3 stale documents (1 done)");
+  expect(text).toContain("4 stale documents (1 done)");
   expect(
     staleToJson(report).stale.find((d) => d.path === "risks/e.md")?.done,
   ).toBe(true);
@@ -229,7 +246,7 @@ test("stale lists finished documents apart, by their state (ADR-063)", async () 
       path: "risks/e.md",
       text: (await Bun.file(join(ROOT, "risks/e.md")).text()).replace(
         "type: Risk",
-        "type: Risk\nstatus: draft\nstate: closed",
+        "type: Risk\nstatus: draft\nwork_state: closed",
       ),
     },
   ]);

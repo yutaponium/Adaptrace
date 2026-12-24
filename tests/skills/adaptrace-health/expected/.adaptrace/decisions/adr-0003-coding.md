@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: ADR-0003 コーディング規約
-state: accepted
+decision_state: accepted
 created: { by: human:sato, at: 2026-10-03T10:00:00+09:00 }
 health_kept:
   - code: orphan
@@ -9,8 +9,9 @@ health_kept:
     by: human:sato
     at: 2026-11-26T11:00:00+09:00
 modified: { by: human:sato, at: 2026-11-26T11:00:00+09:00 }
+finalized: { by: human:sato, at: 2026-10-03T10:00:00+09:00, migrated: true }
 generated: { by: human:sato, at: 2026-10-03T10:00:00+09:00 }
-content_sha256: { frontmatter: "v1:09b48f01cbc669a087aa6ad98986b3a5b48ac877d2bbfc530d288e9c0aad7308", body: "v1:13808d16f0ed86db3567cdcec3e0a742ecc812cb4a17fa47fde29fea7c26bcbf" }
+content_sha256: { frontmatter: "v2:37154ac4898cc48e751e0022b6fe49fd5b97be72e4e04bda03f763e550603f29", body: "v2:13808d16f0ed86db3567cdcec3e0a742ecc812cb4a17fa47fde29fea7c26bcbf" }
 ---
 
 # ADR-0003 コーディング規約

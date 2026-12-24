@@ -1,7 +1,7 @@
 ---
 type: Risk
 title: "SIM swap, \"port-out\" fraud"
-state: open
+work_state: open
 owner: suzuki
 probability: 0.05
 impact: high

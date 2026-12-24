@@ -8,6 +8,7 @@ import {
 } from "../core/hash";
 import { isRetired } from "../core/lifecycle";
 import { forEachProseLine } from "../core/links";
+import { readEntry } from "../core/look";
 import {
   isReadableFile,
   isSourceList,
@@ -20,7 +21,6 @@ import {
   OKF_VERSION,
   writtenNullKeys,
 } from "../core/schema";
-import { isSeenEntry } from "../core/seen";
 import { canonical, suggestKey, suggestType } from "../core/spelling";
 import { realDay } from "../core/time";
 import { SEEN_KEY } from "../core/version";
@@ -259,7 +259,7 @@ function checkConcept(concept: Concept, issues: Issue[]) {
   }
 
   // The version of each dependency last reviewed (ADR-088, ADR-092): a
-  // mapping from a bundle absolute path to { by, at, verified, of }. Another
+  // mapping from a bundle absolute path to an entry (look.ts). Another
   // shape is not read, and stale lists the document against each
   // dependency.
   const seen = fm[SEEN_KEY];
@@ -269,14 +269,14 @@ function checkConcept(concept: Concept, issues: Issue[]) {
       typeof seen !== "object" ||
       Array.isArray(seen) ||
       Object.entries(seen as Record<string, unknown>).some(
-        ([k, v]) => !k.startsWith("/") || !isSeenEntry(v),
+        ([k, v]) => !k.startsWith("/") || readEntry(v) === null,
       ))
   ) {
     at(
       "invalid-dependency-versions",
       "warning",
       SEEN_KEY,
-      `'${SEEN_KEY}' must be a mapping from a bundle path starting with '/' to { by, at } with an optional 'verified: true' and an 'of' of two 8-digit lowercase hexadecimal numbers joined by '/'; adaptrace review writes it`,
+      `'${SEEN_KEY}' must be a mapping from a bundle path starting with '/' to { by, at, verified, standing, to, amended, of }, each left out when there is nothing to tell; adaptrace review writes it`,
     );
   }
 

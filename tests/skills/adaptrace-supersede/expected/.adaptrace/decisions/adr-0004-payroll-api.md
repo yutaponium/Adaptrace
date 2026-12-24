@@ -1,10 +1,11 @@
 ---
 type: Decision
 title: ADR-0004 給与システムへはAPIで渡す
-state: accepted
+decision_state: accepted
 supersedes: /decisions/adr-0003-batch.md
 satisfies: /requirements/req-1-payroll.md
 depends_on: /decisions/adr-0002-db.md
+finalized: { by: claude-code/opus-5.5, at: 2026-11-26T11:00:00+09:00, supersedes: /decisions/adr-0003-batch.md, migrated: true }
 generated: { by: claude-code/opus-5.5, at: 2026-11-26T11:00:00+09:00 }
 dependency_versions:
   /decisions/adr-0002-db.md: { by: human:hayashi, at: 2026-10-21T10:00:00+09:00 }

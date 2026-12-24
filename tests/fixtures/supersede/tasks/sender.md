@@ -1,7 +1,7 @@
 ---
 type: Task
 title: Build the sender
-state: in_progress
+work_state: in_progress
 # the decisions it follows
 depends_on:
   - /decisions/mail.md

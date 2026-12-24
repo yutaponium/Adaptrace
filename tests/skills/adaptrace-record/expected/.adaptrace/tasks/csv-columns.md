@@ -1,7 +1,7 @@
 ---
 type: Task
 title: CSVの出力項目の一覧を作る
-state: to_do
+work_state: to_do
 owner: sato
 due: 2026-12-02
 derived_from: /communications/2026-11-27-call-csv.md

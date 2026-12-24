@@ -1,7 +1,7 @@
 ---
 type: Task
 title: Closed
-state: " Closed "
+work_state: " Closed "
 owner: t
 satisfies: /requirements/req-a.md
 depends_on: /decisions/d-new.md

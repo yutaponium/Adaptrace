@@ -35,6 +35,11 @@ export async function runList({ bundleDir, values }: Context): Promise<number> {
   if (twice !== undefined) {
     throw new UsageError(`--columns: '${twice}' is given twice`);
   }
+  if (values.state !== undefined) {
+    throw new UsageError(
+      "--state is two options: --work-state for how far the work is, and --decision-state for what was decided",
+    );
+  }
   const sort = values.sort?.trim();
   if (sort === "") throw new UsageError("--sort needs a key");
   if (values.status !== undefined) {
@@ -46,7 +51,8 @@ export async function runList({ bundleDir, values }: Context): Promise<number> {
     sort === UPDATED || (columns ?? DEFAULT_COLUMNS).includes(UPDATED);
   const report = list(bundle, needsUpdated ? lastUpdated(bundle) : new Map(), {
     type: values.type,
-    state: values.state,
+    workState: values["work-state"],
+    decisionState: values["decision-state"],
     status: values.status,
     columns,
     sort,
@@ -153,6 +159,8 @@ export const listCommand: Command = {
     "link-base",
     "type",
     "state",
+    "work-state",
+    "decision-state",
     "status",
     "columns",
     "sort",

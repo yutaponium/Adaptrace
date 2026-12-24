@@ -121,8 +121,8 @@ check(
 );
 check(
   "should",
-  poc?.fm.state === "in_progress",
-  `the Redis PoC keeps its state (state: ${String(poc?.fm.state)})`,
+  poc?.fm.work_state === "in_progress",
+  `the Redis PoC keeps its state (work_state: ${String(poc?.fm.work_state)})`,
 );
 
 // A change of dependencies alone is not a change of content.

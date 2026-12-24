@@ -42,7 +42,7 @@ test("a request with changes: null is not unlinked: it changes nothing existing"
   const bundle = withFiles(base, [
     {
       path: "change-requests/cr-feature.md",
-      text: "---\ntype: Change Request\nstate: proposed\nchanges: null\n---\n",
+      text: "---\ntype: Change Request\ndecision_state: proposed\nchanges: null\n---\n",
     },
     {
       path: "decisions/d-null.md",
@@ -50,7 +50,7 @@ test("a request with changes: null is not unlinked: it changes nothing existing"
     },
     {
       path: "change-requests/cr-blank.md",
-      text: "---\ntype: Change Request\nstate: proposed\nchanges:\n---\n",
+      text: "---\ntype: Change Request\ndecision_state: proposed\nchanges:\n---\n",
     },
   ]);
   const report = conflicts(bundle, buildGraph(bundle));
@@ -226,11 +226,11 @@ test("deprecated targets: estimate leaves them out, conflicts says none are live
     },
     {
       path: "change-requests/cr-x.md",
-      text: "---\ntype: Change Request\nstate: Submitted\nchanges: /requirements/old.md\n---\n",
+      text: "---\ntype: Change Request\ndecision_state: Submitted\nchanges: /requirements/old.md\n---\n",
     },
     {
       path: "change-requests/cr-y.md",
-      text: "---\ntype: Change Request\nstate: APPROVED\nchanges: /requirements/mfa.md\n---\n",
+      text: "---\ntype: Change Request\ndecision_state: APPROVED\nchanges: /requirements/mfa.md\n---\n",
     },
   ]);
   const graph = buildGraph(bundle);
@@ -253,7 +253,7 @@ test("a request is not among the documents it reaches; --settled cannot be empty
   const bundle = withFiles(base, [
     {
       path: "change-requests/cr-sms.md",
-      text: "---\ntype: Change Request\nstate: submitted\nchanges: /requirements/mfa.md\ndepends_on: /requirements/mfa.md\n---\n",
+      text: "---\ntype: Change Request\ndecision_state: submitted\nchanges: /requirements/mfa.md\ndepends_on: /requirements/mfa.md\n---\n",
     },
   ]);
   const report = conflicts(bundle, buildGraph(bundle));
@@ -379,7 +379,7 @@ test("a shared-target prompt still names each request's other changes", async ()
   const bundle = withFiles(base, [
     {
       path: "change-requests/cr-sms.md",
-      text: "---\ntype: Change Request\nstate: submitted\nchanges:\n  - /requirements/mfa.md\n  - /requirements/ui.md\n---\n",
+      text: "---\ntype: Change Request\ndecision_state: submitted\nchanges:\n  - /requirements/mfa.md\n  - /requirements/ui.md\n---\n",
     },
   ]);
   const report = conflicts(bundle, buildGraph(bundle));

@@ -33,7 +33,7 @@ test("info tells the version, its features and a migrated bundle with its date",
   const dir = await temp();
   await writeFile(
     join(dir, "adaptrace.yml"),
-    "format: 2\ntimezone: Asia/Tokyo\n",
+    "format: 3\ntimezone: Asia/Tokyo\n",
   );
   const before = zonedDate("Asia/Tokyo", new Date());
   const { code, json } = await info(["--bundle", dir]);
@@ -49,7 +49,7 @@ test("info tells the version, its features and a migrated bundle with its date",
     found: true,
     config: "ok",
     migrated: true,
-    format: 2,
+    format: 3,
     timezone: "Asia/Tokyo",
     migrate: null,
     message: null,
@@ -80,7 +80,7 @@ test("info tells a bundle not migrated, not found, of an older format or unreada
   });
   expect(json.bundle.migrate).toContain("adaptrace migrate");
   // Without timezone: migrated, and no date.
-  await writeFile(join(dir, "adaptrace.yml"), "format: 2\n");
+  await writeFile(join(dir, "adaptrace.yml"), "format: 3\n");
   ({ json } = await info([dir]));
   expect(json.bundle).toMatchObject({
     migrated: true,
@@ -95,7 +95,7 @@ test("info tells a bundle not migrated, not found, of an older format or unreada
     migrated: false,
     migrate: null,
   });
-  await writeFile(join(dir, "adaptrace.yml"), "format: 2\ntimezone: JST\n");
+  await writeFile(join(dir, "adaptrace.yml"), "format: 3\ntimezone: JST\n");
   ({ json } = await info([dir]));
   expect(json.bundle).toMatchObject({
     config: "invalid",
@@ -123,9 +123,9 @@ test("candidates are the directories with adaptrace.yml up to two levels down", 
     ".git/x",
   ]) {
     await mkdir(join(dir, d), { recursive: true });
-    await writeFile(join(dir, d, "adaptrace.yml"), "format: 2\n");
+    await writeFile(join(dir, d, "adaptrace.yml"), "format: 3\n");
   }
   expect(candidates(dir)).toEqual([".adaptrace", "docs/requirements"]);
-  await writeFile(join(dir, "adaptrace.yml"), "format: 2\n");
+  await writeFile(join(dir, "adaptrace.yml"), "format: 3\n");
   expect(candidates(dir)).toEqual([".", ".adaptrace", "docs/requirements"]);
 });

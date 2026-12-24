@@ -1,7 +1,7 @@
 ---
 type: Risk
 title: IdP-Xの契約が年単位で、乗り換えにくい
-state: open
+work_state: open
 owner: sato
 probability: 中
 impact: 大
@@ -11,9 +11,9 @@ created: { by: human:sato, at: 2026-10-27T10:00:00+09:00 }
 modified: { by: adaptrace/test, at: 2026-11-26T00:00:00+09:00 }
 generated: { by: human:sato, at: 2026-10-27T10:00:00+09:00 }
 verified: { by: human:hayashi, at: 2026-11-26T11:00:00+09:00 }
-content_sha256: { frontmatter: "v1:77d6b912bbf7d0de90f0e83bc453e58787a097958cf48fa410f642292210c5fa", body: "v1:7fd9e39f5d11943d5862c7e734f53886829633c73264a0dfc30e2f2caf691867" }
+content_sha256: { frontmatter: "v2:3f9e8276d63baebf445b0837fd10dfdabcfd1a8af8dfce5fb9b1612a9329b754", body: "v2:7fd9e39f5d11943d5862c7e734f53886829633c73264a0dfc30e2f2caf691867" }
 dependency_versions:
-  /decisions/adr-0001-idp.md: { by: human:sato, at: 2026-09-27T10:00:00+09:00, of: 77d6b912/7fd9e39f }
+  /decisions/adr-0001-idp.md: { by: human:sato, at: 2026-09-27T10:00:00+09:00, of: 3f9e8276/7fd9e39f }
 ---
 
 # IdP-Xの契約が年単位で、乗り換えにくい

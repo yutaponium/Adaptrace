@@ -91,7 +91,7 @@ skillが何をすべきかのヒントは書かない。書くのは、実際の
   - 議事録がMeetingになり、宿題がTaskに、リスクがRiskになって、それぞれ `derived_from` で議事録を指している
   - Excelの代わりの文書があり、`resource_sha256` を記録している
   - `stale` が何も示さない
-  - Taskの `state` が、Backlog.mdのステータスを変換した `backlog`
+  - Taskの `work_state` が、Backlog.mdのステータスを変換した `backlog`
 - `should`
   - REQ-1の担当者が `sato`、Taskの担当者が `tanaka`、期日が12月15日
   - 移した文書の `generated.by` が人（`human:`）

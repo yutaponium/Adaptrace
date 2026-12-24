@@ -25,6 +25,8 @@ export const FREQUENT = [
   "no-record",
   "each-replaced",
   "keep-cancelled",
+  "old-refused",
+  "old-untold",
 ];
 // Noticed by few walks in thousands: lifecycle.test.ts tests each directly.
 export const RARE = [

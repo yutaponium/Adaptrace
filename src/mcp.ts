@@ -9,7 +9,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import pkg from "../package.json";
 import { readBacklogConfig } from "./backlog/backlog-files";
-import { newerFormatRefusal } from "./checks/conformance";
+import { formatRefusal } from "./checks/conformance";
 import { type Failure, refusalsOf } from "./checks/refusal";
 import { loadBundle } from "./core/bundle";
 import { fail, type McpOptions, type ToolContext } from "./mcp/shared";
@@ -74,7 +74,7 @@ export function createServer(options: McpOptions): McpServer {
       : undefined;
   // The bundle may not exist yet: the Claude Code plugin starts the server
   // in every project (ADR-060). Each tool then says how to make one.
-  const open = async () => {
+  const open = async (older = false) => {
     // Only a missing path is "not found"; another error (no permission, a
     // loop of links) is reported as it is.
     const info = await stat(options.bundle).catch((e: { code?: string }) => {
@@ -94,8 +94,8 @@ export function createServer(options: McpOptions): McpServer {
         `bundle directory '${resolve(options.bundle)}' not found: if the bundle is elsewhere, give its path to adaptrace mcp (with the Claude Code plugin, turn its server off in /mcp and register adaptrace mcp <path> yourself), or create it with adaptrace init`,
       );
     }
-    const newer = newerFormatRefusal(options.bundle);
-    if (newer !== null) throw new Refused(newer);
+    const refused = formatRefusal(options.bundle, older);
+    if (refused !== null) throw new Refused(refused);
     return loadBundle(options.bundle);
   };
   const ctx: ToolContext = { options, open, readConfig };

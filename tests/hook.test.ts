@@ -300,7 +300,10 @@ test("a bundle without problems passes", async () => {
   const edit = async () =>
     writeFile(
       file,
-      (await readFile(file, "utf8")).replace("state: to_do", "state: done"),
+      (await readFile(file, "utf8")).replace(
+        "work_state: to_do",
+        "work_state: done",
+      ),
     );
   expect(await call(root, edit)).toEqual({ code: 0, stdout: "", stderr: "" });
 });

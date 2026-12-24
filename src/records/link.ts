@@ -3,6 +3,7 @@
 // src/records/review.ts.
 
 import { posix } from "node:path";
+import type { Judgement } from "../checks/actions";
 import { entryCheck } from "../checks/conformance";
 import { hashDrift, staleGenerated } from "../checks/drift";
 import { stampCommand } from "../checks/next-command";
@@ -18,38 +19,27 @@ import {
 import { conceptAt, dependencyTarget, dependencyTargets } from "../core/graph";
 import { documentHash, UNSAFE_BASELINE } from "../core/hash";
 import { reviewRequests } from "../core/history";
-import { isRetired } from "../core/lifecycle";
+import { isDraft, isRetired, lifecycle } from "../core/lifecycle";
 import { resolvePath } from "../core/links";
+import { reviewStateOf, type Since } from "../core/look";
 import {
   dependencyChangeKind,
   withRecord,
   writesGenerated,
 } from "../core/record-kind";
 import { latestRecords } from "../core/record-read";
-import { DEPENDENCY_KEY_NAMES, DEPENDENCY_KEYS } from "../core/schema";
-import { propagatingTargets, UNSAFE_SEEN } from "../core/seen";
+import { DEPENDENCY_KEY_NAMES, type DependencyKey } from "../core/schema";
 import { type Stamp, withModified } from "../core/stamps";
-import { hasRecord } from "../core/version";
+import { hasRecord, PROPAGATING_KEYS, UNSAFE_SEEN } from "../core/version";
+import { copied, permitted, toldOf } from "./permit";
 import { proposeFiles } from "./propose";
 import { hiddenError, planStamp, recordStamp } from "./stamp";
-import { same } from "./supersede";
 
-// The dependency keys link changes. supersedes is supersede's own; link
-// only removes it, to break a cycle, for example (ADR-089).
-export const LINK_KEYS = [
-  "depends_on",
-  "derived_from",
-  "satisfies",
-  "blocks",
-  "changes",
-] as const;
+// The dependency keys link changes: all of them. Which a document may have
+// follows from its phase and type, and judge() tells it.
+export const LINK_KEYS = DEPENDENCY_KEY_NAMES;
 
-// The dependency keys stale follows (older-than-dependency).
-const PROPAGATING_KEYS = DEPENDENCY_KEY_NAMES.filter(
-  (k) => DEPENDENCY_KEYS[k].propagates,
-);
-
-// Who writes the review requests of link, as supersede does its own.
+// Who writes the review requests of link.
 const LINK_BY = "adaptrace/link";
 
 export interface LinkOption {
@@ -72,7 +62,22 @@ export interface LinkChange {
   // review (verified), only modified for removing alone (ADR-090), or
   // generated: for a draft, or with --meaning-changed (ADR-093).
   record: "review_requested" | "verified" | "modified" | "generated";
+  // The dependencies removed that changed since the last review: nothing
+  // tells of those changes any more.
+  unreviewed: { dependency: string; since: Since[] }[];
+  // What a person confirms of this change (ADR-134).
+  confirm: string[];
 }
+
+// A single value stays a scalar if it was written as one, or is new.
+function same(written: unknown, value: string[]): unknown {
+  const scalar =
+    written === undefined || written === null || typeof written === "string";
+  return scalar && value.length === 1 ? value[0] : value;
+}
+
+const isLinkKey = (key: string): key is DependencyKey =>
+  (LINK_KEYS as readonly string[]).includes(key);
 
 // The document an option names, from the bundle root: "/tasks/a.md",
 // "tasks/a.md" or the ID "tasks/a". Null when there is none.
@@ -171,10 +176,8 @@ export function planLink(
     );
   }
   for (const { key, value } of dedupe) {
-    if (![...LINK_KEYS, "supersedes"].includes(key)) {
-      return usageError(
-        `link dedupes ${LINK_KEYS.join(", ")} and supersedes, not '${key}'`,
-      );
+    if (!isLinkKey(key)) {
+      return usageError(`link dedupes ${LINK_KEYS.join(", ")}, not '${key}'`);
     }
     const to = namedDocument(bundle, value);
     if (
@@ -202,17 +205,13 @@ export function planLink(
     );
   }
   for (const { key } of add) {
-    if (!(LINK_KEYS as readonly string[]).includes(key)) {
-      return usageError(
-        `link adds ${LINK_KEYS.join(", ")}, not '${key}'${key === "supersedes" ? ": use supersede" : ""}`,
-      );
+    if (!isLinkKey(key)) {
+      return usageError(`link adds ${LINK_KEYS.join(", ")}, not '${key}'`);
     }
   }
   for (const { key } of remove) {
-    if (![...LINK_KEYS, "supersedes"].includes(key)) {
-      return usageError(
-        `link removes ${LINK_KEYS.join(", ")} and supersedes, not '${key}'`,
-      );
+    if (!isLinkKey(key)) {
+      return usageError(`link removes ${LINK_KEYS.join(", ")}, not '${key}'`);
     }
   }
   // A review, with or without a change of meaning, checks the
@@ -249,26 +248,31 @@ export function planLink(
   const refused = entryCheck(bundle, [path]);
   if (refused !== null) return refused;
   const fm = doc.frontmatter;
-  // A deprecated document changes no dependency, but for taking a
-  // supersedes off: one written back to its new document makes a cycle.
-  // Nor is a duplicate tidied there: its dependencies are left as they are.
-  if (
-    isRetired(bundle, path) &&
-    !(
-      add.length === 0 &&
-      dedupe.length === 0 &&
-      remove.length > 0 &&
-      remove.every((r) => r.key === "supersedes")
-    )
-  ) {
-    return {
-      ...why("phase-ask-person", path, null),
-      error: `${path} is deprecated and its dependencies stay as they are; change the document in use instead, or take its status out first if it is to be used again`,
-    };
+  const judged = [
+    ...add.map((o) =>
+      permitted(bundle, path, "link-add", {
+        key: o.key as DependencyKey,
+        target: o.value,
+      }),
+    ),
+    // One left once is judged as one taken out: both write the key anew.
+    ...[...remove, ...dedupe].map((o) =>
+      permitted(bundle, path, "link-remove", {
+        key: o.key as DependencyKey,
+        target: o.value,
+      }),
+    ),
+    ...(options.reviewed || changes
+      ? [permitted(bundle, path, "review", { meaningChanged: changes })]
+      : []),
+  ];
+  const allowed: Judgement[] = [];
+  for (const j of judged) {
+    if ("error" in j) return j;
+    allowed.push(j);
   }
-  // The dependencies whose changes it is compared with now (ADR-088): one
-  // added again under another key is not new to it.
-  const tracked = new Set(propagatingTargets(bundle, fm, path));
+  const confirm = toldOf(allowed);
+  const draft = isDraft(bundle, path);
   const lists = new Map<string, string[]>();
   const listOf = (key: string): string[] | Failure => {
     const had = lists.get(key);
@@ -340,15 +344,6 @@ export function planLink(
     deduped.push({ key, to: `/${to}` });
   }
   const added: { key: string; to: string }[] = [];
-  // Added, and not compared with before: written against as it is now.
-  const fresh = () =>
-    added
-      .filter(
-        (a) =>
-          (PROPAGATING_KEYS as readonly string[]).includes(a.key) &&
-          !tracked.has(a.to.slice(1)),
-      )
-      .map((a) => a.to.slice(1));
   for (const { key, value } of add) {
     const list = listOf(key);
     if ("error" in list) return list;
@@ -392,6 +387,11 @@ export function planLink(
       if (t !== null) gone.delete(t);
     }
   }
+  const unreviewed = reviewStateOf(lifecycle(bundle), path).flatMap((s) =>
+    s.state === "changed" && gone.has(s.target)
+      ? [{ dependency: s.target, since: s.since }]
+      : [],
+  );
   // Review requests for a dependency removed whole: nothing is left to
   // review against it, so they go in the same write (ADR-072).
   const requests = Array.isArray(fm.review_requested)
@@ -408,7 +408,7 @@ export function planLink(
       : writtenAs(v, path) === writtenAs(b, path);
   };
   const stillNamed = (b: string) =>
-    [...LINK_KEYS, "supersedes"].some((key) =>
+    LINK_KEYS.some((key) =>
       (lists.get(key) ?? dependencyTargets(fm[key]) ?? []).some((v) =>
         named(v, b),
       ),
@@ -444,7 +444,6 @@ export function planLink(
       set[key] = same(fm[key], list);
     }
   }
-  const draft = fm.status === "draft";
   // The kind, from the table link and the sync import share (ADR-096).
   const kind = dependencyChangeKind({
     draft,
@@ -462,7 +461,7 @@ export function planLink(
   if (draft && (options.reviewed || changes)) {
     return {
       ...why("draft-not-reviewed", path, null),
-      error: `${path} is a draft (status: draft): its change is recorded with generated, and it is reviewed when approved; leave out ${options.reviewed ? "--reviewed" : "--meaning-changed"}`,
+      error: `${path} is a draft: its change is recorded with generated, and it is reviewed when approved; leave out ${options.reviewed ? "--reviewed" : "--meaning-changed"}`,
     };
   }
   // Never recorded: a review of no recorded content would leave verified
@@ -501,12 +500,14 @@ export function planLink(
     } else {
       const ack = ackedDocuments(bundle, options.ack ?? []);
       if ("error" in ack) return ack;
-      const refused = hiddenError(bundle, path, [...ack, ...gone, ...fresh()]);
+      const refused = hiddenError(bundle, path, [...ack, ...gone]);
       if (refused !== null) return refused;
     }
   }
   const before = read(path);
-  const edited = safeEdit(before, set, unset);
+  const start = copied(bundle, path, before);
+  if (typeof start !== "string") return start;
+  const edited = safeEdit(start, set, unset);
   if (edited === null || comments(edited) < comments(before)) {
     return {
       ...why("unsafe-edit", path, null),
@@ -537,11 +538,8 @@ export function planLink(
       // --reviewed: a review, checked above (ADR-088); with
       // --meaning-changed, one that changed the meaning (ADR-093).
       // A draft's generated, or --meaning-changed alone, is a change of
-      // meaning with no check: only the dependencies new to it are taken
-      // at their version now, as it is written against them (not one it
-      // followed under another key).
+      // meaning with no check: a dependency new to it is still to review.
       kind,
-      also: fresh(),
     });
     if ("error" in plan) return plan;
     const [change] = plan.changes;
@@ -559,6 +557,8 @@ export function planLink(
       deduped,
       dropped: droppedBecause,
       record,
+      unreviewed,
+      confirm,
     };
   }
   const parsed = parseDocument(before);
@@ -623,5 +623,7 @@ export function planLink(
     deduped,
     dropped: droppedBecause,
     record,
+    unreviewed,
+    confirm,
   };
 }

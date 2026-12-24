@@ -13,7 +13,8 @@ export const CONFIG_FILE = "adaptrace.yml";
 // The data format this version writes and reads (ADR-082). Raised only
 // when the data format changes, not with the major version.
 // 2: dependency_versions (ADR-088, ADR-092).
-export const FORMAT = 2;
+// 3: finalized, work_state and decision_state (ADR-135, ADR-136, ADR-149).
+export const FORMAT = 3;
 
 export type BundleConfig =
   | { state: "missing" }

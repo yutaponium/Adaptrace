@@ -6,10 +6,12 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import type { Bundle } from "../core/bundle";
+import { readDecisionStates } from "../core/config";
 import type { Graph } from "../core/graph";
 import { impact } from "../core/impact";
-import { isRetired } from "../core/lifecycle";
+import { isRetired, leadingGraph } from "../core/lifecycle";
 import { writtenNullKeys } from "../core/schema";
+import { outcomeOf, type States, statesIn, stateText } from "../core/state";
 import {
   DEFAULT_JOBS,
   fence,
@@ -18,22 +20,9 @@ import {
   runCommand,
 } from "../llm/llm";
 
-// state values that mean a request is decided. The list of state values is
-// not settled (docs/STATUS.md), so it can be changed with --settled.
-export const SETTLED_STATES = [
-  "approved",
-  "accepted",
-  "rejected",
-  "deferred",
-  "implemented",
-  "closed",
-  "done",
-];
-
-export interface OpenRequest {
+export interface OpenRequest extends States {
   path: string;
   title: string;
-  state: string | null;
   // The documents it would change, live ones only.
   targets: string[];
   // Its targets and every live document they reach, sorted.
@@ -74,7 +63,7 @@ export function requestReach(
 ): OpenRequest | null {
   const live = (p: string) => !isRetired(bundle, p);
   const fm = bundle.concepts.get(path)?.frontmatter ?? {};
-  const targets = changedBy(graph, path).filter(live);
+  const targets = changedBy(leadingGraph(bundle, graph), path).filter(live);
   if (targets.length === 0) return null;
   const reach = new Set(targets);
   for (const t of targets) {
@@ -86,7 +75,7 @@ export function requestReach(
   return {
     path,
     title: text(fm.title) ?? path,
-    state: text(fm.state),
+    ...statesIn(fm),
     targets,
     reach: [...reach].sort(),
   };
@@ -137,18 +126,24 @@ export function overlapPairs(
 export function conflicts(
   bundle: Bundle,
   graph: Graph,
-  settled: string[] = SETTLED_STATES,
+  // The decision_state values that mean decided, in place of those that are
+  // approved, rejected or deferred (outcomeOf). Compared without case or
+  // surrounding spaces.
+  settled?: readonly string[],
 ): ConflictReport {
-  // Compared without case or surrounding spaces.
-  const decided = new Set(settled.map((v) => v.trim().toLowerCase()));
+  const states = readDecisionStates(bundle.root);
+  const named = settled?.map((v) => v.trim().toLowerCase());
+  const isDecided = (value: unknown) =>
+    named === undefined
+      ? states.ok && outcomeOf(value, states.value) !== "undecided"
+      : named.includes((stateText(value) ?? "").toLowerCase());
   const requests: OpenRequest[] = [];
   const unlinked: string[] = [];
   const noChanges: string[] = [];
   for (const concept of bundle.concepts.values()) {
     const fm = concept.frontmatter;
     if (isRetired(bundle, concept.path)) continue;
-    const state = text(fm.state);
-    if (state !== null && decided.has(state.toLowerCase())) continue;
+    if (isDecided(fm.decision_state)) continue;
     const request = requestReach(bundle, graph, concept.path);
     if (request === null) {
       // changes: null records a request that changes no existing document,

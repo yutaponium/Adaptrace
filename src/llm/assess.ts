@@ -10,7 +10,7 @@ import { parseDocument } from "../core/frontmatter";
 import type { EdgeKind, Graph } from "../core/graph";
 import { git, type Updated } from "../core/history";
 import { impact, propagates } from "../core/impact";
-import type { DependencyState } from "../core/seen";
+import type { Against } from "../core/look";
 import { sameVersion, versionOf } from "../core/version";
 
 export interface Baseline {
@@ -33,7 +33,7 @@ export interface AssessItem {
   // How it stands against the target (ADR-092), as impact tells it: the
   // version now, the one it was last reviewed against, and why it counts as
   // changed. Null when they are not compared.
-  against: DependencyState | null;
+  against: Against | null;
   // The target unchanged by its version since the dependent was last
   // reviewed against it, with no review request left, and no diff in git
   // (ADR-101): nothing to review, no LLM asked.
@@ -87,9 +87,10 @@ function lf(text: string): string {
   return text.replace(/\r\n/g, "\n");
 }
 
-// Direct dependents of `target` through depends_on, derived_from and
-// satisfies. Only those marked needs review, unless `all` is set. Indirect
-// dependents are assessed once the direct ones have been updated.
+// Direct dependents of `target`: through depends_on, derived_from and
+// satisfies, what amends it, and what named a document it replaced. Only
+// those marked needs review, unless `all` is set. Indirect dependents are
+// assessed once the direct ones have been updated.
 export async function assessContext(
   bundle: Bundle,
   graph: Graph,
@@ -115,7 +116,8 @@ export async function assessContext(
     // Whether it changed is told by the version, as stale tells it; the git
     // diff only shows what changed (ADR-101).
     const since = a.against?.since ?? null;
-    const changed = since === "never" || since === "dependency";
+    const changed =
+      since?.includes("never") === true || since?.includes("version") === true;
     // The diff tells the whole change only from the version reviewed.
     const reviewed = a.against?.reviewed ?? null;
     const from = before === null ? null : versionIn(before.text);
@@ -124,14 +126,14 @@ export async function assessContext(
       (reviewed !== null && from !== null && sameVersion(from, reviewed));
     items.push({
       path: a.path,
-      kinds: [...new Set(kinds)],
+      // None of its own: it named a document the target replaced.
+      kinds: kinds.length > 0 ? [...new Set(kinds)] : [a.edge.kind],
       updated: a.updated,
       needsReview: a.needsReview,
       requested: a.requested,
       baseline: before?.baseline ?? null,
       against: a.against,
-      unchanged:
-        a.against !== null && since === null && !a.requested && diff === "",
+      unchanged: since?.length === 0 && !a.requested && diff === "",
       change: whole ? diff : null,
       content: await readFile(join(bundle.root, a.path), "utf8"),
     });

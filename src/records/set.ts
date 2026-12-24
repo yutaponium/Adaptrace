@@ -1,9 +1,10 @@
 // set (ADR-078): changes frontmatter keys of a document, so that a person
 // edits only the body by hand. A change of the content (title, sources)
 // is recorded with generated, any other key with modified only (ADR-063).
-// Dependency keys are changed with link and supersede, and the records
-// with stamp and review.
+// Dependency keys are changed with link, and the records with stamp and
+// review.
 
+import type { Judgement } from "../checks/actions";
 import { entryCheck, withErrors } from "../checks/conformance";
 import { hashDrift } from "../checks/drift";
 import { stampCommand } from "../checks/next-command";
@@ -20,13 +21,14 @@ import { baselineHash, contentHash, UNSAFE_BASELINE } from "../core/hash";
 import { withRecord } from "../core/record-kind";
 import { resolveLocal } from "../core/resource";
 import { isNullText } from "../core/schema";
-import { UNSAFE_SEEN } from "../core/seen";
 import {
   bodyText,
   contentChanged,
   type Stamp,
   withModified,
 } from "../core/stamps";
+import { UNSAFE_SEEN } from "../core/version";
+import { copied, permitted, toldOf } from "./permit";
 import { recordStamp } from "./stamp";
 
 export interface SetChange {
@@ -37,6 +39,8 @@ export interface SetChange {
   record: "generated" | "modified";
   set: string[];
   unset: string[];
+  // What to know of a change of the status (ADR-134).
+  confirm: string[];
 }
 
 // sources takes titles (ADR-058, ADR-078): a source with a file or a URL
@@ -86,9 +90,14 @@ export function planSet(
   let set = options.set;
   // What the command line alone decides comes first, whatever the
   // bundle's state: a usage error (ADR-095).
-  for (const key of [...Object.keys(set), ...unset]) {
-    const why = refusedKey(key);
-    if (why !== null) return usageError(why);
+  for (const [keys, out] of [
+    [Object.keys(set), false],
+    [unset, true],
+  ] as const) {
+    for (const key of keys) {
+      const why = refusedKey(key, out);
+      if (why !== null) return usageError(why);
+    }
   }
   if (Object.hasOwn(set, "sources")) {
     const titles = sourceTitles(set.sources);
@@ -100,20 +109,15 @@ export function planSet(
     return usageError(`'${both}' is given to both --set and --unset`);
   }
   // One value: a key given twice would be written as a list.
-  const listed = ["title", "type"].find(
-    (k) =>
-      Object.hasOwn(set, k) &&
-      (typeof set[k] !== "string" || String(set[k]).trim() === ""),
-  );
-  if (listed !== undefined) {
+  if (
+    Object.hasOwn(set, "title") &&
+    (typeof set.title !== "string" || set.title.trim() === "")
+  ) {
     return usageError(
-      set[listed] === null || typeof set[listed] === "string"
-        ? `'${listed}' cannot be empty or null`
-        : `'${listed}' takes one value`,
+      set.title === null || typeof set.title === "string"
+        ? "'title' cannot be empty or null"
+        : "'title' takes one value",
     );
-  }
-  if (unset.includes("type")) {
-    return usageError("'type' is required by OKF and cannot be removed");
   }
   const body = options.body;
   if (
@@ -141,7 +145,10 @@ export function planSet(
       error: `${path} cannot be read; fix its frontmatter first`,
     };
   }
-  const fm = parsed.frontmatter;
+  const start = copied(bundle, path, before);
+  if (typeof start !== "string") return start;
+  const ready = parseDocument(start);
+  const fm = (ready.ok ? ready.frontmatter : null) ?? parsed.frontmatter;
   const missing = unset.find((k) => !Object.hasOwn(fm, k));
   if (missing !== undefined) {
     return {
@@ -180,6 +187,19 @@ export function planSet(
       }
     }
     set = { ...set, sources: given };
+  }
+  const judged = [
+    ...Object.entries(set).map(([key, value]) => ({ key, value })),
+    ...unset.map((key) => ({ key })),
+  ].map((change) => permitted(bundle, path, "set", change));
+  // A new body is a change of the content, as one edited by hand is.
+  if (body !== undefined && bodyText(body) !== bodyText(parsed.body)) {
+    judged.push(permitted(bundle, path, "stamp", { bodyChanged: true }));
+  }
+  const allowed: Judgement[] = [];
+  for (const j of judged) {
+    if ("error" in j) return j;
+    allowed.push(j);
   }
   // The hash of the file at its last review goes with the file it was of:
   // resource removed, or naming another file (the same file written
@@ -261,7 +281,7 @@ export function planSet(
   // A new key goes above modified and generated, as the skills write
   // one (modified stays just above generated).
   const rewritten = editFrontmatter(
-    before,
+    start,
     set,
     unset,
     newBody,
@@ -313,7 +333,10 @@ export function planSet(
     base.kind === "hash" &&
     base.hash.frontmatter !== now(fm, parsed.body) &&
     base.hash.frontmatter === now(back.frontmatter ?? {}, back.body);
-  const changed = !restored && contentChanged(before, rewritten, path);
+  const changed = !restored && contentChanged(start, rewritten, path);
+  // What is finalized keeps its version: a source added to it is no change of
+  // meaning (ADR-134).
+  const generates = changed && !allowed.some((j) => j.phase === "fixed");
   // generated would record a content changed earlier without a record as
   // part of this change.
   if (changed) {
@@ -347,10 +370,10 @@ export function planSet(
   }
   // An edit, not a review: the dependencies stay as last reviewed in
   // dependency_versions, so none is hidden and no --ack is asked (ADR-088).
-  const timed = recordStamp(path, fm, stamp, options.given, changed);
+  const timed = recordStamp(path, fm, stamp, options.given, generates);
   if ("error" in timed) return timed;
   let text = rewritten;
-  if (changed) {
+  if (generates) {
     // A new generated takes the place of the one there, keeping its other
     // items, as stamp writes it, and of the legacy timestamp.
     // Not its sha256: the hash is kept in content_sha256 (ADR-086).
@@ -366,7 +389,13 @@ export function planSet(
   // A change of the content is recorded, and written to content_sha256
   // with it; a change of other keys leaves it as it was (ADR-086).
   const edited = changed
-    ? withRecord(withModified(text, timed), path, bundle, "edited", fm)
+    ? withRecord(
+        withModified(text, timed),
+        path,
+        bundle,
+        generates ? "edited" : "unlinked",
+        fm,
+      )
     : { text: withModified(text, timed) };
   if ("error" in edited) {
     return {
@@ -375,7 +404,7 @@ export function planSet(
     };
   }
   const final = edited.text;
-  const unsafe = unsafeResult(before, final, set, unset, changed);
+  const unsafe = unsafeResult(before, final, set, unset, generates);
   if (unsafe !== null) {
     return {
       ...why("unsafe-edit", path),
@@ -386,9 +415,10 @@ export function planSet(
     path,
     before,
     text: final,
-    record: changed ? "generated" : "modified",
+    record: generates ? "generated" : "modified",
     set: Object.keys(set),
     unset,
+    confirm: toldOf(allowed),
   };
 }
 

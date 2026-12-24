@@ -1,7 +1,7 @@
 ---
 type: Task
 title: Configure the queue
-state: to_do
+work_state: to_do
 owner: human:sato
 depends_on: /decisions/new.md
 generated: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }

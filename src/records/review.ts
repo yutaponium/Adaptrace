@@ -3,6 +3,7 @@
 // only ask the person what they judged.
 
 import { entryCheck } from "../checks/conformance";
+import { hashDrift } from "../checks/drift";
 import { type Failure, usageError, why } from "../checks/refusal";
 import type { Bundle, Concept } from "../core/bundle";
 import { comments, safeEdit } from "../core/frontmatter";
@@ -20,6 +21,7 @@ import {
   namedDocument,
   writtenAs,
 } from "./link";
+import { copied, permitted } from "./permit";
 import { hiddenDependencies, hiddenError, planStamp } from "./stamp";
 
 export interface SettleChange {
@@ -121,6 +123,20 @@ function planReviewed(
   // The entry check (ADR-082).
   const refusedEntry = entryCheck(bundle, [path]);
   if (refusedEntry !== null) return refusedEntry;
+  const sides = hashDrift(doc);
+  // The keys whose files are not what was last recorded.
+  const filesChanged = options.files
+    ? localResources(bundle, doc)
+        .filter((r) => fileSha256(r.file) !== r.recorded)
+        .map((r) => r.key)
+    : [];
+  const judged = permitted(bundle, path, "review", {
+    bodyChanged: sides?.includes("body") ?? false,
+    frontmatterChanged: sides?.includes("frontmatter") ?? false,
+    meaningChanged: options.changed ?? false,
+    files: filesChanged,
+  });
+  if ("error" in judged) return judged;
   const fm = doc.frontmatter;
   const list = fm.review_requested;
   if (list !== undefined && list !== null && !Array.isArray(list)) {
@@ -205,8 +221,7 @@ function planReviewed(
   // body, so such a change left without a record is recorded first, with
   // or without --meaning-changed. content_sha256 tells it (ADR-086).
   const recorded = latestRecords(fm).length > 0;
-  const moved = frontmatterMoved(doc);
-  if (moved === true) {
+  if (sides?.includes("frontmatter")) {
     return {
       ...why("unrecorded-change", path, null),
       error: `${path}: its title, dependency keys or sources changed by hand after Adaptrace last wrote or recorded it; review records a body edited by hand only: record that change with adaptrace stamp first, or undo a dependency edited by hand and make it with adaptrace link`,
@@ -223,10 +238,14 @@ function planReviewed(
   }
   // --changed with a content that is still what Adaptrace last wrote or
   // recorded (ADR-086): a meaning changed by a change of a dependency, or
-  // by a review request, without a change of the body (ADR-098). With
-  // neither, nothing changed since.
+  // by a review request, without a change of the body (ADR-098), or of the
+  // file that is the content of the document (ADR-134). With none of them,
+  // nothing changed since.
+  const original =
+    filesChanged.includes("resource") && typeof fm.resource_sha256 === "string";
   if (
     options.changed &&
+    !original &&
     unchangedSinceBaseline(doc) &&
     !hasReasonToReview(bundle, path, entries)
   ) {
@@ -241,6 +260,8 @@ function planReviewed(
   ]);
   if (refused !== null) return refused;
   const before = read(path);
+  const start = copied(bundle, path, before);
+  if (typeof start !== "string") return start;
   // The files named in resource and sources: recorded only when the
   // person reviewed them too (stale keeps them otherwise).
   const files = options.files ? recordResources(bundle, doc) : {};
@@ -272,10 +293,10 @@ function planReviewed(
   const edited =
     entries.length === 0 || options.keepRequests
       ? Object.keys(files).length === 0 && !emptyList
-        ? before
-        : safeEdit(before, files, emptyList ? ["review_requested"] : [])
+        ? start
+        : safeEdit(start, files, emptyList ? ["review_requested"] : [])
       : safeEdit(
-          before,
+          start,
           { ...files, ...(requests ?? {}) },
           kept.length > 0 ? [] : ["review_requested"],
         );
@@ -309,16 +330,6 @@ function planReviewed(
     record: options.changed ? "generated" : "verified",
     recorded: Object.keys(files),
   };
-}
-
-// Whether the title, a dependency key or sources changed after Adaptrace
-// last wrote or recorded the content (content_sha256, ADR-086). null when
-// it has no hash this version reads.
-function frontmatterMoved(doc: Concept): boolean | null {
-  const base = baselineHash(doc.frontmatter);
-  return base.kind === "hash"
-    ? base.hash.frontmatter !== conceptHash(doc).frontmatter
-    : null;
 }
 
 // Whether something tells the meaning may have changed without a change of

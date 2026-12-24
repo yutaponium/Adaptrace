@@ -104,13 +104,13 @@ test("a body changed without a new generated or verified is reported", async () 
     // A change of a key outside the content (state) is no content change.
     const DATES =
       "generated: { by: human:sato, at: 2026-11-02T10:00:00+09:00 }\nverified: { by: human:sato, at: 2026-11-03T10:00:00+09:00 }\n";
-    await r.write("req/a.md", DOC(`state: done\n${DATES}`, "four"));
+    await r.write("req/a.md", DOC(`work_state: done\n${DATES}`, "four"));
     r.commit();
     expect(await r.drift()).toEqual([]);
     // A dependency added is a content change (ADR-063).
     await r.write(
       "req/a.md",
-      DOC(`state: done\ndepends_on: /req/b.md\n${DATES}`, "four"),
+      DOC(`work_state: done\ndepends_on: /req/b.md\n${DATES}`, "four"),
     );
     expect(await r.drift()).toEqual(["req/a.md"]);
   } finally {
@@ -141,7 +141,7 @@ test("the review found cases: a deleted first line, a YAML line, a frontmatter-o
     // An uncommitted frontmatter-only edit does not hide the last commit.
     await r.write(
       "req/b.md",
-      DOC(`state: done\n${GENERATED}`, "```yaml\n  at: 2026-02-02\n```"),
+      DOC(`work_state: done\n${GENERATED}`, "```yaml\n  at: 2026-02-02\n```"),
     );
     expect(await r.drift()).toEqual(["req/a.md", "req/b.md"]);
   } finally {
@@ -170,7 +170,7 @@ test("git's diff settings and an empty repository do not change the result", asy
     await r.write("req/a.md", DOC(GENERATED, "one"));
     expect(await r.drift()).toEqual([]);
     r.commit();
-    await r.write("req/a.md", DOC(`state: done\n${GENERATED}`, "two"));
+    await r.write("req/a.md", DOC(`work_state: done\n${GENERATED}`, "two"));
     r.commit();
     Bun.spawnSync(["git", "-C", r.dir, "config", "diff.interHunkContext", "3"]);
     expect(await r.drift()).toEqual(["req/a.md"]);
@@ -243,7 +243,7 @@ test("the git walk reads names git quotes, across a rename and a move not commit
     await r.write('req/a"b.md', DOC(GENERATED, "one"));
     r.commit();
     // A key outside the content: the walk reads the commit, no change.
-    await r.write('req/a"b.md', DOC(`state: done\n${GENERATED}`, "one"));
+    await r.write('req/a"b.md', DOC(`work_state: done\n${GENERATED}`, "one"));
     r.commit();
     expect(await check()).toEqual(clean);
     // Renamed in a commit: the walk follows it back.
@@ -351,14 +351,14 @@ test("a fix in the working tree, and a later frontmatter-only commit", async () 
     r.commit();
     expect(await r.drift()).toEqual(["req/a.md"]);
     // A frontmatter-only commit after it does not hide it.
-    await r.write("req/a.md", DOC(`state: done\n${GENERATED}`, "two"));
+    await r.write("req/a.md", DOC(`work_state: done\n${GENERATED}`, "two"));
     r.commit();
     expect(await r.drift()).toEqual(["req/a.md"]);
     // A new generated in the working tree settles it, before the commit.
     await r.write(
       "req/a.md",
       DOC(
-        "state: done\ngenerated: { by: human:sato, at: 2026-11-02T10:00:00+09:00 }\n",
+        "work_state: done\ngenerated: { by: human:sato, at: 2026-11-02T10:00:00+09:00 }\n",
         "two",
       ),
     );

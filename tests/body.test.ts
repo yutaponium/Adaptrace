@@ -26,7 +26,7 @@ async function cli(args: string[]) {
 async function bundle() {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-body-"));
   dirs.push(dir);
-  await writeFile(join(dir, "adaptrace.yml"), "format: 2\n");
+  await writeFile(join(dir, "adaptrace.yml"), "format: 3\n");
   await writeFile(join(dir, "index.md"), "# Index\n");
   await writeFile(join(dir, "a.body"), "# A\n\nFirst.\n\n## Notes\n\n- one\n");
   const made = await cli([

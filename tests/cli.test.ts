@@ -70,7 +70,7 @@ test("a refusal by the bundle's state exits 1 with its message alone, a usage er
   expect(usage).toContain("Usage: adaptrace");
 });
 
-test("a usage error is told before the bundle's state, in a bundle not migrated yet too (ADR-095)", async () => {
+test("in a bundle not migrated yet, what the command line alone tells wrong comes first, and no document is read (ADR-095, ADR-135)", async () => {
   const error = spyOn(console, "error").mockImplementation(() => {});
   const copy = await mkdtemp(join(tmpdir(), "adaptrace-usage-"));
   try {
@@ -78,18 +78,22 @@ test("a usage error is told before the bundle's state, in a bundle not migrated 
     await rm(join(copy, "adaptrace.yml"));
     const doc = "tasks/task-042-mfa-login.md";
     for (const args of [
-      ["link", doc, "--add", `depends_on=/${doc}`],
-      ["link", doc, "--add", "depends_on=/nope.md"],
-      ["review", doc, "--ack", "/nope"],
+      ["link", doc, "--add", "depends_on"],
+      ["review", doc],
     ]) {
-      expect(await run([...args, "--by", "human:a", "--bundle", copy])).toBe(2);
+      expect(await run([...args, "--bundle", copy])).toBe(2);
       expect(String(error.mock.calls.at(-1)?.[0])).toContain("Usage:");
     }
-    // A refusal by its state when the command line is right.
-    expect(
-      await run(["review", doc, "--by", "human:a", "--bundle", copy]),
-    ).toBe(1);
-    expect(String(error.mock.calls.at(-1)?.[0])).toContain("adaptrace migrate");
+    // A refusal by its state for the rest, what is asked of a document too.
+    for (const args of [
+      ["review", doc],
+      ["review", "nope.md"],
+    ]) {
+      expect(await run([...args, "--by", "human:a", "--bundle", copy])).toBe(1);
+      expect(String(error.mock.calls.at(-1)?.[0])).toContain(
+        "adaptrace migrate",
+      );
+    }
   } finally {
     await rm(copy, { recursive: true, force: true });
   }
@@ -369,7 +373,7 @@ test("sync --write refuses a sync that would bring errors into the bundle", asyn
   };
   try {
     await put("b/index.md", "# B\n");
-    await put("b/adaptrace.yml", "format: 2\n");
+    await put("b/adaptrace.yml", "format: 3\n");
     await put(
       "backlog/config.yml",
       'statuses: ["To Do", "Done"]\ntask_prefix: "back"\n',
@@ -435,7 +439,7 @@ test("sync --resolve: per task, and usage errors", async () => {
   };
   try {
     await put("b/index.md", "# B\n");
-    await put("b/adaptrace.yml", "format: 2\n");
+    await put("b/adaptrace.yml", "format: 3\n");
     await put("b/tasks/a.md", "---\ntype: Task\ntitle: A\n---\n");
     await put("b/requirements/r.md", "---\ntype: Requirement\ntitle: R\n---\n");
     await put(
@@ -573,6 +577,8 @@ test("each command declares the options it reads", async () => {
     { read: Set<string>; declared: Set<string> }
   >();
   for (const file of await readdir(dir)) {
+    // Refused whatever it is given (FR-029), so that nothing else is told.
+    if (file === "supersede.ts") continue;
     const text = await readFile(join(dir, file), "utf8");
     const group = /\brunRecordCommand\b[^;]*from "\.\/link"/.test(text)
       ? "link.ts"

@@ -4,6 +4,7 @@
 // before it wrote the copies.
 import { expect, test } from "bun:test";
 import { type Details, judge, type Operation } from "../../src/checks/actions";
+import { formIssues } from "../../src/checks/conformance";
 import { withFiles } from "../../src/core/bundle";
 import { serializeDocument } from "../../src/core/frontmatter";
 import {
@@ -36,12 +37,18 @@ function model(s: M.State, d: M.Doc) {
     version: cls === "version",
     leads: Object.keys(s.docs).map((t) => M.follow(s, t, d.id)),
     review: M.stale(s, d).sort(),
+    unknown: M.unknown(s, d).sort(),
   };
 }
 function actual(lc: Lifecycle, s: M.State, d: M.Doc) {
   const path = fileOf(d.id);
   const p = phaseOf(lc, path);
   if (!p.ok) return p;
+  const targets = (state: string) =>
+    reviewStateOf(lc, path)
+      .filter((t) => t.state === state)
+      .map((t) => idOf(t.target))
+      .sort();
   return {
     status: p.reason === undefined ? p.phase : STATUS[p.reason],
     class: p.class,
@@ -49,10 +56,8 @@ function actual(lc: Lifecycle, s: M.State, d: M.Doc) {
     leads: Object.keys(s.docs).map((t) =>
       idOf(destinationOf(lc, fileOf(t), path)),
     ),
-    review: reviewStateOf(lc, path)
-      .filter((t) => t.state === "changed")
-      .map((t) => idOf(t.target))
-      .sort(),
+    review: targets("changed"),
+    unknown: targets("unknown"),
   };
 }
 // The first document they differ on, or null.
@@ -121,6 +126,7 @@ test("src/ agrees after every step of 1200 random walks", () => {
     for (const x of Object.values(s.docs)) {
       met.add(M.statusOf(s, x));
       if (x.generated === null) met.add("no version");
+      if (x.old) met.add("old hash");
       if (M.stale(s, x).length > 0) met.add("to review");
       // The copy is wrong only where a command stopped before it.
       const kept = x.deprecated && x.copyOf === null;
@@ -142,7 +148,7 @@ test("src/ agrees after every step of 1200 random walks", () => {
       ...["draft", "updating", "fixed", "cancelled draft", "cancelled"],
       ...["superseded", "revoked", "ended"],
       ...["cancelled and replaced", "two in one"],
-      ...["no version", "to review", "stopped"],
+      ...["no version", "to review", "stopped", "old hash"],
     ].sort(),
   );
 }, 60_000);
@@ -236,6 +242,9 @@ test("src/ agrees on 4000 bundles written by hand, before and after a change", (
     own.seen = seen;
     if ((own.generated === null) !== (generated === null))
       own.generated = generated;
+    // One of them comes from a branch with the hash of an earlier format.
+    const old = after.docs[names[below(names.length)]!]!;
+    old.old = old.generated !== null && below(4) === 0;
     const then = differs(mirror.next(after), after);
     if (then) throw new Error(JSON.stringify([then, read.docs, after.docs]));
     if (Object.values(after.docs).some((d) => M.stale(after, d).length > 0))
@@ -270,6 +279,13 @@ test("src/ allows what the model does, in every state met", () => {
     // Every pair of documents, in one state of three: that is slow.
     const pairs = states++ % 3 === 0;
     for (const d of Object.values(s.docs)) {
+      // The phase allows it; the entry check of the records does not.
+      const [issue] = formIssues(lc.bundle, [fileOf(d.id)], {
+        errors: false,
+        migrated: true,
+      });
+      check([d.id, "old", s], !d.old, issue ? "refused" : "allowed");
+      if (d.old) continue;
       const [cls, status, path] = [
         M.classOf(d),
         M.statusOf(s, d),
@@ -311,11 +327,14 @@ test("src/ allows what the model does, in every state met", () => {
         M.setStatus(s, d.id, "draft").ok,
         may("reopen-draft"),
       );
-      check(
-        [d.id, "unset", s],
-        M.setStatus(s, d.id, null).ok,
-        may("unset-status"),
-      );
+      // A status left as a copy of a replacement that was revoked says
+      // nothing, and may go: the model knows only one that says something.
+      if (status !== "fixed" || !d.deprecated)
+        check(
+          [d.id, "unset", s],
+          M.setStatus(s, d.id, null).ok,
+          may("unset-status"),
+        );
       if (status === "fixed" || !pairs) continue;
       for (const t of Object.keys(s.docs)) {
         const given = { key: "depends_on", target: `/${fileOf(t)}` };

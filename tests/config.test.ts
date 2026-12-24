@@ -18,7 +18,7 @@ afterEach(async () => {
   for (const d of dirs.splice(0)) await rm(d, { recursive: true, force: true });
 });
 
-async function bundle(config = "format: 2\n") {
+async function bundle(config = "format: 3\n") {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-config-"));
   dirs.push(dir);
   if (config !== "") await writeFile(join(dir, "adaptrace.yml"), config);
@@ -64,26 +64,26 @@ test("planTimezone replaces the key whatever its value or quotes, never adding i
     "timezone:\n\n  UTC",
     "timezone:\n# c\n  UTC",
   ]) {
-    const plan = ok(planTimezone(`format: 2\n${line}\n`, "Asia/Tokyo"));
-    expect(plan.text).toBe("format: 2\ntimezone: Asia/Tokyo\n");
+    const plan = ok(planTimezone(`format: 3\n${line}\n`, "Asia/Tokyo"));
+    expect(plan.text).toBe("format: 3\ntimezone: Asia/Tokyo\n");
     const read = parseConfig(plan.text);
-    expect(read).toEqual({ state: "ok", format: 2, timezone: "Asia/Tokyo" });
+    expect(read).toEqual({ state: "ok", format: 3, timezone: "Asia/Tokyo" });
   }
 });
 
 test("planTimezone keeps an indented comment after the value", () => {
   const plan = ok(
-    planTimezone("format: 2\ntimezone: UTC\n  # a note\n", "Asia/Tokyo"),
+    planTimezone("format: 3\ntimezone: UTC\n  # a note\n", "Asia/Tokyo"),
   );
-  expect(plan.text).toBe("format: 2\ntimezone: Asia/Tokyo\n  # a note\n");
+  expect(plan.text).toBe("format: 3\ntimezone: Asia/Tokyo\n  # a note\n");
 });
 
 test("planTimezone removes the key and the comment init wrote; keeps CRLF", () => {
   const plan = ok(planTimezone(configText("Asia/Tokyo"), null));
   expect(plan.text).toBe(configText());
   expect(plan.changed).toBe(true);
-  const crlf = ok(planTimezone("format: 2\r\ntimezone: UTC\r\n", "Asia/Tokyo"));
-  expect(crlf.text).toBe("format: 2\r\ntimezone: Asia/Tokyo\r\n");
+  const crlf = ok(planTimezone("format: 3\r\ntimezone: UTC\r\n", "Asia/Tokyo"));
+  expect(crlf.text).toBe("format: 3\r\ntimezone: Asia/Tokyo\r\n");
   // A BOM is read past and kept.
   const bom = ok(
     planTimezone("\uFEFFtimezone: UTC\nformat: 2\n", "Asia/Tokyo"),
@@ -93,15 +93,15 @@ test("planTimezone removes the key and the comment init wrote; keeps CRLF", () =
 });
 
 test("planTimezone changes nothing for the same value, and refuses a file it cannot read", () => {
-  expect(ok(planTimezone("format: 2\ntimezone: UTC\n", "UTC")).changed).toBe(
+  expect(ok(planTimezone("format: 3\ntimezone: UTC\n", "UTC")).changed).toBe(
     false,
   );
-  expect(ok(planTimezone("format: 2\n", null)).changed).toBe(false);
+  expect(ok(planTimezone("format: 3\n", null)).changed).toBe(false);
   // A timezone the line search does not see is refused, not left as it is.
-  expect("error" in planTimezone("format: 2\n? timezone\n: UTC\n", null)).toBe(
+  expect("error" in planTimezone("format: 3\n? timezone\n: UTC\n", null)).toBe(
     true,
   );
-  expect("error" in planTimezone("format: 2\ntimezone: 1\n", "UTC")).toBe(true);
+  expect("error" in planTimezone("format: 3\ntimezone: 1\n", "UTC")).toBe(true);
   expect("error" in planTimezone("format: 9\n", "UTC")).toBe(true);
 });
 
@@ -121,12 +121,12 @@ test("config previews, then writes with --write", async () => {
   });
   expect(json.diff).toContain("+timezone: Asia/Tokyo");
   expect(await readFile(join(dir, "adaptrace.yml"), "utf8")).toBe(
-    "format: 2\n",
+    "format: 3\n",
   );
   expect((await cli([...args, "--write"])).code).toBe(0);
   expect(
     parseConfig(await readFile(join(dir, "adaptrace.yml"), "utf8")),
-  ).toEqual({ state: "ok", format: 2, timezone: "Asia/Tokyo" });
+  ).toEqual({ state: "ok", format: 3, timezone: "Asia/Tokyo" });
   // The same value again: nothing to write.
   const again = await cli([...args, "--write", "--format", "json"]);
   expect(JSON.parse(again.text)).toMatchObject({
@@ -137,7 +137,7 @@ test("config previews, then writes with --write", async () => {
     (await cli(["config", dir, "--unset", "timezone", "--write"])).code,
   ).toBe(0);
   expect(await readFile(join(dir, "adaptrace.yml"), "utf8")).toBe(
-    "format: 2\n",
+    "format: 3\n",
   );
 });
 
@@ -182,7 +182,7 @@ test("info --timezone gives today when adaptrace.yml has no timezone", async () 
   expect(b.timezone).toBe(null);
   expect(b.today).toBe(zonedDate("Asia/Tokyo", new Date()));
   // adaptrace.yml's timezone comes first.
-  const set = await bundle("format: 2\ntimezone: UTC\n");
+  const set = await bundle("format: 3\ntimezone: UTC\n");
   const run3 = await cli([
     "info",
     set,
@@ -226,7 +226,8 @@ test("every command words the state of adaptrace.yml alike", async () => {
   const cases: [string, string[]][] = [
     ["", ["new", "log", "config"]],
     ["format: 1\n", ["new", "log", "config"]],
-    ["format: 3\n", ["new", "log", "config", "today", "migrate"]],
+    ["format: 2\n", ["new", "log", "config"]],
+    ["format: 4\n", ["new", "log", "config", "today", "migrate"]],
     ["format: [\n", ["new", "log", "config", "today", "migrate"]],
   ];
   for (const [config, commands] of cases) {
@@ -273,14 +274,14 @@ test("unrecorded_exclude: no file, no key and an empty list give no rule", async
     written: false,
   });
   const empty = readUnrecordedExclude(
-    await bundle("format: 2\nunrecorded_exclude: []\n"),
+    await bundle("format: 3\nunrecorded_exclude: []\n"),
   );
   expect(empty).toEqual({ ok: true, rules: [], written: true });
 });
 
 test("unrecorded_exclude: a list of patterns, matched from the root", async () => {
   const read = readUnrecordedExclude(
-    await bundle('format: 2\nunrecorded_exclude:\n  - src/\n  - "*.ts"\n'),
+    await bundle('format: 3\nunrecorded_exclude:\n  - src/\n  - "*.ts"\n'),
   );
   if (!read.ok) throw new Error(read.message);
   expect(
@@ -301,37 +302,37 @@ test("unrecorded_exclude: read even when format is not one this version reads", 
 
 test("unrecorded_exclude: what cannot be read is told, and parseConfig is not changed", async () => {
   const cases: [string, string][] = [
-    ["format: 2\nunrecorded_exclude: src/\n", "is not a list of patterns"],
+    ["format: 3\nunrecorded_exclude: src/\n", "is not a list of patterns"],
     [
-      "format: 2\nunrecorded_exclude: [src/, 3]\n",
+      "format: 3\nunrecorded_exclude: [src/, 3]\n",
       "unrecorded_exclude[1] is not a string",
     ],
     [
-      'format: 2\nunrecorded_exclude: ["[abc"]\n',
+      'format: 3\nunrecorded_exclude: ["[abc"]\n',
       "unrecorded_exclude[0] is not a pattern",
     ],
     [
-      'format: 2\nunrecorded_exclude: [a, "[[:nope:]]"]\n',
+      'format: 3\nunrecorded_exclude: [a, "[[:nope:]]"]\n',
       "unrecorded_exclude[1] is not a pattern",
     ],
     [
-      "format: 2\nunrecorded_exclude: [a]\nunrecorded_exclude: [b]\n",
+      "format: 3\nunrecorded_exclude: [a]\nunrecorded_exclude: [b]\n",
       "more than once",
     ],
     [
-      "{format: 2, unrecorded_exclude: [a]}\n",
+      "{format: 3, unrecorded_exclude: [a]}\n",
       "more than once, or in a flow mapping",
     ],
     ["- a\n", "is not a YAML mapping"],
-    ["format: 2\nunrecorded_exclude: [\n", "quote each pattern"],
-    ["format: 2\nunrecorded_exclude:\n  - *.log\n", "quote each pattern"],
+    ["format: 3\nunrecorded_exclude: [\n", "quote each pattern"],
+    ["format: 3\nunrecorded_exclude:\n  - *.log\n", "quote each pattern"],
     [
-      'format: 2\nunrecorded_exclude:\n  - "#notes.txt"\n',
+      'format: 3\nunrecorded_exclude:\n  - "#notes.txt"\n',
       "is empty or a comment",
     ],
-    ['format: 2\nunrecorded_exclude:\n  - "  "\n', "is empty or a comment"],
-    ["format: 2\nunrecorded_exclude:\n  - #notes.txt\n", "'\\#name'"],
-    ['format: 2\nunrecorded_exclude:\n  - "\\#notes.txt"\n', "'\\#name'"],
+    ['format: 3\nunrecorded_exclude:\n  - "  "\n', "is empty or a comment"],
+    ["format: 3\nunrecorded_exclude:\n  - #notes.txt\n", "'\\#name'"],
+    ['format: 3\nunrecorded_exclude:\n  - "\\#notes.txt"\n', "'\\#name'"],
   ];
   for (const [text, message] of cases) {
     const read = readUnrecordedExclude(await bundle(text));
@@ -341,10 +342,10 @@ test("unrecorded_exclude: what cannot be read is told, and parseConfig is not ch
   // The format is still read as before: the key is not its business, and
   // patterns YAML cannot read stop no other command (ADR-133).
   for (const text of [
-    "format: 2\nunrecorded_exclude: [src/, 3]\n",
-    "format: 2\nunrecorded_exclude:\n  - *.log\n  - !keep\ntimezone: UTC\n",
+    "format: 3\nunrecorded_exclude: [src/, 3]\n",
+    "format: 3\nunrecorded_exclude:\n  - *.log\n  - !keep\ntimezone: UTC\n",
     "unrecorded_exclude:\n- *.log\n# note\nformat: 2\n",
-    "format: 2\nunrecorded_exclude: [\n  a,\n  *b]\n",
+    "format: 3\nunrecorded_exclude: [\n  a,\n  *b]\n",
     // An anchor on the key that another key uses: the whole reads.
     "unrecorded_exclude: &x [a]\nformat: 2\nother: *x\n",
   ])
@@ -357,8 +358,8 @@ test("unrecorded_exclude: what cannot be read is told, and parseConfig is not ch
     ).state,
   ).toBe("invalid");
   expect(
-    parseConfig("format: 2\nunrecorded_exclude:\n  - *.log\ntimezone: UTC\n"),
-  ).toEqual({ state: "ok", format: 2, timezone: "UTC" });
+    parseConfig("format: 3\nunrecorded_exclude:\n  - *.log\ntimezone: UTC\n"),
+  ).toEqual({ state: "ok", format: 3, timezone: "UTC" });
 });
 
 test("unrecorded_exclude: a directory in place of adaptrace.yml cannot be read", async () => {

@@ -10,15 +10,16 @@
 import { waitPairs } from "../backlog/board";
 import type { Bundle } from "../core/bundle";
 import type { Graph } from "../core/graph";
-import { isRetired } from "../core/lifecycle";
 import {
-  DONE_STATES,
-  type FinishedStates,
-  isDoneState,
-  statesFor,
-} from "../core/schema";
+  isDraft as isDraftIn,
+  isRejected,
+  isRetired,
+  leadingGraph,
+} from "../core/lifecycle";
+import { DONE_STATES, type FinishedStates, statesFor } from "../core/schema";
+import { isDone as isDoneIn, type States, statesIn } from "../core/state";
 
-// state values that mean a Task or a Milestone is done: the common default
+// work_state values that mean a Task or a Milestone is done: the common default
 // (ADR-063), changed with --done; for Tasks, the Backlog.md statuses change
 // it too (finishedStates and statesFor, ADR-073).
 export { DONE_STATES };
@@ -31,18 +32,17 @@ export function isWorkType(type: string): boolean {
 
 export type CoverageStatus = "uncovered" | "open" | "covered";
 
-export interface Satisfier {
+export interface Satisfier extends States {
   path: string;
   type: string | null;
   title: string;
-  state: string | null;
   // A requirement (one of the requirement types): its own coverage.
   // Others: null. Not named status, which is the lifecycle (ADR-008).
   coverage: CoverageStatus | null;
   // A Task or a Milestone: whether the state is a done one. A requirement:
   // whether it is covered. Other types track no work: null.
   done: boolean | null;
-  // status: draft, not approved yet (ADR-063): it does not satisfy the
+  // A draft, not approved yet (ADR-063): it does not satisfy the
   // requirement, which stays open until it is approved or dropped.
   draft: boolean;
   // Whether it counts toward this requirement's status: with a milestone, a
@@ -51,10 +51,9 @@ export interface Satisfier {
   counted: boolean;
 }
 
-export interface RequirementCoverage {
+export interface RequirementCoverage extends States {
   path: string;
   title: string;
-  state: string | null;
   // uncovered: no live document that counts satisfies it. open: one of them
   // is a draft or not done (a Task not done, a requirement not covered, a
   // Milestone with work left). covered: the others. Not named status,
@@ -63,15 +62,14 @@ export interface RequirementCoverage {
   satisfiers: Satisfier[];
 }
 
-export interface ScopeItem {
+export interface ScopeItem extends States {
   path: string;
   type: string | null;
   title: string;
-  state: string | null;
   owner: string | null;
   due: string | null;
   done: boolean | null;
-  // status: draft: not approved, so not done whatever its state (ADR-063).
+  // A draft: not approved, so not done whatever its work_state (ADR-063).
   draft: boolean;
   // A Task or a Milestone not done yet, due after the milestone (both
   // dates readable).
@@ -79,12 +77,9 @@ export interface ScopeItem {
 }
 
 export interface CoverageReport {
-  milestone: {
-    path: string;
-    title: string;
-    state: string | null;
-    due: string | null;
-  } | null;
+  milestone:
+    | (States & { path: string; title: string; due: string | null })
+    | null;
   types: string[];
   // The finished states of Milestones, and of Tasks, which the Backlog.md
   // statuses may change (ADR-073).
@@ -133,17 +128,19 @@ export function coverage(
   const fm = (path: string) => bundle.concepts.get(path)?.frontmatter;
   const live = (path: string) =>
     fm(path) !== undefined && !isRetired(bundle, path);
-  const isDraft = (path: string) => fm(path)?.status === "draft";
+  const isDraft = (path: string) => isDraftIn(bundle, path);
   const typeOf = (path: string) => text(fm(path)?.type);
   const titleOf = (path: string) => text(fm(path)?.title) ?? path;
-  const stateOf = (path: string) => text(fm(path)?.state);
-  // Tasks and Milestones track their progress in state. A draft is not
-  // approved, so not done whatever its state (ADR-063).
+  const statesOf = (path: string) => statesIn(fm(path));
+  // By the document each dependency leads to now.
+  const led = leadingGraph(bundle, graph);
+  // Tasks and Milestones track their progress in work_state. A draft is not
+  // approved, so not done whatever its work_state (ADR-063).
   const isDone = (path: string): boolean | null => {
     const t = typeOf(path);
     if (t !== "Task" && t !== "Milestone") return null;
     if (isDraft(path)) return false;
-    return isDoneState(stateOf(path), statesFor(t, done));
+    return isDoneIn(fm(path), done);
   };
   const isRequirement = (path: string) => {
     const t = typeOf(path);
@@ -153,13 +150,19 @@ export function coverage(
   const satisfiersOf = (path: string) =>
     [
       ...new Set(
-        (graph.backlinks.get(path) ?? [])
-          .filter((e) => e.kind === "satisfies" && live(e.from))
+        (led.backlinks.get(path) ?? [])
+          // A decision that was rejected satisfies nothing (ADR-136).
+          .filter(
+            (e) =>
+              e.kind === "satisfies" &&
+              live(e.from) &&
+              !isRejected(bundle, e.from),
+          )
           .map((e) => e.from),
       ),
     ].sort();
   const waits = new Map<string, string[]>();
-  for (const { waiter, waitee } of waitPairs(graph)) {
+  for (const { waiter, waitee } of waitPairs(led)) {
     const list = waits.get(waiter) ?? [];
     list.push(waitee);
     waits.set(waiter, list);
@@ -172,7 +175,7 @@ export function coverage(
   // the walk does not go past them.
   // Milestones that wait for each document directly.
   const waitedBy = new Map<string, string[]>();
-  for (const { waiter, waitee } of waitPairs(graph)) {
+  for (const { waiter, waitee } of waitPairs(led)) {
     if (typeOf(waiter) !== "Milestone" || !live(waiter)) continue;
     const list = waitedBy.get(waitee) ?? [];
     list.push(waiter);
@@ -218,7 +221,7 @@ export function coverage(
     milestone = {
       path: root,
       title: titleOf(root),
-      state: stateOf(root),
+      ...statesOf(root),
       due: text(fm(root)?.due),
     };
     scope = scopeOf(root);
@@ -241,7 +244,7 @@ export function coverage(
       options.milestone ?? "",
     ]);
     const found = new Set(scope.filter(isRequirement));
-    for (const e of graph.edges) {
+    for (const e of led.edges) {
       if (e.kind !== "satisfies" || !work.has(e.from)) continue;
       if (live(e.to) && isRequirement(e.to)) found.add(e.to);
     }
@@ -306,7 +309,7 @@ export function coverage(
         path: p,
         type: typeOf(p),
         title: titleOf(p),
-        state: stateOf(p),
+        ...statesOf(p),
         coverage: isRequirement(p)
           ? statusOf(p, scoped && shown?.has(p) === true)
           : null,
@@ -318,7 +321,7 @@ export function coverage(
     return {
       path,
       title: titleOf(path),
-      state: stateOf(path),
+      ...statesOf(path),
       coverage: statusOf(path, scoped),
       satisfiers,
     };
@@ -335,7 +338,7 @@ export function coverage(
             path,
             type: typeOf(path),
             title: titleOf(path),
-            state: stateOf(path),
+            ...statesOf(path),
             owner: people(fm(path)?.owner),
             due,
             done: isDone(path),

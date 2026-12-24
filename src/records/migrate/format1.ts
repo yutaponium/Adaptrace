@@ -12,7 +12,11 @@ import {
   editFrontmatter,
   parseDocument,
 } from "../../core/frontmatter";
-import { BASELINE_KEY } from "../../core/hash";
+import {
+  BASELINE_KEY,
+  hashable as hashableBy,
+  safeBaseline as safeBaselineBy,
+} from "../../core/hash";
 import {
   firstGitDate,
   git,
@@ -347,6 +351,9 @@ export function hashLatest(
   concept: Concept,
   before: string,
   stamp: Stamp,
+  method = V1,
+  // The entries of dependency_versions move with the content (ADR-092).
+  moved: (before: string, after: string) => string | null = withRefreshedSeen,
 ): StampChange | Skipped {
   const parsed = parseDocument(before);
   if (!parsed.ok || parsed.frontmatter === null) {
@@ -360,7 +367,7 @@ export function hashLatest(
   const key: "generated" | "verified" = latestRecords(fm).includes(fm.generated)
     ? "generated"
     : "verified";
-  if (!hashable(before)) {
+  if (!hashableBy(before, method)) {
     return {
       path: concept.path,
       reason:
@@ -371,9 +378,8 @@ export function hashLatest(
       },
     };
   }
-  // Entries of dependency_versions move with the content (ADR-092).
-  const hashed = safeBaseline(before, concept.path);
-  const edited = hashed === null ? null : withRefreshedSeen(before, hashed);
+  const hashed = safeBaselineBy(before, concept.path, method);
+  const edited = hashed === null ? null : moved(before, hashed);
   if (edited === null) {
     return {
       path: concept.path,
@@ -505,6 +511,8 @@ export function planVouched(
   named: string[],
   read: (path: string) => string,
   stamp: Stamp,
+  method = V1,
+  moved?: (path: string, before: string, after: string) => string | null,
 ): StampPlan {
   const skipped: Skipped[] = [];
   const changes: StampChange[] = [];
@@ -513,7 +521,7 @@ export function planVouched(
     if (concept === undefined) continue;
     const [issue] = formIssues(bundle, [path], {
       migrated: true,
-      method: V1,
+      method,
     });
     if (issue === undefined) {
       skipped.push({
@@ -529,7 +537,13 @@ export function planVouched(
       skipped.push({ path, reason: issue.reason, remedy: issue.remedy });
       continue;
     }
-    const change = hashLatest(concept, read(path), stamp);
+    const change = hashLatest(
+      concept,
+      read(path),
+      stamp,
+      method,
+      moved && ((before, after) => moved(path, before, after)),
+    );
     if ("text" in change) changes.push(change);
     else skipped.push(change);
   }

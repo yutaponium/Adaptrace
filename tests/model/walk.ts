@@ -435,9 +435,46 @@ export function walk(
       }
     },
   ];
+  // merge a document recorded with the hash of an earlier format, and migrate
+  const mergeOld = () => {
+    const d = by((x) => x.generated !== null && x.body === x.recorded);
+    if (!d) return;
+    const [was, before] = [judged(s), s];
+    const others = Object.values(s.docs).filter((x) => x.id !== d.id);
+    go(`merge ${d.id} (old hash)`, M.mergeOld(s, d.id));
+    // Whatever is recorded now would stand beside a hash that is not read.
+    const tried: [string, Result][] = [
+      ["review", M.review(s, d.id, true)],
+      ["link", M.link(s, d.id, "x0", true)],
+      ["set", M.setStatus(s, d.id, "deprecated")],
+      ["decide", M.decide(s, d.id, "approved")],
+      ["work", M.work(s, d.id, "implemented")],
+      ["finalize", M.finalize(s, d.id, "accepted")],
+      ["revoke", M.revoke(s, d.id)],
+    ];
+    for (const [name, r] of tried)
+      if (r.ok) throw new Bad(`${name} records ${d.id} beside an old hash`);
+    for (const x of others) {
+      const [then, now] = [M.stale(before, x), M.stale(s, x)];
+      const all = M.reviewed(s, x);
+      const direct = all.filter((w) => w === d.id && !t.next[w]);
+      const untold = M.unknown(s, x);
+      if (x.generated !== null && direct.some((w) => !untold.includes(w)))
+        throw new Bad(`${x.id} is told how ${d.id} looks`);
+      // What does not lead to it is told as before.
+      for (const w of all)
+        if (!untold.includes(w) && then.includes(w) !== now.includes(w))
+          throw new Bad(`${x.id} is told otherwise about ${w}`);
+    }
+    if (M.stale(s, s.docs[d.id]!).length > 0)
+      throw new Bad(`${d.id} is told though its record is not read`);
+    if (!go("migrate", M.migrate(s))) throw new Bad(`${d.id} stays old`);
+    if (judged(s) !== was) throw new Bad("the migration changes what is told");
+  };
   // Those on documents that are finalized, walked alone half of the time.
   const focus: (() => void)[] = [
     reviewNext,
+    mergeOld,
     // new decision, which may supersede or amend another
     () => {
       const d = M.blank(`d${++k}`, "decision", s.clock);

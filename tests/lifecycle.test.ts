@@ -9,7 +9,7 @@ import {
   parseDocument,
   serializeDocument,
 } from "../src/core/frontmatter";
-import { V2 } from "../src/core/hash";
+import { V1 } from "../src/core/hash";
 import {
   amendedBy,
   copiesOf,
@@ -38,7 +38,7 @@ const root = mkdtempSync(join(tmpdir(), "lifecycle-"));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 type Docs = Record<string, Frontmatter | string>;
-const HASH = `v1:${"0123abcd".repeat(8)}`;
+const HASH = `v2:${"0123abcd".repeat(8)}`;
 const stamp = (n: number) => ({
   by: "human:sato",
   at: `2026-01-01T00:00:${String(n).padStart(2, "0")}Z`,
@@ -68,7 +68,7 @@ const decision = (more: Frontmatter = {}, end: Frontmatter = {}) => ({
 });
 
 function of(docs: Docs, config = ""): Lifecycle {
-  writeFileSync(join(root, "adaptrace.yml"), `format: 2\n${config}`);
+  writeFileSync(join(root, "adaptrace.yml"), `format: 3\n${config}`);
   const empty: Bundle = {
     root,
     concepts: new Map(),
@@ -1105,7 +1105,7 @@ describe("the entries", () => {
 });
 
 describe("writing the entries", () => {
-  const OTHER = `v1:${"89abcdef".repeat(8)}`;
+  const OTHER = `v2:${"89abcdef".repeat(8)}`;
   const DEPS = ["/gone.md", "/live.md", "/old.md", "/plain.md", "/told.md"];
   // A dependency of each kind: cancelled, amended, replaced, without a
   // version or anything to tell, and as usual.
@@ -1259,15 +1259,15 @@ describe("writing the entries", () => {
     expect(entries["/live.md"]).toMatchObject(stamp(0));
   });
 
-  test("documents hashed by v2 are told apart as those by v1", () => {
-    const v2 = (fm: Frontmatter) => ({
+  test("documents hashed by v1 are told apart as those by v2", () => {
+    const v1 = (fm: Frontmatter) => ({
       ...fm,
       content_sha256: {
-        frontmatter: HASH.replace("v1", "v2"),
-        body: HASH.replace("v1", "v2"),
+        frontmatter: HASH.replace("v2", "v1"),
+        body: HASH.replace("v2", "v1"),
       },
     });
-    const at = (told: Frontmatter, tfm: Frontmatter, method?: typeof V2) => {
+    const at = (told: Frontmatter, tfm: Frontmatter, method?: typeof V1) => {
       const { bundle } = of({ "told.md": told, "t.md": tfm });
       return lifecycleOf(
         bundle,
@@ -1276,18 +1276,18 @@ describe("writing the entries", () => {
         method,
       );
     };
-    const told = v2(item());
-    const fm = v2(task({ depends_on: "/told.md" }));
-    const text = writeLooks(textOf(fm), "t.md", at(told, fm, V2), {
+    const told = v1(item());
+    const fm = v1(task({ depends_on: "/told.md" }));
+    const text = writeLooks(textOf(fm), "t.md", at(told, fm, V1), {
       kind: "review",
       before: fm,
     });
     expect(seen(text)["/told.md"]).toEqual({ ...stamp(0), of: own });
-    const moved = at({ ...told, generated: stamp(3) }, read(text), V2);
+    const moved = at({ ...told, generated: stamp(3) }, read(text), V1);
     expect(reviewStateOf(moved, "t.md")).toMatchObject([
       { state: "changed", since: ["version"] },
     ]);
-    // Read by v1, they have no version.
+    // Read by v2, they have no version.
     expect(
       seen(
         writeLooks(textOf(fm), "t.md", at(told, fm), {

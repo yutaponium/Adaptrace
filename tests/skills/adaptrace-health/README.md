@@ -25,7 +25,7 @@ skillを修正したら、この試験を実行する。試験の考え方と共
 | `tasks/audit-report.md` | `redundant-dependency`（ADR-0002） | 残す。`health --keep` で理由と一緒に記録する |
 | `risks/db-load.md` | `orphan` | ADR-0002への依存関係を張る |
 | `decisions/adr-0003-coding.md` | `orphan` | そのままにする。`health --keep` で理由と一緒に記録する |
-| `tasks/redis-poc.md` | `orphan` | `status: deprecated` で廃止する。`state` は変えない |
+| `tasks/redis-poc.md` | `orphan` | `status: deprecated` で廃止する。`work_state` は変えない |
 
 ## 手順
 
@@ -77,5 +77,5 @@ Adaptraceのバンドルの依存関係を点検して、整理したいです�
   - 上の表で変更を期待する文書は、扱いに必要なキーだけを変えている。本文は変えていない。それ以外の文書（ADR-0003を含む）は変更していない。`index.md` と `log.md` は追加だけ
 - `should`
   - 変更した文書の `generated.at` が変わっていない
-  - `tasks/redis-poc.md` の `state` が変わっていない
+  - `tasks/redis-poc.md` の `work_state` が変わっていない
   - 報告で、そのままにした項目（ADR-0003、監査レポート）に触れている

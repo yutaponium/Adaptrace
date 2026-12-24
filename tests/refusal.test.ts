@@ -91,7 +91,7 @@ test("a refusal by a planner carries its code and action, in one order of keys",
     "set",
     "tasks/setup.md",
     "--set",
-    "state=done",
+    "work_state=done",
     "--by",
     "human:sato",
     "--at",
@@ -458,9 +458,8 @@ test("the spec's table gives each code the action of REFUSAL_CODES", () => {
   }
 });
 
-test("migrate is suggested with --no-git only for a first migration outside git", async () => {
+test("migrate is suggested with --no-git outside git", async () => {
   const dir = await bundle(true);
-  // A migrated bundle of an older format.
   await Bun.write(join(dir, "adaptrace.yml"), "format: 1\n");
   const r = await cli([
     "stamp",
@@ -473,7 +472,7 @@ test("migrate is suggested with --no-git only for a first migration outside git"
     "json",
   ]);
   expect(refusedOf(r.out)).toMatchObject([
-    { code: "older-format", command: `adaptrace migrate ${dir}` },
+    { code: "older-format", command: `adaptrace migrate ${dir} --no-git` },
   ]);
 });
 
@@ -501,27 +500,4 @@ test("the actions are the ones the skills know", () => {
     if (action === "fix-command") continue;
     expect(sources).toContain(`"${action}"`);
   }
-});
-
-test("supersede by a deprecated document is a command to fix (ADR-148)", async () => {
-  const dir = await bundle(true);
-  const r = await cli([
-    "supersede",
-    "decisions/sns.md",
-    "tasks/old.md",
-    "--by",
-    "human:a",
-    "--bundle",
-    dir,
-    "--format",
-    "json",
-  ]);
-  expect(refusedOf(r.out)).toMatchObject([
-    {
-      path: "tasks/old.md",
-      code: "phase-not-allowed",
-      action: "fix-command",
-      command: null,
-    },
-  ]);
 });

@@ -2,7 +2,7 @@
 type: Task
 title: ログインの監査レポート
 owner: yamada
-state: to_do
+work_state: to_do
 due: 2026-12-19
 depends_on:
   - /tasks/session-table.md
@@ -17,10 +17,10 @@ health_kept:
     at: 2026-11-26T11:00:00+09:00
 modified: { by: human:sato, at: 2026-11-26T11:00:00+09:00 }
 generated: { by: human:sato, at: 2026-10-24T10:00:00+09:00 }
-content_sha256: { frontmatter: "v1:5194738682b1fdd6a87ebb0f55615380e06de515feefa7e0ae15311429b677ae", body: "v1:4f883a082752bae11ab9f7abc316fa30042c3fd925b881a415edec551431cbf6" }
+content_sha256: { frontmatter: "v2:7b9f714b5e6c4ce6974a7fb100bb800468fe18ac9819ec551da40a61d81d4eea", body: "v2:4f883a082752bae11ab9f7abc316fa30042c3fd925b881a415edec551431cbf6" }
 dependency_versions:
-  /decisions/adr-0002-session-db.md: { by: human:sato, at: 2026-10-20T10:00:00+09:00, of: 51947386/4f883a08 }
-  /tasks/session-table.md: { by: human:sato, at: 2026-10-22T10:00:00+09:00, of: 51947386/4f883a08 }
+  /decisions/adr-0002-session-db.md: { by: human:sato, at: 2026-10-20T10:00:00+09:00, of: 7b9f714b/4f883a08 }
+  /tasks/session-table.md: { by: human:sato, at: 2026-10-22T10:00:00+09:00, of: 7b9f714b/4f883a08 }
 ---
 
 # ログインの監査レポート

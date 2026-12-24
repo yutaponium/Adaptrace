@@ -166,6 +166,7 @@ export function formatStamp(
         ? `${c.path}  dependency_versions: takes the first version of ${c.of ?? "a document it depends on"}${done}`
         : `${c.path}  ${c.record}${done}`,
     );
+    for (const what of c.confirm ?? []) lines.push(`  confirm  ${what}`);
     if (!result.written.includes(c.path)) {
       lines.push(...(result.diffs[n] ?? "").split("\n").map((l) => `    ${l}`));
     }

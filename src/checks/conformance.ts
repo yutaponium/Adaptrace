@@ -8,7 +8,6 @@ import { type Bundle, type Concept, withFiles } from "../core/bundle";
 import {
   type BundleConfig,
   configProblem,
-  FORMAT,
   notMigrated,
   readConfig,
 } from "../core/config";
@@ -19,6 +18,7 @@ import {
   HASH_METHOD,
   type HashMethod,
   hashable,
+  OLDER_METHOD,
   recordHash,
   safeBaseline,
 } from "../core/hash";
@@ -65,6 +65,9 @@ export type Remedy =
   // What no command can fix: validate's errors, a frontmatter that cannot
   // be read or edited safely, the records given for a new document.
   | { kind: "hand"; fix: string }
+  // A hash an earlier version wrote, in a bundle of this format: migrate on
+  // the whole bundle writes it anew (ADR-149).
+  | { kind: "older" }
   // A record a later version wrote: that version reads it.
   | { kind: "update" };
 
@@ -80,6 +83,7 @@ function recordIssue(concept: Concept, method = HASH_METHOD): FormIssue | null {
   if (
     issue !== null &&
     issue.remedy.kind !== "update" &&
+    issue.remedy.kind !== "older" &&
     !hashable(
       [...concept.frontmatterLines, ""].join("\n") + concept.body,
       method,
@@ -112,6 +116,10 @@ function recordIssueOf(concept: Concept, method: HashMethod): FormIssue | null {
       reason: "it has a hash of a method a later version wrote",
       remedy: { kind: "update" },
     };
+  }
+  // One a merge brought in: nothing is recorded beside it either.
+  if (base.kind === "older-method") {
+    return { path, reason: OLDER_METHOD, remedy: { kind: "older" } };
   }
   // Every record entry, latest or not, in the form the commands read: one
   // without by, or with an at that has no time or UTC offset, is not
@@ -353,6 +361,13 @@ export function refusalOf(root: string, issue: FormIssue): Refusal {
       );
     case "hand":
       return refusal("record-to-fix", path, message);
+    case "older":
+      return refusal(
+        "older-hash-method",
+        path,
+        message,
+        migrateBundleCommand(root),
+      );
     case "update":
       return refusal("record-from-later-version", path, message);
   }
@@ -426,17 +441,6 @@ export function unmigrated(root: string): boolean {
   return notMigrated(readConfig(root));
 }
 
-// For the commands that compare a document with its dependencies (stale,
-// impact, progress): a bundle not migrated to this format has no
-// dependency_versions (ADR-088), so its documents are listed against every
-// dependency. Null when it is migrated, or newer.
-export function compareWarning(root: string): string | null {
-  if (notMigrated(readConfig(root))) {
-    return `the bundle is not migrated to data format ${FORMAT}, so dependency_versions is missing: a document is listed as older than each dependency with content_sha256, and a dependency without it is not compared: run ${migrateBundleCommand(root)}`;
-  }
-  return null;
-}
-
 // configIssue as a refusal (ADR-107).
 export function configRefusal(bundle: Bundle): Failure | null {
   return configRefusalOf(bundle.root, readConfig(bundle.root));
@@ -454,13 +458,17 @@ export function configRefusalOf(
   return { ...why(problem.code, null, command), error: problem.message };
 }
 
-// The refusal for a bundle of a newer data format, or null: for every
-// command and tool that opens a bundle, reading ones too (ADR-141). This
-// version would read its keys by the wrong rules and show no problem. The
-// other states are left to the commands that write.
-export function newerFormatRefusal(root: string): Failure | null {
+// The refusal for a bundle of another data format, or of none, or null: for
+// every command and tool that opens a bundle, reading ones too (ADR-141).
+// This version would read its keys by the wrong rules and show no problem.
+// `older` lets one that is not migrated yet pass: for what brings it here, or
+// reads no key that changed. A setting that does not read is left to the
+// commands that need it.
+export function formatRefusal(root: string, older = false): Failure | null {
   const config = readConfig(root);
-  return config.state === "newer" ? configRefusalOf(root, config) : null;
+  return config.state === "newer" || (!older && notMigrated(config))
+    ? configRefusalOf(root, config)
+    : null;
 }
 
 // Why no document of the bundle may be written, from its adaptrace.yml,
@@ -492,10 +500,15 @@ export function adviceOf(issue: { remedy: Remedy }): string {
       return reviewedAdvice;
     case "hand":
       return remedy.fix;
+    case "older":
+      return olderAdvice;
     case "update":
       return "update Adaptrace to the version that wrote it";
   }
 }
+
+export const olderAdvice =
+  "run adaptrace migrate on the whole bundle; where its content changed after its record, record that first with adaptrace migrate <document> --stamp or --reviewed";
 
 // The advice for `concept`, or null when it follows the rules (apart from
 // validate's errors): for validate's messages.

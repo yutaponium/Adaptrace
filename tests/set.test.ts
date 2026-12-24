@@ -60,15 +60,21 @@ async function issues(dir: string, path = TASK) {
 test("set changes a key other than the content with modified only", async () => {
   const dir = await bundle();
   const generated = (await fm(dir)).generated;
-  const preview = await set(dir, "--set", "state=done", "--set", "owner=kato");
+  const preview = await set(
+    dir,
+    "--set",
+    "work_state=done",
+    "--set",
+    "owner=kato",
+  );
   expect(preview.code).toBe(0);
   expect(preview.out).toContain(`${TASK}  modified  (not written`);
   // Not written without --write.
-  expect((await fm(dir)).state).not.toBe("done");
+  expect((await fm(dir)).work_state).not.toBe("done");
   const r = await set(
     dir,
     "--set",
-    "state=done",
+    "work_state=done",
     "--set",
     "owner=kato",
     "--write",
@@ -76,7 +82,7 @@ test("set changes a key other than the content with modified only", async () => 
   expect(r.err).toBe("");
   expect(r.code).toBe(0);
   const after = await fm(dir);
-  expect(after.state).toBe("done");
+  expect(after.work_state).toBe("done");
   expect(after.owner).toBe("kato");
   expect(after.generated).toEqual(generated);
   expect((after.modified as { by: string }).by).toBe("human:kato");
@@ -113,7 +119,7 @@ test("set removes a key with --unset, and refuses one it does not have", async (
   expect(missing.err).toContain(`${TASK} has no 'owner' to remove`);
   const type = await set(dir, "--unset", "type");
   expect(type.code).toBe(2);
-  expect(type.err).toContain("'type' is required by OKF");
+  expect(type.err).toContain("'type' is given when a document is made");
 });
 
 test("set refuses dependency keys and records", async () => {
@@ -121,7 +127,7 @@ test("set refuses dependency keys and records", async () => {
   for (const [args, message] of [
     [["--set", "depends_on=/decisions/sns.md"], "use adaptrace link"],
     [["--unset", "depends_on"], "use adaptrace link"],
-    [["--set", "supersedes=/decisions/mail.md"], "use adaptrace supersede"],
+    [["--set", "supersedes=/decisions/mail.md"], "use adaptrace link"],
     [["--set", "generated=x"], "use adaptrace stamp"],
     [["--unset", "review_requested"], "use adaptrace review"],
     [["--set", "modified=x"], "'modified' is a record"],
@@ -134,14 +140,14 @@ test("set refuses dependency keys and records", async () => {
 
 test("set needs --by and a change, and refuses one that changes nothing", async () => {
   const dir = await bundle();
-  const noBy = await cli(dir, ["set", TASK, "--set", "state=done"]);
+  const noBy = await cli(dir, ["set", TASK, "--set", "work_state=done"]);
   expect(noBy.code).toBe(2);
   expect(noBy.err).toContain("set needs --by");
   const nothing = await set(dir);
   expect(nothing.code).toBe(2);
   expect(nothing.err).toContain("set needs --set key=value or --unset key");
-  const state = (await fm(dir)).state as string;
-  const same = await set(dir, "--set", `state=${state}`);
+  const state = (await fm(dir)).work_state as string;
+  const same = await set(dir, "--set", `work_state=${state}`);
   expect(same.code).toBe(1);
   expect(same.err).toContain("nothing to change");
 });
@@ -156,7 +162,7 @@ test("set does not record a content change with a body edited by hand", async ()
     "its body changed after Adaptrace last wrote or recorded it, without a record; record that first with adaptrace review or adaptrace stamp",
   );
   // A key other than the content is still changed.
-  const state = await set(dir, "--set", "state=done", "--write");
+  const state = await set(dir, "--set", "work_state=done", "--write");
   expect(state.code).toBe(0);
 });
 
@@ -165,7 +171,7 @@ test("set refuses an --at before the latest record", async () => {
   const r = await set(
     dir,
     "--set",
-    "state=done",
+    "work_state=done",
     "--at",
     "2026-11-29T10:00:00+09:00",
   );
@@ -189,8 +195,8 @@ test("set refuses a quoted key it would write twice, and keeps comments of the r
   const dir = await bundle();
   const p = join(dir, TASK);
   const text = await readFile(p, "utf8");
-  await writeFile(p, text.replace(/^state:/m, '"state":'));
-  const quoted = await set(dir, "--set", "state=done");
+  await writeFile(p, text.replace(/^work_state:/m, '"work_state":'));
+  const quoted = await set(dir, "--set", "work_state=done");
   expect(quoted.code).toBe(1);
   expect(quoted.err).toContain("cannot be changed safely");
   await writeFile(p, text.replace(/^(generated: .*)$/m, "$1  # by sato"));
@@ -286,7 +292,7 @@ test("a title change over a dependency changed since is an edit: the document st
     "set",
     sender,
     "--set",
-    "state=done",
+    "work_state=done",
     "--ack",
     "decisions/mail.md",
   );
@@ -298,7 +304,7 @@ test("set refuses any change in a document whose latest record has no hash (ADR-
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-set-"));
   dirs.push(dir);
   await cp("tests/fixtures/supersede", dir, { recursive: true });
-  for (const change of ["title=Prepare the mail relay", "state=done"]) {
+  for (const change of ["title=Prepare the mail relay", "work_state=done"]) {
     const r = await set(dir, "--set", change);
     expect(r.code).toBe(1);
     expect(r.err).toContain("it has no content_sha256");
@@ -429,15 +435,15 @@ test("set keeps a number a number, refuses resource_sha256, and lists a key once
     "--set",
     "urgent=true",
     "--unset",
-    "state",
+    "work_state",
     "--unset",
-    "state",
+    "work_state",
     "--format",
     "json",
     "--write",
   );
   expect(r.err).toBe("");
-  expect(JSON.parse(r.out).unset).toEqual(["state"]);
+  expect(JSON.parse(r.out).unset).toEqual(["work_state"]);
   const after = await fm(dir);
   expect(after.priority).toBe(3);
   expect(after.urgent).toBe(true);

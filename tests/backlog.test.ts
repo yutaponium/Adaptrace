@@ -66,7 +66,7 @@ beforeEach(async () => {
   );
   await put(
     ".adaptrace/tasks/design.md",
-    "---\ntype: Task\ntitle: 設計する\nstate: in_progress\ntags: [security]\nsatisfies: /requirements/mfa.md\n---\n\nDesign it.\n",
+    "---\ntype: Task\ntitle: 設計する\nwork_state: in_progress\ntags: [security]\nsatisfies: /requirements/mfa.md\n---\n\nDesign it.\n",
   );
   await put(
     ".adaptrace/tasks/build.md",
@@ -128,7 +128,7 @@ test("after writing, everything is in sync and the fields round-trip", async () 
     "utf8",
   );
   expect(imported).toContain("type: Task");
-  expect(imported).toContain("state: to_do");
+  expect(imported).toContain("work_state: to_do");
   expect(imported).toContain("priority: high");
   expect(imported).toContain("## Description");
 
@@ -181,7 +181,7 @@ test("a change on one side flows to the other; on both sides it is a conflict", 
   ]);
   expect(
     await readFile(join(dir, ".adaptrace/tasks/build.md"), "utf8"),
-  ).toContain("state: done");
+  ).toContain("work_state: done");
   expect(
     await readFile(join(dir, "backlog/tasks/back-9 - 設計する.md"), "utf8"),
   ).toContain("title: 設計をまとめる");
@@ -208,8 +208,8 @@ test("direction limits the plan; unmapped states and missing tasks are reported"
   await writeFile(
     design,
     (await readFile(design, "utf8")).replace(
-      "state: in_progress",
-      "state: review",
+      "work_state: in_progress",
+      "work_state: review",
     ),
   );
   await rm(join(dir, "backlog/tasks/back-8 - Build-MFA.md"));
@@ -239,7 +239,7 @@ test("board groups tasks by state and shows what they wait for", async () => {
   ]);
   expect(columns[0]?.tasks[1]?.waitingFor).toEqual(["tasks/design.md"]);
   // Without a Backlog.md config, the default order is used.
-  expect(board(bundle, buildGraph(bundle)).map((c) => c.state)).toEqual([
+  expect(board(bundle, buildGraph(bundle)).map((c) => c.work_state)).toEqual([
     "to_do",
     "in_progress",
   ]);
@@ -305,8 +305,8 @@ test("a concept-ID depends_on is not duplicated when synced", async () => {
 test("a task with an unmapped state gets no id, so dependents do not point at it", async () => {
   await edit(
     ".adaptrace/tasks/design.md",
-    "state: in_progress",
-    "state: review",
+    "work_state: in_progress",
+    "work_state: review",
   );
   const p = await sync();
   expect(kinds(p)).toContain("unmapped-state tasks/design.md");
@@ -370,7 +370,11 @@ test("--resolve per task settles each conflict to its own side", async () => {
   };
   // The state, not the content: a content changed without a record is not
   // imported over (ADR-087).
-  await edit(".adaptrace/tasks/back-7.md", "state: to_do", "state: done");
+  await edit(
+    ".adaptrace/tasks/back-7.md",
+    "work_state: to_do",
+    "work_state: done",
+  );
   await edit(
     "backlog/tasks/back-7 - Write-docs.md",
     "title: Write docs",
@@ -436,7 +440,10 @@ test("a task archived in Backlog.md is reported as archived, not missing", async
   const docs = join(dir, ".adaptrace/tasks/back-7.md");
   await writeFile(
     docs,
-    (await readFile(docs, "utf8")).replace("state: to_do", "state: done"),
+    (await readFile(docs, "utf8")).replace(
+      "work_state: to_do",
+      "work_state: done",
+    ),
   );
   expect((await plan()).plan.actions[0]).toMatchObject({
     kind: "archived",
@@ -458,7 +465,7 @@ test("a task archived in Backlog.md is reported as archived, not missing", async
 test("a key written as null stays null when Backlog.md has no value for it", async () => {
   await put(
     ".adaptrace/tasks/solo.md",
-    "---\ntype: Task\ntitle: Solo\nstate: to_do\ndepends_on: null\ntags: null\n---\n\nAlone.\n",
+    "---\ntype: Task\ntitle: Solo\nwork_state: to_do\ndepends_on: null\ntags: null\n---\n\nAlone.\n",
   );
   await sync();
   const file = (await readdir(join(dir, "backlog/tasks"))).find((f) =>
@@ -476,7 +483,7 @@ test("a key written as null stays null when Backlog.md has no value for it", asy
 test("a key left with no value is not turned into null by sync", async () => {
   await put(
     ".adaptrace/tasks/blank.md",
-    "---\ntype: Task\ntitle: Blank\nstate: to_do\nowner:\ndepends_on:\ntags:\n---\n\nBlank.\n",
+    "---\ntype: Task\ntitle: Blank\nwork_state: to_do\nowner:\ndepends_on:\ntags:\n---\n\nBlank.\n",
   );
   await sync();
   const file = (await readdir(join(dir, "backlog/tasks"))).find((f) =>
@@ -498,7 +505,7 @@ test("sync moves generated only for a change of the content, and modified always
   const first = "{ by: adaptrace/test, at: 2026-10-29T00:00:00Z }";
   // A new document: created, modified and generated at once.
   expect(await readFile(docs, "utf8")).toContain(
-    `created: ${first}\nmodified: ${first}\ngenerated: ${first}\ncontent_sha256: { frontmatter: "v1:`,
+    `created: ${first}\nmodified: ${first}\ngenerated: ${first}\ncontent_sha256: { frontmatter: "v2:`,
   );
   // An export only records the sync: modified moves, generated stays.
   const build = await readFile(join(dir, ".adaptrace/tasks/build.md"), "utf8");
@@ -518,7 +525,7 @@ test("sync moves generated only for a change of the content, and modified always
   });
   const second = "{ by: adaptrace/test, at: 2026-10-30T00:00:00Z }";
   let text = await readFile(docs, "utf8");
-  expect(text).toContain("state: in_progress");
+  expect(text).toContain("work_state: in_progress");
   expect(text).toContain(
     `created: ${first}\nmodified: ${second}\ngenerated: ${first}\ncontent_sha256: {`,
   );
@@ -560,7 +567,7 @@ test("sync keeps the dates where they are, and a reordered depends_on is no cont
   );
   await sync();
   build = await readFile(join(dir, ".adaptrace/tasks/build.md"), "utf8");
-  expect(build).toContain("state: done");
+  expect(build).toContain("work_state: done");
   expect(build).toContain(
     "generated: { by: human:sato, at: 2026-10-01T10:00:00+09:00 }",
   );
@@ -656,7 +663,7 @@ test("a field name YAML would misread is quoted in a Backlog.md file", () => {
 test("a task with a record in the future is left out, with the reason, and the others sync (ADR-080)", async () => {
   await put(
     ".adaptrace/tasks/design.md",
-    "---\ntype: Task\ntitle: 設計する\nstate: in_progress\nsatisfies: /requirements/mfa.md\ngenerated: { by: human:sato, at: 2099-01-01T00:00:00Z }\n---\n\nDesign it.\n",
+    "---\ntype: Task\ntitle: 設計する\nwork_state: in_progress\nsatisfies: /requirements/mfa.md\ngenerated: { by: human:sato, at: 2099-01-01T00:00:00Z }\n---\n\nDesign it.\n",
   );
   // Recorded with the hash, as the entry check needs (ADR-082).
   await hashRecords(join(dir, ".adaptrace"));
@@ -697,7 +704,7 @@ test("a task in sync with a date in the future is no error: nothing is written (
 test("a task that does not follow the rules is left out, with the reason, and the others sync (ADR-082)", async () => {
   await put(
     ".adaptrace/tasks/design.md",
-    "---\ntype: Task\ntitle: 設計する\nstate: in_progress\nsatisfies: /requirements/mfa.md\ngenerated: { by: human:sato, at: 2026-10-01T10:00:00+09:00 }\n---\n\nDesign it.\n",
+    "---\ntype: Task\ntitle: 設計する\nwork_state: in_progress\nsatisfies: /requirements/mfa.md\ngenerated: { by: human:sato, at: 2026-10-01T10:00:00+09:00 }\n---\n\nDesign it.\n",
   );
   const { plan: p } = await plan();
   const error = p.errors.find((e) => e.path === "tasks/design.md");
@@ -709,7 +716,7 @@ test("a task that does not follow the rules is left out, with the reason, and th
 
 test("an import that would take a change made without a record into content_sha256 is left out, --resolve backlog too (ADR-087)", async () => {
   // A migrated bundle, as the CLI needs: the advice names the record.
-  await put(".adaptrace/adaptrace.yml", "format: 2\n");
+  await put(".adaptrace/adaptrace.yml", "format: 3\n");
   await sync();
   const docs = join(dir, ".adaptrace/tasks/back-7.md");
   const backlogDocs = join(dir, "backlog/tasks/back-7 - Write-docs.md");
@@ -730,13 +737,13 @@ test("an import that would take a change made without a record into content_sha2
   expect(kinds(p)).toEqual(["import tasks/back-7.md"]);
   expect(p.errors).toEqual([]);
   let text = await readFile(docs, "utf8");
-  expect(text).toContain("state: in_progress");
+  expect(text).toContain("work_state: in_progress");
   expect(text).toContain("sources:\n  - rfp\n");
   const baseline = (t: string) => {
     const doc = parseDocument(t);
     return doc.ok ? JSON.stringify(doc.frontmatter?.content_sha256) : null;
   };
-  expect(baseline(text)).toContain("v1:");
+  expect(baseline(text)).toContain("v2:");
   expect(baseline(text)).toBe(baseline(handEdited));
 
   // The title in Backlog.md: a change of the content, left out.
@@ -771,7 +778,7 @@ test("an import that would take a change made without a record into content_sha2
 });
 
 test("an import that would write content_sha256 for content keys outside the simple forms is left out (ADR-091)", async () => {
-  await put(".adaptrace/adaptrace.yml", "format: 2\n");
+  await put(".adaptrace/adaptrace.yml", "format: 3\n");
   await sync();
   const docs = join(dir, ".adaptrace/tasks/back-7.md");
   const backlogDocs = join(dir, "backlog/tasks/back-7 - Write-docs.md");
@@ -959,11 +966,8 @@ test("a draft's change of depends_on in an import moves generated, as link's doe
   expect(text).toContain(
     "generated: { by: adaptrace/test, at: 2026-10-30T00:00:00Z }",
   );
-  // The dependency added is taken at its version now, as link takes it:
-  // the draft is not listed as never reviewed against it.
-  expect(text).toMatch(
-    /dependency_versions:\n(?: {2}[^\n]*\n)* {2}\/tasks\/design\.md: \{/,
-  );
+  // Nobody reviewed it against the dependency added, as link leaves it.
+  expect(text).not.toContain("dependency_versions");
 });
 
 test("an import that changes depends_on alone of a task with no record of its content is left out, as link refuses it (ADR-096)", async () => {
@@ -994,7 +998,7 @@ test("an import that changes depends_on alone of a task with no record of its co
   expect(await readFile(docs, "utf8")).toBe(before);
 });
 
-test("a draft's dependency on a task imported in the same sync is taken at its version, as link takes it (ADR-096)", async () => {
+test("a draft's dependency on a task imported in the same sync is left to review, as link leaves it", async () => {
   await sync();
   const docs = join(dir, ".adaptrace/tasks/back-7.md");
   await writeFile(
@@ -1025,5 +1029,5 @@ test("a draft's dependency on a task imported in the same sync is taken at its v
   const text = await readFile(docs, "utf8");
   const target = /depends_on:\n {2}- (\/tasks\/\S+\.md)/.exec(text)?.[1];
   expect(target).toBeDefined();
-  expect(text).toContain(`  ${target}: { by: adaptrace/test`);
+  expect(text).not.toContain("dependency_versions");
 });

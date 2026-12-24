@@ -15,20 +15,32 @@ import {
 } from "../src/cli/shared";
 import { type Bundle, loadBundle, withFiles } from "../src/core/bundle";
 import { parseDocument } from "../src/core/frontmatter";
-import { baselineHash, withBaseline } from "../src/core/hash";
+import { baselineHash, HASH_METHOD, withBaseline } from "../src/core/hash";
 import { latestRecords } from "../src/core/record-read";
 import { planBackfill, planVouched } from "../src/records/migrate/format1";
 
 // withBaseline, for a text the test knows it can take.
-export function baselined(text: string, path: string): string {
-  const out = withBaseline(text, path);
+export function baselined(
+  text: string,
+  path: string,
+  method = HASH_METHOD,
+): string {
+  const out = withBaseline(text, path, method);
   if (out === null) throw new Error(`cannot write content_sha256 in ${path}`);
   return out;
 }
 
+import { reviewedAt, updatedOf } from "../src/core/history";
 import { findConcept } from "../src/core/impact";
-import { entryOf, type SeenEntry, seenFromDates } from "../src/core/seen";
-import { ownOf, SEEN_KEY, type Version, writeSeen } from "../src/core/version";
+import { lifecycle } from "../src/core/lifecycle";
+import { entryOf, type LookEntry, lookOf, viewed } from "../src/core/look";
+import {
+  ownOf,
+  SEEN_KEY,
+  seenKey,
+  type Version,
+  writeSeen,
+} from "../src/core/version";
 import { stampToJson } from "../src/output";
 import { proposeFiles } from "../src/records/propose";
 import { planStamp } from "../src/records/stamp";
@@ -59,9 +71,9 @@ export async function hashRecords(
   await seenRecords(dir);
 }
 
-// A test helper: adds dependency_versions from the dates to each document
-// with a record that has none, as migrate does when it raises the format
-// to 2 (ADR-088), so a fixture's documents are stale as their dates tell.
+// A test helper: adds dependency_versions to each document with a record that
+// has none: an entry for each dependency not newer than the document, so a
+// fixture's documents are to be reviewed as their dates tell.
 export async function seenRecords(dir: string): Promise<void> {
   const bundle = await loadBundle(dir);
   for (const [path, text] of seenTexts(bundle, (p) =>
@@ -108,11 +120,21 @@ function seenTexts(
   read: (path: string) => string,
 ): Map<string, string> {
   const out = new Map<string, string>();
-  const frontmatterOf = (p: string) => bundle.concepts.get(p)?.frontmatter;
+  const lc = lifecycle(bundle);
   for (const c of bundle.concepts.values()) {
     if (Object.hasOwn(c.frontmatter, SEEN_KEY)) continue;
-    const next = seenFromDates(c.frontmatter, c.path, bundle, frontmatterOf);
-    if (next === null || Object.keys(next).length === 0) continue;
+    const own = updatedOf(c);
+    if (own === null) continue;
+    const next: Record<string, LookEntry> = {};
+    for (const { target, follow, through } of viewed(lc, c)) {
+      const to = bundle.concepts.get(through.at(-1) ?? target);
+      const at = to === undefined ? null : updatedOf(to);
+      if (at !== null && reviewedAt(own) < at.at) continue;
+      const told = lookOf(lc, target, c.path, follow);
+      const entry = told.ok ? entryOf(told.look, ownOf(c.frontmatter)) : null;
+      if (entry !== null) next[seenKey(target)] = entry;
+    }
+    if (Object.keys(next).length === 0) continue;
     const text = writeSeen(read(c.path), next, undefined);
     if (text === null) throw new Error(`cannot write ${SEEN_KEY} in ${c.path}`);
     out.set(c.path, text);
@@ -176,7 +198,7 @@ export async function runWithBackfill(argv: string[]): Promise<number> {
     if (named && (by === undefined || by.trim() === "")) {
       throw new UsageError("stamp --backfill <document>... needs --by");
     }
-    const bundle = await openBundle(asBundle ? docs[0] : bundleDir);
+    const bundle = await openBundle(asBundle ? docs[0] : bundleDir, true);
     const paths = named
       ? docs.map((arg) => {
           const path = findConcept(bundle, arg);
@@ -239,9 +261,9 @@ export function withEntries(
   const parsed = parseDocument(text);
   if (!parsed.ok || parsed.frontmatter === null) throw new Error("entries");
   const own = ownOf(parsed.frontmatter);
-  const next: Record<string, SeenEntry> = {};
+  const next: Record<string, LookEntry> = {};
   for (const [k, v] of Object.entries(entries)) {
-    if (v !== null) next[k] = entryOf(v, own);
+    if (v !== null) next[k] = own === null ? { ...v } : { ...v, of: own };
   }
   const out = writeSeen(text, next, parsed.frontmatter[SEEN_KEY]);
   if (out === null) throw new Error("entries");

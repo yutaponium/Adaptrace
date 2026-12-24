@@ -6,6 +6,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { entryCheck, withErrors } from "../checks/conformance";
+import { hashDrift } from "../checks/drift";
 import { type Failure, why } from "../checks/refusal";
 import { type Bundle, withFiles } from "../core/bundle";
 import {
@@ -15,17 +16,16 @@ import {
   parseDocument,
   safeEdit,
 } from "../core/frontmatter";
-import { buildGraph, conceptAt } from "../core/graph";
 import {
   baselineHash,
   contentHash,
   documentHash,
+  HASH_METHOD,
   sameHash,
   UNSAFE_BASELINE,
 } from "../core/hash";
-import { lastUpdated, reviewRequests } from "../core/history";
-import { stale } from "../core/impact";
-import { resolvePath } from "../core/links";
+import { lifecycle } from "../core/lifecycle";
+import { askedOf, reviewStateOf } from "../core/look";
 import {
   type RecordKind,
   reviewsDependencies,
@@ -34,10 +34,11 @@ import {
 } from "../core/record-kind";
 import { latestRecords } from "../core/record-read";
 import { DATETIME } from "../core/schema";
-import { UNSAFE_SEEN } from "../core/seen";
 import { CLOCK_AHEAD_MS, type Stamp, withModified } from "../core/stamps";
 import { isoSeconds } from "../core/time";
+import { UNSAFE_SEEN } from "../core/version";
 import { firstVersionDependents } from "./first-version";
+import { copied, permitted, toldOf } from "./permit";
 
 export interface StampChange {
   path: string;
@@ -50,6 +51,9 @@ export interface StampChange {
   // For a dependency_versions write: the documents whose first version it
   // takes.
   of?: string;
+  // What a person confirms of a finalized document, whose content stays: its
+  // frontmatter alone was recorded anew.
+  confirm?: string[];
 }
 
 export interface StampPlan {
@@ -58,55 +62,28 @@ export interface StampPlan {
   skipped: { path: string; reason: string }[];
 }
 
-// What stale reads of a bundle, which does not change while it is read.
-interface StaleState {
-  report: ReturnType<typeof stale>;
-}
-const staleStates = new WeakMap<Bundle, StaleState>();
-
-// The dependencies of the document at `path` that changed after it was
-// last looked at (older-than-dependency in stale), but for `skip`: a new
-// verified would settle them too, though nobody reviewed the document
-// against them (ADR-072). So would review's generated, which is checked
-// too; stamp's generated records an edit, and is not. A document with no
-// date is older than every dependency that has one.
+// The dependencies of the document at `path` that changed after it was last
+// looked at (older-than-dependency in stale), but for `skip`: a new verified
+// would settle them too, though nobody reviewed the document against them
+// (ADR-072). So would review's generated, which is checked too; stamp's
+// generated records an edit, and is not. One that leads to another document
+// now may be named by either. A document with no record is not compared: its
+// first record takes the dependencies as they are now (ADR-097).
 export function hiddenDependencies(
   bundle: Bundle,
   path: string,
   skip: Iterable<string> = [],
 ): string[] {
-  const left = new Set(skip);
-  // Once per bundle: stamp and assess check many documents of one bundle.
-  let state = staleStates.get(bundle);
-  if (state === undefined) {
-    const graph = buildGraph(bundle);
-    const updated = lastUpdated(bundle);
-    state = { report: stale(bundle, graph, updated) };
-    staleStates.set(bundle, state);
-  }
-  const { report } = state;
+  const left = new Set<string | null>(skip);
+  const lc = lifecycle(bundle);
   // The documents of its review requests: stale lists the document for
   // each while the request is there, so a record now hides none of them.
-  const concept = bundle.concepts.get(path);
-  if (concept !== undefined) {
-    for (const r of reviewRequests(concept)) {
-      if (r.because === null) continue;
-      const resolved = resolvePath(r.because, path);
-      const t = resolved === null ? null : conceptAt(bundle, resolved);
-      if (t !== null) left.add(t);
-    }
-  }
-  // A document with no record is not compared with its dependencies, so
-  // stale shows no change of theirs that its first record would hide: it
-  // is taken as written against them as they are now, as stamp's first
-  // record takes it (ADR-097).
-  const found = report.unknown.includes(path)
-    ? []
-    : (report.stale.find((d) => d.path === path)?.reasons ?? [])
-        .filter((r) => r.kind === "older-than-dependency")
-        .map((r) => r.dependency)
-        .filter((d): d is string => d !== undefined);
-  return [...new Set(found.filter((d) => !left.has(d)))].sort();
+  const fm = bundle.concepts.get(path)?.frontmatter;
+  if (fm !== undefined) for (const p of askedOf(lc, path, fm)) left.add(p);
+  return reviewStateOf(lc, path)
+    .filter((s) => s.state === "changed" && !s.through.some((p) => left.has(p)))
+    .map((s) => s.target)
+    .sort();
 }
 
 // The refusal for hiddenDependencies, or null when there are none.
@@ -248,6 +225,13 @@ export function withEntry(
   );
 }
 
+// The values a person confirms: the keys the content hash covers.
+function valuesOf(fm: Frontmatter | null): string[] {
+  return HASH_METHOD.keys
+    .filter((key) => fm?.[key] !== undefined && fm[key] !== null)
+    .map((key) => `${key}: ${JSON.stringify(fm?.[key])}`);
+}
+
 // generated (or, with `verified`, a new entry of verified) for each of
 // `paths` (bundle paths), at `stamp`, with the hash of the content as it
 // is; modified too (ADR-063). Review requests are left: removing their
@@ -270,9 +254,6 @@ export function planStamp(
     // hashes by (ADR-088). By default "reviewed" for verified, "changed"
     // for generated.
     kind?: RecordKind;
-    // For a "changed" write: dependencies taken at their version now (a
-    // draft's link records the ones new to it, written against them).
-    also?: string[];
     // stamp (and propose_stamp) only: a document recorded as it is for the
     // first time gives its dependents that version (ADR-103).
     firstVersion?: boolean;
@@ -292,15 +273,36 @@ export function planStamp(
     }
   }
   const changes: StampChange[] = [];
-  const befores: (Frontmatter | null)[] = [];
-  const kind: RecordKind =
-    options.kind ?? (options.verified ? "reviewed" : "changed");
+  const recordedAs: { kind: RecordKind; before: Frontmatter | null }[] = [];
   for (const path of [...new Set(paths)]) {
     const before = read(path);
+    // Unless the caller did both: may it be recorded, and its copies.
+    let fixed = false;
+    let confirm: string[] = [];
+    let start = before;
+    if (options.errors !== false) {
+      const concept = bundle.concepts.get(path);
+      const sides = concept === undefined ? null : hashDrift(concept);
+      const judged = permitted(bundle, path, "stamp", {
+        bodyChanged: sides?.includes("body") ?? false,
+      });
+      if ("error" in judged) return judged;
+      fixed = judged.phase === "fixed";
+      confirm = toldOf([judged]);
+      const ready = copied(bundle, path, before);
+      if (typeof ready !== "string") return ready;
+      start = ready;
+    }
+    // Of a finalized document the content stays, so its version does: only
+    // what the frontmatter is now is confirmed (ADR-134).
+    const verified = options.verified === true || fixed;
+    const kind: RecordKind = fixed
+      ? "edited"
+      : (options.kind ?? (verified ? "reviewed" : "changed"));
     // Not before the latest record, nor before modified: an older record
     // would not be the latest, so it would settle nothing, and modified
     // would go back.
-    const parsed = parseDocument(before);
+    const parsed = parseDocument(start);
     let docStamp = stamp;
     if (parsed.ok && parsed.frontmatter !== null) {
       const fm = parsed.frontmatter;
@@ -308,7 +310,7 @@ export function planStamp(
       // would make what depends on it look out of date for nothing.
       // A review that changed the meaning decides that itself: one with no
       // change of the content tells a change of a dependency (ADR-098).
-      if (!options.verified && kind !== "reviewed-changed") {
+      if (fixed || (!verified && kind !== "reviewed-changed")) {
         // Refused when the content is what Adaptrace last wrote or
         // recorded (content_sha256, ADR-086), generated is the latest
         // record, and no review request is left. A request left tells of a
@@ -322,8 +324,9 @@ export function planStamp(
         if (
           base.kind === "hash" &&
           sameHash(base.hash, contentHash(fm, parsed.body, path)) &&
-          latestRecords(fm).includes(fm.generated) &&
-          !(Array.isArray(requests) && requests.length > 0)
+          (fixed ||
+            (latestRecords(fm).includes(fm.generated) &&
+              !(Array.isArray(requests) && requests.length > 0)))
         ) {
           return {
             ...why("no-change-since-record", path, null),
@@ -336,7 +339,7 @@ export function planStamp(
         fm,
         stamp,
         options.given ?? false,
-        !options.verified,
+        !verified,
       );
       if ("error" in timed) return timed;
       docStamp = timed;
@@ -347,15 +350,13 @@ export function planStamp(
       const refused = hiddenError(bundle, path, options.ack ?? []);
       if (refused !== null) return refused;
     }
-    if (documentHash(before, path) === null) {
+    if (documentHash(start, path) === null) {
       return {
         ...why("unreadable-frontmatter", path, null),
         error: `${path} cannot be read; fix its frontmatter first`,
       };
     }
-    const text = withEntry(before, path, docStamp, {
-      verified: options.verified ?? false,
-    });
+    const text = withEntry(start, path, docStamp, { verified });
     if (typeof text !== "string") return text;
     // The content recorded, in content_sha256 (ADR-086), and what the
     // dependents compare with (ADR-088).
@@ -369,9 +370,17 @@ export function planStamp(
       path,
       before,
       text: baselined,
-      record: options.verified ? "verified" : "generated",
+      record: verified ? "verified" : "generated",
+      ...(confirm.length > 0
+        ? {
+            confirm: [
+              ...confirm,
+              ...(parsed.ok ? valuesOf(parsed.frontmatter) : []),
+            ],
+          }
+        : {}),
     });
-    befores.push(parsed.ok ? parsed.frontmatter : null);
+    recordedAs.push({ kind, before: parsed.ok ? parsed.frontmatter : null });
   }
   // The versions of the dependencies reviewed (ADR-088): all for a review,
   // none for an edit but on a first record. From the bundle as this call
@@ -382,6 +391,7 @@ export function planStamp(
     changes.map((c) => ({ path: c.path, text: c.text })),
   );
   for (const [n, change] of changes.entries()) {
+    const { kind, before } = recordedAs[n] ?? { kind: "changed", before: null };
     // A review takes each dependency at its version after this write: one
     // that changes in this write must be looked at too.
     if (
@@ -397,8 +407,7 @@ export function planStamp(
       change.path,
       after,
       kind,
-      befores[n] ?? null,
-      options.also,
+      before,
     );
     if (recorded === null) {
       return {

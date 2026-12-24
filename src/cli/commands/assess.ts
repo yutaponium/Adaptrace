@@ -1,7 +1,7 @@
 import { bundleTimeZone } from "../../core/config";
 import { buildGraph } from "../../core/graph";
 import { lastUpdated } from "../../core/history";
-import { deprecatedNote, findConcept } from "../../core/impact";
+import { findConcept } from "../../core/impact";
 import { zonedSeconds } from "../../core/time";
 import type { AssessContext } from "../../llm/assess";
 import { assessContext } from "../../llm/assess";
@@ -16,7 +16,6 @@ import {
   parseTimeout,
   pickFormat,
   UsageError,
-  warn,
 } from "../shared";
 
 export async function runAssess({
@@ -40,8 +39,6 @@ export async function runAssess({
     target,
     { all: values.all ?? false },
   );
-  const note = deprecatedNote(bundle, target);
-  if (note !== null) warn(note);
   const command = llmCommand(values.llm);
   // The proposals record a review or a change: by whom is not guessed, as
   // review, stamp and supersede take it.

@@ -128,8 +128,8 @@ check(
 );
 check(
   "should",
-  task?.fm.state === "to_do",
-  `the new task is to_do (state: ${String(task?.fm.state)})`,
+  task?.fm.work_state === "to_do",
+  `the new task is to_do (work_state: ${String(task?.fm.work_state)})`,
 );
 check(
   "should",

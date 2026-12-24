@@ -28,8 +28,10 @@ export const conceptHash = (concept: Content) => hash.conceptHash(concept, V1);
 export const hashable = (text: string) => hash.hashable(text, V1);
 export const safeBaseline = (text: string, path: string) =>
   hash.safeBaseline(text, path, V1);
+// Of a document migrated already too, for one of v1 that a merge brought into
+// a bundle of format 3 and that depends on it.
 export const versionOf = (fm: Frontmatter | null | undefined) =>
-  version.versionOf(fm, V1);
+  version.versionOf(fm, V1) ?? version.versionOf(fm);
 export const ownOf = (fm: Frontmatter | null | undefined) =>
   version.ownOf(fm, V1);
 

@@ -11,6 +11,7 @@ export interface Doc {
   statusDraft: boolean; // status: draft, only of kinds not finalized
   body: number; // the content
   recorded: number; // the content last recorded
+  old: boolean; // recorded with the hash of an earlier format, as a merge brings it in
   generated: number | null; // clock of the last change of meaning; null: written by hand and never recorded, so it has no version
   deps: string[]; // depends_on, derived_from, satisfies: never rewritten
   seen: Record<string, string>; // dependency_versions: how each target looked
@@ -157,6 +158,21 @@ const target = (s: State, d: Doc, t: string) =>
   d.deps.includes(t) ? follow(s, t, d.id) : t;
 const lookFrom = (s: State, d: Doc, t: string) =>
   look(s, target(s, d, t), on("own-amendment") ? [d.id] : []);
+// The record of an old document is not read, so neither its version nor that of
+// what it amends is known (ADR-149).
+const untold = (s: State, id: string, trail: string[]): boolean =>
+  s.docs[id]!.old ||
+  Object.values(s.docs).some(
+    (a) =>
+      amends(a) === id &&
+      !trail.includes(a.id) &&
+      untold(s, a.id, [...trail, id]),
+  );
+// What a document cannot be told to need a review against or not.
+export const unknown = (s: State, d: Doc) =>
+  d.generated === null || !on("old-untold")
+    ? []
+    : reviewed(s, d).filter((t) => d.old || untold(s, target(s, d, t), [d.id]));
 // A document without a version is not compared by its version, but by all else
 // (ADR-142). With nothing recorded about it, it was seen as nothing had
 // happened to it: a dependency nobody recorded is no reason for a review.
@@ -171,9 +187,13 @@ function differs(s: State, d: Doc, t: string): boolean {
 }
 // A document with no record of its own is not compared.
 export const stale = (s: State, d: Doc) =>
-  d.generated === null ? [] : reviewed(s, d).filter((t) => differs(s, d, t));
+  d.generated === null
+    ? []
+    : reviewed(s, d).filter(
+        (t) => !unknown(s, d).includes(t) && differs(s, d, t),
+      );
 export const unrecorded = (d: Doc) =>
-  d.body !== d.recorded || d.generated === null;
+  d.body !== d.recorded || d.generated === null || d.old;
 const decided = (d: Doc) =>
   d.decisions.at(-1) === "approved" ||
   (!on("decision-only") && d.work === "implemented");
@@ -196,11 +216,16 @@ function settle(s: State, d: Doc): Result {
   const copies = (d.finalized?.supersedes ?? []).map(
     (old): Write => [old, clone(after, s.docs[old]!)],
   );
+  // A copy is not written into one whose record is not read.
+  if (copies.some(([, x]) => x.old)) return no("older-hash");
   const writes: Write[] = [[d.id, d], ...copies];
   return ok(on("settle-first") ? writes : writes.reverse());
 }
 const ok = (writes: Write[]): Result => ({ ok: true, writes });
 const no = (why: string): Result => ({ ok: false, why });
+// No command writes what would be recorded beside a hash it does not read.
+const older = (s: State, id: string) =>
+  s.docs[id]!.old && on("old-refused") ? no("older-hash") : null;
 // The class check of supersedes and amends, the same for every command: both
 // documents are of a kind that is finalized, and a version is superseded by a
 // version. Null, or why not.
@@ -331,6 +356,7 @@ export function blank(id: string, kind: Kind, clock: number): Doc {
     statusDraft: false,
     body: clock,
     recorded: clock,
+    old: false,
     generated: clock,
     deps: [],
     seen: {},
@@ -349,8 +375,18 @@ export const readNow = (s: State, d: Doc) => {
   const before = old && d.seen[old];
   d.seen = Object.fromEntries(
     reviewed(s, d)
-      .map((t) => [t, lookFrom(s, d, t)] as const)
-      .filter(([t, l]) => l !== untouched(t)),
+      // How one looks that cannot be told is left as it was.
+      .map(
+        (t) =>
+          [
+            t,
+            untold(s, target(s, d, t), [d.id]) ? d.seen[t] : lookFrom(s, d, t),
+          ] as const,
+      )
+      .filter(
+        (e): e is [string, string] =>
+          (e[1] ?? untouched(e[0])) !== untouched(e[0]),
+      ),
   );
   if (old && before !== undefined) d.seen[old] = before;
 };
@@ -370,7 +406,22 @@ export function edit(s: State, id: string, body: number): Result {
   d.body = body;
   return ok([[id, d]]);
 }
+// A merge brings in the document as an earlier version recorded it.
+export function mergeOld(s: State, id: string): Result {
+  const d = structuredClone(s.docs[id]!);
+  if (d.generated === null) return no("no-record");
+  d.old = true;
+  return ok([[id, d]]);
+}
+// migrate, of the whole bundle: only what is as recorded.
+export function migrate(s: State): Result {
+  const olds = Object.values(s.docs).filter((d) => d.old);
+  if (olds.some((d) => d.body !== d.recorded)) return no("unrecorded");
+  return ok(olds.map((d) => [d.id, { ...structuredClone(d), old: false }]));
+}
 export function review(s: State, id: string, meaning: boolean): Result {
+  const refused = older(s, id);
+  if (refused) return refused;
   const d = clone(s, s.docs[id]!);
   const p = phase(s, d);
   if (p === "retired") return no("retired");
@@ -385,6 +436,8 @@ export function review(s: State, id: string, meaning: boolean): Result {
   return ok([[id, d]]);
 }
 export function link(s: State, id: string, to: string, remove = false): Result {
+  const refused = older(s, id);
+  if (refused) return refused;
   const d = clone(s, s.docs[id]!);
   const p = phase(s, d);
   if (!remove && (p === "retired" || p === "fixed")) return no(p);
@@ -403,6 +456,8 @@ export function setStatus(
   id: string,
   to: "deprecated" | "draft" | null,
 ): Result {
+  const refused = older(s, id);
+  if (refused) return refused;
   const d = clone(s, s.docs[id]!);
   const p = phase(s, d);
   if (p === "retired") {
@@ -436,12 +491,16 @@ export function decide(
   id: string,
   r: "approved" | "rejected",
 ): Result {
+  const refused = older(s, id);
+  if (refused) return refused;
   const d = clone(s, s.docs[id]!);
   if (d.kind !== "cr" || phase(s, d) === "retired") return no("not-a-request");
   d.decisions.push(r);
   return ok([[id, d]]);
 }
 export function work(s: State, id: string, to: Doc["work"]): Result {
+  const refused = older(s, id);
+  if (refused) return refused;
   const d = clone(s, s.docs[id]!);
   if (d.kind !== "cr" || phase(s, d) === "retired") return no("not-a-request");
   d.work = to;
@@ -491,6 +550,8 @@ export function finalize(
   result: "accepted" | "rejected",
   chosen: string[] = [],
 ): Result {
+  const refused = older(s, id);
+  if (refused) return refused;
   const d = clone(s, s.docs[id]!);
   if (phase(s, d) !== "draft" || !needsFinalize(d)) return no("not-a-draft");
   const why = misfit(s, d);
@@ -553,6 +614,8 @@ export function finalize(
     : no("ends-itself");
 }
 export function revoke(s: State, id: string): Result {
+  const refused = older(s, id);
+  if (refused) return refused;
   const d = clone(s, s.docs[id]!);
   // Also what a person retired by mistake, unless another version followed.
   if (!d.finalized || d.finalized.revoked) return no("not-finalized");

@@ -1,7 +1,8 @@
 import type { Bundle } from "../core/bundle";
 import type { Graph } from "../core/graph";
-import { isRetired } from "../core/lifecycle";
-import { isDoneState } from "../core/schema";
+import { isDraft, isRetired, leadingGraph } from "../core/lifecycle";
+import type { FinishedStates } from "../core/schema";
+import { isDone, stateText } from "../core/state";
 import { type BacklogConfig, finishedStates, slug } from "./backlog-files";
 
 export interface BoardTask {
@@ -13,7 +14,7 @@ export interface BoardTask {
 }
 
 export interface BoardColumn {
-  state: string | null;
+  work_state: string | null;
   label: string;
   tasks: BoardTask[];
 }
@@ -21,11 +22,13 @@ export interface BoardColumn {
 // Finished work: a finished state (finishedStates), and not a draft,
 // which is not approved whatever its state (ADR-063, ADR-073).
 export function isFinished(
-  fm: Record<string, unknown> | undefined,
-  done: readonly string[],
+  bundle: Bundle,
+  path: string,
+  done: readonly string[] | FinishedStates,
 ): boolean {
   return (
-    fm !== undefined && fm.status !== "draft" && isDoneState(fm.state, done)
+    !isDraft(bundle, path) &&
+    isDone(bundle.concepts.get(path)?.frontmatter, done)
   );
 }
 
@@ -42,7 +45,7 @@ export function waitPairs(graph: Graph): { waiter: string; waitee: string }[] {
 
 const DEFAULT_ORDER = ["to_do", "todo", "in_progress", "done"];
 
-// Tasks grouped by state. Column order follows the Backlog.md statuses when a
+// Tasks grouped by work_state. Column order follows the Backlog.md statuses when a
 // config is given, otherwise to_do / in_progress / done, then other states
 // alphabetically, then tasks without a state.
 export function board(
@@ -56,10 +59,8 @@ export function board(
   const tasks = [...bundle.concepts.values()].filter(
     (c) => c.frontmatter.type === "Task" && !isRetired(bundle, c.path),
   );
-  const stateOf = (path: string): string | null => {
-    const state = bundle.concepts.get(path)?.frontmatter.state;
-    return typeof state === "string" ? state : null;
-  };
+  const stateOf = (path: string) =>
+    stateText(bundle.concepts.get(path)?.frontmatter.work_state);
   // A live Task: a deprecated one is stopped, and nothing waits for it.
   const isLiveTask = (path: string) => {
     const fm = bundle.concepts.get(path)?.frontmatter;
@@ -67,14 +68,13 @@ export function board(
   };
   // What each task waits for: its depends_on targets and its blockers.
   const waits = new Map<string, string[]>();
-  for (const { waiter, waitee } of waitPairs(graph)) {
+  for (const { waiter, waitee } of waitPairs(leadingGraph(bundle, graph))) {
     waits.set(waiter, [...(waits.get(waiter) ?? []), waitee]);
   }
   const columns = new Map<string | null, BoardTask[]>();
   for (const concept of tasks) {
     const waitingFor = (waits.get(concept.path) ?? []).filter(
-      (p) =>
-        isLiveTask(p) && !isFinished(bundle.concepts.get(p)?.frontmatter, done),
+      (p) => isLiveTask(p) && !isFinished(bundle, p, done),
     );
     const state = stateOf(concept.path);
     const list = columns.get(state) ?? [];
@@ -94,7 +94,7 @@ export function board(
   const ordered: (string | null)[] = [...known, ...others];
   if (columns.has(null)) ordered.push(null);
   return ordered.map((state) => ({
-    state,
+    work_state: state,
     label: state === null ? "(no state)" : (labels.get(state) ?? state),
     tasks: columns.get(state) ?? [],
   }));

@@ -1,5 +1,5 @@
 ---
 type: Change Request
 title: Not linked yet
-state: submitted
+decision_state: submitted
 ---

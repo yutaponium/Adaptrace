@@ -3,17 +3,17 @@
 // now, or waits for something upstream. It reads update dates only, and
 // writes nothing.
 import type { Bundle } from "../core/bundle";
-import type { Graph } from "../core/graph";
 import { reviewedAt, type Updated } from "../core/history";
 import {
   hasRequestsAbout,
-  propagates,
+  reachOf,
   reviewSteps,
+  type Unknown,
   withReplaced,
 } from "../core/impact";
-import { isRetired } from "../core/lifecycle";
+import { isDraft, isRetired, lifecycle } from "../core/lifecycle";
+import { untoldReason, viewedAll } from "../core/look";
 import { DATETIME, writtenNullKeys } from "../core/schema";
-import { dependencyChanged } from "../core/seen";
 
 export type ProgressStatus = "reviewed" | "to-review" | "waiting";
 
@@ -24,16 +24,15 @@ export interface ProgressItem {
   // Not named status, which is the lifecycle (ADR-008).
   review: ProgressStatus;
   updated: Updated | null;
-  // Points at the change request itself (directly or through deprecated
-  // documents).
+  // Points at the change request itself.
   origin: boolean;
-  // For to-review: the reviewed dependencies that changed since it was
-  // reviewed against them (ADR-088), and the change request when it starts
-  // the change but is older than the request.
+  // For to-review: its dependencies toward the change that look different
+  // from what it was last reviewed against, and the change request when it
+  // starts the change but is older than the request.
   changed: string[];
   // For waiting: the dependencies that are not reviewed yet.
   waitingFor: string[];
-  // status: draft (ADR-063): not approved, so not reviewed however new it
+  // A draft (ADR-063): not approved, so not reviewed however new it
   // is, such as a meeting draft that points at the request.
   draft: boolean;
   // A review request left on it (ADR-067): not reviewed until the entry is
@@ -89,11 +88,12 @@ export interface ProgressReport {
   // The request has a received_at that could not be read (shown as written).
   badReceivedAt: string | null;
   items: ProgressItem[];
-  // Reached but not listed, because they are deprecated.
+  // To review because it cannot be told whether they were reviewed, with why.
+  unknown: Unknown[];
+  // Reached but not listed, because they are retired.
   deprecated: string[];
   counts: Record<ProgressStatus, number>;
-  // Not reviewed until approved or deprecated: documents with status:
-  // draft, and those waiting for one (waitsForDraft).
+  // Not reviewed until approved or deprecated: drafts, and those waiting for one (waitsForDraft).
   drafts: number;
   waitingForDrafts: number;
   done: boolean;
@@ -101,53 +101,46 @@ export interface ProgressReport {
 
 export function progress(
   bundle: Bundle,
-  graph: Graph,
   updated: Map<string, Updated>,
   request: string,
   baseline: Baseline | null = requestBaseline(bundle, updated, request),
 ): ProgressReport {
-  const reached = new Set<string>();
-  const queue = [request];
-  for (let node = queue.pop(); node !== undefined; node = queue.pop()) {
-    for (const edge of graph.backlinks.get(node) ?? []) {
-      if (!propagates(edge) || edge.from === request) continue;
-      if (reached.has(edge.from)) continue;
-      reached.add(edge.from);
-      queue.push(edge.from);
+  const lc = lifecycle(bundle);
+  const { states, viewers } = viewedAll(lc);
+  const reached = reachOf(lc, [request]);
+  reached.delete(request);
+  // What each document rests on within the change: the documents its
+  // dependencies lead through, and its dependencies toward them as written.
+  const rests = new Map<string, { on: Set<string>; targets: Set<string> }>();
+  for (const node of [request, ...reached]) {
+    for (const [path, targets] of viewers.get(node) ?? []) {
+      const r = rests.get(path) ?? { on: new Set(), targets: new Set() };
+      r.on.add(node);
+      for (const t of targets) r.targets.add(t);
+      rests.set(path, r);
     }
   }
-  const direct = new Map<string, string[]>();
-  for (const edge of graph.edges) {
-    if (!propagates(edge) || !reached.has(edge.from)) continue;
-    if (edge.to !== request && !reached.has(edge.to)) continue;
-    const list = direct.get(edge.from) ?? [];
-    if (!list.includes(edge.to) && edge.to !== edge.from) list.push(edge.to);
-    direct.set(edge.from, list);
-  }
-  // The dependencies to compare with: deprecated ones are replaced by what
-  // they depend on, and the change request is left out (but noted).
+  // The change request is left out of what to wait for (but noted), and so
+  // is a retired document: it is not reviewed, and passes nothing on but how
+  // it looks.
   const resolve = (path: string) => {
-    const deps = new Set<string>();
-    let origin = false;
-    const seen = new Set<string>();
-    const pending = [...(direct.get(path) ?? [])];
-    for (let dep = pending.pop(); dep !== undefined; dep = pending.pop()) {
-      if (seen.has(dep)) continue;
-      seen.add(dep);
-      if (dep === request) origin = true;
-      else if (isRetired(bundle, dep)) pending.push(...(direct.get(dep) ?? []));
-      else if (dep !== path) deps.add(dep);
-    }
-    return { deps: [...deps].sort(), origin };
+    const on = [...(rests.get(path)?.on ?? [])];
+    return {
+      deps: on
+        .filter((d) => d !== request && d !== path && !isRetired(bundle, d))
+        .sort(),
+      origin: on.includes(request),
+    };
   };
   const listed = [...reached].filter((p) => !isRetired(bundle, p));
-  const steps = reviewSteps(graph, [request], listed);
+  const steps = reviewSteps(lc, [request], listed);
   const about = withReplaced(bundle, [request, ...reached]);
   const ordered = listed
     .map((path) => ({ path, step: steps.get(path) ?? 1 }))
     .sort((a, b) => a.step - b.step || a.path.localeCompare(b.path));
   const status = new Map<string, ProgressStatus>();
   const items: ProgressItem[] = [];
+  const unknown: Unknown[] = [];
   // A dependency in the same step is in the same cycle (a validate error).
   // A cycle is judged as one unit: its documents are not compared with each
   // other, but each with every dependency of the cycle outside it (and with
@@ -195,39 +188,49 @@ export function progress(
       const startsChange = members.some((m) => resolved.get(m)?.origin);
       const own = updated.get(path) ?? null;
       const waitingFor = deps.filter((d) => status.get(d) !== "reviewed");
-      // A direct dependency that changed since a member that depends on it
-      // was reviewed against it (ADR-088): no date is compared. One reached
-      // through a deprecated document is waited for, not compared: the
-      // deprecated one passes no change on.
-      const newer =
-        own === null
-          ? []
-          : deps.filter((d) =>
-              members.some(
-                (m) =>
-                  (direct.get(m) ?? []).includes(d) &&
-                  dependencyChanged(bundle, m, d) === true,
-              ),
-            );
+      // The dependencies toward the change that look different from what a
+      // member was last reviewed against (reviewStateOf): no date is
+      // compared.
+      const newer = [
+        ...new Set(
+          members.flatMap((m) =>
+            (states.get(m) ?? [])
+              .filter(
+                (t) =>
+                  t.state === "changed" &&
+                  rests.get(m)?.targets.has(t.target) &&
+                  !members.includes(t.through.at(-1) ?? t.target),
+              )
+              .map((t) => t.target),
+          ),
+        ),
+      ].sort();
       // Linking to the request without updating the document is not a
       // review.
       if (
         startsChange &&
+        !newer.includes(request) &&
         own !== null &&
         baseline !== null &&
         reviewedAt(own) < baseline.at
       ) {
         newer.unshift(request);
       }
-      const concept = bundle.concepts.get(path);
-      const draft = concept?.frontmatter.status === "draft";
+      const draft = isDraft(bundle, path);
+      // Not known to be reviewed when that cannot be told.
+      const reason = untoldReason(lc, path);
+      if (reason !== null) unknown.push({ path, reason });
       // Only requests about the documents this change reaches (or ones they
       // replace): one about another document is that document's to review.
       const requested = hasRequestsAbout(bundle, path, about);
       const s: ProgressStatus =
         waitingFor.length > 0
           ? "waiting"
-          : own === null || newer.length > 0 || draft || requested
+          : own === null ||
+              reason !== null ||
+              newer.length > 0 ||
+              draft ||
+              requested
             ? "to-review"
             : "reviewed";
       const t = bundle.concepts.get(path)?.frontmatter.title;
@@ -306,6 +309,7 @@ export function progress(
       return r instanceof Date ? r.toISOString() : String(r);
     })(),
     items,
+    unknown,
     deprecated: [...reached].filter((p) => isRetired(bundle, p)).sort(),
     counts,
     drafts,

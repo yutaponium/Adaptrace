@@ -8,8 +8,8 @@ import { join } from "node:path";
 import { validateAll } from "../src/checks/drift";
 import { run } from "../src/cli";
 import { loadBundle } from "../src/core/bundle";
-import { editFrontmatter, parseDocument } from "../src/core/frontmatter";
-import { baselined, hashRecords, stampFixture } from "./hashed";
+import { parseDocument } from "../src/core/frontmatter";
+import { hashRecords, stampFixture } from "./hashed";
 
 const dirs: string[] = [];
 
@@ -74,7 +74,7 @@ async function bundle(request: boolean): Promise<string> {
 
 // The supersede fixture as migrate leaves it, with `stamped` recorded by
 // a person at `at` (generated, or verified) first.
-async function recorded(
+async function _recorded(
   stamped: [string, string, boolean?][] = [],
 ): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-review-"));
@@ -86,8 +86,6 @@ async function recorded(
   await hashRecords(dir);
   return dir;
 }
-
-const now = () => new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
 
 async function editBody(dir: string, path = TASK) {
   const p = join(dir, path);
@@ -172,8 +170,8 @@ test("a draft is recorded, and its status is left", async () => {
   await writeFile(
     p,
     (await readFile(p, "utf8")).replace(
-      "state: to_do",
-      "state: to_do\nstatus: draft",
+      "work_state: to_do",
+      "work_state: to_do\nstatus: draft",
     ),
   );
   // The status line is not content: no record is missed.
@@ -190,8 +188,8 @@ test("--files records the SHA-256 of the files the document names", async () => 
   await writeFile(
     p,
     (await readFile(p, "utf8")).replace(
-      "state: to_do",
-      "state: to_do\nresource: ../spec.txt",
+      "work_state: to_do",
+      "work_state: to_do\nresource: ../spec.txt",
     ),
   );
   expect(await staleKinds(dir)).toContain("resource-unrecorded");
@@ -252,51 +250,14 @@ test("a title changed without a record is recorded with stamp first, not by revi
   expect((await review(dir)).code).toBe(0);
 });
 
-test("supersede refuses to relink a dependency whose body was edited by hand, until it is recorded", async () => {
-  const dir = await bundle(false);
-  const sender = "tasks/sender.md";
-  await editBody(dir, sender);
-  const before = await readFile(join(dir, sender), "utf8");
-  const supersede = async () =>
-    await cli(dir, [
-      "supersede",
-      "decisions/mail.md",
-      "decisions/sns.md",
-      "--by",
-      "human:sato",
-      "--write",
-    ]);
-  // A review request written over the edit would hide it from validate
-  // (v3.0.0 has no git check to fall back on).
-  const refused = await supersede();
-  expect(refused.code).toBe(1);
-  expect(refused.err).toContain(`${sender}: the content (body) changed`);
-  expect(refused.err).toContain("then run supersede again");
-  expect(await readFile(join(dir, sender), "utf8")).toBe(before);
-  expect(
-    (await cli(dir, ["review", sender, "--by", "human:sato", "--write"])).code,
-  ).toBe(0);
-  expect((await supersede()).code).toBe(0);
-  // The request now records the content after the rewrite.
-  const requests = (await fm(dir, sender)).review_requested as Record<
-    string,
-    unknown
-  >[];
-  expect(requests[0]?.sha256).toBeUndefined();
-  expect((await fm(dir, sender)).content_sha256).toBeDefined();
-  const after = await cli(dir, ["review", sender, "--by", "human:sato"]);
-  expect(after.code).toBe(0);
-  expect(after.out).toContain("verified");
-});
-
 test("an empty review_requested goes with the review", async () => {
   const dir = await bundle(false);
   const p = join(dir, TASK);
   await writeFile(
     p,
     (await readFile(p, "utf8")).replace(
-      "state: to_do",
-      "state: to_do\nreview_requested: []",
+      "work_state: to_do",
+      "work_state: to_do\nreview_requested: []",
     ),
   );
   expect((await review(dir)).code).toBe(0);
@@ -305,8 +266,8 @@ test("an empty review_requested goes with the review", async () => {
   await writeFile(
     p,
     (await readFile(p, "utf8")).replace(
-      "state: to_do",
-      "state: to_do\nreview_requested:",
+      "work_state: to_do",
+      "work_state: to_do\nreview_requested:",
     ),
   );
   expect((await review(dir)).code).toBe(0);
@@ -372,8 +333,8 @@ test("sources changed by hand are recorded with stamp first, with --meaning-chan
   await writeFile(
     p,
     (await readFile(p, "utf8")).replace(
-      "state: to_do\n",
-      "state: to_do\nsources:\n  - title: Mail from the customer\n",
+      "work_state: to_do\n",
+      "work_state: to_do\nsources:\n  - title: Mail from the customer\n",
     ),
   );
   for (const more of [[], ["--meaning-changed"]]) {
@@ -435,8 +396,8 @@ test("stamp records a hand edit beside a dependency whose document is gone, and 
   await writeFile(
     p,
     (await readFile(p, "utf8")).replace(
-      "state: to_do\n",
-      "state: to_do\ndepends_on: /decisions/gone.md\n",
+      "work_state: to_do\n",
+      "work_state: to_do\ndepends_on: /decisions/gone.md\n",
     ),
   );
   expect(
@@ -461,250 +422,13 @@ test("stamp still refuses a dependency on a URL", async () => {
   await writeFile(
     p,
     (await readFile(p, "utf8")).replace(
-      "state: to_do\n",
-      "state: to_do\ndepends_on: https://example.com/spec\n",
+      "work_state: to_do\n",
+      "work_state: to_do\ndepends_on: https://example.com/spec\n",
     ),
   );
   const r = await cli(dir, ["stamp", TASK, "--by", "human:sato", "--write"]);
   expect(r.code).toBe(1);
   expect(r.err).toContain("validate reports errors");
-});
-
-test("supersede refuses an --at before a record of a document it rewrites", async () => {
-  const sender = "tasks/sender.md";
-  const dir = await recorded([
-    [sender, "2026-11-30T10:00:00+09:00"],
-    ["decisions/sns.md", "2026-11-30T10:00:00+09:00"],
-    [sender, "2026-11-30T12:00:00+09:00", true],
-  ]);
-  const r = await cli(dir, [
-    "supersede",
-    "decisions/mail.md",
-    "decisions/sns.md",
-    "--by",
-    "human:sato",
-    "--at",
-    "2026-11-30T11:00:00+09:00",
-    "--write",
-  ]);
-  expect(r.code).toBe(1);
-  expect(r.err).toContain("give a later --at");
-});
-test("two supersedes at the same --at rewrite one document, and review takes it", async () => {
-  const sender = "tasks/sender.md";
-  const dir = await recorded([[sender, now()]]);
-  const at = new Date(Date.now() + 60 * 1000)
-    .toISOString()
-    .replace(/\.\d{3}Z$/, "Z");
-  const run = async (...args: string[]) =>
-    await cli(dir, [...args, "--by", "human:sato", "--write"]);
-  // The second one meets the request the first wrote at the same time.
-  for (const [from, to] of [
-    ["decisions/mail.md", "decisions/sns.md"],
-    ["decisions/sms.md", "decisions/gate.md"],
-  ] as const) {
-    const r = await run("supersede", from, to, "--at", at);
-    expect(r.err).toBe("");
-    expect(r.code).toBe(0);
-  }
-  const requests = (await fm(dir, sender)).review_requested as unknown[];
-  expect(requests).toHaveLength(2);
-  const r = await cli(dir, ["review", sender, "--by", "human:sato"]);
-  expect(r.err).toBe("");
-  expect(r.code).toBe(0);
-});
-test("a second supersede over a body edited by hand refuses, with a comment by the request too", async () => {
-  const sender = "tasks/sender.md";
-  const dir = await recorded([[sender, now()]]);
-  const run = async (...args: string[]) =>
-    await cli(dir, [...args, "--by", "human:sato", "--write"]);
-  expect(
-    (await run("supersede", "decisions/mail.md", "decisions/sns.md")).code,
-  ).toBe(0);
-  await editBody(dir, sender);
-  const p = join(dir, sender);
-  await writeFile(
-    p,
-    (await readFile(p, "utf8")).replace(
-      "review_requested:\n",
-      "review_requested:\n  # kept by hand\n",
-    ),
-  );
-  const before = await readFile(p, "utf8");
-  const r = await run("supersede", "decisions/sms.md", "decisions/sns.md");
-  expect(r.code).toBe(1);
-  // The body edited by hand is refused first: the request would hide it.
-  expect(r.err).toContain(`${sender}: the content (body) changed`);
-  expect(await readFile(p, "utf8")).toBe(before);
-});
-test("supersede keeps one newest request per new document, and review takes the content it left", async () => {
-  const sender = "tasks/sender.md";
-  const dir = await recorded([[sender, now()]]);
-  const p = join(dir, sender);
-  await writeFile(
-    p,
-    (await readFile(p, "utf8")).replace(
-      "  - /decisions/sms.md\n",
-      "  - /decisions/sms.md\n  - /decisions/gate.md\n",
-    ),
-  );
-  const run = async (...args: string[]) =>
-    (await cli(dir, [...args, "--by", "human:sato", "--write"])).code;
-  expect(await run("stamp", sender)).toBe(0);
-  expect(await run("supersede", "decisions/mail.md", "decisions/sns.md")).toBe(
-    0,
-  );
-  // A record after the first request: the next supersede adds one.
-  expect(await run("stamp", sender)).toBe(0);
-  expect(await run("supersede", "decisions/sms.md", "decisions/sns.md")).toBe(
-    0,
-  );
-  // The second request is the newest: the third supersede keeps it.
-  expect(await run("supersede", "decisions/gate.md", "decisions/sns.md")).toBe(
-    0,
-  );
-  const requests = (await fm(dir, sender)).review_requested as unknown[];
-  expect(requests).toHaveLength(2);
-  const r = await cli(dir, ["review", sender, "--by", "human:sato"]);
-  expect(r.err).toBe("");
-  expect(r.code).toBe(0);
-});
-test("supersede refuses an --at before a link request of a document it rewrites", async () => {
-  const sender = "tasks/sender.md";
-  const dir = await recorded([[sender, "2026-11-30T10:00:00+09:00"]]);
-  const run = async (...args: string[]) =>
-    await cli(dir, [...args, "--by", "human:sato", "--write"]);
-  expect(
-    (
-      await run(
-        "link",
-        sender,
-        "--add",
-        "depends_on=/requirements/notify.md",
-        "--at",
-        "2026-11-30T12:00:00+09:00",
-      )
-    ).code,
-  ).toBe(0);
-  const r = await run(
-    "supersede",
-    "decisions/mail.md",
-    "decisions/sns.md",
-    "--at",
-    "2026-11-30T11:00:00+09:00",
-  );
-  expect(r.code).toBe(1);
-  expect(r.err).toContain(
-    "tasks/sender.md has a record or request at 2026-11-30T03:00:00Z, later than",
-  );
-});
-test("supersede dates the new document after its own review request", async () => {
-  const sns = "decisions/sns.md";
-  const dir = await recorded([[sns, "2026-11-21T00:00:00Z"]]);
-  const run = async (...args: string[]) =>
-    await cli(dir, [...args, "--by", "human:sato", "--write"]);
-  expect(
-    (
-      await run(
-        "link",
-        sns,
-        "--add",
-        "depends_on=/requirements/notify.md",
-        "--at",
-        "2026-11-25T00:00:00Z",
-      )
-    ).code,
-  ).toBe(0);
-  const r = await run(
-    "supersede",
-    "decisions/mail.md",
-    sns,
-    "--at",
-    "2026-11-23T00:00:00Z",
-  );
-  expect(r.code).toBe(1);
-  expect(r.err).toContain(
-    "decisions/sns.md has a record or request at 2026-11-25T00:00:00Z, later than",
-  );
-  // Without --at, it is written after the request, and review takes it.
-  expect((await run("supersede", "decisions/mail.md", sns)).code).toBe(0);
-  const review = await cli(dir, ["review", sns, "--by", "human:sato"]);
-  expect(review.err).toBe("");
-  expect(review.code).toBe(0);
-});
-test("supersede dates the new document after a request of its own a little ahead, and refuses a request it cannot read", async () => {
-  const dir = await recorded();
-  const sns = "decisions/sns.md";
-  const p = join(dir, sns);
-  const ahead = new Date(Date.now() + 3 * 60 * 1000)
-    .toISOString()
-    .replace(/\.\d{3}Z$/, "Z");
-  const text = await readFile(p, "utf8");
-  const supersede = () =>
-    cli(dir, [
-      "supersede",
-      "decisions/mail.md",
-      sns,
-      "--by",
-      "human:sato",
-      "--write",
-    ]);
-  // A request without a time is refused at the entry (ADR-082).
-  await writeFile(
-    p,
-    text.replace(
-      /^generated: /m,
-      `review_requested:\n  - { by: human:kato, at: 2099-12-31, because: /requirements/notify.md }\ngenerated: `,
-    ),
-  );
-  const refused = await supersede();
-  expect(refused.code).toBe(1);
-  expect(refused.err).toContain(
-    "decisions/sns.md: it has a review request that cannot be read",
-  );
-  // A request a little ahead, with the hash of the content.
-  await writeFile(
-    p,
-    baselined(
-      editFrontmatter(text, {
-        review_requested: [
-          { by: "human:kato", at: ahead, because: "/requirements/notify.md" },
-        ],
-      }),
-      sns,
-    ),
-  );
-  const r = await supersede();
-  expect(r.err).toBe("");
-  expect(r.code).toBe(0);
-  const generated = (await fm(dir, sns)).generated as { at: string };
-  expect(Date.parse(generated.at)).toBeGreaterThan(Date.parse(ahead));
-  const review = await cli(dir, ["review", sns, "--by", "human:sato"]);
-  expect(review.err).toBe("");
-  expect(review.code).toBe(0);
-});
-test("a second supersede over a body edited by hand refuses and keeps content_sha256", async () => {
-  const sender = "tasks/sender.md";
-  const dir = await recorded([[sender, now()]]);
-  const run = async (...args: string[]) =>
-    await cli(dir, [...args, "--by", "human:sato", "--write"]);
-  expect(
-    (await run("supersede", "decisions/mail.md", "decisions/sns.md")).code,
-  ).toBe(0);
-  await editBody(dir, sender);
-  const before = await readFile(join(dir, sender), "utf8");
-  const r = await run("supersede", "decisions/sms.md", "decisions/sns.md");
-  expect(r.code).toBe(1);
-  expect(r.err).toContain(`${sender}: the content (body) changed`);
-  expect(await readFile(join(dir, sender), "utf8")).toBe(before);
-  // content_sha256 stays as it was, so validate still shows the edit.
-  const requests = (await fm(dir, sender)).review_requested as Record<
-    string,
-    unknown
-  >[];
-  expect(requests).toHaveLength(1);
-  expect(requests[0]?.sha256).toBeUndefined();
-  expect((await fm(dir, sender)).content_sha256).toBeDefined();
 });
 
 test("--keep-requests records a wording fix with verified and settles no request (ADR-089)", async () => {
@@ -804,14 +528,14 @@ test("--meaning-changed with the body unchanged: recorded when a request tells t
 
 test("--meaning-changed with the body unchanged: a change of a dependency told to the dependents, after --ack (ADR-098)", async () => {
   const dir = await bundle(false);
-  // Reviewed against sns as it is now.
+  // Reviewed against notify as it is now.
   expect(
     (
       await cli(dir, [
         "link",
         TASK,
         "--add",
-        "depends_on=/decisions/sns.md",
+        "depends_on=/requirements/notify.md",
         "--reviewed",
         "--by",
         "human:sato",
@@ -819,13 +543,13 @@ test("--meaning-changed with the body unchanged: a change of a dependency told t
       ])
     ).code,
   ).toBe(0);
-  // sns changes its meaning: setup is older than it.
-  await editBody(dir, "decisions/sns.md");
+  // notify changes its meaning: setup is older than it.
+  await editBody(dir, "requirements/notify.md");
   expect(
     (
       await cli(dir, [
         "stamp",
-        "decisions/sns.md",
+        "requirements/notify.md",
         "--by",
         "human:sato",
         "--write",
@@ -837,12 +561,12 @@ test("--meaning-changed with the body unchanged: a change of a dependency told t
   // The check before a review still applies.
   const unacked = await review(dir, "--meaning-changed");
   expect(unacked.code).toBe(1);
-  expect(unacked.err).toContain("older than decisions/sns.md");
+  expect(unacked.err).toContain("older than requirements/notify.md");
   const r = await review(
     dir,
     "--meaning-changed",
     "--ack",
-    "decisions/sns.md",
+    "requirements/notify.md",
     "--format",
     "json",
   );
@@ -909,8 +633,19 @@ test("review tells what it planned from, and --expect-sha256 refuses a change si
 
 test("--expect-sha256 refuses a dependency recorded anew after the preview", async () => {
   const dir = await bundle(false);
-  // tasks/sender.md depends on decisions/mail.md.
   const SENDER = "tasks/sender.md";
+  const NOTIFY = "requirements/notify.md";
+  const linked = await cli(dir, [
+    "link",
+    SENDER,
+    "--add",
+    `depends_on=/${NOTIFY}`,
+    "--reviewed",
+    "--by",
+    "human:sato",
+    "--write",
+  ]);
+  expect(linked.code).toBe(0);
   await editBody(dir, SENDER);
   const run = (...more: string[]) =>
     cli(dir, [
@@ -924,10 +659,10 @@ test("--expect-sha256 refuses a dependency recorded anew after the preview", asy
     ]);
   const hash = json((await run()).out).readSha256 as string;
   // Recorded anew meanwhile: the review would be of a version not seen.
-  await editBody(dir, "decisions/mail.md");
+  await editBody(dir, NOTIFY);
   const stamped = await cli(dir, [
     "stamp",
-    "decisions/mail.md",
+    NOTIFY,
     "--by",
     "human:sato",
     "--write",
@@ -935,7 +670,7 @@ test("--expect-sha256 refuses a dependency recorded anew after the preview", asy
   expect(stamped.code).toBe(0);
   const refused = await run(
     "--ack",
-    "/decisions/mail.md",
+    `/${NOTIFY}`,
     "--expect-sha256",
     hash,
     "--write",

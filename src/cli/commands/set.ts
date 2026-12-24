@@ -80,6 +80,7 @@ export async function runSet({
             record: change.record,
             set: change.set,
             unset: change.unset,
+            confirm: change.confirm,
             diff,
             newIssues: proposed.newIssues,
             errors,
@@ -97,6 +98,7 @@ export async function runSet({
     const lines = [`${change.path}  ${change.record}  (${state})`, ""];
     for (const k of change.set) lines.push(`  set      ${k}`);
     for (const k of change.unset) lines.push(`  removed  ${k}`);
+    for (const what of change.confirm) lines.push(`  confirm  ${what}`);
     if (change.record === "generated") {
       lines.push(
         "",

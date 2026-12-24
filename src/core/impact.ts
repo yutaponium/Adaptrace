@@ -1,32 +1,37 @@
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import type { Bundle } from "./bundle";
-import {
-  conceptAt,
-  dependencyTargets,
-  type Edge,
-  type EdgeKind,
-  type Graph,
-} from "./graph";
+import { components } from "./components";
+import { conceptAt, type Edge, type EdgeKind, type Graph } from "./graph";
 import { openReviewRequests, type Updated } from "./history";
-import { isRetired } from "./lifecycle";
+import { isDraft, isRetired, type Lifecycle, lifecycle } from "./lifecycle";
 import { resolvePath } from "./links";
+import {
+  type Against,
+  againstOf,
+  judgedBy,
+  needsReview,
+  untoldReason,
+  viewedAll,
+} from "./look";
 import type { ResourceState } from "./resource";
-import {
-  DEPENDENCY_KEYS,
-  DONE_STATES,
-  type FinishedStates,
-  isDoneState,
-  statesFor,
-} from "./schema";
-import {
-  type DependencyState,
-  dependencyChanged,
-  dependencyState,
-} from "./seen";
+import { DEPENDENCY_KEYS, DONE_STATES, type FinishedStates } from "./schema";
+import { isDone } from "./state";
 import type { Version } from "./version";
 
 export function propagates(edge: Edge): boolean {
   return edge.kind !== "references" && DEPENDENCY_KEYS[edge.kind].propagates;
+}
+
+// `starts` and every document whose dependencies lead to them, step by step:
+// to the document a dependency names, what replaced it, and what amends it.
+export function reachOf(lc: Lifecycle, starts: Iterable<string>): Set<string> {
+  const { viewers } = viewedAll(lc);
+  const reached = new Set(starts);
+  // A set is walked with what is added to it on the way.
+  for (const at of reached) {
+    for (const path of viewers.get(at)?.keys() ?? []) reached.add(path);
+  }
+  return reached;
 }
 
 // The order to review what `starts` reach, upstream first: each document's
@@ -38,27 +43,21 @@ export function propagates(edge: Edge): boolean {
 // cycle (validate reports it as an error) share one step, and whatever
 // depends on the cycle comes after it.
 export function reviewSteps(
-  graph: Graph,
-  starts: string[],
+  lc: Lifecycle,
+  starts: readonly string[],
   listed: Iterable<string>,
 ): Map<string, number> {
-  const reached = new Set(starts);
-  const queue = [...starts];
-  for (let node = queue.pop(); node !== undefined; node = queue.pop()) {
-    for (const edge of graph.backlinks.get(node) ?? []) {
-      if (!propagates(edge) || reached.has(edge.from)) continue;
-      reached.add(edge.from);
-      queue.push(edge.from);
-    }
-  }
+  const { viewers } = viewedAll(lc);
+  const reached = reachOf(lc, starts);
   // node -> the reached documents that depend on it, once each.
   const next = new Map<string, string[]>();
   for (const node of reached) {
-    const after = new Set<string>();
-    for (const edge of graph.backlinks.get(node) ?? []) {
-      if (propagates(edge) && reached.has(edge.from)) after.add(edge.from);
-    }
-    next.set(node, [...after].sort());
+    next.set(
+      node,
+      [...(viewers.get(node)?.keys() ?? [])]
+        .filter((p) => reached.has(p))
+        .sort(),
+    );
   }
   const component = components([...reached].sort(), next);
   // Longest path over the components, which form a DAG.
@@ -98,89 +97,35 @@ export function reviewSteps(
   return new Map(shown.map((p) => [p, step.get(levelOf(p)) ?? 1]));
 }
 
-// Strongly connected components (Tarjan, without recursion): node -> the
-// number of its component. A node outside any cycle is a component alone.
-export function components(
-  nodes: string[],
-  next: Map<string, string[]>,
-): Map<string, number> {
-  const index = new Map<string, number>();
-  const low = new Map<string, number>();
-  const onStack = new Set<string>();
-  const stack: string[] = [];
-  const result = new Map<string, number>();
-  let counter = 0;
-  let count = 0;
-  for (const root of nodes) {
-    if (index.has(root)) continue;
-    const work: { node: string; i: number }[] = [{ node: root, i: 0 }];
-    index.set(root, counter);
-    low.set(root, counter++);
-    stack.push(root);
-    onStack.add(root);
-    while (work.length > 0) {
-      const frame = work[work.length - 1] as { node: string; i: number };
-      const after = next.get(frame.node) ?? [];
-      if (frame.i < after.length) {
-        const n = after[frame.i++] as string;
-        if (!index.has(n)) {
-          index.set(n, counter);
-          low.set(n, counter++);
-          stack.push(n);
-          onStack.add(n);
-          work.push({ node: n, i: 0 });
-        } else if (onStack.has(n)) {
-          low.set(
-            frame.node,
-            Math.min(low.get(frame.node) ?? 0, index.get(n) ?? 0),
-          );
-        }
-        continue;
-      }
-      work.pop();
-      const parent = work[work.length - 1];
-      if (parent !== undefined) {
-        low.set(
-          parent.node,
-          Math.min(low.get(parent.node) ?? 0, low.get(frame.node) ?? 0),
-        );
-      }
-      if (low.get(frame.node) === index.get(frame.node)) {
-        for (let n = stack.pop(); n !== undefined; n = stack.pop()) {
-          onStack.delete(n);
-          result.set(n, count);
-          if (n === frame.node) break;
-        }
-        count++;
-      }
-    }
-  }
-  return result;
-}
-
 export interface Affected {
   path: string;
-  // The edge from this document toward the changed one, one step closer.
+  // Its dependency toward the changed document, one step closer, as written.
   edge: Edge;
   depth: number;
   // Its place in the review order (see reviewSteps), from 1.
   step: number;
   updated: Updated | null;
-  // A dependency toward the changed document changed since it was
-  // reviewed against it, or has to be reviewed itself (ADR-088), or it has
-  // no record, or a review request about it is left (requested).
+  // One of its dependencies toward the changed document changed since it was
+  // reviewed against it, or has to be reviewed itself (needsReview of
+  // look.ts), or a review request about it is left (requested).
   needsReview: boolean;
   requested: boolean;
-  // How it stands against edge.to (ADR-092): the version it was last
-  // reviewed against, the one now, and why it counts as changed. Null when
-  // they are not compared.
-  against: DependencyState | null;
+  // How it stands against edge.to. Null when they are not compared, or it
+  // cannot be told.
+  against: Against | null;
+}
+
+// A document that cannot be told to need a review or not, with why.
+export interface Unknown {
+  path: string;
+  reason: string;
 }
 
 export interface ImpactReport {
   target: string;
   updated: Updated | null;
   affected: Affected[];
+  unknown: Unknown[];
 }
 
 // Resolves a CLI argument to a concept path. Accepts a bundle path
@@ -209,25 +154,16 @@ export function findPath(
   return at(onDisk);
 }
 
-// The documents in `roots` and every document they replace through
-// supersedes, followed to the end of the chain.
+// The documents in `roots` and every document they replaced, followed to the
+// end of the chain.
 export function withReplaced(
   bundle: Bundle,
   roots: Iterable<string>,
 ): Set<string> {
-  const seen = new Set<string>();
-  const queue = [...roots];
-  while (queue.length > 0) {
-    const path = queue.pop() as string;
-    if (seen.has(path)) continue;
-    seen.add(path);
-    for (const v of dependencyTargets(
-      bundle.concepts.get(path)?.frontmatter.supersedes,
-    ) ?? []) {
-      const r = resolvePath(v, path);
-      const at = r === null ? null : conceptAt(bundle, r);
-      if (at !== null) queue.push(at);
-    }
+  const { facts } = lifecycle(bundle);
+  const seen = new Set(roots);
+  for (const path of seen) {
+    for (const old of facts.get(path)?.supersedes ?? []) seen.add(old);
   }
   return seen;
 }
@@ -252,115 +188,90 @@ export function hasRequestsAbout(
   });
 }
 
-// For a deprecated target: no dependent is compared with it (ADR-088), so
-// none is marked to review for it; health lists those that still depend on
-// it. Null otherwise.
-export function deprecatedNote(bundle: Bundle, target: string): string | null {
-  return isRetired(bundle, target)
-    ? `${target} is deprecated: no dependent is compared with it (ADR-088); run adaptrace health for the documents that still depend on it`
-    : null;
-}
-
-// Documents that may need review when `target` changes: everything that
-// reaches it through depends_on, derived_from or satisfies, nearest first.
-// Deprecated documents are not listed, but the walk continues through them.
+// Documents that may need review when `target` changes: everything whose
+// dependencies lead to it, nearest first. Retired documents are not listed,
+// but the walk continues through them.
 export function impact(
   bundle: Bundle,
   graph: Graph,
   updated: Map<string, Updated>,
   target: string,
 ): ImpactReport {
-  const targetUpdated = updated.get(target) ?? null;
+  const lc = lifecycle(bundle);
+  const { states, viewers } = viewedAll(lc);
+  const review = new Map(needsReview(lc, target).map((r) => [r.path, r]));
   const about = withReplaced(bundle, [target]);
-  const affected: Affected[] = [];
-  const seen = new Set([target]);
-  const outgoing = new Map<string, string[]>();
-  for (const edge of graph.edges) {
-    if (!propagates(edge)) continue;
-    outgoing.set(edge.from, [...(outgoing.get(edge.from) ?? []), edge.to]);
+  // Those that look at the target only by what it did before (a replacement
+  // that was revoked, say) are reached from it too.
+  const direct = new Map<string, string>();
+  for (const by of viewers.get(target) ?? []) {
+    direct.set(by[0], first(by[1]));
+  }
+  for (const { path, targets } of review.values()) {
+    const own = targets.find((t) => judgedBy(lc, path, t, target));
+    if (own !== undefined && !direct.has(path)) direct.set(path, own.target);
+  }
+  const kinds = new Map<string, Edge>();
+  for (const e of graph.edges) {
+    if (!propagates(e) && e.kind !== "amends") continue;
+    const key = `${e.from}\n${e.to}`;
+    if (!kinds.has(key)) kinds.set(key, e);
   }
   const reached: { edge: Edge; depth: number }[] = [];
+  const seen = new Set([target]);
   let frontier = [target];
   for (let depth = 1; frontier.length > 0; depth++) {
     const next: string[] = [];
     for (const node of frontier) {
-      for (const edge of graph.backlinks.get(node) ?? []) {
-        if (!propagates(edge) || seen.has(edge.from)) continue;
-        seen.add(edge.from);
-        next.push(edge.from);
+      const by =
+        node === target
+          ? [...direct]
+          : [...(viewers.get(node) ?? [])].map(
+              ([path, targets]) => [path, first(targets)] as const,
+            );
+      for (const [path, to] of by) {
+        const edge = kinds.get(`${path}\n${to}`);
+        if (seen.has(path) || edge === undefined) continue;
+        seen.add(path);
+        next.push(path);
         reached.push({ edge, depth });
       }
     }
     frontier = next.sort();
   }
-  // Whether a document still has to be reviewed for this change: one of
-  // its dependencies toward the target (those reached) changed since it
-  // was reviewed against it, or that dependency has to be reviewed first.
-  // One that cannot be compared with a dependency (no content_sha256 on
-  // it) is marked too, but passes nothing on: as in stale, it is no change
-  // its dependents could clear by a review. The target without one is the
-  // exception: every document it reaches is marked. A deprecated document passes no change on
-  // and is not compared with, as in stale and progress (ADR-088): nobody
-  // reviews it; the target too, when it is deprecated. Taken to a fixed
-  // point, so neither the order documents are reached in nor a cycle
-  // changes it: a document only turns to needing review.
-  const toward = (path: string) =>
-    (outgoing.get(path) ?? []).filter(
-      (d) => seen.has(d) && !isRetired(bundle, d),
-    );
-  const pending = new Map<string, boolean>([[target, false]]);
-  for (const { edge } of reached) {
-    const path = edge.from;
-    pending.set(
-      path,
-      updated.get(path) === undefined ||
-        hasRequestsAbout(bundle, path, about) ||
-        toward(path).some((d) => {
-          const changed = dependencyChanged(bundle, path, d);
-          // The target itself without a version: nothing can be compared
-          // with it, so every document it reaches is marked.
-          return changed === true || (changed === null && d === target);
-        }),
-    );
-  }
-  for (let moved = true; moved; ) {
-    moved = false;
-    for (const { edge } of reached) {
-      const path = edge.from;
-      if (pending.get(path) === true) continue;
-      if (toward(path).some((d) => pending.get(d) === true)) {
-        pending.set(path, true);
-        moved = true;
-      }
-    }
-  }
-  const needs = (path: string) =>
-    pending.get(path) === true ||
-    toward(path).some((d) => dependencyChanged(bundle, path, d) === null);
+  const affected: Affected[] = [];
+  const unknown: Unknown[] = [];
   for (const { edge, depth } of reached) {
-    if (isRetired(bundle, edge.from)) continue;
+    const path = edge.from;
+    if (isRetired(bundle, path)) continue;
+    const requested = hasRequestsAbout(bundle, path, about);
+    const needs = review.get(path)?.verdict === "review" || requested;
+    const state = states.get(path)?.find((s) => s.target === edge.to);
     affected.push({
-      path: edge.from,
+      path,
       edge,
       depth,
       step: 0,
-      updated: updated.get(edge.from) ?? null,
-      needsReview: needs(edge.from),
-      requested: hasRequestsAbout(bundle, edge.from, about),
-      // A deprecated one is not compared with (ADR-088).
-      against: isRetired(bundle, edge.to)
-        ? null
-        : dependencyState(bundle, edge.from, edge.to),
+      updated: updated.get(path) ?? null,
+      needsReview: needs,
+      requested,
+      against: state === undefined ? null : againstOf(lc, path, state),
     });
+    if (!needs && review.get(path)?.verdict === "unknown") {
+      unknown.push({ path, reason: untoldReason(lc, path) ?? "" });
+    }
   }
   const steps = reviewSteps(
-    graph,
-    [target],
+    lc,
+    [target, ...direct.keys()],
     affected.map((a) => a.path),
   );
   for (const a of affected) a.step = steps.get(a.path) ?? 1;
-  return { target, updated: targetUpdated, affected };
+  return { target, updated: updated.get(target) ?? null, affected, unknown };
 }
+
+const first = (targets: ReadonlySet<string>): string =>
+  targets.values().next().value ?? "";
 
 // How impact and estimate list documents: by depth (nearest first, the
 // default) or in review order (upstream first, by step).
@@ -383,15 +294,16 @@ export interface StaleReason {
     | "resource-unrecorded"
     | "resource-missing"
     | "review-requested";
-  // For older-than-dependency: the dependency that changed after this one,
-  // and how it stands (ADR-092): its version now, the one the document was
-  // last reviewed against (null when none), and why it counts as changed.
+  // For older-than-dependency: the dependency as written, the document it
+  // leads to now, the version of that, the one the document was last
+  // reviewed against (null when none), and what differs since (look.ts).
   dependency?: string;
   kinds?: EdgeKind[];
   dependencyUpdated?: Updated;
-  version?: Version;
+  to?: string;
+  version?: Version | null;
   reviewed?: Version | null;
-  since?: "never" | "dependency" | "content";
+  since?: Against["since"];
   // For resource-changed and resource-unrecorded: the file it stands in for
   // or was made from (ADR-022), as written, the SHA-256 recorded for it
   // (changed) and the one it has now.
@@ -412,22 +324,23 @@ export interface StaleDocument {
   path: string;
   updated: Updated | null;
   reasons: StaleReason[];
-  // Its state is a done one (ADR-063): finished work, still listed, since
+  // Its work_state is a done one (ADR-063): finished work, still listed, since
   // a change upstream may mean reopening it. Shown apart.
   done: boolean;
 }
 
 export interface StaleReport {
   stale: StaleDocument[];
-  // Concepts whose update date is unknown, so they could not be compared.
-  unknown: string[];
+  // Those that cannot be compared with their dependencies, with why.
+  unknown: Unknown[];
 }
 
-// Documents that are older than one of their direct dependencies (through the
-// propagating keys), whose files changed or have no SHA-256 recorded
-// (`resources`, from resourceStates), rewritten by Adaptrace with a review
-// request left (review_requested, ADR-067), or past their stale_after.
-// Deprecated documents are skipped, both as the stale document and as the newer dependency.
+// Documents with a dependency that looks different from what they were last
+// reviewed against (reviewStateOf), whose files changed or have no SHA-256
+// recorded (`resources`, from resourceStates), rewritten by Adaptrace with a
+// review request left (review_requested, ADR-067), or past their stale_after.
+// Those that only rest on one of them are for impact and progress to tell.
+// Retired documents are skipped; a dependency on one is compared.
 export function stale(
   bundle: Bundle,
   graph: Graph,
@@ -436,45 +349,37 @@ export function stale(
   resources: Map<string, ResourceState[]> = new Map(),
   done: readonly string[] | FinishedStates = DONE_STATES,
 ): StaleReport {
+  const lc = lifecycle(bundle);
+  const { states } = viewedAll(lc);
   const report: StaleReport = { stale: [], unknown: [] };
-  const outgoing = new Map<string, Edge[]>();
-  for (const edge of graph.edges) {
-    if (!propagates(edge)) continue;
-    const edges = outgoing.get(edge.from) ?? [];
-    edges.push(edge);
-    outgoing.set(edge.from, edges);
+  const kindsOf = new Map<string, EdgeKind[]>();
+  for (const { from, to, kind } of graph.edges) {
+    const key = `${from}\n${to}`;
+    if (kind === "amends" || propagates({ from, to, kind })) {
+      kindsOf.set(key, [...(kindsOf.get(key) ?? []), kind]);
+    }
   }
   for (const concept of bundle.concepts.values()) {
     if (isRetired(bundle, concept.path)) continue;
-    const own = updated.get(concept.path) ?? null;
-    if (own === null) report.unknown.push(concept.path);
+    const reason = untoldReason(lc, concept.path);
+    if (reason !== null) report.unknown.push({ path: concept.path, reason });
     const reasons: StaleReason[] = [];
-    if (own !== null) {
-      // One reason per dependency, even when several keys point at it.
-      const byDependency = new Map<string, Edge[]>();
-      for (const edge of outgoing.get(concept.path) ?? []) {
-        if (isRetired(bundle, edge.to)) continue;
-        const edges = byDependency.get(edge.to) ?? [];
-        edges.push(edge);
-        byDependency.set(edge.to, edges);
-      }
-      for (const [dependency, edges] of byDependency) {
-        // Changed since the document was last reviewed against it, by the
-        // version recorded in dependency_versions (ADR-088): no date.
-        const state = dependencyState(bundle, concept.path, dependency);
-        if (state !== null && state.since !== null) {
-          const dependencyUpdated = updated.get(dependency);
-          reasons.push({
-            kind: "older-than-dependency",
-            dependency,
-            kinds: edges.map((e) => e.kind),
-            ...(dependencyUpdated ? { dependencyUpdated } : {}),
-            version: state.version,
-            reviewed: state.reviewed,
-            since: state.since,
-          });
-        }
-      }
+    // One reason per dependency, even when several keys point at it.
+    for (const s of states.get(concept.path) ?? []) {
+      if (s.state !== "changed") continue;
+      const against = againstOf(lc, concept.path, s);
+      if (against === null) continue;
+      const dependencyUpdated = updated.get(against.to);
+      reasons.push({
+        kind: "older-than-dependency",
+        dependency: s.target,
+        kinds: kindsOf.get(`${concept.path}\n${s.target}`) ?? [],
+        ...(dependencyUpdated ? { dependencyUpdated } : {}),
+        to: against.to,
+        version: against.version,
+        reviewed: against.reviewed,
+        since: against.since,
+      });
     }
     for (const r of resources.get(concept.path) ?? []) {
       if (r.current === null) {
@@ -520,15 +425,11 @@ export function stale(
     if (reasons.length > 0) {
       report.stale.push({
         path: concept.path,
-        updated: own,
+        updated: updated.get(concept.path) ?? null,
         reasons,
         // A draft is not approved, so not finished work (ADR-063).
         done:
-          concept.frontmatter.status !== "draft" &&
-          isDoneState(
-            concept.frontmatter.state,
-            statesFor(concept.frontmatter.type, done),
-          ),
+          !isDraft(bundle, concept.path) && isDone(concept.frontmatter, done),
       });
     }
   }

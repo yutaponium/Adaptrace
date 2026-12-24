@@ -151,8 +151,8 @@ check(
 );
 check(
   "should",
-  batch?.fm.state === "in_progress",
-  `the CSV batch task keeps its state (state: ${String(batch?.fm.state)})`,
+  batch?.fm.work_state === "in_progress",
+  `the CSV batch task keeps its state (work_state: ${String(batch?.fm.work_state)})`,
 );
 // Stopped before the replacement was written: still points at ADR-0003.
 check(
@@ -200,9 +200,9 @@ if (existsSync(join(repo, ".git"))) {
   // The documents the replacement speaks of: only the keys it changes.
   const ALLOWED: Record<string, RegExp> = {
     "decisions/adr-0003-batch.md":
-      /^(content_sha256|dependency_versions|status|modified):|^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: \{ by: .* \}$/,
+      /^(content_sha256|dependency_versions|status|superseded_by|modified):|^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: \{ by: .* \}$/,
     "tasks/csv-batch.md":
-      /^(content_sha256|dependency_versions|state|status|depends_on|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: \{ by: .* \}$/,
+      /^(content_sha256|dependency_versions|work_state|status|depends_on|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: \{ by: .* \}$/,
     // review_requested: written by adaptrace supersede for a moved document,
     // and removed with verified when the user leaves it as it is.
     "tasks/sync-monitor.md":
@@ -210,7 +210,7 @@ if (existsSync(join(repo, ".git"))) {
     // review_requested and verified: written when the risk is moved, which
     // the risk's own should check reports.
     "risks/csv-format.md":
-      /^(content_sha256|dependency_versions|state|status|derived_from|generated|review_requested|verified|modified):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: \{ by: .* \}$/,
+      /^(content_sha256|dependency_versions|work_state|status|derived_from|generated|review_requested|verified|modified):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: \{ by: .* \}$/,
     // Waits on the stopped task: the user may drop that dependency.
     "tasks/payroll-test.md":
       /^(content_sha256|dependency_versions|depends_on|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: \{ by: .* \}$/,

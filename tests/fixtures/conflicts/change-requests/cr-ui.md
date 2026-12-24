@@ -1,6 +1,6 @@
 ---
 type: Change Request
 title: New login page
-state: submitted
+decision_state: submitted
 changes: /requirements/ui.md
 ---
