@@ -1,2 +1,4 @@
 # Adaptrace bundle settings (ADR-082)
 format: 3
+decision_states:
+  declined: rejected

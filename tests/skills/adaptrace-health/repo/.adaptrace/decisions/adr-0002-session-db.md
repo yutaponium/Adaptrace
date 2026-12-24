@@ -2,7 +2,6 @@
 type: Decision
 title: ADR-0002 セッションをデータベースに保存する
 state: accepted
-supersedes: /decisions/adr-0001-session-memory.md
 satisfies: /requirements/req-1-login.md
 generated: { by: human:sato, at: 2026-10-20T10:00:00+09:00 }
 ---

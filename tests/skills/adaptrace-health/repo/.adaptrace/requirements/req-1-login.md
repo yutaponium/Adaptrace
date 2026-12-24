@@ -1,7 +1,6 @@
 ---
 type: Requirement
 title: REQ-1 会員がログインできる
-state: approved
 generated: { by: human:sato, at: 2026-10-02T10:00:00+09:00 }
 ---
 

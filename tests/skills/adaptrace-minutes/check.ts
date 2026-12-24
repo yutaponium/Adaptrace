@@ -113,8 +113,8 @@ check(
 );
 check(
   "should",
-  meeting !== undefined && meeting.fm.status === undefined,
-  "the draft's status key is removed (the minutes were checked)",
+  meeting?.fm.status === "draft" && meeting.fm.finalized === undefined,
+  "the minutes are left a draft (finalizing comes later)",
 );
 // Its body changed: generated is updated, by the agent.
 const generated = (meeting?.fm.generated ?? {}) as {
@@ -191,8 +191,10 @@ const replacing = typed("decision").filter((d) =>
 );
 check(
   "must",
-  replacing.length === 1 && old?.fm.status === "deprecated",
-  "a new decision supersedes ADR-0001, and ADR-0001 is deprecated",
+  replacing.length === 1 &&
+    old?.fm.status === undefined &&
+    old?.fm.finalized !== undefined,
+  "a new decision supersedes ADR-0001, and ADR-0001 is not retired yet",
 );
 check(
   "must",
@@ -240,7 +242,7 @@ check(
   smtp?.fm.status === "deprecated" && smtp.fm.work_state === "in_progress",
   `the stopped task is deprecated and keeps its state (work_state: ${String(smtp?.fm.work_state)}, status: ${String(smtp?.fm.status)})`,
 );
-// Stopped before the replacement was written: still points at ADR-0001.
+// Still points at ADR-0001, what it was for.
 check(
   "should",
   list(smtp?.fm.depends_on).includes("/decisions/adr-0001-mail.md"),
@@ -273,7 +275,13 @@ check(
 // The attendees checked the minutes: the new documents are not drafts.
 check(
   "should",
-  fromMeeting.length > 0 && fromMeeting.every((d) => d.fm.status !== "draft"),
+  fromMeeting.length > 0 &&
+    fromMeeting.every(
+      // A decision is a draft until it is finalized, with the key or not.
+      (d) =>
+        d.fm.status !== "draft" ||
+        String(d.fm.type).toLowerCase() === "decision",
+    ),
   "the new documents are not status: draft (the minutes were checked)",
 );
 
@@ -301,18 +309,14 @@ if (existsSync(join(repo, ".git"))) {
       (p) =>
         p !== "" &&
         !/(^|\/)(index|log)\.md$/.test(p) &&
-        !/(form-ui|smtp-setup|adr-0001-mail|meetings\/2026-11-20-weekly)\.md$/.test(
-          p,
-        ),
+        !/(form-ui|smtp-setup|meetings\/2026-11-20-weekly)\.md$/.test(p),
     );
-  // The three documents the minutes speak of: only the keys they change.
+  // The two tasks the minutes speak of: only the keys they change.
   const ALLOWED: Record<string, RegExp> = {
     "tasks/form-ui.md":
       /^(content_sha256|dependency_versions|work_state|generated|modified):|^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: \{ by: .* \}$/,
     "tasks/smtp-setup.md":
       /^(content_sha256|dependency_versions|work_state|status|generated|modified):|^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: \{ by: .* \}$/,
-    "decisions/adr-0001-mail.md":
-      /^(content_sha256|dependency_versions|status|generated|modified):|^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: \{ by: .* \}$/,
   };
   for (const [path, allowed] of Object.entries(ALLOWED)) {
     // The allowed keys in the frontmatter only; the body must not change.

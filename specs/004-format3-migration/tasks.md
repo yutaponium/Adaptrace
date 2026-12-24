@@ -197,7 +197,7 @@ description: "format: 3 への移行と、共通の判定への切り替えの�
 - [ ] T069 [US6] `skills/adaptrace-migrate/SKILL.md` と `docs/skills/adaptrace-migrate.en.md` を書く。前提の確認、プレビューの説明、項目ごとの対話、承認を得た手での修正、移行の後の検証を手順にする。計算と判定は書かない（FR-036）
 - [ ] T070 [US6] `tests/skills/adaptrace-migrate/` に、模擬のリポジトリ、期待する結果、`check.ts`、`README.md` を作る
 - [ ] T071 [US6] `scripts/skills-shared/` の `common.md`、`common.en.md`、`reference.md` と `docs/skills/reference.en.md` を更新し、`scripts/skills-shared.ts` の対象に `adaptrace-migrate` を加えて実行する
-- [ ] T072 [US6] `skills/` の既存の12のskillと `docs/skills/` の参考訳から、`state` と、断るようになったコマンドの案内をなくす。`adaptrace-change-decision` は `decide` を使う。手順が変わるskillの `tests/skills/` の期待値も更新する（FR-037）
+- [X] T072 [US6] `skills/` の既存の12のskillと `docs/skills/` の参考訳から、`state` と、断るようになったコマンドの案内をなくす。`adaptrace-change-decision` は `decide` を使う。手順が変わるskillの `tests/skills/` の期待値も更新する（FR-037）
 - [ ] T073 [P] [US6] `docs/guide/` の5つのガイドと英語版、`README.md` と `README.en.md`、`examples/pmbok/README.md` を更新する。`docs/guide/adoption.md` に、v3.xからの移行の手順を書く
 - [ ] T074 [US6] skillの試験の対象と回数の案（R11）をメンテナーに示し、確認を得てから `bun tests/skills/run.ts` で実行する。結果は、PRの本文と `tests/skills/adaptrace-migrate/README.md` に書く
 
@@ -269,8 +269,9 @@ MVPは、US1とUS2を合わせた範囲とする。US1だけでは、移行し�
 4. PR 4：T028〜T043、T049〜T064、T066〜T068、T075〜T078（切り替え）
 5. PR 5：T044〜T048、T065と、T075、T076の `decide` の部分（判断の記録）
 6. PR 6：判断に `resource` とSHA-256を記録する（ADR-150。PR 5のレビューで見つかった制限の解消）
-7. PR 7：T069〜T074、T079、T080（skillとガイド）
+7. PR 7：T071の `adaptrace-migrate` を除く部分、T072、T074のうち、既存のskillを対象とする試験
+8. PR 8：T069、T070、T071とT074の残り、T073、T079、T080（移行のskillとガイド）
 
-T075とT076は、PR 4で印を付けず、PR 5で終えたときに付ける。
+T075とT076は、PR 4で印を付けず、PR 5で終えたときに付ける。T071とT074は、PR 8で終えたときに付ける。
 
 実装の各PRの前に、`CLAUDE.md` の「PRの前のレビュー」のとおり、`/code-review high` とGeminiのレビューを行う。

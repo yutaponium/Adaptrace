@@ -1,7 +1,6 @@
 ---
 type: Risk
 title: 給与システムのCSVの形式が変わる
-status: deprecated
 derived_from: /decisions/adr-0003-batch.md
 created: { by: human:hayashi, at: 2026-10-26T10:00:00+09:00 }
 modified: { by: adaptrace/test, at: 2026-11-26T10:00:00+09:00 }
