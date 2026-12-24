@@ -153,7 +153,7 @@ Decide the values of the frontmatter for each document. The documents are create
 adaptrace new requirements/mfa.md --type Requirement --title 'Add MFA to login' --set owner=sato --set derived_from=null --body-file .adaptrace/requirements/mfa.md.body --at 2026-11-10T10:00:00+09:00 --by human:sato --created-at 2026-09-01T10:00:00+09:00 --created-by human:tanaka
 ```
 
-- The values in the example: use for `type` the names the bundle uses. Take `title` from the heading or content of the body. Write `owner` only when the document says so; otherwise ask. `derived_from=null` is an example for when the user confirmed there is no basis
+- The values in the example: use for `type` the names the bundle uses, except that a change request is always `Change Request`: `decide` accepts this name only. Take `title` from the heading or content of the body. Write `owner` only when the document says so; otherwise ask. `derived_from=null` is an example for when the user confirmed there is no basis
 - Give the dependency keys with `--set` too, as paths inside the bundle starting with `/`. For several targets, repeat `--set` for each; `new` makes a list
 - Give the `--set` options in the order `work_state` or `decision_state`, `owner`, dependency keys, `resource` and so on. `new` writes `created`, `modified` and `generated` after them
 

@@ -148,7 +148,7 @@ Adaptraceのskillに共通の決まり。場面を限って使う決まりは、
 adaptrace new requirements/mfa.md --type Requirement --title 'ログインにMFAを入れる' --set owner=sato --set derived_from=null --body-file .adaptrace/requirements/mfa.md.body --at 2026-11-10T10:00:00+09:00 --by human:sato --created-at 2026-09-01T10:00:00+09:00 --created-by human:tanaka
 ```
 
-- 例の値：`type` はバンドルで使っている名前にそろえる。`title` は本文の見出しや内容から決める。`owner` は文書に書いてあるときだけ書き、なければ尋ねる。`derived_from=null` は、根拠がないと利用者が確認したときの例である
+- 例の値：`type` はバンドルで使っている名前にそろえる。ただし、変更要求は必ず `Change Request` にする。`decide` が、この名前だけを受け付けるためである。`title` は本文の見出しや内容から決める。`owner` は文書に書いてあるときだけ書き、なければ尋ねる。`derived_from=null` は、根拠がないと利用者が確認したときの例である
 - 依存関係のキーも `--set` で渡す。値は、`/` で始めるバンドルの中のパスにする。依存先が複数なら、`--set` を依存先ごとに繰り返す。`new` がリストにする
 - `--set` は、`work_state` か `decision_state`、`owner`、依存関係のキー、`resource` などの順に渡す。`new` は、その後に `created`、`modified`、`generated` を書く
 
