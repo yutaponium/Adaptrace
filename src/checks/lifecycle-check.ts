@@ -245,12 +245,11 @@ function lastDecision(lc: Lifecycle, { path, frontmatter: fm }: Concept) {
   return decisionsOf(fm)?.at(-1);
 }
 
-// A request that is no longer what was approved (ADR-136). One of these tells:
-// - generated is later: a change of meaning was recorded, of the text or not.
-// - The frontmatter side of the hash differs: a dependency changed, which may
-//   write no generated.
-// - The body differs, and no review after the decision tells it is a fix of the
-//   wording: a merge brought a text the approval was not of.
+// A request that is no longer what was approved (ADR-136): a change of meaning
+// was recorded after it (generated), of the text or not, or a dependency
+// changed, which may write no generated (the frontmatter side of the hash). A
+// body alone that differs is a fix of the wording. One that a merge brought
+// looks the same, but the merge conflicts at modified, where a person sees it.
 function checkApproval(lc: Lifecycle, concept: Concept, tell: Tell) {
   const { type } = concept.frontmatter;
   if (type === "Change Request" && decisionsOf(concept.frontmatter) === null) {
@@ -267,18 +266,12 @@ function checkApproval(lc: Lifecycle, concept: Concept, tell: Tell) {
   if (last === undefined) return;
   const states = readDecisionStates(lc.bundle.root);
   if (!states.ok || outcomeOf(last.state, states.value) !== "approved") return;
-  const { generated, verified } = concept.frontmatter;
   const now = ownOf(concept.frontmatter);
   if (now === null) return;
-  const [links, body] = now.split("/");
-  const [approvedLinks, approvedBody] = last.content.split("/");
-  const fixed = [verified]
-    .flat()
-    .some((v) => recordTime(v) >= recordTime(last));
+  const links = (of: string) => of.split("/")[0];
   if (
-    !(recordTime(generated) > recordTime(last)) &&
-    links === approvedLinks &&
-    (body === approvedBody || fixed)
+    links(now) === links(last.content) &&
+    !(recordTime(concept.frontmatter.generated) > recordTime(last))
   ) {
     return;
   }

@@ -849,7 +849,7 @@ decisions:
   - `--at` が、その文書の最新の記録、`modified`、最後の判断より前の場合（`at-before-record`）
   - `decisions` の形が正しくない文書（`unsafe-edit`）。先に手で修正します
 - `generated` と `content_sha256` は変えません。依存元は見直しの対象になりません
-- 承認の後に、意味の変更を記録したか、依存関係（`changes` を含む）を変えると、`validate` が `changed-after-approval` で警告します。意味の変更の `--at` には、最後の判断より後の日時を指定します。同じ日時は `at-before-record` で断ります。誤字の修正など、`verified` に記録した変更では警告しません。本文が承認した時点と違うのに、承認の後の `verified` がない場合も警告します。承認していない本文が、マージで入った場合などです。`decide` で判断をもう一度記録すると、警告は消えます。廃止した変更要求と、`decisions` のない変更要求は調べません
+- 承認の後に、意味の変更を記録したか、依存関係（`changes` を含む）を変えると、`validate` が `changed-after-approval` で警告します。意味の変更の `--at` には、最後の判断より後の日時を指定します。同じ日時は `at-before-record` で断ります。誤字の修正など、`verified` に記録した変更では警告しません。承認と、別のブランチでの意味の変更をマージすると、`modified` の行で衝突します。承認していない本文を残した場合は警告できないので、`decide` で判断をもう一度記録してください。`decide` で判断をもう一度記録すると、警告は消えます。廃止した変更要求と、`decisions` のない変更要求は調べません
 - 既定では差分を示すだけです。`--write` を付けると書き込みます
 - `--format json`：`path`、`decision_state`、`decision`（追加した1件）、`confirm`、`diff`、`newIssues`、`errors`、`written`、`writeError`、`readSha256` を返します
 - プレビューで確認した内容に対する判断だけを記録するには、プレビューの `readSha256` を `--expect-sha256` に渡します（上の「書き込む直前の確認」）
