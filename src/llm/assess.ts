@@ -15,6 +15,8 @@ import {
   followed,
   type Lifecycle,
   lifecycle,
+  type Standing,
+  standingOf,
 } from "../core/lifecycle";
 import type { Against } from "../core/look";
 import { sameVersion, versionOf } from "../core/version";
@@ -50,9 +52,9 @@ export interface AssessItem {
   // that is not the version reviewed (both changes in one commit, for one:
   // the diff would show only a part of the change, or none; ADR-101).
   change: string | null;
-  // The documents in effect that tell what the target says now, beside it:
+  // The documents that tell what the target says now, beside it:
   // what replaced it, in order, and what amends the last of them, with the
-  // amendments of those. The diff of the target shows none of these.
+  // amendments of those in effect. The diff of the target shows none of these.
   related: Related[];
   content: string;
 }
@@ -62,23 +64,32 @@ export interface Related {
   relation: "replaces" | "amends";
   // The document it replaced, or amends.
   of: string;
+  // Whether it is in effect: one that was replaced or retired is not. Null
+  // when that cannot be told.
+  standing: Standing | null;
   content: string;
 }
 
-// What amends `path`, and what amends those, as how it looks counts them.
+// What amends `path`, and what amends those in effect: what amends one that is
+// not ended with it.
 function amendments(
   lc: Lifecycle,
   path: string,
   within: readonly string[],
 ): Omit<Related, "content">[] {
-  return amendedBy(lc, path).flatMap((by) =>
-    within.includes(by)
-      ? []
-      : [
-          { path: by, relation: "amends" as const, of: path },
-          ...amendments(lc, by, [...within, by]),
-        ],
-  );
+  return amendedBy(lc, path).flatMap((by) => {
+    if (within.includes(by)) return [];
+    const standing = standingIn(lc, by);
+    return [
+      { path: by, relation: "amends" as const, of: path, standing },
+      ...(standing === "retired" ? [] : amendments(lc, by, [...within, by])),
+    ];
+  });
+}
+
+function standingIn(lc: Lifecycle, path: string): Standing | null {
+  const told = standingOf(lc, path);
+  return told.ok ? told.standing : null;
 }
 
 export interface AssessContext {
@@ -166,6 +177,7 @@ export async function assessContext(
         path,
         relation: "replaces" as const,
         of: led[i] ?? target,
+        standing: standingIn(lc, path),
       })),
       ...amendments(lc, last, [a.path, last]),
     ];

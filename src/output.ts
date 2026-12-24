@@ -268,10 +268,11 @@ export function assessToJson(
       baseline: item.baseline,
       change: item.change,
       // What replaced the target or amends it, in effect.
-      related: item.related.map(({ path, relation, of }) => ({
+      related: item.related.map(({ path, relation, of, standing }) => ({
         path,
         relation,
         of,
+        standing,
       })),
       // True when the target had not changed, by its version and in git,
       // with no review request: nothing to review, so no LLM is asked and

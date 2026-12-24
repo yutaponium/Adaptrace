@@ -116,7 +116,7 @@ export function formatAssess(
       }
       for (const r of item.related) {
         lines.push(
-          `  ${r.of} is ${r.relation === "amends" ? "amended" : "replaced"} by ${r.path}`,
+          `  ${r.of} is ${r.relation === "amends" ? "amended" : "replaced"} by ${r.path}${r.standing === "live" ? "" : ` (${r.standing ?? "cannot be told"})`}`,
         );
       }
       continue;

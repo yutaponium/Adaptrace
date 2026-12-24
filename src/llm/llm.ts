@@ -48,14 +48,16 @@ export const ANSWER_FORMAT = `Answer with one JSON object and nothing else:
 export function differsBeside(item: AssessItem): string[] {
   if (item.against === null) return [];
   // As the dependent names it, which may be what the assessed one replaced.
+  // What it leads to may have been another document then, so what differs is
+  // not told of the one now.
   const { target, to, since } = item.against;
   const differs: Partial<Record<Since, string>> = {
-    standing: `whether ${to} is in effect: it was retired, rejected or put in effect again`,
+    standing: "whether that document is in effect",
     target:
       to === target
-        ? `${target} is in use itself again: what had replaced it no longer does`
-        : `${target}, which ${item.path} names, was replaced: it leads to ${to} now`,
-    amended: `the documents that amend ${to}, or one of those, changed`,
+        ? "which document that is: what had replaced it no longer does"
+        : `which document that is: it was replaced, and leads to ${to} now`,
+    amended: "the documents that amend it, or one of those",
   };
   return since.flatMap((s) => differs[s] ?? []);
 }
@@ -69,12 +71,16 @@ export function buildPrompt(ctx: AssessContext, item: AssessItem): string {
     ...(differs.length === 0
       ? []
       : [
-          `Since the last review of ${item.path}, this differs too: ${differs.join("; ")}.`,
+          `${item.path} names ${item.against?.target}. Since its last review, this differs too: ${differs.join("; ")}.`,
         ]),
-    ...item.related.map(
-      (r) =>
-        `${r.path} ${r.relation} ${r.relation === "amends" ? "a part of " : ""}${r.of}, and is in effect. Its current text:\n\n${fence(r.content)}`,
-    ),
+    ...item.related.map((r) => {
+      const what = `${r.path} ${r.relation} ${r.relation === "amends" ? "a part of " : ""}${r.of}`;
+      return r.standing === "live"
+        ? `${what}, and is in effect. Its current text:\n\n${fence(r.content)}`
+        : r.standing === null
+          ? `${what}. Whether it is in effect cannot be told.`
+          : `${what}, but is not in effect now (${r.standing}): do not take its text for what holds.`;
+    }),
   ];
   const change =
     item.change === null

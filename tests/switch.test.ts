@@ -222,13 +222,41 @@ test("assess gives what amends the document, and what amends that", async () => 
   const { json } = await asked(["assess", target, "--all", "--bundle", dir]);
   const item = json.items.find((i: { path: string }) => i.path === DESIGN);
   expect(item.related).toEqual([
-    { path: "d/part.md", relation: "amends", of: target },
-    { path: "d/part2.md", relation: "amends", of: "d/part.md" },
+    { path: "d/part.md", relation: "amends", of: target, standing: "live" },
+    {
+      path: "d/part2.md",
+      relation: "amends",
+      of: "d/part.md",
+      standing: "live",
+    },
   ]);
   const prompt = (await itemsOf(dir, target))(DESIGN, ["amended"]);
-  expect(prompt).toContain(`the documents that amend ${target}`);
+  expect(prompt).toContain("the documents that amend it");
   expect(prompt).toContain(`d/part.md amends a part of ${target}`);
   expect(prompt).toContain("d/part2.md amends a part of d/part.md");
+});
+
+test("assess tells of an amendment that was replaced, without its text", async () => {
+  const dir = join(root, "assess-retired");
+  const again = { amends: "/d/part.md" };
+  const both = { ...amends, supersedes: "/d/part.md" };
+  putDocs(dir, {
+    [target]: decision,
+    [DESIGN]: design,
+    "d/part.md": amender,
+    "d/part2.md": { ...record, ...by, ...again, ...fin(again) },
+    "d/part3.md": { ...record, ...by, ...both, ...fin(both) },
+  });
+  const { json } = await asked(["assess", target, "--all", "--bundle", dir]);
+  const item = json.items.find((i: { path: string }) => i.path === DESIGN);
+  expect(item.related).toMatchObject([
+    { path: "d/part.md", standing: "retired" },
+    { path: "d/part3.md", standing: "live" },
+  ]);
+  const prompt = (await itemsOf(dir, target))(DESIGN, ["amended"]);
+  expect(prompt).toContain("but is not in effect now (retired)");
+  expect(prompt).not.toContain("title: d/part.md");
+  expect(prompt).toContain("title: d/part3.md");
 });
 
 test("assess tells which document was replaced, from either of the two", async () => {
@@ -239,7 +267,7 @@ test("assess tells which document was replaced, from either of the two", async (
     [DESIGN]: design,
     "d/new.md": { ...decision, ...supersedes, ...fin(supersedes) },
   });
-  const told = `${target}, which ${DESIGN} names, was replaced: it leads to d/new.md now`;
+  const told = `${DESIGN} names ${target}. Since its last review, this differs too: which document that is: it was replaced, and leads to d/new.md now`;
   const old = (await itemsOf(dir, target))(DESIGN, ["target"]);
   expect(old).toContain(told);
   expect(old).toContain(`d/new.md replaces ${target}, and is in effect`);
