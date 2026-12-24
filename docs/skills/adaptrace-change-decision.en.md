@@ -140,7 +140,7 @@ Each project may choose its values. But the CLI reads the meaning only of the de
    - If the existing change requests use a value for approval, rejection or deferral whose meaning the CLI can read, use it
    - If there is such a value but the CLI cannot read it (example: `declined` for a rejection), show these two and have the user choose. One is to use that value and write its meaning in `adaptrace.yml`; recommend this one, since the decisions already recorded are then read correctly too. The other is to use the default value; tell the user that the existing requests then stay undecided to the CLI
    - If there is neither, recommend `approved`, `rejected` and `deferred`, and get the user's confirmation
-3. To write a meaning in `adaptrace.yml`, show a diff of this form, get approval, and write it with a file editing tool. The meaning is one of `approved`, `rejected` and `deferred`. If `decision_states` is there already, add one line under it. Then run `adaptrace info --format json` and check that `config` is `ok`. Write it before step 3, since `conflicts` reads it
+3. To write a meaning in `adaptrace.yml`, show a diff of this form, get approval, and write it with a file editing tool. The meaning is one of `approved`, `rejected` and `deferred`. If `decision_states` is there already, add one line under it. Then run `adaptrace info --format json` and check that `config` is `ok`. Write it before step 3, since `conflicts` reads it. If you get the approval together with the diffs of step 4, run `conflicts` again after writing it, and report that result
 
    ```yaml
    decision_states:
@@ -170,7 +170,7 @@ For each change request, show the diff and get approval before writing. Do the f
    - `--agreed-at <date>`: the date of the decision
    - `--basis <document>`: when the minutes of the meeting are a document of the bundle
 
-Get approval once, showing the previews of `set`, `stamp` and `decide` without `--write` together ("Unit of approval" in "Shared conventions"). Check in the preview of `stamp` that the only change to the body is the added "判断" heading. Always show the user the `confirm` of the `decide` preview. The preview of `decide` for a retired change request cannot run until it is reopened; describe the command to run. After approval, go in the order above: run each preview again, compare it with what was approved, and run it with `--write`. When comparing `decide`, do not count differences in `at` and `content` of `decisions`; writing the body in 2 changes `content`.
+Get approval once, showing the previews of `set`, `stamp` and `decide` without `--write` together ("Unit of approval" in "Shared conventions"). Check in the preview of `stamp` that the only change to the body is the added "判断" heading. When the `decide` preview has things to confirm (`confirm`), always show them to the user. Before the meaning is written in `adaptrace.yml`, one appears because the value reads as undecided. Check in the preview after writing it that it is gone. The preview of `decide` for a retired change request cannot run until it is reopened; describe the command to run. After approval, go through the change requests one by one, in the order above: run each preview again, compare it with what was approved, and run it with `--write`. When comparing `decide`, do not count differences in `at` and `content` of `decisions`, in `modified`, or in the `generated` and `content_sha256` around the diff; writing the body in 2 changes them.
 
 The rules are as follows.
 

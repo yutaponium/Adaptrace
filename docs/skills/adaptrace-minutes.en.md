@@ -233,6 +233,8 @@ For each adopted item, write the body to `.adaptrace/<path>.body`, show the prev
   - `status: draft` shows that the content is a proposal not yet settled. If you know that the minutes are final, checked by the attendees, do not add it. If you do not know whether they are final, add it. Use the same rule when the user leaves the decision to you. Remove it after a person checks the content.
   - For the `work_state` of a task, use the value meaning "not started" decided in step 0.2. In a bundle where the Backlog.md item applies, if this value is the same as the value meaning "finished", ask the user. Write `owner` and `due` only when the minutes state them.
   - Suggest dependencies on existing documents (`depends_on`, `satisfies` and so on) as candidates only when they can be read from the minutes or the body of the existing documents. Show the basis too.
+  - In the `decision_state` of a decision made at the meeting, write the value for an approval. Match the existing decisions; if there are none, use `accepted`. Tell the user that `validate` warns `decision-state-mismatch` until it is finalized.
+  - Do not write a key shown in `Recommended keys missing` when the minutes do not give it. Report the keys you left out.
   - Write the `work_state` of a risk, its probability and its impact only when the minutes state them.
 - The body is a summary of the relevant part of the minutes. You may link to the minutes with a relative path.
 
@@ -252,7 +254,7 @@ For each adopted item, show the diff of the existing document, and write it afte
 | A task was finished, or the person in charge or due date changed | Change `work_state`, `owner` and `due` of that task with `set`. For a finished task, set `work_state` to the value meaning finished decided in step 0.2 |
 | Work was stopped | Add `status: deprecated` to that task with `set` ("Recording a stop" below) |
 | A decision was replaced | Create the new decision document with `supersedes` in step 3 ("Replacing a decision" below) |
-| Part of a decision changed | If that decision is a draft, update its body and write the history: write the updated body to a `.body`, and write the body and `generated` with `stamp --body-file`. If it is finalized, its body cannot change. Tell the user that a way to amend only a part comes in a later version, and ask whether to replace the whole or to leave it in the report |
+| Part of a decision changed | If that decision is a draft, update its body and write the history: write the updated body to a `.body`, and write the body and `generated` with `stamp --body-file`. If it is finalized, its body cannot change. A new decision that amends only a part (`amends`) is not in effect until it is finalized either, and this skill does not handle it. Tell the user so, and ask whether to replace the whole or to leave it in the report |
 | A risk went away, or a countermeasure was decided | The `work_state` (changed with `set`) or body of that risk. If the countermeasure becomes a new task, create it in step 3 |
 
 - Do not change anything other than the keys you change. Update `generated` with `stamp` only when you change the meaning of the body. Change keys with `adaptrace set <document> --set '<key>=<value>' --by <agent>/<model ID>`. Show the diff as the output of running it without `--write`. `set` writes only `modified` (see "Rules").
@@ -266,8 +268,8 @@ The replacement takes effect when the new decision is finalized. The command tha
 
 1. Create the new decision in step 3. Point to the old decision with `--set 'supersedes=<old decision>'`; the value is a bundle-absolute path starting with `/`. Of the old decision's `satisfies`, `depends_on` and `blocks`, write the dependencies the new decision takes over with `--set`. Describe each in a sentence, and ask the user whether it is taken over. Nothing is taken over automatically
 2. Show, as a **reference judgment**, whether the new decision can take over the old one's role. Judge by reading the body of the new decision and the bodies of the documents taken over. Say that the user decides. For each requirement taken over, show whether the body of the new decision reads as satisfying it, quoting the basis. If it reads as not satisfying it, ask whether to fix the body of the new decision or to drop the replacement
-3. Stop the work the minutes decided to stop without waiting for the decision to be finalized ("Recording a stop" below). Stopped work keeps pointing to the old decision, which records what the work was for
-4. Look up the other documents that depend on the old decision with `adaptrace impact <old decision> --format json`. Report them in step 5 as documents to review once the new decision is finalized
+3. Look up the other documents that depend on the old decision with `adaptrace impact <old decision> --format json`. Run it before 4, since stopped documents no longer appear. Report them in step 5 as documents to review once the new decision is finalized
+4. Stop the work the minutes decided to stop without waiting for the decision to be finalized ("Recording a stop" below). Stopped work keeps pointing to the old decision, which records what the work was for
 
 ### Recording a stop
 
@@ -285,7 +287,7 @@ The replacement takes effect when the new decision is finalized. The command tha
    - The minutes document, and the documents created and updated.
    - The items not adopted, and the items not made into documents.
    - What becomes a change request. Confirm the requester and the date and time of acceptance, and guide the user to accept it with the skill `adaptrace-change-request`. If the request has not been formally accepted yet, tell the user to use the skill when accepting it.
-   - The decision to be replaced, and the new decision. That the old one stays in effect until the new one is finalized. The documents to review once it is finalized (4 in "Replacing a decision" of step 4)
+   - The decision to be replaced, and the new decision. That the old one stays in effect until the new one is finalized. The documents to review once it is finalized (3 in "Replacing a decision" of step 4)
    - Change requests that point to the old decision with `changes`. People decide how to handle them.
    - For the tasks, risks and the like created with `status: draft`, check the content and then remove `status: draft`. Minutes and decisions stay drafts until they are finalized
    - `Meeting` documents where `occurred_at` was left out or kept as a date alone, and the time and time zone you filled in

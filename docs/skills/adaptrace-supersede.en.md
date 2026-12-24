@@ -110,13 +110,13 @@ Shared rules of the Adaptrace skills. The rules used only in some situations are
 
 1. Do "Preparation" in "Shared conventions".
 2. Run `adaptrace validate`, and note the errors and warnings that exist before the replacement.
-3. Ask for the ID of the person who decided the replacement (example: `hayashi`). Use it for `--by` of `set` and for who decided in the body. Do not guess it from the git user name or the like.
+3. Ask for the ID of the person who decided the replacement (example: `hayashi`). Write it in "Decision" of the new decision's body as who decided. Also use it for `--by` of `set` when work is stopped before the decision is finalized. Do not guess it from the git user name or the like.
 
 ## 1. Confirm the old decision and the new decision
 
 1. Identify the decision to replace. When the user names it by name or number, look in `nodes` of `adaptrace graph --format json` for documents whose `type` is a decision (`Decision`, `decision`, `ADR`, or whatever name the bundle uses), and confirm the path. `list --type` matches the type name exactly and also leaves out `status: deprecated` documents, so do not use it here.
 2. Read the body of the old decision.
-3. Make sure it is a replacement, not an update. A replacement is a change that drops the old decision for the new one, one or the other. If only part of the decision changes, it fits better to update the body of the old decision and write the history. If the user's explanation reads as a partial change, show the difference and ask which to do. The body of a finalized decision cannot change (`stamp` refuses). If the phase in `adaptrace show <old decision>` is `fixed`, tell the user that a way to amend only a part comes in a later version, and ask whether to replace the whole. If it is a draft, end this skill's steps here, show the diff of the update, and get approval. Write the current body to `.adaptrace/<old decision path>.body` with `adaptrace body <old decision> --write` and change it, and show the preview of `adaptrace stamp <old decision> --body-file <.body path> --by <agent>/<model ID>` as the diff. After approval, run it with `--write` ("Recording dates and times, and changing the frontmatter" in "Shared conventions").
+3. Make sure it is a replacement, not an update. A replacement is a change that drops the old decision for the new one, one or the other. If only part of the decision changes, it fits better to update the body of the old decision and write the history. If the user's explanation reads as a partial change, show the difference and ask which to do. The body of a finalized decision cannot change (`stamp` refuses). If the phase in `adaptrace show <old decision>` is `fixed`, its body cannot be updated. A new decision that amends only a part (`amends`) is not in effect until it is finalized either, and this skill does not handle it. Tell the user so, and ask whether to replace the whole. If it is a draft, end this skill's steps here, show the diff of the update, and get approval. Write the current body to `.adaptrace/<old decision path>.body` with `adaptrace body <old decision> --write` and change it, and show the preview of `adaptrace stamp <old decision> --body-file <.body path> --by <agent>/<model ID>` as the diff. After approval, run it with `--write` ("Recording dates and times, and changing the frontmatter" in "Shared conventions").
 4. Check whether the new decision already exists. In `edges` of `adaptrace graph --format json`, look for a document that points to the old decision with `supersedes`. If there is one, use it as the new decision, and skip creating it in step 2.
 5. If the new decision does not exist yet, ask the user about its content. If it already exists, skip these questions.
    - What it changes to (the decision)
@@ -134,9 +134,10 @@ Create it with `adaptrace new` ("Recording dates and times, and changing the fro
 - Of the old decision's `satisfies`, `depends_on` and `blocks`, write the dependencies the new decision takes over with `--set`. Describe each in a sentence, and ask the user whether it is taken over. Nothing is taken over automatically.
 - If it was decided at a meeting, you may point to the minutes document with `--set 'derived_from=<minutes document>'`.
 - Use the headings "Decision", "Reasons" and "Other options considered" in the body. Write only what you heard from the user.
-- Write when and where it was decided in the first sentence of "Decision" (example: "Decided at the design meeting on 2026-04-08"). If there is a minutes document, link to it from the body with a relative path.
+- Write when, where and by whom it was decided in the first sentence of "Decision" (example: "Decided at the design meeting on 2026-04-08 (decided by: hayashi)"). If there is a minutes document, link to it from the body with a relative path.
 - When the user says part of the decision is not decided yet, add the heading "Open questions", and write only the matters the user named. If the user asks to leave the heading empty, do so.
 - Show the title and file name of the new decision in the preview, and get the user's confirmation. The title is the substance of the decision, so do not settle it by guessing.
+- With the `new` preview, show for each requirement taken over (`satisfies`), as a **reference judgement**, whether the body of the new decision reads as satisfying it. Quote the part of the body it rests on. If it does not read so, ask before writing whether to revise the body or to give up the replacement.
 - Before writing, tell the user that the old decision stays in effect until the new one is finalized.
 
 ```bash
@@ -149,13 +150,9 @@ adaptrace new decisions/adr-0013-session-db.md --type Decision --title 'ADR-0013
 Do not change the documents. Decide what to do after the new decision is finalized, and report it in step 4.
 
 1. Look up the documents that point to the old decision. In `backlinks` of `adaptrace graph --format json`, look at the key of the old decision's path, which has no leading `/`. Take the documents whose `kind` is `depends_on`, `derived_from`, `satisfies` or `blocks`, leaving out retired ones. People decide on a change request that points to it with `changes`, so only report it
-2. Look up the documents it reaches indirectly. Note the documents whose `depth` is 2 or more in `adaptrace impact <old decision> --format json`
-3. Show, as a **reference judgement**, whether the new decision can take over the old one's role. Read the body of the new decision and of the other documents to judge
-   - For each requirement taken over (`satisfies`), whether the body of the new decision reads as satisfying it. Quote the part of the body it rests on
-   - For each document that points to the old decision, whether it still seems needed under the new one, or no longer needed
-   - Tell the user that it is a reference judgement and that they decide
-   - If the new decision does not read as satisfying a requirement it takes over, ask whether to revise the body of the new decision or to give up the replacement
-4. For each document that points to the old decision, ask which of these to choose
+2. Look up the documents it reaches indirectly. Note the documents whose `depth` is 2 or more in `adaptrace impact <old decision> --format json`. If one depends on a document to be stopped in 4, also ask what it is to depend on after that
+3. Show, as a **reference judgement**, whether each document that points to the old decision still seems needed under the new one, or no longer needed. Read the body of the new decision and of the other documents to judge. Tell the user that they decide
+4. For each document that points to the old decision, ask which of these to choose. Dependencies need no re-pointing: once the new decision is finalized, the CLI takes a dependency on the old decision as one on the new decision. For work in progress to be stopped, also ask whether to stop it without waiting for the decision to be finalized ("Rules")
 
    | Handling | When it fits | What to do once finalized |
    | --- | --- | --- |
