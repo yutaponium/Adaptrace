@@ -16,6 +16,7 @@ import {
 } from "../core/frontmatter";
 import { findConcept } from "../core/impact";
 import { pathTo } from "../core/links";
+import { fileSha256, resourceRecord } from "../core/resource";
 import { isNullText } from "../core/schema";
 import { type Stamp, withModified, wrongTime } from "../core/stamps";
 import {
@@ -160,6 +161,20 @@ export function planDecide(
       }, then run decide`,
     };
   }
+  // The file of resource is a part of what is decided on (ADR-150).
+  const doc = { ...concept, frontmatter: fm };
+  const resource = resourceRecord(bundle, doc);
+  const hash = resource.file === null ? null : fileSha256(resource.file);
+  if (hash !== null && hash !== resource.sha256) {
+    return {
+      ...why("unrecorded-change", path, null),
+      error: `${path}: the file of its resource (${resource.raw}) ${
+        resource.sha256 === null
+          ? "has no recorded SHA-256"
+          : "is not as it was recorded"
+      }; record it first with adaptrace review --files, and --meaning-changed when its meaning changed, then run decide`,
+    };
+  }
   const had = decisionsOf(fm);
   if (had === null) {
     return {
@@ -177,6 +192,8 @@ export function planDecide(
     by: timed.by,
     at: timed.at,
     content,
+    ...(resource.raw === null ? {} : { resource: resource.raw }),
+    ...(resource.sha256 === null ? {} : { resource_sha256: resource.sha256 }),
   };
   const above = "modified" in fm ? "modified" : "generated";
   // Left as written when it says so already.
@@ -204,6 +221,15 @@ export function planDecide(
     };
   }
   const confirm = toldOf([allowed]);
+  if (resource.file !== null && hash === null) {
+    confirm.push(
+      `the file of its resource (${resource.raw}) cannot be read here, so ${
+        resource.sha256 === null
+          ? "no SHA-256 tells what it was when it was decided on"
+          : "it was not compared with resource_sha256"
+      }: check that the decision is about that file as recorded`,
+    );
+  }
   const states = readDecisionStates(bundle.root);
   // The new entry ends the warning of validate (changed-after-approval), and
   // one between, such as deferred, hides it.
@@ -211,7 +237,7 @@ export function planDecide(
     const last = lastDecided(
       had.filter((d) => outcomeOf(d.state, states.value) === "approved"),
     );
-    if (changedSinceApproval(fm, last, states.value)) {
+    if (changedSinceApproval(bundle, doc, last, states.value)) {
       confirm.push(
         `the request is not what was approved before (${last.at}): check that this approval is of the request as it is now`,
       );

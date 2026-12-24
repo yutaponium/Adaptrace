@@ -196,6 +196,32 @@ export function fileSha256(file: string): string | null {
   }
 }
 
+// What the records tell of `resource` alone (ADR-150): the value as written,
+// where it leads (the file on disk, or the value for anything else), and the
+// SHA-256 recorded for a local file. sources naming the same file tell nothing
+// of it.
+export interface ResourceRecord {
+  raw: string | null;
+  target: string | null;
+  file: string | null;
+  sha256: string | null;
+}
+export function resourceRecord(
+  bundle: Bundle,
+  concept: Concept,
+  { resource, resource_sha256 }: Record<string, unknown> = concept.frontmatter,
+): ResourceRecord {
+  const raw = text(resource);
+  const file = resolveLocal(bundle, concept, raw);
+  return {
+    raw,
+    target: file ?? raw,
+    file,
+    sha256:
+      file === null ? null : (text(resource_sha256)?.toLowerCase() ?? null),
+  };
+}
+
 export interface ResourceState extends LocalResource {
   // The file's SHA-256 now, or null when it is missing or cannot be read.
   current: string | null;

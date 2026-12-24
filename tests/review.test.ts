@@ -219,6 +219,34 @@ test("--files records the SHA-256 of the files the document names", async () => 
   expect(gone.err).toContain("../spec.txt cannot be read");
 });
 
+test("a file resource was changed to can be recorded as a change of meaning", async () => {
+  const dir = await bundle(false);
+  await writeFile(join(dir, "a.txt"), "one\n");
+  await writeFile(join(dir, "b.txt"), "two\n");
+  const to = async (name: string) => {
+    const set = ["set", TASK, "--set", `resource=../${name}`];
+    const r = await cli(dir, [...set, "--by", "human:sato", "--write"]);
+    expect([r.code, r.err]).toEqual([0, ""]);
+  };
+  await to("a.txt");
+  expect((await review(dir, "--files", "--write")).code).toBe(0);
+  // Recorded as it is: nothing tells of a change (ADR-098).
+  const same = await review(dir, "--files", "--meaning-changed");
+  expect(same.err).toContain("has not changed since");
+  await to("b.txt");
+  // Without --files the new file is not what the review is of.
+  expect((await review(dir, "--meaning-changed")).code).toBe(1);
+  const more = ["--files", "--meaning-changed", "--write"];
+  const r = await review(dir, ...more, "--format", "json");
+  expect([r.code, r.err]).toEqual([0, ""]);
+  expect(JSON.parse(r.out)).toMatchObject({
+    record: "generated",
+    recorded: ["resource_sha256"],
+    written: true,
+  });
+  expect(await staleKinds(dir)).toEqual([]);
+});
+
 test("a dependency whose document is gone does not stop a wording fix", async () => {
   const dir = await bundle(true);
   await rm(join(dir, "decisions/sns.md"));

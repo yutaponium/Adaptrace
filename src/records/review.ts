@@ -243,10 +243,11 @@ function planReviewed(
   // --changed with a content that is still what Adaptrace last wrote or
   // recorded (ADR-086): a meaning changed by a change of a dependency, or
   // by a review request, without a change of the body (ADR-098), or of the
-  // file that is the content of the document (ADR-134). With none of them,
+  // file that is the content of the document (ADR-134), or one not recorded
+  // yet, as after resource was changed to it (ADR-150). With none of them,
   // nothing changed since.
-  const original =
-    filesChanged.includes("resource") && typeof fm.resource_sha256 === "string";
+  const files = options.files ? recordResources(bundle, doc) : {};
+  const original = Object.hasOwn(files, "resource_sha256");
   if (
     options.changed &&
     !original &&
@@ -268,7 +269,6 @@ function planReviewed(
   if (typeof start !== "string") return start;
   // The files named in resource and sources: recorded only when the
   // person reviewed them too (stale keeps them otherwise).
-  const files = options.files ? recordResources(bundle, doc) : {};
   if (options.files) {
     const named = localResources(bundle, doc);
     if (named.length === 0) {

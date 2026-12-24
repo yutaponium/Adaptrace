@@ -4,6 +4,7 @@
 import { afterAll, expect, spyOn, test } from "bun:test";
 import {
   cpSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -643,4 +644,156 @@ test("a refusal of decide tells what the document has instead", async () => {
     ).err;
   expect(await says("t/a.md")).toContain("work_state");
   expect(await says("d/a.md")).toContain("a Change Request only");
+});
+
+// ADR-150: a request whose content is a file, a.txt, approved as it is.
+const file = (dir: string, name: string, content: string) =>
+  writeFileSync(join(dir, "f", name), content);
+function withFile(more: Frontmatter = {}): string {
+  const dir = bundleOf({ resource: "../f/a.txt", ...more });
+  mkdirSync(join(dir, "f"));
+  file(dir, "a.txt", "one\n");
+  file(dir, "b.txt", "two\n");
+  return dir;
+}
+async function approvedFile(): Promise<string> {
+  const dir = withFile();
+  await does(dir, "review", CR, "--files", ...at(3), "--write");
+  expect((await decide(dir, "approved", ...at(4), "--write")).code).toBe(0);
+  expect(await changed(dir)).toBe(0);
+  return dir;
+}
+const setResource = (dir: string, to: string) =>
+  does(dir, "set", CR, "--set", `resource=${to}`, "--write");
+const reviewFiles = (dir: string, ...more: string[]) =>
+  does(dir, "review", CR, "--files", ...more, "--write");
+
+test("a decision holds resource and the hash of its file", async () => {
+  const dir = await approvedFile();
+  const { decisions, resource_sha256 } = await frontmatter(dir);
+  expect(resource_sha256).toMatch(/^[0-9a-f]{64}$/);
+  expect(decisions).toEqual([
+    expect.objectContaining({ resource: "../f/a.txt", resource_sha256 }),
+  ]);
+  // Of a URL there is no hash, even with one left by hand, and without
+  // resource there is neither.
+  const url = "https://example.com/1";
+  const left = { resource: url, resource_sha256: "a".repeat(64) };
+  const other = (await decide(bundleOf(left), "approved")).json.decision;
+  expect([other.resource, "resource_sha256" in other]).toEqual([url, false]);
+  const none = (await decide(bundleOf(), "approved")).json.decision;
+  expect(Object.keys(none)).toEqual(["state", "by", "at", "content"]);
+});
+
+test("a resource that leads elsewhere after the approval is told", async () => {
+  const dir = await approvedFile();
+  await setResource(dir, "../f/b.txt");
+  expect(await changed(dir)).toBe(1);
+  // Reviewed or not: it is not what was approved.
+  await reviewFiles(dir);
+  expect(await changed(dir)).toBe(1);
+  const again = await decide(dir, "approved", "--write");
+  expect(again.json.confirm).toEqual([
+    expect.stringContaining("is not what was approved before"),
+  ]);
+  expect(await changed(dir)).toBe(0);
+  await setResource(dir, "https://example.com/1");
+  expect(await changed(dir)).toBe(1);
+  await decide(dir, "approved", "--write");
+  await setResource(dir, "https://example.com/2");
+  expect(await changed(dir)).toBe(1);
+
+  const removed = await approvedFile();
+  await does(removed, "set", CR, "--unset", "resource", "--write");
+  expect(await changed(removed)).toBe(1);
+  const added = bundleOf();
+  await decide(added, "approved", ...at(3), "--write");
+  await setResource(added, "https://example.com/1");
+  expect(await changed(added)).toBe(1);
+  // Nothing was approved.
+  await decide(added, "rejected", "--write");
+  await setResource(added, "https://example.com/2");
+  expect(await changed(added)).toBe(0);
+});
+
+test("the same file elsewhere, or written another way, is the same", async () => {
+  const dir = await approvedFile();
+  await setResource(dir, "./../f/a.txt");
+  expect(await changed(dir)).toBe(0);
+  // Moved: the same once its hash is recorded.
+  file(dir, "moved.txt", "one\n");
+  await setResource(dir, "../f/moved.txt");
+  expect(await changed(dir)).toBe(1);
+  await reviewFiles(dir);
+  expect(await changed(dir)).toBe(0);
+  // Back again, with no hash yet: stale tells of that.
+  await setResource(dir, "../f/a.txt");
+  expect(await changed(dir)).toBe(0);
+});
+
+test("a file that changed after the approval is told as a text is", async () => {
+  const wording = await approvedFile();
+  file(wording, "a.txt", "one.\n");
+  // stale tells of it until it is recorded.
+  expect(await changed(wording)).toBe(0);
+  await reviewFiles(wording);
+  expect(await changed(wording)).toBe(0);
+
+  const meaning = await approvedFile();
+  file(meaning, "a.txt", "one more\n");
+  await reviewFiles(meaning, "--meaning-changed");
+  expect(await changed(meaning)).toBe(1);
+
+  // Another hash with no review after the approval: a merge brought it.
+  const merged = await approvedFile();
+  const { resource_sha256 } = await frontmatter(merged);
+  writeFileSync(
+    join(merged, CR),
+    text(merged).replace(
+      `\nresource_sha256: ${resource_sha256}`,
+      `\nresource_sha256: ${"b".repeat(64)}`,
+    ),
+  );
+  expect(await changed(merged)).toBe(1);
+});
+
+test("a decision on a file that is not as recorded is refused", async () => {
+  const dir = withFile();
+  const never = await refused(dir);
+  expect(never.code).toBe("unrecorded-change");
+  expect(never.message).toContain("has no recorded SHA-256");
+  await reviewFiles(dir);
+  file(dir, "a.txt", "one more\n");
+  const late = await refused(dir);
+  expect(late.code).toBe("unrecorded-change");
+  expect(late.message).toContain("adaptrace review --files");
+  await reviewFiles(dir);
+  expect((await decide(dir, "approved")).json.confirm).toEqual([]);
+  // Not on this machine: the person is asked.
+  rmSync(join(dir, "f", "a.txt"));
+  const away = await decide(dir, "approved", "--write");
+  expect(away.json.written).toBe(true);
+  expect(away.json.confirm).toEqual([
+    expect.stringContaining("was not compared with resource_sha256"),
+  ]);
+  const unknown = (await decide(withFile({ resource: "../f/c" }), "approved"))
+    .json;
+  expect(unknown.confirm).toEqual([
+    expect.stringContaining("no SHA-256 tells what it was"),
+  ]);
+  expect(unknown.decision).not.toHaveProperty("resource_sha256");
+  // The files of sources are not a part of the request.
+  const sources = [{ title: "RFP", resource: "../f/b.txt" }];
+  const sourced = withFile({ resource: undefined, sources });
+  expect((await decide(sourced, "approved")).json.confirm).toEqual([]);
+});
+
+test("propose_decide names the tools for a file that changed", async () => {
+  const { call, close } = await tools(withFile());
+  const args = { path: CR, decision_state: "approved", by: "human:sato" };
+  const no = await call("propose_decide", args);
+  await close();
+  expect(no.isError).toBe(true);
+  expect(no.text).toContain("propose_review files: true");
+  expect(no.text).not.toContain("--");
 });

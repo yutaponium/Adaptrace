@@ -146,3 +146,4 @@
 * [ADR-147](adr-147-type-is-not-set.md) - setでは文書の型を変えられない
 * [ADR-148](adr-148-codes-by-action.md) - 段階を理由に断るコードを、対処の種類ごとに分ける
 * [ADR-149](adr-149-format3-migration-rules.md) - format 3への移行の細則を決める
+* [ADR-150](adr-150-decided-resource.md) - 変更要求の判断に、resourceとそのSHA-256を記録する

@@ -152,7 +152,7 @@ finalized: { by: human:sato, at: 2026-11-20T10:00:00+09:00, supersedes: /decisio
 | warning | `legacy-state` | v3.xの `state` が残っている（段階の検査） |
 | warning | `decision-state-mismatch` | 下書きの `decision_state` が承認か却下を示している。または、確定した文書の `decision_state` がどちらも示していない（段階の検査） |
 | warning | `invalid-decisions` | 変更要求の `decisions` が、`state`、`by`、`at`、`content` を持つ項目のリストでない。この場合は、判断の後の変更を調べない。または、`decision_state` が最後の判断と違う（段階の検査） |
-| warning | `changed-after-approval` | 変更要求の最後の判断が承認で、その後に意味か依存関係（`changes` を含む）が変わった。または、承認していない本文がマージで入った（段階の検査） |
+| warning | `changed-after-approval` | 変更要求の最後の判断が承認で、その後に意味か依存関係（`changes` を含む）が変わったか、`resource` が別のファイルやURLを指すようになった。または、承認していない本文か `resource` のファイルの記録がマージで入った（段階の検査） |
 | warning | `older-hash-method` | `content_sha256` が前の方式（`v1`）である。前の形式のブランチをマージしたときに起こる。バンドル全体の `adaptrace migrate` で移す（段階の検査） |
 | warning | `okf-version` | `okf_version` が0.2でない |
 | warning | `type-spelling` | 表の型を小文字やハイフンで書いている。または、表の型と1〜2文字だけ違う |
@@ -802,7 +802,7 @@ adaptrace review tasks/sender.md --keep-requests --by human:sato                
   - `review_requested` がリストでない文書と、`validate` のエラーがある文書。ただし、存在しない依存先（`dependency-target`）は除きます。`review` は依存関係を変えないためです。記録した後に、`link --remove` で外します
   - 読めない項目（`by` がない、`at` にUTCオフセットがないなど）がある文書。共通の検査で断ります。見直してから `migrate <文書> --reviewed --by <actor>` で記録します
   - `--keep-requests` で、依頼がない文書
-  - `--meaning-changed` で、内容が `content_sha256` と同じで、最後の見直しの後に変わった依存先（`stale` の `older-than-dependency`）も見直しの依頼もない文書。`--files` で記録する `resource` のファイルが、記録したときから変わっている文書は除きます
+  - `--meaning-changed` で、内容が `content_sha256` と同じで、最後の見直しの後に変わった依存先（`stale` の `older-than-dependency`）も見直しの依頼もない文書。`--files` で記録する `resource` のファイルが、記録したときから変わっているか、まだ記録がない文書は除きます（[ADR-150](../../.adaptrace/decisions/adr-150-decided-resource.md)）
 - 意味の変更は、本文の変更を伴わなくてもかまいません（[ADR-098](../../.adaptrace/decisions/adr-098-meaning-without-body.md)）。依存先の変更で意味が変わったと判断したときは、本文がそのままでも `--meaning-changed` を付けます。`generated` を書き、依存元を見直しの対象にします。「`verified` を書く前の確認」は行います
   - `content_sha256` の後に、`title`、依存関係のキー、`sources` が記録なしに変わっている文書。`--meaning-changed` があっても断ります。人が手で変更するのは本文だけとし、これらのキーはCLI、MCPのツール、skillで変更するためです。先に `stamp` で記録してください。手で変えた依存関係は、元に戻してから `link` で変更することもできます。`content_sha256` と比べます
   - `--meaning-changed` がなく、記録（`generated`、`verified`）がない文書。内容が記録されていないためです
@@ -828,7 +828,7 @@ adaptrace decide change-requests/cr-003.md --decision-state approved --agreed-by
 decision_state: approved
 decisions:
   - { state: rejected, agreed_by: A社 田中, agreed_at: 2026-12-10, by: human:sato, at: 2026-12-10T15:00:00+09:00, content: 3a1f09bc/77c0d2e4 }
-  - { state: approved, agreed_by: A社 田中, agreed_at: 2026-12-22, basis: /meetings/2026-12-22-weekly.md, by: human:sato, at: 2026-12-22T16:00:00+09:00, content: 91be44d0/77c0d2e4 }
+  - { state: approved, agreed_by: A社 田中, agreed_at: 2026-12-22, basis: /meetings/2026-12-22-weekly.md, by: human:sato, at: 2026-12-22T16:00:00+09:00, content: 91be44d0/77c0d2e4, resource: ../files/cr-003.xlsx, resource_sha256: 3f2a…c91e }
 ```
 
 - `decision_state` を `--decision-state` の値にし、同じ書き込みで `decisions` の末尾に1件を追加します。前の判断は残します。合意した人、日付、根拠は、前の判断から引き継ぎません。前と同じ値も記録できます。変更の後に、もう一度承認を得る場合があるためです
@@ -841,14 +841,21 @@ decisions:
 | `basis` | いいえ | 根拠の文書のバンドル絶対パス（`--basis`）。その変更要求自身は使い方の誤り。バンドルにない文書は `not-in-bundle` で断る。記録した後に文書がなくなったことは、調べない |
 | `by`、`at` | はい | 記録した人（`--by`）と日時（`--at`。既定は今） |
 | `content` | はい | 判断した時点の `content_sha256` の短縮形。形は `dependency_versions` の `of` と同じ |
+| `resource` | いいえ | 判断した時点の `resource` の値。文書に `resource` がなければ書かない |
+| `resource_sha256` | いいえ | 判断した時点の `resource_sha256` の値。`resource` がローカルのファイルを指し、SHA-256の記録があるときだけ書く |
 
 - 最後の判断は、`at` が最も新しい項目です。`at` が同じ項目があれば、後に書かれた方です
 - `--decision-state` の値は制限しません。承認、却下、保留のどれも意味しない値では、未決の変更要求として扱うことを `confirm` で示します。値の意味は、`adaptrace.yml` の `decision_states` で決めます
 - 承認の後に変わった変更要求をもう一度承認するときは、今の内容についての承認かを確認するよう `confirm` で示します。記録すると `changed-after-approval` が消えるためです
-- `content` は、`resource` の値と、`resource` と `sources` のファイルの内容を含みません。承認の後に `resource` を別のファイルやURLに変えても、`changed-after-approval` では警告しません。変えた場合は、判断を求めて `decide` でもう一度記録してください。ファイルの変更は `stale` が示し、`decide` と `changed-after-approval` は調べません。内容を `resource` のファイルに置く変更要求では、判断を記録する前に `stale` を確認し、変わっていれば `review --files` で先に記録してください。意味が変わった場合は `--meaning-changed` も付けます。承認した後にファイルが変わり、その変更を `--meaning-changed` なしで記録すると、`stale` にも `validate` にも示されなくなります
+- 判断の対象には、`resource` のファイルも含みます（[ADR-150](../../.adaptrace/decisions/adr-150-decided-resource.md)）。ファイルがないか読めない場合は断らず、照合できなかったことを `confirm` で示します。`sources` のファイルは参考の資料なので、調べません
+- 承認の後の `resource` の変更は、文書に書かれた記録だけで判定します。ファイルは読みません。記録していないファイルの変更は、`stale` が示します
+  - 別のファイルやURLに変えるか、`resource` を追加、削除すると、`changed-after-approval` で警告します。`review --files` で記録しても消えません。もう一度 `decide` で記録すると消えます
+  - 同じファイルを別の書き方で指した場合と、別の場所のファイルでもSHA-256の記録が同じ場合（移動、名前の変更）は、警告しません。`set` は `resource_sha256` を削除するので、移動した後は、`review --files` で記録するまで警告が出ます
+  - 同じファイルの内容が変わった場合は、本文と同じ扱いです。`review --files` だけの記録では警告せず、`--meaning-changed` を付けた記録では警告します。`verified` のない違いは、マージで入ったとみなして警告します
+  - URLの先の内容が変わったことは、分かりません
 - 次の場合は断ります
   - 変更要求（`Change Request`）でない文書と、廃止した変更要求。廃止した変更要求は、先に再開します
-  - 記録のない変更がある文書（`unrecorded-change`）と、内容の記録がない文書（`no-content-record`）。どの内容を判断したかを確定できないためです
+  - 記録のない変更がある文書（`unrecorded-change`）と、内容の記録がない文書（`no-content-record`）。`resource` のファイルが、記録したSHA-256と違うか、記録がない場合も `unrecorded-change` で断ります。先に `review --files` で記録します。意味が変わった場合は `--meaning-changed` も付けます。どの内容を判断したかを確定できないためです
   - `--at` が、その文書の最新の記録、`modified`、最後の判断より前の場合（`at-before-record`）
   - `decisions` の形が正しくない文書（`unsafe-edit`）。先に手で修正します
 - `generated` と `content_sha256` は変えません。依存元は見直しの対象になりません

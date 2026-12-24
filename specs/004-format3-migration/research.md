@@ -106,6 +106,7 @@ gitの条件は、`format: 3` への移行では、コミットしていない�
   - `generated.at` が、その判断の `at` より新しい（意味の変更を記録した。本文を変えない場合も含む）
   - `content` のフロントマター側の値が違う（`changes` などの依存関係を変えた）
   - `content` の本文側の値が違い、`generated` と判断のどちらよりも後の `verified` がない（承認していない本文が、マージで入った）。承認後に誤字を修正すると、必ずこの `verified` が残る。両方より後に別の見直しがあれば区別できないので、示さない
+  - `resource` が、承認したときと別のファイルかURLを指す。または、同じファイルのSHA-256の記録が違い、本文と同じ条件の `verified` がない（ADR-150）
 - **Rationale**: 本文の誤字の修正は `verified` に記録されるので、どちらにも当たらない。`link --add changes=...` は `generated` を進めないので、フロントマター側の値で見つける
 - **Alternatives considered**: `generated` だけで判定する。`changes` を加えても警告が出ない。`decisions` に `changes` の写しを加える。ADR-136の形を変えることになる
 
