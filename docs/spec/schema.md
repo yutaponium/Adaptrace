@@ -1038,11 +1038,11 @@ adaptrace health --unkeep tasks/a.md:redundant-dependency=depends_on:/tasks/c.md
 
 変わった文書の直接の依存元（`depends_on`・`derived_from`・`satisfies`）と、その文書を `amends` で改めた文書ごとに、見直しが必要かを判定する材料を示します。LLMがあれば、判定と更新案も出します（[ADR-013](../../.adaptrace/decisions/adr-013-llm-assess.md)）。ファイルには書きません。
 
-- 対象は、`impact` で `needs review` が付く直接の依存元です。`--all` を付けると、付かないものも含めます
+- 対象は、`impact` で `needs review` が付く直接の依存元と、見直しが要るかを判定できない直接の依存元です。`--all` を付けると、付かないものも含めます
 - 間接の依存元は対象にしません。直接の依存元を更新してから、その文書について `assess` を実行します
 - 依存元ごとに、依存先の差分を示します。比較するのは、その依存元を最後に変えたgitのコミットでの依存先と、今の作業ツリーの依存先です。依存元にコミットがないか、そのコミットに依存先がなければ、前の版は「不明」です
 - 依存先が変わったかは、`stale` と同じく `dependency_versions` の版で判定します。gitの差分は、何が変わったかを示す材料にだけ使います（[ADR-101](../../.adaptrace/decisions/adr-101-assess-versions.md)）。版が変わっていて、依存元を最後に変えたコミットの依存先が、依存元が見直したときの版でなければ、前の版を「不明」とします。差分が変更の一部しか示さないか、何も示さないためです。依存先の変更と依存元の変更を、1つのコミットに入れた場合などです
-- 依存元から見た依存先の今の状態を、`shown` のリストに示します。変わった文書を見ている依存先ごとに1つです。`target` は依存元が指す文書、`to` は行き着く文書、`standing` はその効力、`since` は前の見直しから変わった理由です。`standing` は `live`（有効）、`rejected`、`retired`、`null`（判定できない）のどれかです
+- 依存元から見た依存先の今の状態を、`shown` のリストに示します。変わった文書を見ている依存先ごとに1つです。`target` は依存元が指す文書、`to` は行き着く文書、`standing` はその効力、`problem` は判定できない理由、`since` は前の見直しから変わった理由です。`standing` は `live`（有効）、`rejected`、`retired`、`null`（判定できない）のどれかです
 - それらを置き換えた文書と、改めた文書は、`related` に示します。`path`、`relation`（`replaces` か `amends`）、相手の `of`、`standing` を持ちます。LLMに渡す指示と、MCPの `assess_context` には、有効な文書の内容だけを含めます
 - 依存先が却下か廃止になっている依存元と、依存先の効力を判定できない依存元は、LLMに判定させません。人が判断する文書として、理由を `askPerson` に示します。前の見直しから何も変わっていない依存元（`unchanged`）は除きます。MCPの `assess_context` は、この依存元の本文を返しません。`askPerson` は終了コードを変えません
 - JSONの各要素には、`impact` と同じ `to`、`version`、`reviewedVersion`、`since` を示します

@@ -6,11 +6,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadBundle } from "../src/core/bundle";
 import { buildGraph } from "../src/core/graph";
+import { V1 } from "../src/core/hash";
 import { lastUpdated } from "../src/core/history";
 import { assessContext } from "../src/llm/assess";
 import { buildPrompt } from "../src/llm/llm";
 import { asked, putDocs, tools } from "./ask";
-import { seenRecords } from "./hashed";
+import { baselined, seenRecords } from "./hashed";
 import { amends, type Docs, fin, item, off, record, stamp } from "./states";
 
 const root = mkdtempSync(join(tmpdir(), "adaptrace-switch-"));
@@ -326,7 +327,10 @@ test("assess tells no standing past a document nothing is told of", async () => 
   });
   const { shown, askPerson } = await assessed(dir, target, DESIGN);
   expect(shown).toMatchObject([{ standing: null, since: null }]);
-  expect(askPerson).toContain("is in effect cannot be told");
+  expect(askPerson).toContain(`${target}: `);
+  // Not left out of a run without --all, though it is not known to need one.
+  const { json } = await asked(["assess", target, "--bundle", dir]);
+  expect(json.items).toMatchObject([{ path: DESIGN, askPerson }]);
 });
 
 test("assess leaves a dependency not in effect to a person, and asks no LLM", async () => {
@@ -346,6 +350,16 @@ test("assess leaves a dependency not in effect to a person, and asks no LLM", as
   await mcp.close();
   expect(tool.json.items).toMatchObject([{ path: DESIGN, askPerson }]);
   expect(tool.json.items[0].content).toBeUndefined();
+});
+
+test("assess tells that the record of the dependent itself is of format 2", async () => {
+  const dir = join(root, "assess-older");
+  putDocs(dir, { [target]: decision });
+  const text = `---\ntype: Task\ntitle: b\ndepends_on: /${target}\ngenerated: { by: "human:a", at: "2026-01-02T10:00:00+09:00" }\n---\n\n# b\n`;
+  writeFileSync(join(dir, "d/b.md"), baselined(text, "d/b.md", V1));
+  const { json } = await asked(["assess", target, "--bundle", dir]);
+  expect(json.items).toHaveLength(1);
+  expect(json.items[0].askPerson).toMatch(/^d\/b\.md: .*adaptrace migrate/);
 });
 
 test("assess shows a document as its own replacement of it leaves it", async () => {

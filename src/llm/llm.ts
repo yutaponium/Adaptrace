@@ -46,7 +46,7 @@ export const ANSWER_FORMAT = `Answer with one JSON object and nothing else:
 // How what the dependent names looks to it now, and what of that differs from
 // its last review, but for the text, which the diff or the current text shows.
 export function lookLines(item: AssessItem): string[] {
-  return item.shown.map(({ target, to, standing, since }) => {
+  return item.shown.map(({ target, to, standing, problem, since }) => {
     const leads =
       to === target
         ? `${item.path} names ${target}.`
@@ -68,7 +68,9 @@ export function lookLines(item: AssessItem): string[] {
     return [
       leads,
       standing === null
-        ? `Whether ${to} is in effect cannot be told.`
+        ? problem === null
+          ? `Whether ${to} is in effect cannot be told.`
+          : `It cannot be told: ${problem}.`
         : holds[standing],
       ...(now.length === 0
         ? []

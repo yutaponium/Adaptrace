@@ -844,23 +844,28 @@ describe("documents of format 2 that depend on each other, in a bundle of format
     expect(await reviewed(dir)).toEqual(["changed"]);
   });
 
-  test("one revoked, and not of status deprecated, is not replaced by a merge", async () => {
-    const dir = await merged3();
-    const at1 = 'by: "human:sato", at: "2026-01-01T10:00:00+09:00"';
-    const decision = (lines: string) =>
-      doc("Decision", `generated: ${at("01")}\n${lines}`);
-    const old = decision(
-      `decision_state: accepted\nfinalized: { ${at1}, revoked: { ${at1}, reason: "x" } }`,
-    );
-    put(dir, "d/old.md", baselined(old, "d/old.md", V2));
-    const next = decision("state: accepted\nsupersedes: /d/old.md");
-    put(dir, "d/new.md", hashed(next, "d/new.md"));
-    const p = await plan(dir);
-    expect(p.changes).toEqual([]);
-    expect(p.refused).toMatchObject([
-      { code: "replacement-to-fix", path: "d/new.md" },
-    ]);
-  });
+  test.each(["accepted", "proposed", "rejected"])(
+    "one revoked is not replaced by a merge of one %s",
+    async (state) => {
+      const dir = await merged3();
+      const at1 = 'by: "human:sato", at: "2026-01-01T10:00:00+09:00"';
+      const decision = (lines: string) =>
+        doc("Decision", `generated: ${at("01")}\n${lines}`);
+      const old = decision(
+        `decision_state: accepted\nfinalized: { ${at1}, revoked: { ${at1}, reason: "x" } }`,
+      );
+      put(dir, "d/old.md", baselined(old, "d/old.md", V2));
+      const next = decision(`state: ${state}\nsupersedes: /d/old.md`);
+      put(dir, "d/new.md", hashed(next, "d/new.md"));
+      const { changes, refused } = await plan(dir);
+      expect(changes).toEqual([]);
+      expect(refused).toMatchObject([
+        { code: "replacement-to-fix", path: "d/new.md" },
+      ]);
+      expect(refused[0]?.message).toContain("retired");
+      expect(refused[0]?.message).not.toContain("in effect");
+    },
+  );
 
   test("one retired by what replaced it is told to a person", async () => {
     const dir = await merged3();

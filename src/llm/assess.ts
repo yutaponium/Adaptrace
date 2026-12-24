@@ -10,7 +10,7 @@ import { parseDocument } from "../core/frontmatter";
 import type { EdgeKind, Graph } from "../core/graph";
 import { git, type Updated } from "../core/history";
 import { impact, propagates } from "../core/impact";
-import { lifecycle } from "../core/lifecycle";
+import { type Lifecycle, lifecycle, phaseOf } from "../core/lifecycle";
 import {
   type Against,
   type Beside,
@@ -63,25 +63,32 @@ export interface AssessItem {
 }
 
 function askPersonOf(
+  lc: Lifecycle,
   path: string,
   shown: readonly Omit<Shown, "beside">[],
   beside: readonly Beside[],
 ): string | null {
+  const untold = (at: string) => `whether ${at} is in effect cannot be told`;
+  const phase = phaseOf(lc, path);
   const why = new Set([
-    ...shown.flatMap(({ to, standing }) =>
+    ...(phase.ok ? [] : [phase.problem.message]),
+    ...shown.flatMap(({ to, standing, problem }) =>
       standing === "live"
         ? []
-        : standing === null
-          ? [untold(to)]
-          : [`${to} is ${standing}`],
+        : [
+            problem ??
+              (standing === null ? untold(to) : `${to} is ${standing}`),
+          ],
     ),
-    ...beside.filter((b) => b.standing === null).map((b) => untold(b.path)),
+    // Told by the problem of what it amends, where that is compared.
+    ...(shown.some((s) => s.problem !== null)
+      ? []
+      : beside.filter((b) => b.standing === null).map((b) => untold(b.path))),
   ]);
   return why.size === 0
     ? null
     : `${[...why].join("; ")}: a person decides what that means for ${path}`;
 }
-const untold = (path: string) => `whether ${path} is in effect cannot be told`;
 
 export interface Related extends Beside {
   // Null for one that is not in effect: it does not tell what holds.
@@ -143,8 +150,11 @@ export async function assessContext(
   const current = await readFile(join(bundle.root, target), "utf8");
   const items: AssessItem[] = [];
   const lc = lifecycle(bundle);
+  const untold = new Set(report.unknown.map((u) => u.path));
   for (const a of report.affected) {
-    if (a.depth !== 1 || (!a.needsReview && !options.all)) continue;
+    // One that cannot be told is not left out unseen.
+    const listed = a.needsReview || untold.has(a.path) || options.all;
+    if (a.depth !== 1 || !listed) continue;
     const kinds = graph.edges
       .filter((e) => e.from === a.path && e.to === target && propagates(e))
       .map((e) => e.kind);
@@ -172,7 +182,8 @@ export async function assessContext(
         s.beside.map((b) => [`${b.path}\n${b.relation}\n${b.of}`, b] as const),
       ),
     );
-    const unchanged = since?.length === 0 && !a.requested && diff === "";
+    const unchanged =
+      since?.length === 0 && !a.requested && diff === "" && !untold.has(a.path);
     items.push({
       path: a.path,
       // None of its own: it named a document the target replaced.
@@ -186,7 +197,7 @@ export async function assessContext(
       change: whole ? diff : null,
       askPerson: unchanged
         ? null
-        : askPersonOf(a.path, shown, [...beside.values()]),
+        : askPersonOf(lc, a.path, shown, [...beside.values()]),
       shown: shown.map(({ beside: _, ...s }) => s),
       related: await Promise.all(
         [...beside.values()].map(async (r) => ({

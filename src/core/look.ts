@@ -559,6 +559,8 @@ export interface Shown {
   target: string;
   to: string;
   standing: Standing | null;
+  // Why it cannot be told, which may be the record of the viewer itself.
+  problem: string | null;
   // What differs from the last review; empty when nothing does, null when it
   // is not compared, or cannot be told.
   since: Since[] | null;
@@ -603,6 +605,7 @@ function shownOf(lc: Lifecycle, viewer: string, s: TargetState): Shown {
     to,
     // Where it leads cannot be told past a document nothing is told of.
     standing: s.state === "unknown" ? null : standingIn(to, except),
+    problem: s.state === "unknown" ? s.problem.message : null,
     since: s.state === "changed" ? s.since : s.state === "same" ? [] : null,
     beside: [
       ...through.slice(1).map((path, i) => ({
