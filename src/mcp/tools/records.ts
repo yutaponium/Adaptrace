@@ -443,7 +443,7 @@ export function registerProposeReview(
           .boolean()
           .optional()
           .describe(
-            "The review changed the meaning of the body: generated, not verified. Leave it out for no change or a wording fix. With the body unchanged, it records that a change of a dependency, or what a review request tells, changed the meaning (ADR-098); refused when the document has neither",
+            "The review changed the meaning of the body: generated, not verified. Leave it out for no change or a wording fix. With the body unchanged, it records that a change of a dependency, or what a review request tells, changed the meaning (ADR-098), or, with files, that the file of resource did; refused when the document has none of these",
           ),
         because: z
           .array(z.string())

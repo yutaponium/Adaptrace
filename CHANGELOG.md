@@ -38,7 +38,7 @@
   - `progress` は、変更要求自身とも比べる。廃止した文書だけを経由して届く文書は、その先の見直しを待たない
 - 書き込むコマンドが、文書の段階でできない操作を断るようにした（ADR-134、互換性のない変更）。確定した文書では、本文と題を変えられず、追加できる依存先は根拠（`derived_from`、`depends_on`）だけになる。廃止した文書は、見直しも変更の記録もできない。`sync` は、段階で許されない取り込みのタスクだけを外す。`assess` は、許されない更新案を作らず、`withheld` に理由を示す
 - `supersede` とMCPの `propose_supersede` は、いつも断るようにした（ADR-134、互換性のない変更）。置き換えは、後の版で、新しい文書の `finalize` によって行う。`link` で、下書きに `supersedes` と `amends` を加えられるようにした
-- `review --files --meaning-changed` で、SHA-256の記録がない `resource` のファイルも、意味の変更として記録できるようにした（ADR-150）。`set` で `resource` を別のファイルに変えた後は、これまで `meaning-unchanged` で断っていた
+- `review --files --meaning-changed` で、SHA-256の記録がない `resource` のファイルも、意味の変更として記録できるようにした（ADR-150）。`set` で `resource` を別のファイルに変えた後は、これまで `meaning-unchanged` で断っていた。`resource` のファイルを記録するときは、`sources` のファイルが読めなくても断らず、JSONの `unread` に示す
 - `set` で `type` を変えられないようにした（ADR-147、互換性のない変更）。`decisions` などの記録と写しのキーも断る。変更要求の `decision_state` は変えられず、`decide` を案内する。`--unset` は、キーがあるかより先に、段階で許されるかを確認する
 - `validate` の `dependency-cycle` は、見直しの連鎖の循環では、確定も廃止もしていない文書だけの循環を数えるようにした。`stale-generated` などの `records` は、文書の段階でできるコマンドだけを返し、どちらもできなければ、代わりに行うことを `advice` に示す
 - `health` の `deprecated-target` は、置き換え先までたどった結果が廃止した文書である依存だけを示すようにした。対象は、確定も廃止もしていない文書である。JSONの `replacedBy` は、行き着く廃止した文書 `leadsTo` に変えた（互換性のない変更）

@@ -802,11 +802,11 @@ adaptrace review tasks/sender.md --keep-requests --by human:sato                
   - A document whose `title`, dependency keys or `sources` changed after `content_sha256` without a record, with `--meaning-changed` too. A person edits only the body by hand; these keys are changed with the CLI, the MCP tools or the skills. Record the change with `stamp` first. A dependency edited by hand can also be undone and then changed with `link`. The content is compared with `content_sha256`
   - Without `--meaning-changed`, a document with no record (`generated`, `verified`): its content was never recorded
   - A document that does not follow the rules ("The entry check" above), with `--meaning-changed` too. When the whole document was reviewed, record it with `migrate <document> --reviewed --by <actor>`
-  - `--files` for a document whose `resource` and `sources` name no local file, or name a file that cannot be read
+  - `--files` for a document whose `resource` and `sources` name no local file, or name a file that cannot be read. When the SHA-256 of the `resource` file is recorded anew, a file of `sources` that cannot be read is not refused: its record stays, and `unread` names it
 - `--keep-requests` with `--meaning-changed` or `--because` is a usage error
 - The new body can be given with `--body-file <file>` ([ADR-111](../../.adaptrace/decisions/adr-111-body-file-for-records.md)). The body and the record are written in one write, as with `stamp` ("Recording an update" above)
 - By default it only shows the diff; `--write` writes it. `--at` follows the rules of `stamp`
-- `--format json`: returns `path`, `record`, `settled`, `kept`, `recorded`, `written`, `diff`, `newIssues`, `errors` and `writeError`. `settled` is the `because` of each removed entry (`null` when it has none), `kept` the number of entries left, and `recorded` the keys recorded with `--files` (`resource_sha256`, `sources`)
+- `--format json`: returns `path`, `record`, `settled`, `kept`, `recorded`, `unread`, `written`, `diff`, `newIssues`, `errors` and `writeError`. `settled` is the `because` of each removed entry (`null` when it has none), `kept` the number of entries left, `recorded` the keys recorded with `--files` (`resource_sha256`, `sources`), and `unread` the files of `sources` that could not be read, so were not recorded
 - The exit code is the same as for `stamp`
 - The MCP `propose_review` makes its draft with the same code. `body` passes a fix of the body made in the review; an empty body is refused. `keepRequests` stands for `--keep-requests`
 

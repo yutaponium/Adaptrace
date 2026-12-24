@@ -779,13 +779,39 @@ test("a decision on a file that is not as recorded is refused", async () => {
   const unknown = (await decide(withFile({ resource: "../f/c" }), "approved"))
     .json;
   expect(unknown.confirm).toEqual([
-    expect.stringContaining("no SHA-256 tells what it was"),
+    expect.stringContaining("has no recorded SHA-256"),
   ]);
   expect(unknown.decision).not.toHaveProperty("resource_sha256");
   // The files of sources are not a part of the request.
   const sources = [{ title: "RFP", resource: "../f/b.txt" }];
   const sourced = withFile({ resource: undefined, sources });
   expect((await decide(sourced, "approved")).json.confirm).toEqual([]);
+});
+
+test("a source that is not here does not stop the record of the resource", async () => {
+  const sha256 = "c".repeat(64);
+  const sources = [
+    { title: "RFP", resource: "../f/rfp.txt", sha256 },
+    { title: "Notes", resource: "../f/b.txt" },
+  ];
+  const because = { ...stamp(2), because: "/d/a.md" };
+  const dir = withFile({ sources, review_requested: [because] });
+  // Its requests are not settled without a word.
+  expect((await refused(dir)).message).toContain("--keep-requests");
+  const args = ["review", CR, "--files", "--keep-requests", ...BY];
+  const { json } = await asked([...args, "--bundle", dir, "--write"]);
+  expect(json).toMatchObject({
+    recorded: ["resource_sha256", "sources"],
+    unread: ["../f/rfp.txt"],
+    written: true,
+  });
+  const fm = await frontmatter(dir);
+  expect(fm.sources).toMatchObject([{ sha256 }, { title: "Notes" }]);
+  expect(fm.review_requested).toHaveLength(1);
+  expect((await decide(dir, "approved", "--write")).code).toBe(0);
+  // Alone, it is refused as before: nothing of it can be recorded.
+  const again = await asked([...args, "--bundle", dir]);
+  expect(again.err).toContain("../f/rfp.txt cannot be read");
 });
 
 test("propose_decide names the tools for a file that changed", async () => {

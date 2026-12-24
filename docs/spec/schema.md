@@ -807,11 +807,11 @@ adaptrace review tasks/sender.md --keep-requests --by human:sato                
   - `content_sha256` の後に、`title`、依存関係のキー、`sources` が記録なしに変わっている文書。`--meaning-changed` があっても断ります。人が手で変更するのは本文だけとし、これらのキーはCLI、MCPのツール、skillで変更するためです。先に `stamp` で記録してください。手で変えた依存関係は、元に戻してから `link` で変更することもできます。`content_sha256` と比べます
   - `--meaning-changed` がなく、記録（`generated`、`verified`）がない文書。内容が記録されていないためです
   - 規則に合わない文書（上の「共通の検査」）。`--meaning-changed` があっても断ります。文書の全体を見直したなら、`migrate <文書> --reviewed --by <actor>` で記録します
-  - `--files` で、`resource` と `sources` がローカルのファイルを指していない文書と、指しているファイルが読めない文書
+  - `--files` で、`resource` と `sources` がローカルのファイルを指していない文書と、指しているファイルが読めない文書。ただし、`resource` のファイルのSHA-256を新しく記録する場合は、`sources` のファイルが読めなくても断りません。読めないファイルの記録はそのまま残し、`unread` で示します
 - `--keep-requests` と、`--meaning-changed` か `--because` を一緒に指定するのは、使い方の誤りです
 - 新しい本文は、`--body-file <ファイル>` で渡せます（[ADR-111](../../.adaptrace/decisions/adr-111-body-file-for-records.md)）。本文と記録を1回で書きます。扱いは `stamp` と同じです（上の「記録の更新」）
 - 既定では差分を示すだけです。`--write` を付けると書き込みます。`--at` の決まりは `stamp` と同じです
-- `--format json`：`path`、`record`、`settled`、`kept`、`recorded`、`written`、`diff`、`newIssues`、`errors`、`writeError` を返します。`settled` は外した項目の `because`（ない項目は `null`）、`kept` は残した項目の数、`recorded` は `--files` で記録したキー（`resource_sha256`、`sources`）です
+- `--format json`：`path`、`record`、`settled`、`kept`、`recorded`、`unread`、`written`、`diff`、`newIssues`、`errors`、`writeError` を返します。`settled` は外した項目の `because`（ない項目は `null`）、`kept` は残した項目の数、`recorded` は `--files` で記録したキー（`resource_sha256`、`sources`）、`unread` は読めずに記録しなかった `sources` のファイルです
 - 終了コードは `stamp` と同じです
 - MCPの `propose_review` は、同じ処理で案を作ります。`body` で、見直しでの本文の修正を渡せます。空の本文は断ります。`keepRequests` は `--keep-requests` に当たります
 

@@ -38,6 +38,9 @@ export interface SettleChange {
 // named in resource and sources (resource_sha256, sources).
 export interface ReviewChange extends SettleChange {
   recorded: string[];
+  // The files of sources that cannot be read here, as written: their record
+  // stays, and stale goes on telling of them.
+  unread: string[];
   // What the review records (ADR-088), as the table in record-kind reads.
   kind?: RecordKind;
 }
@@ -269,6 +272,7 @@ function planReviewed(
   if (typeof start !== "string") return start;
   // The files named in resource and sources: recorded only when the
   // person reviewed them too (stale keeps them otherwise).
+  let unread: string[] = [];
   if (options.files) {
     const named = localResources(bundle, doc);
     if (named.length === 0) {
@@ -277,11 +281,13 @@ function planReviewed(
         error: `${path} names no local file in resource or sources; leave out --files`,
       };
     }
-    const unreadable = named.filter((r) => fileSha256(r.file) === null);
-    if (unreadable.length > 0) {
+    unread = named.filter((r) => fileSha256(r.file) === null).map((r) => r.raw);
+    // The file of resource is the content, which decide needs recorded: a
+    // source that is not here does not stop that (ADR-150).
+    if (unread.length > 0 && !original) {
       return {
         ...why("unreadable-file", path, null),
-        error: `${path}: ${unreadable.map((r) => r.raw).join(", ")} cannot be read, so its SHA-256 cannot be recorded; fix resource or sources first`,
+        error: `${path}: ${unread.join(", ")} cannot be read, so its SHA-256 cannot be recorded; fix resource or sources first`,
       };
     }
   }
@@ -333,6 +339,7 @@ function planReviewed(
     kept: kept.length,
     record: options.changed ? "generated" : "verified",
     recorded: Object.keys(files),
+    unread,
   };
 }
 
@@ -348,7 +355,7 @@ function hasReasonToReview(
 }
 
 export function unchangedError(path: string, option: string): string {
-  return `${path}: its content has not changed since Adaptrace last wrote or recorded it, and no dependency changed since its review nor a review request tells its meaning changed; leave out ${option} to record the review with verified`;
+  return `${path}: its content has not changed since Adaptrace last wrote or recorded it, and no dependency changed since its review nor a review request tells its meaning changed (a changed file of resource does, with --files); leave out ${option} to record the review with verified`;
 }
 
 // Whether the content is the one Adaptrace last wrote or recorded.

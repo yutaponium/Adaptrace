@@ -172,7 +172,11 @@ export function planDecide(
         resource.sha256 === null
           ? "has no recorded SHA-256"
           : "is not as it was recorded"
-      }; record it first with adaptrace review --files, and --meaning-changed when its meaning changed, then run decide`,
+      }; record it first with adaptrace review --files, and --meaning-changed when its meaning changed${
+        [fm.review_requested ?? []].flat().length > 0
+          ? ", or else --keep-requests to leave its review requests"
+          : ""
+      } (the files of sources are recorded as reviewed too), then run decide`,
     };
   }
   const had = decisionsOf(fm);
@@ -223,11 +227,11 @@ export function planDecide(
   const confirm = toldOf([allowed]);
   if (resource.file !== null && hash === null) {
     confirm.push(
-      `the file of its resource (${resource.raw}) cannot be read here, so ${
+      `the file of its resource (${resource.raw}) cannot be read here, ${
         resource.sha256 === null
-          ? "no SHA-256 tells what it was when it was decided on"
-          : "it was not compared with resource_sha256"
-      }: check that the decision is about that file as recorded`,
+          ? "and has no recorded SHA-256, so the decision does not tell what it held: check that the right file was decided on"
+          : "so it was not compared with resource_sha256: check that the decision is about that file as recorded"
+      }`,
     );
   }
   const states = readDecisionStates(bundle.root);
