@@ -105,7 +105,7 @@ gitの条件は、`format: 3` への移行では、コミットしていない�
 - **Decision**: 完了と、判断の結果（承認、却下、保留、未決）を求める関数を `core/state.ts` に置く。判断の結果を求める処理は、機能1の `lifecycle.ts` の中から移し、両方が同じ関数を使う。`changed-after-approval` は、最後の判断が承認で、次のどれかのときに示す
   - `generated.at` が、その判断の `at` より新しい（意味の変更を記録した。本文を変えない場合も含む）
   - `content` のフロントマター側の値が違う（`changes` などの依存関係を変えた）
-  - `content` の本文側の値が違い、`generated` 以降の `verified` がない（承認していない本文が、マージで入った）。誤字の修正は、必ず `generated` 以降の `verified` を残す。どちらかのブランチに後の見直しがあれば区別できないので、示さない
+  - `content` の本文側の値が違い、`generated` と判断のどちらよりも後の `verified` がない（承認していない本文が、マージで入った）。承認の後の誤字の修正は、必ずこの `verified` を残す。両方より後に別の見直しがあれば区別できないので、示さない
 - **Rationale**: 本文の誤字の修正は `verified` に記録されるので、どちらにも当たらない。`link --add changes=...` は `generated` を進めないので、フロントマター側の値で見つける
 - **Alternatives considered**: `generated` だけで判定する。`changes` を加えても警告が出ない。`decisions` に `changes` の写しを加える。ADR-136の形を変えることになる
 

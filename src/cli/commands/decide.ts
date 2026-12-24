@@ -59,7 +59,13 @@ export async function runDecide({
   const proposed = proposeFiles(bundle, [change]);
   const errors = proposed.newIssues.some((i) => i.severity === "error");
   const write = values.write ?? false;
-  const planRead = readSha256(bundle, [path]);
+  // The document that shows the decision was read too.
+  const { basis } = change.decision;
+  const planRead = readSha256(
+    bundle,
+    [path],
+    basis === undefined ? [] : [basis.slice(1)],
+  );
   const notExpected =
     write && !errors ? expectRefusal(planRead, expected, [path]) : null;
   const outcome =

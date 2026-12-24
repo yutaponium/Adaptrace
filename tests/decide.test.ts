@@ -338,7 +338,9 @@ test("a text a merge brought that was not approved is told", async () => {
   const [ours, theirs] = [bundleOf(), bundleOf()];
   await decide(ours, "approved", ...at(5), "--write");
   writeFileSync(join(theirs, CR), `${text(theirs)}\nTwice as much.\n`);
-  await does(theirs, "review", CR, "--meaning-changed", ...at(4), "--write");
+  await does(theirs, "review", CR, "--meaning-changed", ...at(3), "--write");
+  // A review before the approval tells nothing of a fix after it.
+  await does(theirs, "review", CR, ...at(4), "--write");
   const decisions = /\ndecisions:\n.*(?=\n)/.exec(text(ours))?.[0] ?? "";
   writeFileSync(
     join(theirs, CR),
@@ -348,6 +350,30 @@ test("a text a merge brought that was not approved is told", async () => {
   );
   expect((await frontmatter(theirs)).decisions).toHaveLength(1);
   expect(await changed(theirs)).toBe(1);
+});
+
+test("what cannot be the agreement is a usage error", async () => {
+  const dir = bundleOf();
+  for (const wrong of [
+    ["--agreed-by", "null"],
+    ["--basis", CR],
+    // After the record itself.
+    ["--agreed-at", "2026-01-04", ...at(3)],
+    ["--agreed-at", stamp(4).at, ...at(3)],
+  ]) {
+    expect((await decide(dir, "approved", ...wrong)).code).toBe(2);
+  }
+  const same = ["--agreed-at", "2026-01-03", ...at(3)];
+  expect((await decide(dir, "approved", ...same)).code).toBe(0);
+});
+
+test("--expect-sha256 covers the document that shows the decision", async () => {
+  const dir = bundleOf();
+  const basis = ["--basis", "m/weekly.md"];
+  const { readSha256 } = (await decide(dir, "approved", ...basis)).json;
+  writeFileSync(join(dir, "m/weekly.md"), `${text(dir, "m/weekly.md")}More.\n`);
+  const again = (await decide(dir, "approved", ...basis)).json;
+  expect(again.readSha256).not.toBe(readSha256);
 });
 
 test("the last decision is the latest one, and decision_state has to tell it", async () => {
@@ -371,7 +397,7 @@ test("the last decision is the latest one, and decision_state has to tell it", a
   // The change after the approval is told with either.
   for (const [state, count] of [
     ["approved", 0],
-    ["Approved", 0],
+    ["Approved", 1],
     ["rejected", 1],
   ] as const) {
     expect(await told(state)).toBe(count);
@@ -379,7 +405,7 @@ test("the last decision is the latest one, and decision_state has to tell it", a
   }
   const again = await decide(dir, "approved", ...at(6), "--write");
   expect(again.json.confirm).toEqual([
-    expect.stringContaining("changed after it was approved"),
+    expect.stringContaining("is not what was approved before"),
   ]);
   expect(await issues(dir, "invalid-decisions")).toEqual([]);
   expect(await changed(dir)).toBe(0);
@@ -393,9 +419,12 @@ test("an approval of a request changed since the last one says so", async () => 
   writeFileSync(join(dir, CR), `${text(dir)}\nTwice as much.\n`);
   await does(dir, "review", CR, "--meaning-changed", ...at(4), "--write");
   expect((await decide(dir, "approved", ...agreed)).json.confirm).toEqual([
-    expect.stringContaining("changed after it was approved"),
+    expect.stringContaining("is not what was approved before"),
   ]);
   expect((await decide(dir, "rejected")).json.confirm).toEqual([]);
+  // Nor does a decision between hide it.
+  await decide(dir, "deferred", ...at(5), "--write");
+  expect((await decide(dir, "approved")).json.confirm).toHaveLength(1);
 });
 
 test("--expect-sha256 records a decision only on what the preview showed", async () => {

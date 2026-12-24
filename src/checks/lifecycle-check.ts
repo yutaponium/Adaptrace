@@ -5,7 +5,6 @@
 import { type Bundle, type Concept, findLine } from "../core/bundle";
 import {
   CONFIG_FILE,
-  decisionStateKey,
   notMigrated,
   readConfig,
   readDecisionStates,
@@ -30,6 +29,7 @@ import {
   outcomeOf,
 } from "../core/state";
 import { ownOf } from "../core/version";
+import { judge } from "./actions";
 import type { Issue } from "./issue";
 import { migrateBundleCommand } from "./next-command";
 
@@ -243,12 +243,11 @@ function checkStates(lc: Lifecycle, concept: Concept, tell: Tell) {
   }
 }
 
-// The last decision about a change request still worked on, or undefined:
-// decide takes no other, so nothing could be done about it.
+// The last decision about a change request, or undefined where decide is
+// refused (a retired one, or a version): nothing could be done about it.
 function lastDecision(lc: Lifecycle, { path, frontmatter: fm }: Concept) {
   if (fm.type !== "Change Request") return undefined;
-  const phase = phaseOf(lc, path);
-  if (!phase.ok || phase.phase === "retired") return undefined;
+  if (judge(lc, path, "decide").verdict === "refused") return undefined;
   return lastDecided(decisionsOf(fm));
 }
 
@@ -256,8 +255,8 @@ function lastDecision(lc: Lifecycle, { path, frontmatter: fm }: Concept) {
 // meaning was recorded after it (generated), of the text or not, or a
 // dependency changed, which may write no generated (the frontmatter side of the
 // hash). A body alone that differs is a fix of the wording, which leaves a
-// verified after generated; without one, a merge brought a text that was not
-// approved. Where a review followed on either branch, the two look the same.
+// verified after generated and the decision; without one, a merge brought a text that was not
+// approved. A review after both, of any text, makes the two look the same.
 export function changedSinceApproval(
   { generated, verified, ...fm }: Frontmatter,
   last: Decided | undefined,
@@ -271,11 +270,15 @@ export function changedSinceApproval(
   const links = (of: string) => of.split("/")[0];
   const reviewed = [verified]
     .flat()
-    .some((v) => recordTime(v) >= recordTime(generated));
+    .some(
+      (v) =>
+        recordTime(v) >= recordTime(last) &&
+        !(recordTime(v) < recordTime(generated)),
+    );
   return (
     recordTime(generated) > recordTime(last) ||
     links(now) !== links(last.content) ||
-    (now !== last.content && !reviewed && generated !== undefined)
+    (now !== last.content && !reviewed)
   );
 }
 
@@ -294,14 +297,13 @@ function checkApproval(lc: Lifecycle, concept: Concept, tell: Tell) {
   const last = lastDecision(lc, concept);
   if (last === undefined) return;
   // decide writes both: a merge or an edit by hand did this.
-  const said = (value: unknown) => decisionStateKey(String(value ?? ""));
-  if (said(fm.decision_state) !== said(last.state)) {
+  if (String(fm.decision_state ?? "").trim() !== String(last.state).trim()) {
     tell(
       "warning",
       "invalid-decisions",
-      "decisions",
+      Object.hasOwn(fm, "decision_state") ? "decision_state" : "decisions",
       `decision_state is not what the last decision tells ('${last.state}', ${last.at})`,
-      "correct decision_state by hand, or record what was decided with adaptrace decide",
+      "ask what was decided; correct decision_state by hand if the last decision holds, or record another with adaptrace decide",
     );
   }
   const states = readDecisionStates(lc.bundle.root);
@@ -310,8 +312,8 @@ function checkApproval(lc: Lifecycle, concept: Concept, tell: Tell) {
     "warning",
     "changed-after-approval",
     "decisions",
-    `its meaning or its dependencies changed after it was approved (${last.at})`,
-    "if it is still approved as it is now, or was decided on again, record that with adaptrace decide",
+    `it is not what was approved (${last.at}): its meaning, its text or its dependencies changed`,
+    "ask whoever approves it about the request as it is now, and record the answer with adaptrace decide; do not approve it yourself",
   );
 }
 

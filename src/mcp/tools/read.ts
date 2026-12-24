@@ -33,7 +33,9 @@ export function registerValidate(
         strict: z
           .boolean()
           .optional()
-          .describe("Also report missing recommended keys"),
+          .describe(
+            "Also report missing recommended keys, and the agreement the last decision about a change request lacks",
+          ),
       },
       annotations: READ_ONLY,
     },

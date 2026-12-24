@@ -51,17 +51,29 @@ export interface DecideChange {
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-// Why `at` is no time an agreement was made at, or null.
-function wrongAgreedAt(at: string, timeZone: string | undefined) {
-  if (!DAY.test(at)) {
-    return (
-      wrongTime(at, "--agreed-at")?.replace("must be", "must be a day, or") ??
-      null
-    );
+// Why `at` is no time an agreement was made at, or null. It is not after the
+// time of the record, `recorded` (now when not given).
+function wrongAgreedAt(
+  at: string,
+  timeZone: string | undefined,
+  recorded: string | undefined,
+) {
+  const day = DAY.test(at);
+  if (!day) {
+    const wrong = wrongTime(at, "--agreed-at");
+    if (wrong !== null) return wrong.replace("must be", "must be a day, or");
+  } else if (!realDay(at)) return `--agreed-at ${at} is no day of the calendar`;
+  if (recorded === undefined) {
+    const today = zonedDate(timeZone, new Date());
+    return day && at > today
+      ? `--agreed-at ${at} is in the future: today is ${today} in ${timeZone ?? "the time zone of this machine"}; give a date and time with a UTC offset for another zone`
+      : null;
   }
-  if (!realDay(at)) return `--agreed-at ${at} is no day of the calendar`;
-  return at > zonedDate(timeZone, new Date())
-    ? `--agreed-at ${at} is in the future`
+  const late = day
+    ? at > zonedDate(timeZone, new Date(recorded))
+    : Date.parse(at) > Date.parse(recorded);
+  return late
+    ? `--agreed-at ${at} is after the record (--at ${recorded})`
     : null;
 }
 
@@ -80,10 +92,16 @@ export function planDecide(
     );
   }
   const agreedBy = options.agreedBy?.trim();
-  if (agreedBy === "") return usageError("--agreed-by must not be empty");
+  if (agreedBy === "" || isNullText(agreedBy ?? "x")) {
+    return usageError(
+      "--agreed-by takes who decided; leave it out when that is not known",
+    );
+  }
   const agreedAt = options.agreedAt?.trim();
   if (agreedAt !== undefined) {
-    const wrong = wrongAgreedAt(agreedAt, bundleTimeZone(bundle.root));
+    const recorded = options.given ? stamp.at : undefined;
+    const zone = bundleTimeZone(bundle.root);
+    const wrong = wrongAgreedAt(agreedAt, zone, recorded);
     if (wrong !== null) return usageError(wrong);
   }
   if (options.basis?.trim() === "") {
@@ -113,6 +131,11 @@ export function planDecide(
         ...why("not-in-bundle", path, null),
         error: `${options.basis} (--basis) is not a document in the bundle; name the document that shows the decision`,
       };
+    }
+    if (found === path) {
+      return usageError(
+        "--basis is the document that shows the decision, not the change request itself",
+      );
     }
     basis = pathTo(found);
   }
@@ -174,21 +197,23 @@ export function planDecide(
   if (text === null || unsafe !== null) {
     return {
       ...why("unsafe-edit", path, null),
-      error: `${path}: ${unsafe}`,
+      // A decision is not written by hand: it would leave no entry.
+      error: `${path}: ${(unsafe ?? "").replace("edit it by hand", "move the comment to a line of its own, or correct the frontmatter, then run decide again")}`,
     };
   }
   const confirm = toldOf([allowed]);
   const states = readDecisionStates(bundle.root);
-  const last = lastDecided(had);
-  // The new entry ends the warning of validate (changed-after-approval).
-  if (
-    states.ok &&
-    outcomeOf(state, states.value) === "approved" &&
-    changedSinceApproval(fm, last, states.value)
-  ) {
-    confirm.push(
-      `the request changed after it was approved (${last.at}): check that this approval is of the request as it is now`,
+  // The new entry ends the warning of validate (changed-after-approval), and
+  // one between, such as deferred, hides it.
+  if (states.ok && outcomeOf(state, states.value) === "approved") {
+    const last = lastDecided(
+      had.filter((d) => outcomeOf(d.state, states.value) === "approved"),
     );
+    if (changedSinceApproval(fm, last, states.value)) {
+      confirm.push(
+        `the request is not what was approved before (${last.at}): check that this approval is of the request as it is now`,
+      );
+    }
   }
   if (states.ok && outcomeOf(state, states.value) === "undecided") {
     confirm.push(

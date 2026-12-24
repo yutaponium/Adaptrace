@@ -9,7 +9,8 @@ Commands:
                       new generated or verified (by content_sha256, the hash of the
                       content Adaptrace last wrote or recorded; a document without it is
                       not checked, and is reported); --strict also checks the
-                      recommended keys of each type and fails on warnings
+                      recommended keys of each type and the agreement of the last
+                      decision about a change request, and fails on warnings
   migrate [bundle]    Bring a bundle to the data format of this version (ADR-082, ADR-085):
                       the first time, dates from git, the hash where git shows no change
                       since the record, and adaptrace.yml (outside git, --no-git); each
@@ -187,7 +188,8 @@ Options:
   --resolve <side>    sync: settle conflicts with adaptrace | backlog; or <task>=<side> for
                       one linked task (a bundle path or a Backlog.md id), one side per task
   --strict            validate: also report the recommended keys of each type that live
-                      documents (not drafts or retired) lack, and exit 1 on any
+                      documents (not drafts or retired) lack, and the agreement the last
+                      decision about a change request lacks, and exit 1 on any
                       warning, not only on errors (except broken links in log.md,
                       an occurred_at that is missing or has only a date, and
                       unknown-hash-method, a content_sha256 a later version wrote; a document

@@ -147,7 +147,7 @@ Links are read as the CommonMark specification reads them ([ADR-121](../../.adap
 | warning | `legacy-state` | The `state` of v3.x is left (lifecycle) |
 | warning | `decision-state-mismatch` | The `decision_state` of a draft means approved or rejected, or that of a finalized document means neither (lifecycle) |
 | warning | `invalid-decisions` | `decisions` of a change request is not a list of entries with `state`, `by`, `at` and `content`, and what changed after the decision is not checked. Or `decision_state` is not what the last decision tells (lifecycle) |
-| warning | `changed-after-approval` | The last decision about a change request approved it, and its meaning or its dependencies (`changes` included) changed after that (lifecycle) |
+| warning | `changed-after-approval` | The last decision about a change request approved it, and its meaning or its dependencies (`changes` included) changed after that, or a merge brought a text that was not approved (lifecycle) |
 | warning | `older-hash-method` | `content_sha256` is of the earlier method (`v1`), as merging a branch of the earlier format brings in. `adaptrace migrate` on the whole bundle moves it (lifecycle) |
 | warning | `okf-version` | `okf_version` is not 0.2 |
 | warning | `type-spelling` | A type in the table is written in lowercase or with hyphens, or a type is one or two letters away from a type in the table |
@@ -353,7 +353,7 @@ content_sha256: { frontmatter: "v2:3a7f...", body: "v2:9c1e..." }
   - A document with a change without a record before the write (`stale-generated`) can be written only by the features that record that change: `stamp`, `review` and `migrate --reviewed`. The other features refuse it, so as not to hide a change without a record as a write by Adaptrace
   - A write that does not change the content (`set` of `work_state`, for example) does not change `content_sha256`
 - No `sha256` is written in the entries of `generated`, `verified` and `review_requested`. The `sha256` that v2.x wrote in entries is read only by `migrate` ("Migrating a bundle" below). `validate` does not warn when it is left, and `migrate` does not remove it
-- The features that write a record choose its time by one rule ([ADR-080](../../.adaptrace/decisions/adr-080-record-time.md)): after the latest record, `modified` and the decisions about a change request (`decisions`), one second after them when the current time is not later. A document whose record or `modified` is more than 10 minutes in the future is not written: fix that date by hand first. `stamp`, `set`, `link`, `review` and `decide` refuse it; `assess` makes no proposal for it and `sync` does not sync that task, each saying why. This is checked only when a record would be written: a task already in sync, for one, is no error
+- The features that write a record choose its time by one rule ([ADR-080](../../.adaptrace/decisions/adr-080-record-time.md)): after the latest record, `modified` and the decisions about a change request (`decisions`), one second after them when the current time is not later. A document whose record, `modified` or decision is more than 10 minutes in the future is not written: fix that date by hand first. `stamp`, `set`, `link`, `review` and `decide` refuse it; `assess` makes no proposal for it and `sync` does not sync that task, each saying why. This is checked only when a record would be written: a task already in sync, for one, is no error
 
 ### Dependency review record (`dependency_versions`)
 
@@ -832,12 +832,12 @@ decisions:
 | --- | --- | --- |
 | `state` | Yes | What was decided (`--decision-state`) |
 | `agreed_by` | No | Who decided (`--agreed-by`) |
-| `agreed_at` | No | When it was decided: a day, or a date and time with a UTC offset (`--agreed-at`). One in the future is a usage error |
-| `basis` | No | The document that shows the decision, as a bundle absolute path (`--basis`). One that is not in the bundle is refused with `not-in-bundle` |
+| `agreed_at` | No | When it was decided: a day, or a date and time with a UTC offset (`--agreed-at`). One in the future, or after `--at`, is a usage error |
+| `basis` | No | The document that shows the decision, as a bundle absolute path (`--basis`). One that is not in the bundle is refused with `not-in-bundle`; that it is gone later is not checked |
 | `by`, `at` | Yes | Who recorded it (`--by`), and when (`--at`; now by default) |
 | `content` | Yes | The short form of `content_sha256` when it was decided, as `of` in `dependency_versions` |
 
-- The last decision is the entry with the latest `at`, so a merge that changes the order of the entries does not change it
+- The last decision is the entry with the latest `at`; of entries with the same `at`, the one written after
 - Any value can be given to `--decision-state`. For one that means none of approved, rejected and deferred, `confirm` tells that the request stays undecided. `decision_states` in `adaptrace.yml` gives the values their meaning
 - When a request that changed after its approval is approved again, `confirm` asks to check that the approval is of the request as it is now, as the record ends `changed-after-approval`
 - `content` does not cover the files of `resource` and `sources`. A change of theirs is told by `stale`; neither `decide` nor `changed-after-approval` looks at them. For a change request whose content is the file of `resource`, run `stale` before recording the decision, and record a file that changed with `review --files` first, with `--meaning-changed` too when the meaning changed. Once a change of the file after an approval is recorded without `--meaning-changed`, neither `stale` nor `validate` tells of it
@@ -847,7 +847,7 @@ decisions:
   - an `--at` before the latest record, `modified` or the last decision of the document (`at-before-record`)
   - a document whose `decisions` has another shape (`unsafe-edit`), which is fixed by hand first
 - `generated` and `content_sha256` stay, so no dependent is to be reviewed
-- When a change of meaning is recorded, or a dependency (`changes` included) is changed, after an approval, `validate` warns with `changed-after-approval`. The `--at` of a change of meaning is after the last decision; the same time is refused with `at-before-record`. A change recorded in `verified`, such as a wording fix, gives no warning. Merging an approval with a change of meaning from another branch conflicts at the `modified` line. A text kept there that was not approved is warned about with `changed-after-approval`, but not where a `verified` follows the change of meaning, as it then looks like a wording fix. After such a merge, record the decision again with `decide`. The warning goes when a decision is recorded again with `decide`. A retired change request, and one with no `decisions`, are not checked
+- When a change of meaning is recorded, or a dependency (`changes` included) is changed, after an approval, `validate` warns with `changed-after-approval`. The `--at` of a change of meaning is after the last decision; the same time is refused with `at-before-record`. A change recorded in `verified`, such as a wording fix, gives no warning. Merging an approval with a change of meaning from another branch conflicts at the `modified` line. A text kept there that was not approved is warned about with `changed-after-approval`, but not where a `verified` follows both the approval and the change of meaning, as it then looks like a wording fix. After such a merge, put the approved text back, or ask for a decision on the request as it is now and record it with `decide`. The warning goes when a decision is recorded again with `decide`. A retired change request, and one with no `decisions`, are not checked
 - By default it only shows the diff; `--write` writes it
 - `--format json`: returns `path`, `decision_state`, `decision` (the entry added), `confirm`, `diff`, `newIssues`, `errors`, `written`, `writeError` and `readSha256`
 - To record the decision only on what the preview showed, pass the `readSha256` of the preview to `--expect-sha256` ("The check just before writing" above)
@@ -1672,7 +1672,7 @@ A tool with parameters refuses an argument it does not know (`Unrecognized key`)
 - `written: false`
 - `missingRecommended` (`propose_document` only): the recommended keys of its type that the new document lacks (see "Recommended keys" below)
 
-`propose_link`, `propose_review`, `propose_stamp` and `propose_migrate` make their drafts with the same code as the CLI commands of the same name. The time is now. They may change several documents, so they return the following.
+`propose_link`, `propose_review`, `propose_decide`, `propose_stamp` and `propose_migrate` make their drafts with the same code as the CLI commands of the same name. The time is now; `propose_decide` takes another as `at`. They may change several documents, so they return the following.
 
 - The same as the CLI's `--format json`: the output of `link` or `review` for `propose_link` and `propose_review`, of `decide` for `propose_decide`, of `stamp` for `propose_stamp`, and of `migrate` for `propose_migrate`. As nothing is written, `written` is `false` (each `changes[].written` for `stamp`, and an empty `written` for `migrate`) and `writeError` is `null`
 - `files`: for each document to change, its `path`, `content` (the full text after the change) and `issues` (problems found in the changed document)

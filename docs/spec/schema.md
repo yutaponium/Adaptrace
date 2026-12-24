@@ -152,7 +152,7 @@ finalized: { by: human:sato, at: 2026-11-20T10:00:00+09:00, supersedes: /decisio
 | warning | `legacy-state` | v3.xの `state` が残っている（段階の検査） |
 | warning | `decision-state-mismatch` | 下書きの `decision_state` が承認か却下を示している。または、確定した文書の `decision_state` がどちらも示していない（段階の検査） |
 | warning | `invalid-decisions` | 変更要求の `decisions` が、`state`、`by`、`at`、`content` を持つ項目のリストでない。この場合は、判断の後の変更を調べない。または、`decision_state` が最後の判断と違う（段階の検査） |
-| warning | `changed-after-approval` | 変更要求の最後の判断が承認で、その後に意味か依存関係（`changes` を含む）が変わった（段階の検査） |
+| warning | `changed-after-approval` | 変更要求の最後の判断が承認で、その後に意味か依存関係（`changes` を含む）が変わった。または、承認していない本文がマージで入った（段階の検査） |
 | warning | `older-hash-method` | `content_sha256` が前の方式（`v1`）である。前の形式のブランチをマージしたときに起こる。バンドル全体の `adaptrace migrate` で移す（段階の検査） |
 | warning | `okf-version` | `okf_version` が0.2でない |
 | warning | `type-spelling` | 表の型を小文字やハイフンで書いている。または、表の型と1〜2文字だけ違う |
@@ -358,7 +358,7 @@ content_sha256: { frontmatter: "v2:3a7f...", body: "v2:9c1e..." }
   - 書き込む前に記録のない変更がある文書（`stale-generated`）は、その変更を記録する機能だけが書けます。`stamp`、`review`、`migrate --reviewed` です。ほかの機能は断ります。記録のない変更を、Adaptraceの書き込みとして隠さないためです
   - 内容を変えない書き込み（`work_state` の `set` など）は、`content_sha256` を変えません
 - `generated`、`verified`、`review_requested` の項目には、`sha256` を書きません。v2.xまでが項目に書いた `sha256` は、`migrate` だけが読みます（下の「バンドルの移行」）。`validate` は、残っていても警告しません。`migrate` も削除しません
-- 記録を書く機能は、記録する日時を同じ決まりで選びます（[ADR-080](../../.adaptrace/decisions/adr-080-record-time.md)）。最新の記録、`modified`、変更要求の判断（`decisions`）のどれよりも後にします。今の日時がそれ以前なら、その1秒後にします。記録か `modified` に、10分より先の未来の日時がある文書には書きません。その日時を先に手で修正してください。`stamp`、`set`、`link`、`review`、`decide` は断ります。`assess` はその文書の更新案を作らず、`sync` はそのタスクを同期せず、それぞれ理由を示します。確認するのは記録を書く場合だけです。同期済みのタスクなど、書き込みが不要な場合はエラーにしません
+- 記録を書く機能は、記録する日時を同じ決まりで選びます（[ADR-080](../../.adaptrace/decisions/adr-080-record-time.md)）。最新の記録、`modified`、変更要求の判断（`decisions`）のどれよりも後にします。今の日時がそれ以前なら、その1秒後にします。記録、`modified`、`decisions` のどれかに、10分より先の未来の日時がある文書には書きません。その日時を先に手で修正してください。`stamp`、`set`、`link`、`review`、`decide` は断ります。`assess` はその文書の更新案を作らず、`sync` はそのタスクを同期せず、それぞれ理由を示します。確認するのは記録を書く場合だけです。同期済みのタスクなど、書き込みが不要な場合はエラーにしません
 
 ### 依存先の見直しの記録（`dependency_versions`）
 
@@ -837,22 +837,22 @@ decisions:
 | --- | --- | --- |
 | `state` | はい | 判断の値（`--decision-state`） |
 | `agreed_by` | いいえ | 判断した人（`--agreed-by`） |
-| `agreed_at` | いいえ | 判断した日付か、UTCオフセット付きの日時（`--agreed-at`）。未来の値は使い方の誤り |
-| `basis` | いいえ | 根拠の文書のバンドル絶対パス（`--basis`）。バンドルにない文書は `not-in-bundle` で断る |
+| `agreed_at` | いいえ | 判断した日付か、UTCオフセット付きの日時（`--agreed-at`）。未来の値と、`--at` より後の値は使い方の誤り |
+| `basis` | いいえ | 根拠の文書のバンドル絶対パス（`--basis`）。バンドルにない文書は `not-in-bundle` で断る。記録した後に文書がなくなったことは、調べない |
 | `by`、`at` | はい | 記録した人（`--by`）と日時（`--at`。既定は今） |
 | `content` | はい | 判断した時点の `content_sha256` の短縮形。形は `dependency_versions` の `of` と同じ |
 
-- 最後の判断は、`at` が最も新しい項目です。マージで項目の順序が変わっても、同じ判断になります
+- 最後の判断は、`at` が最も新しい項目です。`at` が同じ項目があれば、後に書かれた方です
 - `--decision-state` の値は制限しません。承認、却下、保留のどれも意味しない値では、未決の変更要求として扱うことを `confirm` で示します。値の意味は、`adaptrace.yml` の `decision_states` で決めます
 - 承認の後に変わった変更要求をもう一度承認するときは、今の内容についての承認かを確認するよう `confirm` で示します。記録すると `changed-after-approval` が消えるためです
-- `content` は、`resource` と `sources` のファイルの内容を含みません。ファイルの変更は `stale` が示し、`decide` と `changed-after-approval` は調べません。内容を `resource` のファイルに置く変更要求では、判断を記録する前に `stale` を確認し、変わっていれば `review --files` で先に記録してください。意味が変わった場合は `--meaning-changed` も付けます。承認の後のファイルの変更を `--meaning-changed` なしで記録すると、`stale` にも `validate` にも示されなくなります
+- `content` は、`resource` と `sources` のファイルの内容を含みません。ファイルの変更は `stale` が示し、`decide` と `changed-after-approval` は調べません。内容を `resource` のファイルに置く変更要求では、判断を記録する前に `stale` を確認し、変わっていれば `review --files` で先に記録してください。意味が変わった場合は `--meaning-changed` も付けます。承認した後にファイルが変わり、その変更を `--meaning-changed` なしで記録すると、`stale` にも `validate` にも示されなくなります
 - 次の場合は断ります
   - 変更要求（`Change Request`）でない文書と、廃止した変更要求。廃止した変更要求は、先に再開します
   - 記録のない変更がある文書（`unrecorded-change`）と、内容の記録がない文書（`no-content-record`）。どの内容を判断したかを確定できないためです
   - `--at` が、その文書の最新の記録、`modified`、最後の判断より前の場合（`at-before-record`）
   - `decisions` の形が正しくない文書（`unsafe-edit`）。先に手で修正します
 - `generated` と `content_sha256` は変えません。依存元は見直しの対象になりません
-- 承認の後に、意味の変更を記録したか、依存関係（`changes` を含む）を変えると、`validate` が `changed-after-approval` で警告します。意味の変更の `--at` には、最後の判断より後の日時を指定します。同じ日時は `at-before-record` で断ります。誤字の修正など、`verified` に記録した変更では警告しません。承認と、別のブランチでの意味の変更をマージすると、`modified` の行で衝突します。承認していない本文を残すと、`changed-after-approval` で警告します。ただし、意味の変更の後に `verified` があれば、誤字の修正と区別できないため警告しません。このようなマージの後は、`decide` で判断をもう一度記録してください。`decide` で判断をもう一度記録すると、警告は消えます。廃止した変更要求と、`decisions` のない変更要求は調べません
+- 承認の後に、意味の変更を記録したか、依存関係（`changes` を含む）を変えると、`validate` が `changed-after-approval` で警告します。意味の変更の `--at` には、最後の判断より後の日時を指定します。同じ日時は `at-before-record` で断ります。誤字の修正など、`verified` に記録した変更では警告しません。承認と、別のブランチでの意味の変更をマージすると、`modified` の行で衝突します。承認していない本文を残すと、`changed-after-approval` で警告します。ただし、承認と意味の変更の両方より後に `verified` があれば、誤字の修正と区別できないため警告しません。このようなマージの後は、承認した本文に戻すか、今の内容について判断を求め、`decide` で記録してください。記録すると、警告は消えます。廃止した変更要求と、`decisions` のない変更要求は調べません
 - 既定では差分を示すだけです。`--write` を付けると書き込みます
 - `--format json`：`path`、`decision_state`、`decision`（追加した1件）、`confirm`、`diff`、`newIssues`、`errors`、`written`、`writeError`、`readSha256` を返します
 - プレビューで確認した内容に対する判断だけを記録するには、プレビューの `readSha256` を `--expect-sha256` に渡します（上の「書き込む直前の確認」）
@@ -1677,7 +1677,7 @@ stdioのMCPサーバーとして起動します（[ADR-012](../../.adaptrace/dec
 - `written: false`
 - `missingRecommended`（`propose_document` だけ）：その型の推奨キーのうち、新しい文書にないもの（下の「推奨キー」）
 
-`propose_link`、`propose_review`、`propose_stamp`、`propose_migrate` は、CLIの同じ名前のコマンドと同じ処理で案を作ります。日時は今です。複数の文書を変えることがあるので、次を返します。
+`propose_link`、`propose_review`、`propose_decide`、`propose_stamp`、`propose_migrate` は、CLIの同じ名前のコマンドと同じ処理で案を作ります。日時は今です。`propose_decide` では、`at` で日時を指定できます。複数の文書を変えることがあるので、次を返します。
 
 - CLIの `--format json` と同じ内容：`propose_link`、`propose_review` は `link`・`review` の、`propose_decide` は `decide` の、`propose_stamp` は `stamp` の、`propose_migrate` は `migrate` の出力。何も書き込まないので、`written` は `false`（`stamp` では各 `changes[].written`、`migrate` では空の `written`）、`writeError` は `null` です
 - `files`：変える文書ごとの `path`、`content`（変更後の全文）、`issues`（変更後の文書で見つかる問題）

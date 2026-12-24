@@ -40,8 +40,8 @@ finalized: { by: human:sato, at: 2026-11-20T10:00:00+09:00, supersedes: /decisio
 | `agreed_at` | いいえ | 判断した日付か日時 |
 | `basis` | いいえ | 根拠の文書のバンドル絶対パス |
 
-- 1件を1行で書き、末尾に加える。日時の順に並べる
-- `decision_state` は、最後の1件の `state` と同じ値にする。同じ書き込みで両方を書く
+- 1件を1行で書き、末尾に加える。マージで順序が変わることがあるので、最後の判断は `at` が最も新しい項目とする
+- `decision_state` は、最後の判断の `state` と同じ値にする。同じ書き込みで両方を書く
 - 移行した変更要求には `decisions` がない。`changed-after-approval` は調べない
 
 ## 判断の結果

@@ -129,8 +129,8 @@ description: "format: 3 への移行と、共通の判定への切り替えの�
 - [X] T044 [US3] `tests/decide.test.ts` に、却下の後の承認、同じ値の再承認、変更要求でない文書、廃止した変更要求、記録のない変更、書き込む前の表示のテストを書く。段階ごとに、`decide` の可否とコードが `judge` と一致することも確認する（FR-015〜FR-017、SC-005）
 - [X] T045 [US3] `src/records/decide.ts` に `planDecide` を作る。`judge` を先に呼び、`withCopies` を使う（FR-025）。値は `data-model.md` の「decisions.state」「decisions.by」「decisions.at」「decisions.content」「decisions.agreed_by」「decisions.agreed_at」「decisions.basis」に従う
 - [X] T046 [US3] `src/cli/commands/decide.ts` を作り、`src/cli.ts`、`src/cli/usage.ts`、`src/features.ts` に登録する（`contracts/cli.md` の `decide`）
-- [X] T047 [US3] `src/mcp/tools/records.ts` に `propose_decide` を加え、`tests/mcp-records.test.ts` で、CLIと同じ案になり、何も書き込まないことを確認する（`contracts/mcp.md`）
-- [X] T048 [US3] `tests/model/agree.test.ts` で、モデルの判断の操作を `planDecide` で実行し、結果の段階と見直しの対象をモデルと比べる（R10の4、原則VIII）
+- [X] T047 [US3] `src/mcp/tools/records.ts` に `propose_decide` を加え、`tests/decide.test.ts` で、CLIと同じ案になり、何も書き込まないことを確認する（`contracts/mcp.md`）
+- [X] T048 [US3] `tests/model/commands.test.ts` で、モデルの判断の操作を `planDecide` で実行し、結果の段階と見直しの対象をモデルと比べる（R10の4、原則VIII）
 
 **Checkpoint**: 変更要求の承認と実施を、別々に記録できる
 

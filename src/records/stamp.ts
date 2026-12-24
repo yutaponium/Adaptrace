@@ -34,13 +34,7 @@ import {
 } from "../core/record-kind";
 import { latestRecords } from "../core/record-read";
 import { DATETIME } from "../core/schema";
-import {
-  CLOCK_AHEAD_MS,
-  recordTime,
-  type Stamp,
-  withModified,
-} from "../core/stamps";
-import { decisionsOf, lastDecided } from "../core/state";
+import { CLOCK_AHEAD_MS, type Stamp, withModified } from "../core/stamps";
 import { isoSeconds } from "../core/time";
 import { UNSAFE_SEEN } from "../core/version";
 import { firstVersionDependents } from "./first-version";
@@ -115,7 +109,7 @@ export function hiddenFailure(
 }
 
 // The time to record at for a document (frontmatter `fm`): not before its
-// latest record, nor before modified. Without --at (`given`), one second
+// latest record, nor before modified or a decision about it. Without --at (`given`), one second
 // after one a little ahead (another writer moved it there, or a clock
 // ahead), as the other writers do.
 export function recordStamp(
@@ -126,30 +120,35 @@ export function recordStamp(
   // Whether the write writes generated (a change of meaning).
   writesGenerated = false,
 ): Stamp | Failure {
-  const latest = Math.max(
-    ...[
-      ...latestRecords(fm).map((e) =>
-        typeof e === "object" && e !== null
-          ? (e as Record<string, unknown>).at
-          : e,
-      ),
-      (fm.modified as Record<string, unknown> | null | undefined)?.at,
-      // After an edit by hand or a merge, modified may be before them.
-      ...(decisionsOf(fm) ?? []).map((d) => d.at),
-    ]
-      .filter((v): v is string => typeof v === "string" && DATETIME.test(v))
-      .map((v) => new Date(v).getTime())
-      // A date of the right form that is no day (month 13) is left out,
-      // or Math.max would be NaN and every check below would pass.
-      .filter(Number.isFinite),
-    Number.NEGATIVE_INFINITY,
-  );
+  const lastOf = (dates: unknown[]) =>
+    Math.max(
+      ...dates
+        .filter((v): v is string => typeof v === "string" && DATETIME.test(v))
+        .map((v) => new Date(v).getTime())
+        // A date of the right form that is no day (month 13) is left out,
+        // or Math.max would be NaN and every check below would pass.
+        .filter(Number.isFinite),
+      Number.NEGATIVE_INFINITY,
+    );
+  const atOf = (e: unknown) =>
+    typeof e === "object" && e !== null
+      ? (e as Record<string, unknown>).at
+      : undefined;
+  const recorded = lastOf([
+    ...latestRecords(fm).map((e) => (typeof e === "object" ? atOf(e) : e)),
+    atOf(fm.modified),
+  ]);
+  // After an edit by hand or a merge, modified may be before them. One entry
+  // that does not read leaves the others.
+  const decided = lastOf([fm.decisions].flat().map(atOf));
+  const latest = Math.max(recorded, decided);
+  const what = decided > recorded ? "a decision" : "a record or modified";
   // A date ahead of the clock cannot be passed: --at must not be in the
   // future, so the date itself is fixed first.
   if (latest > Date.now() + CLOCK_AHEAD_MS) {
     return {
       ...why("future-date", path, null),
-      error: `${path} has a record or modified in the future; fix that date by hand first`,
+      error: `${path} has ${what} in the future; fix that date by hand first`,
     };
   }
   let docStamp = stamp;
@@ -166,7 +165,7 @@ export function recordStamp(
   if (new Date(docStamp.at).getTime() < latest) {
     return {
       ...why("at-before-record", path, null),
-      error: `${path} has a record or modified later than ${stamp.at}; give a later --at`,
+      error: `${path} has ${what} later than ${stamp.at}; give a later --at`,
     };
   }
   // The version dependents compare with is made from generated's by and
@@ -187,11 +186,10 @@ export function recordStamp(
   }
   // Told from a wording fix by its time alone (changed-after-approval), so a
   // change of meaning is recorded after the last decision (ADR-136).
-  const decided = recordTime(lastDecided(decisionsOf(fm)));
   if (given && writesGenerated && decided >= Date.parse(docStamp.at)) {
     return {
       ...why("at-before-record", path, null),
-      error: `${path} was decided on at the time given (decisions), and a change of its meaning is recorded after that; give a later --at`,
+      error: `${path} was decided on at that time (decisions), and a change of its meaning is recorded after that; give a later --at`,
     };
   }
   return docStamp;
