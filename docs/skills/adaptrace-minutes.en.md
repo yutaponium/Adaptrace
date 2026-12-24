@@ -21,7 +21,7 @@ They are all in the Adaptrace repository; "Shared conventions" below says where 
 The most common case is taking in a minutes file from outside the bundle and creating new tasks and decisions.
 
 1. In step 0, check how to run Adaptrace and where the bundle is. Look at the existing documents, the values used for `work_state`, and today's date
-2. In "Find the document of the same meeting" in step 1, look for a document of the same meeting. If there is a `status: draft` draft, follow "Add to a draft" in step 1
+2. In "Find the document of the same meeting" in step 1, look for a document of the same meeting. If there is a `status: draft` draft not taken in yet, follow "Add to a draft" in step 1
 3. If there is no document of the same meeting, show the `new` preview of the minutes document in "Create a new one" in step 1. Create it first, after approval
 4. In step 2, sort the content of the minutes into items, and confirm them with the user in a table
 5. In step 3, for each adopted item, write the body to a `.body` file, show the `new` preview, and create it after approval. New documents point to the minutes document with `derived_from`. When a decision is replaced, write `supersedes` in the new decision ("Replacing a decision" in step 4)
@@ -141,7 +141,7 @@ Whether the minutes are in the bundle or not, first look for a document of the s
 
    If the minutes being taken in are already a document in the bundle, leave that document itself out of the candidates. Some documents write `type` differently, such as `meeting`, so also look in the `list` result of step 0 for documents whose type is `Meeting` in any case. That result also has `deprecated` documents; do not take them as candidates
 3. Show the candidates and ask whether one is the document of the same meeting as these minutes. With one, confirm that it may be used. With several, have the user pick. With none, or if the user says none of them is the same meeting, ask whether a draft was made before the meeting, because a draft named by the day it was made, such as one from `meeting --write` in v1.1.0, cannot be found by name.
-4. Handle each result as follows.
+4. Handle each result as follows. Minutes already taken in keep `status: draft` too, so read the body to tell them apart. If there is content under the heading of the decisions ("決まったこと", or "Decisions" in a draft of `meeting --write`) or of the minutes ("議事録", or "Minutes"), follow the rows for "A document without `status: draft`", even with `status: draft`.
 
 | Minutes | Document of the same meeting | Handling |
 | --- | --- | --- |

@@ -108,7 +108,7 @@ Adaptraceのskillに共通の決まり。場面を限って使う決まりは、
 1. 「共通の書き方」の「準備」を行う。今日の日付は、`log.md` のほか、年のない日付の補完にも使う
 2. 今の状態を調べる
    - `adaptrace validate`：判断の記録の前からあるエラーと警告を把握しておく
-   - `adaptrace list --format json --columns type,decision_state`：文書の一覧。変更要求と議事録の型の名前（`Change Request`、`Meeting` など）を、ここで確認する。`list` は `status: deprecated` の文書を含めない。変更要求の型が見つからなければ、`--status deprecated` を付けて同じコマンドを実行する
+   - `adaptrace list --format json --columns type,decision_state`：文書の一覧。変更要求と議事録の型の名前（`Change Request`、`Meeting` など）を、ここで確認する。`list` は `status: deprecated` の文書を含めない。変更要求の型が見つからなければ、`--status deprecated` を付けて同じコマンドを実行する。変更要求の型の名前が `Change Request` と1文字でも違えば（`change request` など）、`decide` が断るので、このskillでは判断を記録できない。`validate` の `type-spelling` の警告を利用者に示し、何も書かずに終える。型の名前は、このskillでは変えない
    - `adaptrace list --type "<変更要求の型>" --format json --columns decision_state,work_state,requested_by,received_at,changes`：変更要求の一覧。却下した変更要求も、ここに出る
    - 同じコマンドに `--status deprecated` を付けて、廃止した変更要求の一覧も取る。中止した変更要求と、v3.xのskillで却下した変更要求が入る。`decide` は、廃止した変更要求を断る。これらを判断するよう頼まれたら、先に再開するかを利用者に決めてもらう（手順1の1）
    - バンドルの `adaptrace.yml` を読み、`decision_states` があれば、値と意味の対応を控える。手順2で使う
