@@ -15,8 +15,8 @@
 - `stale`、`impact`、`progress` が、見直しが要るかを判定できない文書を、理由とともに `unknown` に示すようにした。`coverage`、`list`、`board`、`health`、`conflicts`、`estimate`、`meeting` は、段階を判定できない文書を標準エラー出力の警告で示す。対応するMCPのツールは、結果の後に別のテキストで示す
 - `assess` とMCPの `assess_context` の出力に、依存先が行き着く文書とその効力（`shown`）、置き換えた文書と改めた文書（`related`）を加えた。LLMへの指示にも、有効な文書の内容を含める。依存先が却下か廃止になった文書と、判定できない文書は、LLMに判定させず、人が判断する文書として `askPerson` に理由を示す（互換性のない変更）
 - `link` の出力に、外した依存先のうち見直していない変更があったもの（`unreviewed`）と、人が確認すること（`confirm`）を加えた。`set` と `stamp` の出力にも `confirm` を加えた
-- `adaptrace decide <変更要求>` と、MCPの `propose_decide` を加えた（ADR-136）。変更要求の判断を `decision_state` に書き、判断した人、日付、根拠、判断した時点の内容を `decisions` に追加する。前の判断は残す。`--expect-sha256` を付けると、プレビューの `readSha256` と内容が違う場合は記録しない。`show` の `actions` にも `decide` を加えた
-- `validate` に、承認の後に変更要求の意味か依存関係が変わったことを示す `changed-after-approval` と、`decisions` の形の誤りと `decision_state` との違いを示す `invalid-decisions` を加えた（警告、ADR-136）。`--strict` では、最後の判断に合意した人、日付、根拠がないことも `missing-agreement` で示す
+- `adaptrace decide <変更要求>` と、MCPの `propose_decide` を加えた（ADR-136）。変更要求の判断を `decision_state` に書き、判断した人、日付、根拠、判断した時点の内容を `decisions` に追加する。内容には、`resource` とそのSHA-256を含む（ADR-150）。`resource` のファイルが記録と違うか、記録がなければ、`unrecorded-change` で断る。前の判断は残す。`--expect-sha256` を付けると、プレビューの `readSha256` と内容が違う場合は記録しない。`show` の `actions` にも `decide` を加えた
+- `validate` に、承認の後に変更要求の意味、依存関係、`resource` の指す先が変わったことを示す `changed-after-approval` と、`decisions` の形の誤りと `decision_state` との違いを示す `invalid-decisions` を加えた（警告、ADR-136）。`--strict` では、最後の判断に合意した人、日付、根拠がないことも `missing-agreement` で示す
 - `info` の `features` に `show`、`split-state`、`decide` を加えた
 - `migrate <文書>... --stamp --by <actor>` を加えた。記録のない内容の変更を、見直しとせずに記録する。`migrate <文書> --reviewed` には、見直しの依頼を残す `--keep-requests` を加えた。MCPの `propose_migrate` にも `stamp` と `keepRequests` を加えた。`format: 3` への移行の前に、記録のない変更を記録するために使う（ADR-149）
 - `migrate --format json` とMCPの `propose_migrate` の出力に、`from`、`to`、`next`、`confirm` を加えた
@@ -38,6 +38,7 @@
   - `progress` は、変更要求自身とも比べる。廃止した文書だけを経由して届く文書は、その先の見直しを待たない
 - 書き込むコマンドが、文書の段階でできない操作を断るようにした（ADR-134、互換性のない変更）。確定した文書では、本文と題を変えられず、追加できる依存先は根拠（`derived_from`、`depends_on`）だけになる。廃止した文書は、見直しも変更の記録もできない。`sync` は、段階で許されない取り込みのタスクだけを外す。`assess` は、許されない更新案を作らず、`withheld` に理由を示す
 - `supersede` とMCPの `propose_supersede` は、いつも断るようにした（ADR-134、互換性のない変更）。置き換えは、後の版で、新しい文書の `finalize` によって行う。`link` で、下書きに `supersedes` と `amends` を加えられるようにした
+- `review --files --meaning-changed` で、SHA-256の記録がない `resource` のファイルも、意味の変更として記録できるようにした（ADR-150）。`set` で `resource` を別のファイルに変えた後は、これまで `meaning-unchanged` で断っていた。`resource` のファイルを記録するときは、`sources` のファイルが読めなくても断らず、JSONの `unread` に示す
 - `set` で `type` を変えられないようにした（ADR-147、互換性のない変更）。`decisions` などの記録と写しのキーも断る。変更要求の `decision_state` は変えられず、`decide` を案内する。`--unset` は、キーがあるかより先に、段階で許されるかを確認する
 - `validate` の `dependency-cycle` は、見直しの連鎖の循環では、確定も廃止もしていない文書だけの循環を数えるようにした。`stale-generated` などの `records` は、文書の段階でできるコマンドだけを返し、どちらもできなければ、代わりに行うことを `advice` に示す
 - `health` の `deprecated-target` は、置き換え先までたどった結果が廃止した文書である依存だけを示すようにした。対象は、確定も廃止もしていない文書である。JSONの `replacedBy` は、行き着く廃止した文書 `leadsTo` に変えた（互換性のない変更）

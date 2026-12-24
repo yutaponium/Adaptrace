@@ -438,7 +438,7 @@ export function linkChangeToJson(result: LinkChangeResult) {
           confirm: c.confirm,
         }
       : { settled: c.settled, kept: c.kept }),
-    ...("recorded" in c ? { recorded: c.recorded } : {}),
+    ...("recorded" in c ? { recorded: c.recorded, unread: c.unread } : {}),
     written: result.written,
     diff: result.diff,
     newIssues: result.newIssues,

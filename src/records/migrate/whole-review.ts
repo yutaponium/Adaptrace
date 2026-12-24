@@ -257,6 +257,7 @@ export function planWholeReview(
     kept: kept.length,
     record: generated ? "generated" : "verified",
     recorded: [],
+    unread: [],
     kind,
   };
 }

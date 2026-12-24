@@ -9,7 +9,6 @@ import {
   readConfig,
   readDecisionStates,
 } from "../core/config";
-import type { Frontmatter } from "../core/frontmatter";
 import { dependencyTargets } from "../core/graph";
 import { baselineHash, OLDER_METHOD } from "../core/hash";
 import {
@@ -20,6 +19,7 @@ import {
   phaseOf,
 } from "../core/lifecycle";
 import { pathTo, resolvePath } from "../core/links";
+import { resourceRecord } from "../core/resource";
 import { stateKeysOf } from "../core/schema";
 import { recordTime } from "../core/stamps";
 import {
@@ -257,16 +257,25 @@ function lastDecision(lc: Lifecycle, { path, frontmatter: fm }: Concept) {
 // hash). A body alone that differs is a fix of the wording, which leaves a
 // verified after generated and the decision; without one, a merge brought a text that was not
 // approved. A review after both, of any text, makes the two look the same.
+// The file of its resource is told as the text is; one that leads elsewhere is
+// another content, unless the file has the same hash there (ADR-150). Only the
+// records are compared: stale tells of a file that has none.
 export function changedSinceApproval(
-  { generated, verified, ...fm }: Frontmatter,
+  bundle: Bundle,
+  concept: Concept,
   last: Decided | undefined,
   states: Parameters<typeof outcomeOf>[1],
 ): last is Decided {
   if (last === undefined || outcomeOf(last.state, states) !== "approved") {
     return false;
   }
-  const now = ownOf({ generated, verified, ...fm });
+  const { generated, verified } = concept.frontmatter;
+  const now = ownOf(concept.frontmatter);
   if (now === null) return false;
+  const file = resourceRecord(bundle, concept);
+  const approved = resourceRecord(bundle, concept, { ...last });
+  const sameFile = file.sha256 !== null && file.sha256 === approved.sha256;
+  if (file.target !== approved.target && !sameFile) return true;
   const links = (of: string) => of.split("/")[0];
   const reviewed = [verified]
     .flat()
@@ -278,7 +287,7 @@ export function changedSinceApproval(
   return (
     recordTime(generated) > recordTime(last) ||
     links(now) !== links(last.content) ||
-    (now !== last.content && !reviewed)
+    (!reviewed && (now !== last.content || (file.sha256 !== null && !sameFile)))
   );
 }
 
@@ -307,12 +316,16 @@ function checkApproval(lc: Lifecycle, concept: Concept, tell: Tell) {
     );
   }
   const states = readDecisionStates(lc.bundle.root);
-  if (!states.ok || !changedSinceApproval(fm, last, states.value)) return;
+  if (
+    !states.ok ||
+    !changedSinceApproval(lc.bundle, concept, last, states.value)
+  )
+    return;
   tell(
     "warning",
     "changed-after-approval",
     "decisions",
-    `it is not what was approved (${last.at}): its meaning, its text or its dependencies changed`,
+    `it is not what was approved (${last.at}): its meaning, its text, its dependencies or its resource changed`,
     "ask whoever approves it about the request as it is now, and record the answer with adaptrace decide; do not approve it yourself",
   );
 }

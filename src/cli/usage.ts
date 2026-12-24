@@ -123,9 +123,9 @@ Commands:
                       an entry is added to decisions, with the content it was decided
                       on, and the earlier ones stay; --agreed-by, --agreed-at and
                       --basis tell the agreement (shows the change; --write applies it).
-                      Neither the value of resource nor the files of resource and
-                      sources are covered: see stale first, and decide again when
-                      resource changed
+                      The entry holds resource and its SHA-256 too: a file that is
+                      not as recorded is refused (review --files first). The files
+                      of sources are not looked at
   mcp [bundle]        Run an MCP server over stdio for AI agents (read and propose only)
 
 Options:
@@ -181,7 +181,9 @@ Options:
                       as readSha256; otherwise refuse it (changed-after-read). Not
                       with --body-file or --files
   --files             review: the files named in resource and sources were reviewed too:
-                      record their SHA-256; new: record the SHA-256 of those files as they
+                      record their SHA-256 (with a new one for resource, a file of
+                      sources that cannot be read is told as unread, not refused);
+                      new: record the SHA-256 of those files as they
                       are now
   --ack <doc>         link, review, migrate --reviewed: a
                       dependency that changed after the document, whose change the person

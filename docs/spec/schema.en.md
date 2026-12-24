@@ -147,7 +147,7 @@ Links are read as the CommonMark specification reads them ([ADR-121](../../.adap
 | warning | `legacy-state` | The `state` of v3.x is left (lifecycle) |
 | warning | `decision-state-mismatch` | The `decision_state` of a draft means approved or rejected, or that of a finalized document means neither (lifecycle) |
 | warning | `invalid-decisions` | `decisions` of a change request is not a list of entries with `state`, `by`, `at` and `content`, and what changed after the decision is not checked. Or `decision_state` is not what the last decision tells (lifecycle) |
-| warning | `changed-after-approval` | The last decision about a change request approved it, and its meaning or its dependencies (`changes` included) changed after that, or a merge brought a text that was not approved (lifecycle) |
+| warning | `changed-after-approval` | The last decision about a change request approved it, and its meaning or its dependencies (`changes` included) changed after that, or its `resource` leads to another file or URL. Or a merge brought a text, or a record of the `resource` file, that was not approved (lifecycle) |
 | warning | `older-hash-method` | `content_sha256` is of the earlier method (`v1`), as merging a branch of the earlier format brings in. `adaptrace migrate` on the whole bundle moves it (lifecycle) |
 | warning | `okf-version` | `okf_version` is not 0.2 |
 | warning | `type-spelling` | A type in the table is written in lowercase or with hyphens, or a type is one or two letters away from a type in the table |
@@ -797,16 +797,16 @@ adaptrace review tasks/sender.md --keep-requests --by human:sato                
   - A document whose `review_requested` is not a list, or that has `validate` errors. A dependency on a document that does not exist (`dependency-target`) is allowed: `review` changes no dependency. Remove it with `link --remove` after the record
   - A document with an entry that cannot be read (no `by`, or an `at` without a UTC offset, for example): the entry check refuses it. Review it, then record it with `migrate <document> --reviewed --by <actor>`
   - `--keep-requests` for a document with no request
-  - `--meaning-changed` for a document whose content matches `content_sha256`, with no dependency changed after the last review (`older-than-dependency` in `stale`) and no review request, unless the `resource` file `--files` records changed since it was recorded
+  - `--meaning-changed` for a document whose content matches `content_sha256`, with no dependency changed after the last review (`older-than-dependency` in `stale`) and no review request, unless the `resource` file `--files` records changed since it was recorded, or was not recorded yet ([ADR-150](../../.adaptrace/decisions/adr-150-decided-resource.md))
 - A change of meaning need not come with a change of the body ([ADR-098](../../.adaptrace/decisions/adr-098-meaning-without-body.md)). When the user judges that a change of a dependency changed the meaning, give `--meaning-changed` with the body as it is: `generated` is written, and the dependents are to be reviewed. The check before writing `verified` is made
   - A document whose `title`, dependency keys or `sources` changed after `content_sha256` without a record, with `--meaning-changed` too. A person edits only the body by hand; these keys are changed with the CLI, the MCP tools or the skills. Record the change with `stamp` first. A dependency edited by hand can also be undone and then changed with `link`. The content is compared with `content_sha256`
   - Without `--meaning-changed`, a document with no record (`generated`, `verified`): its content was never recorded
   - A document that does not follow the rules ("The entry check" above), with `--meaning-changed` too. When the whole document was reviewed, record it with `migrate <document> --reviewed --by <actor>`
-  - `--files` for a document whose `resource` and `sources` name no local file, or name a file that cannot be read
+  - `--files` for a document whose `resource` and `sources` name no local file, or name a file that cannot be read. When the SHA-256 of the `resource` file is recorded anew, a file of `sources` that cannot be read is not refused: its SHA-256 is not recorded, `unread` names it, and a record it has stays
 - `--keep-requests` with `--meaning-changed` or `--because` is a usage error
 - The new body can be given with `--body-file <file>` ([ADR-111](../../.adaptrace/decisions/adr-111-body-file-for-records.md)). The body and the record are written in one write, as with `stamp` ("Recording an update" above)
 - By default it only shows the diff; `--write` writes it. `--at` follows the rules of `stamp`
-- `--format json`: returns `path`, `record`, `settled`, `kept`, `recorded`, `written`, `diff`, `newIssues`, `errors` and `writeError`. `settled` is the `because` of each removed entry (`null` when it has none), `kept` the number of entries left, and `recorded` the keys recorded with `--files` (`resource_sha256`, `sources`)
+- `--format json`: returns `path`, `record`, `settled`, `kept`, `recorded`, `unread`, `written`, `diff`, `newIssues`, `errors` and `writeError`. `settled` is the `because` of each removed entry (`null` when it has none), `kept` the number of entries left, `recorded` the keys recorded with `--files` (`resource_sha256`, `sources`), and `unread` the files of `sources` that could not be read, so were not recorded
 - The exit code is the same as for `stamp`
 - The MCP `propose_review` makes its draft with the same code. `body` passes a fix of the body made in the review; an empty body is refused. `keepRequests` stands for `--keep-requests`
 
@@ -823,7 +823,7 @@ adaptrace decide change-requests/cr-003.md --decision-state approved --agreed-by
 decision_state: approved
 decisions:
   - { state: rejected, agreed_by: "Tanaka, A Corp.", agreed_at: 2026-12-10, by: human:sato, at: 2026-12-10T15:00:00+09:00, content: 3a1f09bc/77c0d2e4 }
-  - { state: approved, agreed_by: "Tanaka, A Corp.", agreed_at: 2026-12-22, basis: /meetings/2026-12-22-weekly.md, by: human:sato, at: 2026-12-22T16:00:00+09:00, content: 91be44d0/77c0d2e4 }
+  - { state: approved, agreed_by: "Tanaka, A Corp.", agreed_at: 2026-12-22, basis: /meetings/2026-12-22-weekly.md, by: human:sato, at: 2026-12-22T16:00:00+09:00, content: 91be44d0/77c0d2e4, resource: ../files/cr-003.xlsx, resource_sha256: 3f2a…c91e }
 ```
 
 - `decision_state` becomes the value of `--decision-state`, and one entry is added at the end of `decisions` in the same write. The earlier decisions stay. Who agreed, when and the basis are not taken from the one before. The same value can be recorded again, as a request may be approved anew after a change
@@ -836,14 +836,25 @@ decisions:
 | `basis` | No | The document that shows the decision, as a bundle absolute path (`--basis`). The change request itself is a usage error. One that is not in the bundle is refused with `not-in-bundle`; that it is gone later is not checked |
 | `by`, `at` | Yes | Who recorded it (`--by`), and when (`--at`; now by default) |
 | `content` | Yes | The short form of `content_sha256` when it was decided, as `of` in `dependency_versions` |
+| `resource` | No | The value of `resource` when it was decided. Not written when the document has none |
+| `resource_sha256` | No | The value of `resource_sha256` when it was decided. Written only when `resource` names a local file whose SHA-256 is recorded |
 
 - The last decision is the entry with the latest `at`; of entries with the same `at`, the one written after
 - Any value can be given to `--decision-state`. For one that means none of approved, rejected and deferred, `confirm` tells that the request stays undecided. `decision_states` in `adaptrace.yml` gives the values their meaning
 - When a request that changed after its approval is approved again, `confirm` asks to check that the approval is of the request as it is now, as the record ends `changed-after-approval`
-- `content` does not cover the value of `resource`, nor the files of `resource` and `sources`. A `resource` changed to another file or URL after an approval gives no `changed-after-approval`: ask for a decision and record it again with `decide`. A change of the files is told by `stale`; neither `decide` nor `changed-after-approval` looks at them. For a change request whose content is the file of `resource`, run `stale` before recording the decision, and record a file that changed with `review --files` first, with `--meaning-changed` too when the meaning changed. Once a change of the file after an approval is recorded without `--meaning-changed`, neither `stale` nor `validate` tells of it
+- What is decided on includes the file of `resource` ([ADR-150](../../.adaptrace/decisions/adr-150-decided-resource.md)). One that is missing or cannot be read is not refused: `confirm` tells that it was not compared. The files of `sources` are reference material, and are not looked at
+- A change of `resource` after an approval is told from the records in the document alone; no file is read. `stale` tells of a change of the file that is not recorded
+  - `resource` changed to another file or URL, added or removed is warned about with `changed-after-approval`. Recording it with `review --files` does not end the warning; recording a decision again with `decide` does
+  - The same file written another way, and a file elsewhere with the same recorded SHA-256 (moved or renamed), give no warning. As `set` removes `resource_sha256`, a moved file is warned about until `review --files` records it
+  - A change in the same file is treated as one of the body: no warning when recorded with `review --files` alone, and a warning when recorded with `--meaning-changed`. A difference with no `verified` is taken as brought by a merge, and is warned about
+  - When a moved file also changed, before or after the move, there is a warning even for a wording fix alone: the SHA-256 cannot tell whether it is what was approved. Record a decision again with `decide`
+  - These cannot be told:
+    - a change of what a URL leads to
+    - a change request moved alone to another directory, where the same relative path in `resource` leads to another file. `stale` tells of it as a changed file: check which file it is before recording that the meaning did not change
+    - a different file, when at the approval it could not be read and had no recorded SHA-256. `confirm` tells of it at the approval
 - It refuses
   - a document that is not a `Change Request`, and a retired change request, which is reopened first
-  - a document with a change that has no record (`unrecorded-change`), or with no record of its content (`no-content-record`): what was decided on could not be told
+  - a document with a change that has no record (`unrecorded-change`), or with no record of its content (`no-content-record`): what was decided on could not be told. A `resource` file that differs from its recorded SHA-256, or has none, is refused with `unrecorded-change` too: record it with `review --files` first, with `--meaning-changed` too when the meaning changed
   - an `--at` before the latest record, `modified` or the last decision of the document (`at-before-record`)
   - a document whose `decisions` has another shape (`unsafe-edit`), which is fixed by hand first
 - `generated` and `content_sha256` stay, so no dependent is to be reviewed

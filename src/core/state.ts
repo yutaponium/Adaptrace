@@ -59,6 +59,10 @@ export interface Decided {
   at: string;
   // The short form of content_sha256 when it was decided (ownOf).
   content: string;
+  // What the request stood for then (ADR-150): resource as written and, of a
+  // local file, resource_sha256.
+  resource?: string;
+  resource_sha256?: string;
 }
 
 // The decisions recorded in a document, in order; null when they cannot be

@@ -203,6 +203,11 @@ export function formatLinkChange(
       for (const k of c.recorded) {
         lines.push(`  recorded ${k}: the SHA-256 of the files as they are now`);
       }
+      for (const f of c.unread) {
+        lines.push(
+          `  unread   ${f}: it cannot be read here, so its SHA-256 was not recorded now`,
+        );
+      }
     }
   }
   lines.push("");

@@ -241,7 +241,7 @@ PMは、変更要求の承認と、実施の進み具合を別々に管理する
   - 写しと、正本から求めた値の違い
   - 移行の後に残る `state`
   - `decision-state-mismatch`：下書きなのに承認か却下の値がある決定と承認。固定なのに、承認でも却下でもない値がある決定と承認
-  - `changed-after-approval`：最後の判断が承認で、その後に意味か依存関係（`changes` を含む）が変わった変更要求
+  - `changed-after-approval`：最後の判断が承認で、その後に意味か依存関係（`changes` を含む）が変わったか、`resource` が別のファイルやURLを指すようになった変更要求（ADR-150）
   - 移行の後に入った、古い方式のハッシュを持つ文書
 - **FR-033**: `validate --strict` は、`decisions` の判断に、合意した人、日付、根拠がないとき、警告しなければならない。`migrated: true` の `finalized` は対象にしない
 - **FR-034**: 置き換え済みの文書への `superseded_by` は、書き間違いとして警告してはならない
@@ -278,7 +278,7 @@ PMは、変更要求の承認と、実施の進み具合を別々に管理する
 | それ以外の型 | 書き換えず、人が確認する一覧に出す |
 
 - **ER-005a**: 完了の値の既定は、`done`、`closed`、`implemented` である。大文字と小文字、前後の空白は区別しない（source: ADR-063、ADR-073）。値の一覧は決めない。`work_state` と `decision_state` は、段階を変えず、内容のハッシュに含めない（source: ADR-136の2）
-- **ER-005b**: `decisions` の1件は、`state`、`by`、`at`、`content` と、任意の `agreed_by`、`agreed_at`、`basis` を持つ。`content` は、判断した時点の内容のハッシュの短縮形である。前の判断は消さない。`decisions` は記録のキーで、内容のハッシュに含めず、依存元に伝わらない。移行の前の判断は補わない（source: ADR-136の6）
+- **ER-005b**: `decisions` の1件は、`state`、`by`、`at`、`content` と、任意の `agreed_by`、`agreed_at`、`basis` と、判断した時点の `resource`、`resource_sha256` を持つ（ADR-150）。`content` は、判断した時点の内容のハッシュの短縮形である。前の判断は消さない。`decisions` は記録のキーで、内容のハッシュに含めず、依存元に伝わらない。移行の前の判断は補わない（source: ADR-136の6）
 - **ER-005c**: 却下した決定は、`coverage` で要件を満たす文書に数えない。`conflicts` は、`decision_state` が決着した値の変更要求を、決着済みとする（source: ADR-136の2、5）
 
 #### 内容のハッシュと見え方

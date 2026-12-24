@@ -39,6 +39,8 @@ finalized: { by: human:sato, at: 2026-11-20T10:00:00+09:00, supersedes: /decisio
 | `agreed_by` | いいえ | 判断した人 |
 | `agreed_at` | いいえ | 判断した日付か日時 |
 | `basis` | いいえ | 根拠の文書のバンドル絶対パス |
+| `resource` | いいえ | 判断した時点の `resource` の値（ADR-150） |
+| `resource_sha256` | いいえ | 判断した時点の `resource_sha256` の値。`resource` がローカルのファイルを指すときだけ書く（ADR-150） |
 
 - 1件を1行で書き、末尾に加える。マージで順序が変わることがあるので、最後の判断は `at` が最も新しい項目とする
 - `decision_state` は、最後の判断の `state` と同じ値にする。同じ書き込みで両方を書く

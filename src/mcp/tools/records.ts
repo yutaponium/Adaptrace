@@ -332,7 +332,7 @@ export function registerProposeDecide(
     {
       title: "Propose recording a decision about a change request",
       description:
-        "Record what was decided about a Change Request, as adaptrace decide does: decision_state becomes the value given, and an entry with who recorded it, when, and the content it was decided on is added to decisions, after the earlier ones. That content covers neither the value of resource nor the files named in resource and sources: check the files with stale first, and ask for a new decision when resource was changed after an approval. The same value can be recorded again, when a request changed after its approval is approved anew. A document of type Decision or Approval is not decided with it. Never guess the decision, who agreed, when, or the basis: ask the user, and leave out what is not known. Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
+        "Record what was decided about a Change Request, as adaptrace decide does: decision_state becomes the value given, and an entry with who recorded it, when, and the content it was decided on is added to decisions, after the earlier ones. The entry holds resource and its SHA-256 too: when that file is not as recorded, it is refused (unrecorded-change), so have it reviewed first with propose_review and files. The files of sources are not looked at. The same value can be recorded again, when a request changed after its approval is approved anew. A document of type Decision or Approval is not decided with it. Never guess the decision, who agreed, when, or the basis: ask the user, and leave out what is not known. Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
       inputSchema: {
         path: z.string(),
         decision_state: z
@@ -443,7 +443,7 @@ export function registerProposeReview(
           .boolean()
           .optional()
           .describe(
-            "The review changed the meaning of the body: generated, not verified. Leave it out for no change or a wording fix. With the body unchanged, it records that a change of a dependency, or what a review request tells, changed the meaning (ADR-098); refused when the document has neither",
+            "The review changed the meaning of the body: generated, not verified. Leave it out for no change or a wording fix. With the body unchanged, it records that a change of a dependency, or what a review request tells, changed the meaning (ADR-098), or, with files, that the file of resource did; refused when the document has none of these",
           ),
         because: z
           .array(z.string())
@@ -455,7 +455,7 @@ export function registerProposeReview(
           .boolean()
           .optional()
           .describe(
-            "The files named in resource and sources were reviewed too: record their SHA-256",
+            "The files named in resource and sources were reviewed too: record their SHA-256. When that of resource is new, files of sources that cannot be read are not refused but listed in unread: their SHA-256 is not recorded now, and an earlier record stays; tell the user",
           ),
         keepRequests: z
           .boolean()

@@ -2,6 +2,7 @@
 
 ## 2026-12-24
 
+* **Create**: [ADR-150](/decisions/adr-150-decided-resource.md) を作成した。`decide` が、判断した時点の `resource` とそのSHA-256も記録する。承認の後に別のファイルやURLに変えた変更要求を、`validate` が警告する（メンテナーの判断）
 * **Create**: [ADR-149](/decisions/adr-149-format3-migration-rules.md) を作成した。`format: 3` への移行の細則を決める。置き換えの組み合わせごとの扱い、手での修正と記録の方法、廃止した依存先の扱いを含む（メンテナーの判断）
 
 ## 2026-12-23

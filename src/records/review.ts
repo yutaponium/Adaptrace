@@ -38,6 +38,9 @@ export interface SettleChange {
 // named in resource and sources (resource_sha256, sources).
 export interface ReviewChange extends SettleChange {
   recorded: string[];
+  // The files of sources that cannot be read here, as written: their record
+  // stays, and stale goes on telling of them.
+  unread: string[];
   // What the review records (ADR-088), as the table in record-kind reads.
   kind?: RecordKind;
 }
@@ -240,13 +243,35 @@ function planReviewed(
       error: `${path} has no record of its content (generated); record its content as it is with adaptrace stamp first, or give --meaning-changed when its meaning changed, so its dependents are to be reviewed (ADR-103)`,
     };
   }
+  // The files named in resource and sources: recorded only when the
+  // person reviewed them too (stale keeps them otherwise).
+  const files = options.files ? recordResources(bundle, doc) : {};
+  const original = Object.hasOwn(files, "resource_sha256");
+  let unread: string[] = [];
+  if (options.files) {
+    const named = localResources(bundle, doc);
+    if (named.length === 0) {
+      return {
+        ...why("no-local-file", path, null),
+        error: `${path} names no local file in resource or sources; leave out --files`,
+      };
+    }
+    unread = named.filter((r) => fileSha256(r.file) === null).map((r) => r.raw);
+    // The file of resource is the content, which decide needs recorded: a
+    // source that is not here does not stop that (ADR-150).
+    if (unread.length > 0 && !original) {
+      return {
+        ...why("unreadable-file", path, null),
+        error: `${path}: ${unread.join(", ")} cannot be read, so its SHA-256 cannot be recorded; fix resource or sources first`,
+      };
+    }
+  }
   // --changed with a content that is still what Adaptrace last wrote or
   // recorded (ADR-086): a meaning changed by a change of a dependency, or
   // by a review request, without a change of the body (ADR-098), or of the
-  // file that is the content of the document (ADR-134). With none of them,
+  // file that is the content of the document (ADR-134), or one not recorded
+  // yet, as after resource was changed to it (ADR-150). With none of them,
   // nothing changed since.
-  const original =
-    filesChanged.includes("resource") && typeof fm.resource_sha256 === "string";
   if (
     options.changed &&
     !original &&
@@ -255,7 +280,15 @@ function planReviewed(
   ) {
     return {
       ...why("meaning-unchanged", path, null),
-      error: unchangedError(path, changedOption),
+      error: unchangedError(
+        path,
+        changedOption,
+        options.files
+          ? Object.hasOwn(files, "sources")
+            ? " (of the files, only a changed one of resource does, not one of sources)"
+            : ""
+          : " (a changed file of resource does, with --files)",
+      ),
     };
   }
   const refused = hiddenError(bundle, path, [
@@ -266,25 +299,6 @@ function planReviewed(
   const before = read(path);
   const start = copied(bundle, path, before);
   if (typeof start !== "string") return start;
-  // The files named in resource and sources: recorded only when the
-  // person reviewed them too (stale keeps them otherwise).
-  const files = options.files ? recordResources(bundle, doc) : {};
-  if (options.files) {
-    const named = localResources(bundle, doc);
-    if (named.length === 0) {
-      return {
-        ...why("no-local-file", path, null),
-        error: `${path} names no local file in resource or sources; leave out --files`,
-      };
-    }
-    const unreadable = named.filter((r) => fileSha256(r.file) === null);
-    if (unreadable.length > 0) {
-      return {
-        ...why("unreadable-file", path, null),
-        error: `${path}: ${unreadable.map((r) => r.raw).join(", ")} cannot be read, so its SHA-256 cannot be recorded; fix resource or sources first`,
-      };
-    }
-  }
   const requests =
     entries.length === 0
       ? null
@@ -333,6 +347,7 @@ function planReviewed(
     kept: kept.length,
     record: options.changed ? "generated" : "verified",
     recorded: Object.keys(files),
+    unread,
   };
 }
 
@@ -347,8 +362,12 @@ function hasReasonToReview(
   return requests.length > 0 || hiddenDependencies(bundle, path).length > 0;
 }
 
-export function unchangedError(path: string, option: string): string {
-  return `${path}: its content has not changed since Adaptrace last wrote or recorded it, and no dependency changed since its review nor a review request tells its meaning changed; leave out ${option} to record the review with verified`;
+export function unchangedError(
+  path: string,
+  option: string,
+  more = "",
+): string {
+  return `${path}: its content has not changed since Adaptrace last wrote or recorded it, and no dependency changed since its review nor a review request tells its meaning changed${more}; leave out ${option} to record the review with verified`;
 }
 
 // Whether the content is the one Adaptrace last wrote or recorded.
