@@ -816,8 +816,18 @@ test("a source that is not here does not stop the record of the resource", async
   expect(fm.sources).toMatchObject([{ sha256 }, { title: "Notes" }]);
   expect(fm.review_requested).toHaveLength(1);
   expect((await decide(dir, "approved", "--write")).code).toBe(0);
+  // Only the file of resource is the content.
+  file(dir, "rfp.txt", "RFP\n");
+  const meaning = ["review", CR, "--files", "--meaning-changed", ...BY];
+  await does(dir, "review", CR, "--write");
+  const no = await asked([...meaning, "--bundle", dir]);
+  expect(no.err).toContain("not one of sources");
+  rmSync(join(dir, "f", "rfp.txt"));
   // Alone, it is refused as before: nothing of it can be recorded.
-  const again = await asked([...args, "--bundle", dir]);
+  const again = await asked([
+    ...["review", CR, "--files", ...BY],
+    ...["--bundle", dir],
+  ]);
   expect(again.err).toContain("../f/rfp.txt cannot be read");
 });
 

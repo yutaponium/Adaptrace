@@ -205,7 +205,7 @@ export function formatLinkChange(
       }
       for (const f of c.unread) {
         lines.push(
-          `  unread   ${f}: it cannot be read here, so its SHA-256 was not recorded`,
+          `  unread   ${f}: it cannot be read here, so its SHA-256 was not recorded now`,
         );
       }
     }

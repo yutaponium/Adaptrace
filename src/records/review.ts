@@ -283,7 +283,11 @@ function planReviewed(
       error: unchangedError(
         path,
         changedOption,
-        options.files ? "" : " (a changed file of resource does, with --files)",
+        options.files
+          ? Object.hasOwn(files, "sources")
+            ? " (of the files, only a changed one of resource does, not one of sources)"
+            : ""
+          : " (a changed file of resource does, with --files)",
       ),
     };
   }
