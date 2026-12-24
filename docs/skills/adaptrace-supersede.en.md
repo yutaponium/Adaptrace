@@ -173,5 +173,5 @@ Do not change the documents. Decide what to do after the new decision is finaliz
    - The new decision, and the old decision it points to with `supersedes`
    - That the new decision is a draft, and that the old one stays in effect until it is finalized. The command that finalizes comes in a later version. The body cannot change once finalized, so settle the "Open questions" and put them in the body before that
    - What to do once it is finalized: the handling of each document decided in step 3.4
-   - The documents reached indirectly (step 3.2). They become subjects of review once it is finalized. But if work was cancelled without waiting for that, the documents that depend on it are subjects of review at once: run `adaptrace stale`, and report the ones listed because of the cancelled document separately, as documents to review now
+   - The documents reached indirectly (step 3.2). They become subjects of review once it is finalized. But if work was cancelled without waiting for that, the documents that depend on it are subjects of review at once: run `adaptrace impact <cancelled document>` for each, and report the ones marked "needs review" separately, as documents to review now
    - The change requests that point to the old decision with `changes`. People decide on them

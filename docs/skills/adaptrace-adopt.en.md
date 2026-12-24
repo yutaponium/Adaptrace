@@ -247,7 +247,7 @@ The recommended keys of the specification do not count `satisfies` as the basis 
 
 The following keys do not propagate reviews. Suggest them only when the body or the user's explanation gives clear grounds.
 
-- `supersedes`: this document replaced the target's decision. Write it only when the target is in the bundle and `supersede-target` of `adaptrace show <target>` is `allowed`: `new` does not refuse a target that cannot be replaced. A decision just adopted is not finalized, so it cannot be replaced. Then keep the replacement in the body, and report that `supersedes` was not written. When it is written, tell the user that it has no effect until this document is finalized
+- `supersedes`: this document replaced the target's decision. Write it only when the target is in the bundle and `supersede-target` of `adaptrace show <target>` is `allowed`: `new` does not refuse a target that cannot be replaced. A decision just adopted is not finalized, so it cannot be replaced. Then do not write `supersedes`, and report the replacement. If the body tells of it, leave that as it is. The target is not shown as replaced; it stays a live draft. Do not set `status: deprecated` instead. Tell the user the order too: finalize the target first, then add `supersedes` to this document with `adaptrace link`, then finalize this document. The command that finalizes comes in a later version. When it is written, tell the user that it has no effect until this document is finalized
 - `blocks`: this document is holding up the target's work
 - `changes`: a change request changes the target document
 
