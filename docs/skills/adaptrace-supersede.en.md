@@ -172,8 +172,8 @@ Do not change the documents. Decide what to do after the new decision is finaliz
 1. Ask whether to record in `log.md`. If so, write with `adaptrace log` that the new decision was created as a draft, with the label `Creation` ("`log.md`" in "Shared conventions"). Do not write that it replaced the old one; it is not in effect yet
 2. Run `adaptrace validate`. If there are more errors than at step 0, explain the cause and show a diff that fixes them. The warning `decision-state-mismatch` is there because the new decision is not finalized
 3. Report the following together. Report in the conversation, not in a file
-   - The new decision, and the old decision it points to with `supersedes`
-   - That the new decision is a draft, and that the old one stays in effect until it is finalized. The command that finalizes comes in a later version
+   - The new decision. With `supersedes`, the old decision it points to. Without it, the reason, and the documents that depend on the old decision directly and need re-pointing
+   - That the new decision is a draft. With `supersedes`, that the old one stays in effect until it is finalized. The command that finalizes comes in a later version
    - What to do once it is finalized: the handling of each document decided in step 3.4
    - The documents reached indirectly (step 3.2). They become subjects of review once it is finalized
    - The change requests that point to the old decision with `changes`. People decide on them
