@@ -769,6 +769,8 @@ test("a decision on a file that is not as recorded is refused", async () => {
   expect(late.message).toContain("adaptrace review --files");
   await reviewFiles(dir);
   expect((await decide(dir, "approved")).json.confirm).toEqual([]);
+  // No sources, no word of them.
+  expect(late.message).not.toContain("sources");
   // Not on this machine: the person is asked.
   rmSync(join(dir, "f", "a.txt"));
   const away = await decide(dir, "approved", "--write");
@@ -782,6 +784,11 @@ test("a decision on a file that is not as recorded is refused", async () => {
     expect.stringContaining("has no recorded SHA-256"),
   ]);
   expect(unknown.decision).not.toHaveProperty("resource_sha256");
+  // Nor is a word by hand a hash.
+  const word = { resource: "../f/c", resource_sha256: "TBD" };
+  const worded = (await decide(withFile(word), "approved")).json;
+  expect(worded.confirm).toEqual(unknown.confirm);
+  expect(worded.decision).not.toHaveProperty("resource_sha256");
   // The files of sources are not a part of the request.
   const sources = [{ title: "RFP", resource: "../f/b.txt" }];
   const sourced = withFile({ resource: undefined, sources });

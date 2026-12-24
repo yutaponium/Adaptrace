@@ -243,35 +243,10 @@ function planReviewed(
       error: `${path} has no record of its content (generated); record its content as it is with adaptrace stamp first, or give --meaning-changed when its meaning changed, so its dependents are to be reviewed (ADR-103)`,
     };
   }
-  // --changed with a content that is still what Adaptrace last wrote or
-  // recorded (ADR-086): a meaning changed by a change of a dependency, or
-  // by a review request, without a change of the body (ADR-098), or of the
-  // file that is the content of the document (ADR-134), or one not recorded
-  // yet, as after resource was changed to it (ADR-150). With none of them,
-  // nothing changed since.
-  const files = options.files ? recordResources(bundle, doc) : {};
-  const original = Object.hasOwn(files, "resource_sha256");
-  if (
-    options.changed &&
-    !original &&
-    unchangedSinceBaseline(doc) &&
-    !hasReasonToReview(bundle, path, entries)
-  ) {
-    return {
-      ...why("meaning-unchanged", path, null),
-      error: unchangedError(path, changedOption),
-    };
-  }
-  const refused = hiddenError(bundle, path, [
-    ...ack,
-    ...settledBecause(bundle, path, entries, kept),
-  ]);
-  if (refused !== null) return refused;
-  const before = read(path);
-  const start = copied(bundle, path, before);
-  if (typeof start !== "string") return start;
   // The files named in resource and sources: recorded only when the
   // person reviewed them too (stale keeps them otherwise).
+  const files = options.files ? recordResources(bundle, doc) : {};
+  const original = Object.hasOwn(files, "resource_sha256");
   let unread: string[] = [];
   if (options.files) {
     const named = localResources(bundle, doc);
@@ -291,6 +266,35 @@ function planReviewed(
       };
     }
   }
+  // --changed with a content that is still what Adaptrace last wrote or
+  // recorded (ADR-086): a meaning changed by a change of a dependency, or
+  // by a review request, without a change of the body (ADR-098), or of the
+  // file that is the content of the document (ADR-134), or one not recorded
+  // yet, as after resource was changed to it (ADR-150). With none of them,
+  // nothing changed since.
+  if (
+    options.changed &&
+    !original &&
+    unchangedSinceBaseline(doc) &&
+    !hasReasonToReview(bundle, path, entries)
+  ) {
+    return {
+      ...why("meaning-unchanged", path, null),
+      error: unchangedError(
+        path,
+        changedOption,
+        options.files ? "" : " (a changed file of resource does, with --files)",
+      ),
+    };
+  }
+  const refused = hiddenError(bundle, path, [
+    ...ack,
+    ...settledBecause(bundle, path, entries, kept),
+  ]);
+  if (refused !== null) return refused;
+  const before = read(path);
+  const start = copied(bundle, path, before);
+  if (typeof start !== "string") return start;
   const requests =
     entries.length === 0
       ? null
@@ -354,8 +358,12 @@ function hasReasonToReview(
   return requests.length > 0 || hiddenDependencies(bundle, path).length > 0;
 }
 
-export function unchangedError(path: string, option: string): string {
-  return `${path}: its content has not changed since Adaptrace last wrote or recorded it, and no dependency changed since its review nor a review request tells its meaning changed (a changed file of resource does, with --files); leave out ${option} to record the review with verified`;
+export function unchangedError(
+  path: string,
+  option: string,
+  more = "",
+): string {
+  return `${path}: its content has not changed since Adaptrace last wrote or recorded it, and no dependency changed since its review nor a review request tells its meaning changed${more}; leave out ${option} to record the review with verified`;
 }
 
 // Whether the content is the one Adaptrace last wrote or recorded.

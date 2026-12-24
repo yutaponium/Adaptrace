@@ -181,7 +181,9 @@ Options:
                       as readSha256; otherwise refuse it (changed-after-read). Not
                       with --body-file or --files
   --files             review: the files named in resource and sources were reviewed too:
-                      record their SHA-256; new: record the SHA-256 of those files as they
+                      record their SHA-256 (with a new one for resource, a file of
+                      sources that cannot be read is told as unread, not refused);
+                      new: record the SHA-256 of those files as they
                       are now
   --ack <doc>         link, review, migrate --reviewed: a
                       dependency that changed after the document, whose change the person

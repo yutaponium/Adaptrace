@@ -16,7 +16,7 @@ import {
 } from "../core/frontmatter";
 import { findConcept } from "../core/impact";
 import { pathTo } from "../core/links";
-import { fileSha256, resourceRecord } from "../core/resource";
+import { fileSha256, localResources, resourceRecord } from "../core/resource";
 import { isNullText } from "../core/schema";
 import { type Stamp, withModified, wrongTime } from "../core/stamps";
 import {
@@ -176,7 +176,11 @@ export function planDecide(
         [fm.review_requested ?? []].flat().length > 0
           ? ", or else --keep-requests to leave its review requests"
           : ""
-      } (the files of sources are recorded as reviewed too), then run decide`,
+      }${
+        localResources(bundle, doc).some((r) => r.key === "sources")
+          ? " (the files of sources that can be read are recorded as reviewed too)"
+          : ""
+      }, then run decide`,
     };
   }
   const had = decisionsOf(fm);

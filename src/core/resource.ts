@@ -213,12 +213,13 @@ export function resourceRecord(
 ): ResourceRecord {
   const raw = text(resource);
   const file = resolveLocal(bundle, concept, raw);
+  const sha256 = text(resource_sha256)?.toLowerCase() ?? "";
   return {
     raw,
     target: file ?? raw,
     file,
-    sha256:
-      file === null ? null : (text(resource_sha256)?.toLowerCase() ?? null),
+    // One that is no hash tells nothing (validate: invalid-sha256).
+    sha256: file !== null && SHA256.test(sha256) ? sha256 : null,
   };
 }
 

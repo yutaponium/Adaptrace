@@ -233,9 +233,15 @@ test("a file resource was changed to can be recorded as a change of meaning", as
   // Recorded as it is: nothing tells of a change (ADR-098).
   const same = await review(dir, "--files", "--meaning-changed");
   expect(same.err).toContain("has not changed since");
+  expect(same.err).not.toContain("--files");
   await to("b.txt");
   // Without --files the new file is not what the review is of.
-  expect((await review(dir, "--meaning-changed")).code).toBe(1);
+  const bare = await review(dir, "--meaning-changed");
+  expect([bare.code, bare.err.includes("with --files")]).toEqual([1, true]);
+  await rm(join(dir, "b.txt"));
+  const gone = await review(dir, "--files", "--meaning-changed");
+  expect(gone.err).toContain("../b.txt cannot be read");
+  await writeFile(join(dir, "b.txt"), "two\n");
   const more = ["--files", "--meaning-changed", "--write"];
   const r = await review(dir, ...more, "--format", "json");
   expect([r.code, r.err]).toEqual([0, ""]);

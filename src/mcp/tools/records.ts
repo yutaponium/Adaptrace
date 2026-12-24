@@ -455,7 +455,7 @@ export function registerProposeReview(
           .boolean()
           .optional()
           .describe(
-            "The files named in resource and sources were reviewed too: record their SHA-256",
+            "The files named in resource and sources were reviewed too: record their SHA-256. When that of resource is new, files of sources that cannot be read are not refused but listed in unread, without a record: tell the user",
           ),
         keepRequests: z
           .boolean()

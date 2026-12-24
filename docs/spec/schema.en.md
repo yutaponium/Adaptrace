@@ -802,7 +802,7 @@ adaptrace review tasks/sender.md --keep-requests --by human:sato                
   - A document whose `title`, dependency keys or `sources` changed after `content_sha256` without a record, with `--meaning-changed` too. A person edits only the body by hand; these keys are changed with the CLI, the MCP tools or the skills. Record the change with `stamp` first. A dependency edited by hand can also be undone and then changed with `link`. The content is compared with `content_sha256`
   - Without `--meaning-changed`, a document with no record (`generated`, `verified`): its content was never recorded
   - A document that does not follow the rules ("The entry check" above), with `--meaning-changed` too. When the whole document was reviewed, record it with `migrate <document> --reviewed --by <actor>`
-  - `--files` for a document whose `resource` and `sources` name no local file, or name a file that cannot be read. When the SHA-256 of the `resource` file is recorded anew, a file of `sources` that cannot be read is not refused: its record stays, and `unread` names it
+  - `--files` for a document whose `resource` and `sources` name no local file, or name a file that cannot be read. When the SHA-256 of the `resource` file is recorded anew, a file of `sources` that cannot be read is not refused: its SHA-256 is not recorded, `unread` names it, and a record it has stays
 - `--keep-requests` with `--meaning-changed` or `--because` is a usage error
 - The new body can be given with `--body-file <file>` ([ADR-111](../../.adaptrace/decisions/adr-111-body-file-for-records.md)). The body and the record are written in one write, as with `stamp` ("Recording an update" above)
 - By default it only shows the diff; `--write` writes it. `--at` follows the rules of `stamp`
@@ -847,7 +847,11 @@ decisions:
   - `resource` changed to another file or URL, added or removed is warned about with `changed-after-approval`. Recording it with `review --files` does not end the warning; recording a decision again with `decide` does
   - The same file written another way, and a file elsewhere with the same recorded SHA-256 (moved or renamed), give no warning. As `set` removes `resource_sha256`, a moved file is warned about until `review --files` records it
   - A change in the same file is treated as one of the body: no warning when recorded with `review --files` alone, and a warning when recorded with `--meaning-changed`. A difference with no `verified` is taken as brought by a merge, and is warned about
-  - A change of what a URL leads to cannot be told
+  - When a moved file also changed, before or after the move, there is a warning even for a wording fix alone: the SHA-256 cannot tell whether it is what was approved. Record a decision again with `decide`
+  - These cannot be told:
+    - a change of what a URL leads to
+    - a change request moved alone to another directory, where the same relative path in `resource` leads to another file. `stale` tells of it as a changed file: check which file it is before recording that the meaning did not change
+    - a different file, when at the approval it could not be read and had no recorded SHA-256. `confirm` tells of it at the approval
 - It refuses
   - a document that is not a `Change Request`, and a retired change request, which is reopened first
   - a document with a change that has no record (`unrecorded-change`), or with no record of its content (`no-content-record`): what was decided on could not be told. A `resource` file that differs from its recorded SHA-256, or has none, is refused with `unrecorded-change` too: record it with `review --files` first, with `--meaning-changed` too when the meaning changed
