@@ -1,18 +1,20 @@
 ---
 type: Decision
 title: 依存先に初めて版ができたとき、項目のない依存元にもその版を書く
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-088-dependency-hash.md
   - /decisions/adr-097-first-record-ack.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-13T10:16:55Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-13T11:53:18Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
 status: deprecated
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-13T10:46:21Z, migrated: true }
+superseded_by: /decisions/adr-103-first-version-as-recorded.md
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T10:46:21Z }
-content_sha256: { frontmatter: "v1:f89718b14f60a0982eab46dd3c16f9e71bab831471603958b0b426b0372a142d", body: "v1:927615021f7be80717132bc44cfc78b58b1f87c7c5997b90c2c36bff0dcc5752" }
+content_sha256: { frontmatter: "v2:f2604f84b9f05905a198adb293738127f97dd4cad5ce1b0021cfae2f144b13ae", body: "v2:927615021f7be80717132bc44cfc78b58b1f87c7c5997b90c2c36bff0dcc5752" }
 dependency_versions:
-  /decisions/adr-088-dependency-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T06:26:46Z, of: f89718b1/92761502 }
-  /decisions/adr-097-first-record-ack.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T06:45:49Z, of: f89718b1/92761502 }
+  /decisions/adr-088-dependency-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T06:26:46Z, of: f2604f84/92761502 }
+  /decisions/adr-097-first-record-ack.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T06:45:49Z, of: f2604f84/92761502 }
 ---
 
 # 依存先に初めて版ができたとき、項目のない依存元にもその版を書く

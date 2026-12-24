@@ -180,6 +180,12 @@ export function formatLinkChange(
         `  settled  the review request because of ${d} (removed with it)`,
       );
     }
+    for (const u of c.unreviewed) {
+      lines.push(
+        `  unreviewed  ${u.dependency} changed since the last review (${u.since.join(", ")}): nothing tells of it once it is removed`,
+      );
+    }
+    for (const what of c.confirm) lines.push(`  confirm  ${what}`);
     if (c.record === "review_requested") {
       lines.push(
         "",

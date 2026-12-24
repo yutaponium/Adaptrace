@@ -1,19 +1,20 @@
 ---
 type: Decision
 title: 判断の置き換えは、skillが新しい判断を作り、依存していた文書を1件ずつ利用者と決める
-state: accepted
+decision_state: accepted
 created: { by: claude-code/opus-5.5, at: 2026-11-26T02:28:47+09:00 }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/opus-5.5, at: 2026-11-26T02:28:47+09:00, migrated: true }
 generated: { by: claude-code/opus-5.5, at: 2026-11-26T02:28:47+09:00, sha256: { frontmatter: "v1:2b929ba6815fa2ee0b975f3730bb2ff43e99f52933c5d745f054b80008a1a08b", body: "v1:8e2a2bdd946c31935e49ffe2a49b87ca9cb934613f78b242631827eff85de4c9" } }
 depends_on:
   - /decisions/adr-026-adopt-skill.md
   - /decisions/adr-029-no-git-dates.md
   - /decisions/adr-031-minutes-skill.md
-content_sha256: { frontmatter: "v1:2b929ba6815fa2ee0b975f3730bb2ff43e99f52933c5d745f054b80008a1a08b", body: "v1:8e2a2bdd946c31935e49ffe2a49b87ca9cb934613f78b242631827eff85de4c9" }
+content_sha256: { frontmatter: "v2:6dad170af33a0d26137bed2c777feddb8f60b9150498ac02cac997b3aa124a88", body: "v2:8e2a2bdd946c31935e49ffe2a49b87ca9cb934613f78b242631827eff85de4c9" }
 dependency_versions:
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 2b929ba6/8e2a2bdd }
-  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: 2b929ba6/8e2a2bdd }
-  /decisions/adr-031-minutes-skill.md: { by: claude-code/opus-5.5, at: 2026-11-26T02:12:39+09:00, of: 2b929ba6/8e2a2bdd }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 6dad170a/8e2a2bdd }
+  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: 6dad170a/8e2a2bdd }
+  /decisions/adr-031-minutes-skill.md: { by: claude-code/opus-5.5, at: 2026-11-26T02:12:39+09:00, of: 6dad170a/8e2a2bdd }
 ---
 
 # 判断の置き換えは、skillが新しい判断を作り、依存していた文書を1件ずつ利用者と決める

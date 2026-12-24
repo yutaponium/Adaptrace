@@ -1,9 +1,10 @@
 ---
 type: Decision
 title: 議事録の取り込みは、skillが議事録をMeetingの文書にしてから、文書を作り、既存の文書も差分で更新する
-state: accepted
+decision_state: accepted
 created: { by: claude-code/opus-5.5, at: 2026-11-26T02:12:39+09:00 }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/opus-5.5, at: 2026-11-26T02:12:39+09:00, migrated: true }
 generated: { by: claude-code/opus-5.5, at: 2026-11-26T02:12:39+09:00, sha256: { frontmatter: "v1:55703b1193647859bc18d90c0aba1c99e6602d187a999d840722215af9386663", body: "v1:cbc20b4fe6c34252e2337faee45878edc394fa19ee7919209f16bf21ef4d1757" } }
 depends_on:
   - /decisions/adr-015-extract.md
@@ -11,13 +12,13 @@ depends_on:
   - /decisions/adr-027-change-request-skill.md
   - /decisions/adr-029-no-git-dates.md
   - /decisions/adr-030-weekly-skill.md
-content_sha256: { frontmatter: "v1:55703b1193647859bc18d90c0aba1c99e6602d187a999d840722215af9386663", body: "v1:cbc20b4fe6c34252e2337faee45878edc394fa19ee7919209f16bf21ef4d1757" }
+content_sha256: { frontmatter: "v2:0f008b664c7eee8b5b38f666323bacb4efda16a57222acfceff7ed0a34dd67e8", body: "v2:cbc20b4fe6c34252e2337faee45878edc394fa19ee7919209f16bf21ef4d1757" }
 dependency_versions:
-  /decisions/adr-015-extract.md: { by: claude-code/opus-5.5, at: 2026-10-29T15:00:00+09:00, of: 55703b11/cbc20b4f }
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 55703b11/cbc20b4f }
-  /decisions/adr-027-change-request-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:59:00+09:00, of: 55703b11/cbc20b4f }
-  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: 55703b11/cbc20b4f }
-  /decisions/adr-030-weekly-skill.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:45:36+09:00, of: 55703b11/cbc20b4f }
+  /decisions/adr-015-extract.md: { by: claude-code/opus-5.5, at: 2026-10-29T15:00:00+09:00, of: 0f008b66/cbc20b4f }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 0f008b66/cbc20b4f }
+  /decisions/adr-027-change-request-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:59:00+09:00, of: 0f008b66/cbc20b4f }
+  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: 0f008b66/cbc20b4f }
+  /decisions/adr-030-weekly-skill.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:45:36+09:00, of: 0f008b66/cbc20b4f }
 ---
 
 # 議事録の取り込みは、skillが議事録をMeetingの文書にしてから、文書を作り、既存の文書も差分で更新する

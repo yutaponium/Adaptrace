@@ -1,7 +1,7 @@
 ---
 type: Task
 title: After
-state: to_do
+work_state: to_do
 owner: t
 depends_on:
   - /tasks/t-released.md

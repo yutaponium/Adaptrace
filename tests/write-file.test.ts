@@ -223,7 +223,7 @@ test("writeChanges makes a file that was not there", async () => {
   const dir = await folder();
   const out = await writeChanges(
     { root: dir, texts: new Map() },
-    [{ path: "adaptrace.yml", text: "format: 2\n" }],
+    [{ path: "adaptrace.yml", text: "format: 3\n" }],
     true,
     false,
   );
@@ -233,7 +233,7 @@ test("writeChanges makes a file that was not there", async () => {
     refused: [],
   });
   expect(await readFile(join(dir, "adaptrace.yml"), "utf8")).toBe(
-    "format: 2\n",
+    "format: 3\n",
   );
 });
 

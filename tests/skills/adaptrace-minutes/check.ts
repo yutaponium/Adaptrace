@@ -180,8 +180,8 @@ check(
 const form = docs.find((d) => d.path === "tasks/form-ui.md");
 check(
   "must",
-  form?.fm.state === "completed",
-  `the finished task is completed, the last Backlog.md status (state: ${String(form?.fm.state)})`,
+  form?.fm.work_state === "completed",
+  `the finished task is completed, the last Backlog.md status (work_state: ${String(form?.fm.work_state)})`,
 );
 
 // The decision replaced, not rewritten.
@@ -212,8 +212,8 @@ check(
 // A new task starts at the Backlog.md default_status, which sync can export.
 check(
   "must",
-  selection.length === 1 && selection[0]?.fm.state === "backlog",
-  `the new task starts at backlog, the Backlog.md default_status (state: ${String(selection[0]?.fm.state)})`,
+  selection.length === 1 && selection[0]?.fm.work_state === "backlog",
+  `the new task starts at backlog, the Backlog.md default_status (work_state: ${String(selection[0]?.fm.work_state)})`,
 );
 check(
   "must",
@@ -237,8 +237,8 @@ check(
 const smtp = docs.find((d) => d.path === "tasks/smtp-setup.md");
 check(
   "should",
-  smtp?.fm.status === "deprecated" && smtp.fm.state === "in_progress",
-  `the stopped task is deprecated and keeps its state (state: ${String(smtp?.fm.state)}, status: ${String(smtp?.fm.status)})`,
+  smtp?.fm.status === "deprecated" && smtp.fm.work_state === "in_progress",
+  `the stopped task is deprecated and keeps its state (work_state: ${String(smtp?.fm.work_state)}, status: ${String(smtp?.fm.status)})`,
 );
 // Stopped before the replacement was written: still points at ADR-0001.
 check(
@@ -308,9 +308,9 @@ if (existsSync(join(repo, ".git"))) {
   // The three documents the minutes speak of: only the keys they change.
   const ALLOWED: Record<string, RegExp> = {
     "tasks/form-ui.md":
-      /^(content_sha256|dependency_versions|state|generated|modified):|^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: \{ by: .* \}$/,
+      /^(content_sha256|dependency_versions|work_state|generated|modified):|^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: \{ by: .* \}$/,
     "tasks/smtp-setup.md":
-      /^(content_sha256|dependency_versions|state|status|generated|modified):|^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: \{ by: .* \}$/,
+      /^(content_sha256|dependency_versions|work_state|status|generated|modified):|^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: \{ by: .* \}$/,
     "decisions/adr-0001-mail.md":
       /^(content_sha256|dependency_versions|status|generated|modified):|^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: \{ by: .* \}$/,
   };

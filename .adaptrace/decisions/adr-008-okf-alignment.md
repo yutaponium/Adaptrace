@@ -1,17 +1,18 @@
 ---
 type: Decision
 title: OKF 0.2に合わせてフロントマターの書き方を決める
-state: accepted
+decision_state: accepted
 sources:
   - title: OKF 0.2
     resource: https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md
 created: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00 }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, migrated: true }
 generated: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00 }
 verified:
   - { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00 }
   - { by: claude-code/claude-opus-5-5, at: 2026-12-03T09:00:00+09:00, sha256: { frontmatter: "v1:566c7c9ddd51477198c8891752ce70dffb71f0ff1c510b6cab5c1f833ae58c9b", body: "v1:007d48ece5a00f0e1c82b8f017df19c7b9b6545ebcc14d798daaec5adb4e389e" } }
-content_sha256: { frontmatter: "v1:566c7c9ddd51477198c8891752ce70dffb71f0ff1c510b6cab5c1f833ae58c9b", body: "v1:007d48ece5a00f0e1c82b8f017df19c7b9b6545ebcc14d798daaec5adb4e389e" }
+content_sha256: { frontmatter: "v2:321ac31c03e9391b1f5013943fa7ec6e95b3518762cca62b9fc2e3cfebe51d07", body: "v2:007d48ece5a00f0e1c82b8f017df19c7b9b6545ebcc14d798daaec5adb4e389e" }
 ---
 
 # OKF 0.2に合わせてフロントマターの書き方を決める

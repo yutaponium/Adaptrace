@@ -1,19 +1,20 @@
 ---
 type: Decision
 title: やり取りの記録は、skill `adaptrace-record` が `adaptrace new` で作り、そこから生まれた文書を `derived_from` でつなぐ
-state: accepted
+decision_state: accepted
 created: { by: claude-code/claude-opus-5-5, at: 2026-11-29T00:09:54+09:00 }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-11-29T00:09:54+09:00, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T00:09:54+09:00, sha256: { frontmatter: "v1:f1ec80466f4483eda9394ddc93d06c6690286546a0d1ccaba75f45d46a34a426", body: "v1:e7a9e1dc8680a3f31006d652995143fce7e7bdf76cc7e894c1383db878c9eff0" } }
 depends_on:
   - /decisions/adr-048-communication-type.md
   - /decisions/adr-049-recommended-keys.md
   - /decisions/adr-050-new-command.md
-content_sha256: { frontmatter: "v1:f1ec80466f4483eda9394ddc93d06c6690286546a0d1ccaba75f45d46a34a426", body: "v1:e7a9e1dc8680a3f31006d652995143fce7e7bdf76cc7e894c1383db878c9eff0" }
+content_sha256: { frontmatter: "v2:76d21573480abb58b7c0b81193d3f9b88be121a531dc61b4836aba97f78da4fc", body: "v2:e7a9e1dc8680a3f31006d652995143fce7e7bdf76cc7e894c1383db878c9eff0" }
 dependency_versions:
-  /decisions/adr-048-communication-type.md: { by: claude-code/claude-opus-5-5, at: 2026-11-28T21:35:11+09:00, of: f1ec8046/e7a9e1dc }
-  /decisions/adr-049-recommended-keys.md: { by: claude-code/claude-opus-5-5, at: 2026-11-28T21:35:11+09:00, of: f1ec8046/e7a9e1dc }
-  /decisions/adr-050-new-command.md: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:56:06+09:00, of: f1ec8046/e7a9e1dc }
+  /decisions/adr-048-communication-type.md: { by: claude-code/claude-opus-5-5, at: 2026-11-28T21:35:11+09:00, of: 76d21573/e7a9e1dc }
+  /decisions/adr-049-recommended-keys.md: { by: claude-code/claude-opus-5-5, at: 2026-11-28T21:35:11+09:00, of: 76d21573/e7a9e1dc }
+  /decisions/adr-050-new-command.md: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:56:06+09:00, of: 76d21573/e7a9e1dc }
 ---
 
 # やり取りの記録は、skill `adaptrace-record` が `adaptrace new` で作り、そこから生まれた文書を `derived_from` でつなぐ

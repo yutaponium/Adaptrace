@@ -1,14 +1,15 @@
 ---
 type: Decision
 title: supersede で新しい文書の generated を進めるときは、by も --by にする
-state: accepted
+decision_state: accepted
 depends_on: /decisions/adr-053-supersede-command.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-13T09:04:04Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-13T09:09:50Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-13T09:09:50Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T09:09:50Z }
-content_sha256: { frontmatter: "v1:2d65f916732c8bbe4b9dcb4d8cd7fdc8ce6ac328d28c6de8d2ea43a077f6b127", body: "v1:192e2d1501d69239da7d3da5bc2fa37230bc3bf0a6a546cc5a22e01106e49e32" }
+content_sha256: { frontmatter: "v2:93964d024f3e492b8d60cfe5c62580eb8b6a246e3fe0db93c258ace6dc24e805", body: "v2:192e2d1501d69239da7d3da5bc2fa37230bc3bf0a6a546cc5a22e01106e49e32" }
 dependency_versions:
-  /decisions/adr-053-supersede-command.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T00:30:03+09:00, of: 2d65f916/192e2d15 }
+  /decisions/adr-053-supersede-command.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T00:30:03+09:00, of: 93964d02/192e2d15 }
 ---
 
 # supersede で新しい文書の generated を進めるときは、by も --by にする

@@ -1,14 +1,15 @@
 ---
 type: Decision
 title: 重い指摘が7回続いたら、修正を続ける前に設計を見直す
-state: accepted
+decision_state: accepted
 depends_on: /decisions/adr-108-review-fix-range.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-13T18:34:52Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-13T18:34:53Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-13T18:34:53Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T18:34:53Z }
-content_sha256: { frontmatter: "v1:a21346209d658642374ad9d492a205d3b496a4018280c36beb27c481f6c47479", body: "v1:c2f7ab9605554ec1814bdcf4bff8081c2621f42c500f0a8997fbc262cc9f8331" }
+content_sha256: { frontmatter: "v2:8c4c1c1269b3a640fdbcdcb12dc87f09e791e251d41cc2dd46a45a834af384f9", body: "v2:c2f7ab9605554ec1814bdcf4bff8081c2621f42c500f0a8997fbc262cc9f8331" }
 dependency_versions:
-  /decisions/adr-108-review-fix-range.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T18:18:50Z, of: a2134620/c2f7ab96 }
+  /decisions/adr-108-review-fix-range.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T18:18:50Z, of: 8c4c1c12/c2f7ab96 }
 ---
 
 # 重い指摘が7回続いたら、修正を続ける前に設計を見直す

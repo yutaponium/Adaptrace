@@ -6,6 +6,7 @@ import { formatImpact } from "../src/cli/commands/impact";
 import { loadBundle, withFiles } from "../src/core/bundle";
 import { buildGraph } from "../src/core/graph";
 import { byReviewOrder, impact, reviewSteps } from "../src/core/impact";
+import { lifecycle } from "../src/core/lifecycle";
 
 const BUNDLE = "tests/fixtures/order";
 
@@ -69,7 +70,7 @@ test("a cycle shares one step, and what depends on it comes after", async () => 
     { path: "cyc/a.md", text: doc(["/cyc/c.md"]) },
   ]);
   const steps = reviewSteps(
-    buildGraph(bundle),
+    lifecycle(bundle),
     ["requirements/r.md"],
     ["cyc/z.md", "cyc/a.md", "cyc/b.md", "cyc/c.md"],
   );

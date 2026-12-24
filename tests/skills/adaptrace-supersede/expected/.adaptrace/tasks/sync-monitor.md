@@ -2,7 +2,7 @@
 type: Task
 title: 連携の監視の設定
 owner: kudo
-state: to_do
+work_state: to_do
 due: 2026-12-20
 depends_on: /decisions/adr-0004-payroll-api.md
 created: { by: human:hayashi, at: 2026-10-25T10:00:00+09:00 }

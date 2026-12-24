@@ -1,19 +1,20 @@
 ---
 type: Decision
 title: '判断の置き換えでは、skillが `supersede` を使い、作業の中止は `status: deprecated` にそろえる'
-state: accepted
+decision_state: accepted
 created: { by: process:git, at: 2026-11-30T01:03:19+09:00 }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-11-30T01:31:30+09:00, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T01:31:30+09:00, sha256: { frontmatter: "v1:aecadb381cf57b08c291ccd2c38537f6ebdc66b0010af071616d516173e7777f", body: "v1:95e57faa7fa3149ac7114ecf97263ee424c825de0e2fdf7dcd1f324253ab1273" } }
 depends_on:
   - /decisions/adr-031-minutes-skill.md
   - /decisions/adr-032-supersede-skill.md
   - /decisions/adr-053-supersede-command.md
-content_sha256: { frontmatter: "v1:aecadb381cf57b08c291ccd2c38537f6ebdc66b0010af071616d516173e7777f", body: "v1:95e57faa7fa3149ac7114ecf97263ee424c825de0e2fdf7dcd1f324253ab1273" }
+content_sha256: { frontmatter: "v2:c2481c7f5fc6c9d3e06d7906bf95665f0c171becfe5988dc31a03ee5c8103083", body: "v2:95e57faa7fa3149ac7114ecf97263ee424c825de0e2fdf7dcd1f324253ab1273" }
 dependency_versions:
-  /decisions/adr-031-minutes-skill.md: { by: claude-code/opus-5.5, at: 2026-11-26T02:12:39+09:00, of: aecadb38/95e57faa }
-  /decisions/adr-032-supersede-skill.md: { by: claude-code/opus-5.5, at: 2026-11-26T02:28:47+09:00, of: aecadb38/95e57faa }
-  /decisions/adr-053-supersede-command.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T00:30:03+09:00, of: aecadb38/95e57faa }
+  /decisions/adr-031-minutes-skill.md: { by: claude-code/opus-5.5, at: 2026-11-26T02:12:39+09:00, of: c2481c7f/95e57faa }
+  /decisions/adr-032-supersede-skill.md: { by: claude-code/opus-5.5, at: 2026-11-26T02:28:47+09:00, of: c2481c7f/95e57faa }
+  /decisions/adr-053-supersede-command.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T00:30:03+09:00, of: c2481c7f/95e57faa }
 ---
 
 # 判断の置き換えでは、skillが `supersede` を使い、作業の中止は `status: deprecated` にそろえる

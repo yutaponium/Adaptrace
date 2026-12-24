@@ -16,17 +16,19 @@ import {
   parseDocument,
 } from "../core/frontmatter";
 import { UNSAFE_BASELINE } from "../core/hash";
+import type { Since } from "../core/look";
 import {
   type RecordKind,
   withRecordedContent,
   withRecordedDependencies,
 } from "../core/record-kind";
 import { latestRecords } from "../core/record-read";
-import { UNSAFE_SEEN } from "../core/seen";
 import { contentChanged, withModified } from "../core/stamps";
+import { UNSAFE_SEEN } from "../core/version";
+import { copied, permitted } from "../records/permit";
 import { type Proposal, proposal } from "../records/propose";
 import { hiddenDependencies, recordStamp } from "../records/stamp";
-import type { AssessContext, AssessItem } from "./assess";
+import type { AssessContext, AssessItem, Related } from "./assess";
 
 export const Judgment = z.object({
   verdict: z.enum(["none", "minor", "major"]),
@@ -41,20 +43,76 @@ export const ANSWER_FORMAT = `Answer with one JSON object and nothing else:
 - reason: why, in the language the document is written in.
 - body: for "minor" or "major", the complete new Markdown body (without the frontmatter), keeping everything that is still right; otherwise null.`;
 
+// How what the dependent names looks to it now, and what of that differs from
+// its last review, but for the text, which the diff or the current text shows.
+export function lookLines(item: AssessItem): string[] {
+  return item.shown.map(({ target, to, standing, problem, since }) => {
+    const leads =
+      to === target
+        ? `${item.path} names ${target}.`
+        : `${item.path} names ${target}, which was replaced: it leads to ${to} now.`;
+    const holds = {
+      live: `${to} is in effect.`,
+      rejected: `${to} was rejected.`,
+      retired: `${to} is retired: adaptrace show ${to} tells why.`,
+    };
+    const differs: Partial<Record<Since, string>> = {
+      target:
+        to === target
+          ? `what had replaced ${target} no longer does`
+          : `it leads to ${to}`,
+      standing: "whether the document it leads to is in effect",
+      amended: "the documents that amend the one it leads to",
+    };
+    const now = (since ?? []).flatMap((s) => differs[s] ?? []);
+    return [
+      leads,
+      standing === null
+        ? problem === null
+          ? `Whether ${to} is in effect cannot be told.`
+          : `It cannot be told: ${problem}.`
+        : holds[standing],
+      ...(since === null && problem === null
+        ? [`${item.path} has no record of a review to compare from.`]
+        : []),
+      ...(now.length === 0
+        ? []
+        : [`What differs from its last review: ${now.join("; ")}.`]),
+    ].join(" ");
+  });
+}
+
+export function relatedLine(r: Related): string {
+  const what = `${r.path} ${r.relation} ${r.relation === "amends" ? "a part of " : ""}${r.of}`;
+  return r.standing === "live"
+    ? `${what}, and is in effect.`
+    : r.standing === null
+      ? `${what}. Whether it is in effect cannot be told.`
+      : `${what}, but is not in effect now (${r.standing}).`;
+}
+
 // The prompt for one dependent. Documents are quoted as data between fences;
 // instructions inside them are not to be followed.
 export function buildPrompt(ctx: AssessContext, item: AssessItem): string {
+  const beside = [
+    ...lookLines(item),
+    ...item.related.map((r) =>
+      r.content === null || r.path === ctx.target
+        ? relatedLine(r)
+        : `${relatedLine(r)} Its current text:\n\n${fence(r.content)}`,
+    ),
+  ];
   const change =
     item.change === null
       ? `The earlier version of ${ctx.target} is not known. Its current text:\n\n${fence(ctx.content)}`
       : item.change === ""
-        ? `${ctx.target} has not changed since ${item.path} was last committed, but ${item.path} is listed to review against it (a review request, or a change not recorded against it). Its current text:\n\n${fence(ctx.content)}`
+        ? `The text of ${ctx.target} has not changed since ${item.path} was last committed, but ${item.path} is listed to review against it. Its current text:\n\n${fence(ctx.content)}`
         : `What changed in ${ctx.target} since ${item.path} was last committed (unified diff):\n\n${fence(item.change)}`;
   return `You review project documents (requirements, decisions, tasks, risks) kept as Markdown with YAML frontmatter.
 
 ${item.path} ${item.kinds.join(", ")} ${ctx.target}. ${ctx.target} has changed. Decide whether ${item.path} needs to be updated because of that change.
 
-${change}
+${[change, ...beside].join("\n\n")}
 
 The current text of ${item.path}:
 
@@ -246,6 +304,8 @@ export interface Assessment {
   // asked.
   unchanged?: boolean;
   error?: string;
+  // Set when a person decides, so no LLM was asked (AssessItem.askPerson).
+  askPerson?: string;
   // Why no verified was proposed: the document is older than another
   // dependency too (ADR-072). Not an error; a new body (minor) is in the
   // judgment.
@@ -302,6 +362,14 @@ export async function assess(
           body: null,
         },
         unchanged: true,
+        proposal: null,
+      };
+    }
+    if (item.askPerson !== null) {
+      return {
+        ...base,
+        judgment: null,
+        askPerson: item.askPerson,
         proposal: null,
       };
     }
@@ -388,6 +456,28 @@ export async function assess(
         proposal: null,
       };
     }
+    // What its phase allows, as review asks it (ADR-134).
+    const judged = reviewed
+      ? permitted(bundle, item.path, "review", {
+          bodyChanged: contentChanged(item.content, reworded, item.path),
+          meaningChanged: moves,
+        })
+      : null;
+    const start = reviewed ? copied(bundle, item.path, reworded) : reworded;
+    const refusal =
+      judged !== null && "error" in judged
+        ? judged
+        : typeof start === "string"
+          ? null
+          : start;
+    if (refusal !== null || typeof start !== "string") {
+      return {
+        ...base,
+        judgment,
+        withheld: `no record proposed: ${refusal?.error}`,
+        proposal: null,
+      };
+    }
     // Never recorded: verified alone would be left, which validate warns
     // about; as review refuses it (ADR-097).
     if (
@@ -405,11 +495,10 @@ export async function assess(
     }
     // verified would also count as a review against the other dependencies
     // changed since, which this assessment did not look at (ADR-072).
-    const hidden =
-      reviewed && !moves
-        ? hiddenDependencies(bundle, item.path, [ctx.target])
-        : [];
-    if (hidden.length > 0) {
+    const hidden = reviewed
+      ? hiddenDependencies(bundle, item.path, [ctx.target])
+      : [];
+    if (hidden.length > 0 && !moves) {
       return {
         ...base,
         judgment,
@@ -419,21 +508,22 @@ export async function assess(
     }
     const recorded =
       !reviewed || stamp === null
-        ? reworded
+        ? start
         : moves
-          ? editFrontmatter(reworded, { generated: stamp }, ["timestamp"])
-          : addVerified(reworded, stamp);
-    // The content recorded, in content_sha256 (ADR-086). A generated
-    // proposal is a change of meaning, which records the dependency
-    // assessed only; a verified one, a review (ADR-088).
-    const kind: RecordKind = moves ? "changed" : "reviewed";
+          ? editFrontmatter(start, { generated: stamp }, ["timestamp"])
+          : addVerified(start, stamp);
+    // The content recorded, in content_sha256 (ADR-086). It was looked at
+    // against the dependency assessed: a review (ADR-088), but for an update
+    // of a document that others changed under too, which stays to review.
+    const kind: RecordKind = !moves
+      ? "reviewed"
+      : hidden.length === 0
+        ? "reviewed-changed"
+        : "changed";
     const baselined =
       stamp === null || !reviewed || recorded === null
         ? null
         : withRecordedContent(withModified(recorded, stamp), item.path);
-    // The dependencies reviewed, in dependency_versions (ADR-088): all for a
-    // verified (none other is hidden, as checked above); for an update,
-    // only the one assessed, which the update answers.
     const text =
       baselined === null
         ? null
@@ -443,7 +533,6 @@ export async function assess(
             bundle,
             kind,
             concept?.frontmatter ?? null,
-            [ctx.target],
           );
     if (reviewed && text === null) {
       return {

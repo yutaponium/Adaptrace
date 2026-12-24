@@ -1,18 +1,19 @@
 ---
 type: Decision
 title: VS Codeの拡張機能で、人が保存した後にバンドルを検証して表示する
-state: accepted
+decision_state: accepted
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-17T04:13:55Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-17T04:39:40Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
 depends_on:
   - /decisions/adr-060-plugin-mcp-hook.md
   - /decisions/adr-026-adopt-skill.md
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-17T04:39:40Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-17T04:39:40Z }
-content_sha256: { frontmatter: "v1:2a5ed133edd82543d855b21d3d18fcd07ec78628d8647af6c699b5fb377dfba3", body: "v1:1a5553cf1c271bef82b2bab9e25351054e5b6f08d3a6c3b43eb93c699959cfbb" }
+content_sha256: { frontmatter: "v2:8b0fbac039f8e04309298e1ccd51fad87d19b2034825daf7843d1481bbb96f43", body: "v2:1a5553cf1c271bef82b2bab9e25351054e5b6f08d3a6c3b43eb93c699959cfbb" }
 verified: { by: claude-code/claude-opus-5-5, at: 2026-12-17T04:14:04Z }
 dependency_versions:
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 2a5ed133/1a5553cf }
-  /decisions/adr-060-plugin-mcp-hook.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T20:01:59+09:00, of: 2a5ed133/1a5553cf }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 8b0fbac0/1a5553cf }
+  /decisions/adr-060-plugin-mcp-hook.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T20:01:59+09:00, of: 8b0fbac0/1a5553cf }
 ---
 
 # ADR-125: VS Codeの拡張機能で、人が保存した後にバンドルを検証して表示する

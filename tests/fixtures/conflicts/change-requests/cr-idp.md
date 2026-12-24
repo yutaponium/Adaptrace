@@ -1,6 +1,6 @@
 ---
 type: Change Request
 title: Change the IdP plan
-state: submitted
+decision_state: submitted
 changes: /decisions/auth.md
 ---

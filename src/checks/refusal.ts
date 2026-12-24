@@ -90,6 +90,7 @@ export const REFUSAL_CODES = {
   "bundle-not-migrated": "migrate-bundle",
   "no-config": "migrate-bundle",
   "older-format": "migrate-bundle",
+  "older-hash-method": "migrate-bundle",
   "newer-format": "update-adaptrace",
   "record-from-later-version": "update-adaptrace",
   "draft-exists": "fix-by-hand",

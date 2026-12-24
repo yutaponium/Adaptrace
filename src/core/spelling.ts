@@ -46,7 +46,6 @@ const REVERSE = new Map<string, DependencyKey>([
   ["blocker", "blocks"],
   ["blockers", "blocks"],
   ["blockson", "blocks"],
-  ["supersededby", "supersedes"],
   ["superseded", "supersedes"],
   ["satisfied", "satisfies"],
   ["satisfiedby", "satisfies"],

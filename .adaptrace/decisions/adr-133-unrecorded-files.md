@@ -1,21 +1,22 @@
 ---
 type: Decision
 title: 記録のないファイルを一覧にするコマンドを加える
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-022-resource-freshness.md
   - /decisions/adr-029-no-git-dates.md
   - /decisions/adr-082-entry-check.md
   - /decisions/adr-125-vscode-extension.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-19T19:05:07Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-19T20:11:37Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-19T20:11:37Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-19T20:11:37Z }
-content_sha256: { frontmatter: "v1:b3fcb09389d2c106968b7f8c45dac66ec7469ce2c72f419a22823dac711b7758", body: "v1:d86ee33bf7487f4362deaea92bf3267e3c4b55705283ac8cc8438a098435e085" }
+content_sha256: { frontmatter: "v2:4e3142316a100e0482a6982e20b698641b81b1b5d5ba35dff743f2279eb458f4", body: "v2:d86ee33bf7487f4362deaea92bf3267e3c4b55705283ac8cc8438a098435e085" }
 dependency_versions:
-  /decisions/adr-022-resource-freshness.md: { by: claude-code/opus-5.5, at: 2026-11-25T22:00:00+09:00, of: b3fcb093/d86ee33b }
-  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: b3fcb093/d86ee33b }
-  /decisions/adr-082-entry-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, of: b3fcb093/d86ee33b }
-  /decisions/adr-125-vscode-extension.md: { by: claude-code/claude-opus-5-5, at: 2026-12-17T04:39:40Z, of: b3fcb093/d86ee33b }
+  /decisions/adr-022-resource-freshness.md: { by: claude-code/opus-5.5, at: 2026-11-25T22:00:00+09:00, of: 4e314231/d86ee33b }
+  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: 4e314231/d86ee33b }
+  /decisions/adr-082-entry-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, of: 4e314231/d86ee33b }
+  /decisions/adr-125-vscode-extension.md: { by: claude-code/claude-opus-5-5, at: 2026-12-17T04:39:40Z, of: 4e314231/d86ee33b }
 ---
 
 # ADR-133: 記録のないファイルを一覧にするコマンドを加える

@@ -2,7 +2,7 @@
 type: Task
 title: MFA screen
 owner: suzuki
-state: in_progress
+work_state: in_progress
 due: 2026-12-30
 satisfies: /requirements/req-2-mfa.md
 depends_on:

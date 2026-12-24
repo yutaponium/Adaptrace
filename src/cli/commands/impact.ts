@@ -1,16 +1,14 @@
-import { compareWarning } from "../../checks/conformance";
 import { buildGraph } from "../../core/graph";
 import { lastUpdated } from "../../core/history";
 import {
   type Affected,
   byReviewOrder,
-  deprecatedNote,
   findConcept,
   type ImpactReport,
   impact,
   type Order,
 } from "../../core/impact";
-import { day, impactToJson, plural } from "../../output";
+import { day, impactToJson, plural, sinceWords } from "../../output";
 import {
   type Command,
   type Context,
@@ -18,7 +16,7 @@ import {
   pickFormat,
   pickOrder,
   UsageError,
-  warn,
+  warnUnknown,
 } from "../shared";
 
 export async function runImpact({
@@ -41,12 +39,7 @@ export async function runImpact({
     target,
   );
   if (order === "review") report.affected = byReviewOrder(report.affected);
-  for (const warning of [
-    compareWarning(bundle.root),
-    deprecatedNote(bundle, target),
-  ]) {
-    if (warning !== null) warn(warning);
-  }
+  warnUnknown(report.unknown);
   console.log(
     format === "json"
       ? JSON.stringify(impactToJson(report), null, 2)
@@ -55,17 +48,11 @@ export async function runImpact({
   return 0;
 }
 
-// Why it counts as changed against the document one step closer
-// (ADR-092), in a few words.
+// What differs in the document one step closer, in a few words.
 function sinceNote(a: Affected): string {
-  const since = a.against?.since;
-  return since === "never"
-    ? ` (never reviewed against ${a.edge.to})`
-    : since === "dependency"
-      ? ` (${a.edge.to} changed since its review)`
-      : since === "content"
-        ? ` (its content changed after its review against ${a.edge.to})`
-        : "";
+  return a.against === null || a.against.since.length === 0
+    ? ""
+    : ` (${a.edge.to}: ${sinceWords(a.against)})`;
 }
 
 export function formatImpact(

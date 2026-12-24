@@ -1,5 +1,5 @@
-// The MCP tools that propose what the CLI's link, review, stamp, migrate
-// and supersede write (ADR-076, ADR-089), with the same code. Like the other propose_*
+// The MCP tools that propose what the CLI's link, review, stamp and migrate
+// write (ADR-076, ADR-089), with the same code. Like the other propose_*
 // tools, they never write files: they return each new content, its diff and
 // what validate would say (ADR-012, design principle 6).
 import { readFileSync } from "node:fs";
@@ -14,18 +14,18 @@ import { editFrontmatter } from "../../core/frontmatter";
 import { findConcept } from "../../core/impact";
 import { zonedSeconds } from "../../core/time";
 import { withoutFrontmatter } from "../../llm/llm";
+import { linkChangeToJson, migrateToJson, stampToJson } from "../../output";
 import {
-  linkChangeToJson,
-  migrateToJson,
-  stampToJson,
-  supersedeToJson,
-} from "../../output";
-import { ackedDocuments, type LinkOption, planLink } from "../../records/link";
+  ackedDocuments,
+  LINK_KEYS,
+  type LinkOption,
+  planLink,
+} from "../../records/link";
 import { planMigrate } from "../../records/migrate";
 import { proposeFiles } from "../../records/propose";
 import { planReview } from "../../records/review";
 import { planStamp } from "../../records/stamp";
-import { planSupersede } from "../../records/supersede";
+import { refuseSupersede } from "../../records/supersede";
 import { fail, failUsage, json, READ_ONLY, type ToolContext } from "../shared";
 import { inTools, toolCommand } from "../words";
 
@@ -117,7 +117,9 @@ const ACK = z
 const DEPENDENCY = z.object({
   key: z
     .string()
-    .describe("depends_on, derived_from, satisfies, blocks or changes"),
+    .describe(
+      `One of ${LINK_KEYS.join(", ")}; which a document may have follows from its phase and type`,
+    ),
   to: z.string().describe("The document, as a bundle path"),
 });
 
@@ -130,7 +132,7 @@ export function registerProposeLink(
     {
       title: "Propose a change of dependencies",
       description:
-        "Add or remove dependencies of a document, as adaptrace link does (supersedes is only removed; propose_supersede adds it): each new dependency gets a review request, or, with reviewed: true, a review (verified); removing alone writes only modified, or, with meaningChanged: true (the person judged the change changed its meaning), generated, so its dependents are to be reviewed; meaningChanged with add needs reviewed (ADR-093). A draft gets generated instead, and reviewed and meaningChanged are refused for it. Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
+        "Add or remove dependencies of a document, as adaptrace link does: each new dependency gets a review request, or, with reviewed: true, a review (verified); removing alone writes only modified, or, with meaningChanged: true (the person judged the change changed its meaning), generated, so its dependents are to be reviewed; meaningChanged with add needs reviewed (ADR-093). A draft gets generated instead, and reviewed and meaningChanged are refused for it. Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
       inputSchema: {
         path: z.string(),
         add: z.array(DEPENDENCY).optional(),
@@ -294,45 +296,22 @@ export function registerProposeSupersede(
     {
       title: "Propose replacing a document with a new one",
       description:
-        "Replace an old document (a decision, for example) with a new one, as adaptrace supersede does: the new one takes over what the old one satisfies, depends on and blocks; the old one becomes deprecated; live documents that pointed at it point at the new one, with a review request; a draft (status: draft) gets none, and its generated moves instead, as propose_link records a draft (requested null, stamped set; ADR-096). Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
+        "Always refused: a document replaces another when its supersedes is finalized, which a later version adds. Edit a document that is not finalized as it is (propose_update).",
       inputSchema: {
         old: z.string(),
         new: z.string(),
-        by: z
-          .string()
-          .refine((s) => s.trim() !== "", "by must not be empty")
-          .describe("Who decided the replacement, such as human:sato"),
+        by: BY.optional(),
       },
       annotations: READ_ONLY,
     },
-    async ({ old, new: newArg, by }) => {
+    async ({ old, new: newArg }) => {
       const bundle = await open();
       const oldPath = findConcept(bundle, old);
       if (oldPath === null) return failUsage(`'${old}' is not a document`);
-      const newPath = findConcept(bundle, newArg);
-      if (newPath === null) return failUsage(`'${newArg}' is not a document`);
-      const plan = planned(() =>
-        planSupersede(bundle, oldPath, newPath, readerOf(bundle), {
-          by,
-          at: zonedSeconds(bundleTimeZone(bundle.root)),
-          given: false,
-        }),
-      );
-      if ("error" in plan) return failed(plan);
-      const c = checked(bundle, plan.changes);
-      return json(
-        withProposedFiles(
-          supersedeToJson({
-            plan,
-            diffs: c.diffs,
-            newIssues: c.newIssues,
-            errors: c.errors,
-            written: [],
-            writeError: null,
-          }),
-          c.set,
-        ),
-      );
+      if (findConcept(bundle, newArg) === null) {
+        return failUsage(`'${newArg}' is not a document`);
+      }
+      return failed(refuseSupersede(bundle, oldPath));
     },
   );
 }
@@ -518,7 +497,7 @@ export function registerProposeMigrate(
       if (ack !== undefined && ack.length > 0 && !reviewed) {
         return failUsage("ack is for reviewed: true");
       }
-      const bundle = await open();
+      const bundle = await open(true);
       const found = findConcept(bundle, path);
       if (found === null) return failUsage(`'${path}' is not a document`);
       const acked = ackedDocuments(bundle, ack ?? [], "ack");

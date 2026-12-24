@@ -176,7 +176,7 @@ export async function runMigrate({
       );
     }
   }
-  const bundle = await openBundle(asBundle ? dir : bundleDir);
+  const bundle = await openBundle(asBundle ? dir : bundleDir, true);
   const at = atOption(values.at, bundleTimeZone(bundle.root));
   const read = readerFor(bundle.root);
   const by = values.by ?? `adaptrace/${pkg.version}`;
@@ -359,6 +359,12 @@ export function formatMigrate(result: MigrateResult, write: boolean): string {
     lines.push(
       `For a person to confirm after the migration to format ${plan.to}`,
       ...plan.confirm.map((c) => `  ${c.path}  ${c.message}`),
+      "",
+    );
+  }
+  if (plan.from === 2 && plan.config !== null && !write) {
+    lines.push(
+      "An earlier version of Adaptrace cannot read format 3: before --write, update it for everyone who uses this bundle, and in CI",
       "",
     );
   }

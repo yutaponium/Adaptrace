@@ -3,7 +3,6 @@ import { progress } from "../src/analysis/progress";
 import { run } from "../src/cli";
 import { formatProgress } from "../src/cli/commands/progress";
 import { loadBundle } from "../src/core/bundle";
-import { buildGraph } from "../src/core/graph";
 import { lastUpdated } from "../src/core/history";
 import { progressToJson } from "../src/output";
 import { migrated } from "./hashed";
@@ -18,7 +17,7 @@ afterEach(() => {
 // its state became implemented.
 const SMS_RECEIVED = "2026-11-01T10:00:00+09:00";
 const SMS =
-  "---\ntype: Change Request\nstate: implemented\ngenerated: { by: human:tanaka, at: 2026-11-20T10:00:00+09:00 }\n---\n";
+  "---\ntype: Change Request\nwork_state: implemented\nmodified: { by: human:tanaka, at: 2026-11-20T10:00:00+09:00 }\ngenerated: { by: human:tanaka, at: 2026-11-20T10:00:00+09:00 }\n---\n";
 
 async function report(
   request: string,
@@ -27,7 +26,7 @@ async function report(
   // The files as written by Adaptrace: with the hashes it writes.
   const bundle = migrated(await loadBundle(BUNDLE), files);
   // No git dates, so the results do not depend on the repository's history.
-  return progress(bundle, buildGraph(bundle), lastUpdated(bundle), request);
+  return progress(bundle, lastUpdated(bundle), request);
 }
 
 const rows = (r: Awaited<ReturnType<typeof report>>) =>
@@ -42,8 +41,8 @@ test("judges each document upstream first, against what it depends on in the ran
     [2, "reviewed", "scope/scope.md"],
     // Newer than vendor.md is not needed: that is outside the change.
     [3, "reviewed", "cost/cost.md"],
-    // Through the deprecated old.md: it waits for mfa.md, but is not
-    // compared with it, as old.md passes no change on (ADR-088).
+    // Through the retired old.md, which passes nothing on: neither compared
+    // with mfa.md nor waiting for it.
     [3, "reviewed", "plans/comms.md"],
     [3, "to-review", "wbs/wbs.md"],
     // Newer than wbs.md, but wbs.md still has to be reviewed first.
@@ -82,7 +81,7 @@ test("updating the change request itself afterwards does not undo the reviews", 
   const bad = await report("change-requests/cr-sms.md", [
     {
       path: "change-requests/cr-sms.md",
-      text: SMS.replace("state:", "received_at: 2026-11-01\nstate:"),
+      text: SMS.replace("work_state:", "received_at: 2026-11-01\nwork_state:"),
     },
   ]);
   expect(bad.baseline?.source).toBe("generated.at");
@@ -105,8 +104,11 @@ test("linking to the request without updating the document is not a review", asy
     review: "to-review",
     changed: ["change-requests/cr-sms.md"],
   });
-  // Nothing below it is reviewed before it is.
-  expect(r.counts.reviewed).toBe(0);
+  // Nothing below it is reviewed before it is, but what only a retired
+  // document leads to: that passes nothing on.
+  expect(
+    r.items.filter((i) => i.review === "reviewed").map((i) => i.path),
+  ).toEqual(["plans/comms.md"]);
 });
 
 test("reviewing upstream turns the waiting document into one to review", async () => {
@@ -145,7 +147,7 @@ test("a draft is not reviewed, however new it is (ADR-063)", async () => {
   });
   expect(r.done).toBe(false);
   expect(formatProgress(r, false)).toContain(
-    "meetings/2026-12-01-weekly.md  a draft (status: draft)",
+    "meetings/2026-12-01-weekly.md  a draft",
   );
 });
 
@@ -201,12 +203,12 @@ test("documents waiting for a draft, directly or further down (ADR-063)", async 
   // Waiting for a document that is not a draft is not waiting for a draft.
   const plain = await report("change-requests/cr-done.md", [
     {
-      path: "decisions/d.md",
-      text: "---\ntype: Decision\ngenerated: { by: human:tanaka, at: 2026-11-01T10:00:00+09:00 }\ndepends_on: /requirements/login.md\n---\n",
+      path: "design/d.md",
+      text: "---\ntype: Design\ngenerated: { by: human:tanaka, at: 2026-11-01T10:00:00+09:00 }\ndepends_on: /requirements/login.md\n---\n",
     },
     {
       path: "tasks/w.md",
-      text: `---\ntype: Task\n${at}\ndepends_on: /decisions/d.md\n---\n`,
+      text: `---\ntype: Task\n${at}\ndepends_on: /design/d.md\n---\n`,
     },
   ]);
   expect(plain.items.find((i) => i.path === "tasks/w.md")).toMatchObject({
@@ -221,7 +223,7 @@ test("documents waiting for a draft, directly or further down (ADR-063)", async 
   const text = formatProgress(r, false);
   expect(text).toContain("tasks/u.md  after tasks/t.md; waits for a draft");
   expect(text).toContain(
-    "Left until the drafts are approved or deprecated: 1 draft (status: draft), 2 waiting for a draft.",
+    "Left until the drafts are approved or retired: 1 draft, 2 waiting for a draft.",
   );
 });
 
@@ -359,7 +361,7 @@ test("says so when everything it reaches is deprecated", async () => {
   ]);
   expect(r.items).toEqual([]);
   expect(formatProgress(r, false)).toContain(
-    "Every document it reaches is deprecated: plans/gone.md.",
+    "Every document it reaches is retired: plans/gone.md.",
   );
 });
 

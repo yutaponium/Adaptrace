@@ -48,7 +48,7 @@ export const V1: HashMethod = { name: "v1", keys: V1_KEYS };
 export const V2: HashMethod = { name: "v2", keys: [...V1_KEYS, "amends"] };
 
 // The method of the documents this version writes.
-export const HASH_METHOD = V1;
+export const HASH_METHOD = V2;
 
 export interface ContentHash {
   frontmatter: string;
@@ -145,12 +145,18 @@ export function conceptHash(
 export const BASELINE_KEY = "content_sha256";
 
 // What a hash value is: none, a hash of the method asked for, one of another
-// method, or malformed.
+// method, or malformed. One of another method is not computed here.
 export type RecordHash =
   | { kind: "none" }
   | { kind: "hash"; hash: ContentHash }
+  // Written by an earlier version: a merge brings one into a migrated bundle.
+  | { kind: "older-method" }
+  // Written by a later one.
   | { kind: "unknown-method" }
   | { kind: "invalid" };
+
+export const OLDER_METHOD =
+  "its content_sha256 is of a method an earlier version of Adaptrace wrote";
 
 // The hash in content_sha256 of a frontmatter.
 export function baselineHash(
@@ -192,7 +198,10 @@ function hashValue(value: unknown, { name }: HashMethod): RecordHash {
     if (named.filter(ofMethod).some((s) => !valid(s))) {
       return { kind: "invalid" };
     }
-    return { kind: "unknown-method" };
+    const number = (method: string) => Number.parseInt(method.slice(1), 10);
+    return named.every((s) => number(s as string) <= number(name))
+      ? { kind: "older-method" }
+      : { kind: "unknown-method" };
   }
   const keys = Object.keys(v).sort();
   if (keys.join(",") !== "body,frontmatter") return { kind: "invalid" };

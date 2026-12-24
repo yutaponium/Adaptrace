@@ -1,16 +1,17 @@
 ---
 type: Decision
 title: Backlog.mdとは内容のハッシュで変化を見分けて双方向に変換する
-state: accepted
+decision_state: accepted
 created: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00 }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, migrated: true }
 generated: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00 }
 depends_on:
   - /decisions/adr-002-backlog-md-format-only.md
 verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00, sha256: { frontmatter: "v1:5135e8092554be55e951a20bfc3f8243b245e2b06e78ecec97b02f66e7769de5", body: "v1:397e84a5ff9512edaeda547dd7f14d63f9b3e5175d1aff5fa68e573d5169e6fe" } }
-content_sha256: { frontmatter: "v1:5135e8092554be55e951a20bfc3f8243b245e2b06e78ecec97b02f66e7769de5", body: "v1:397e84a5ff9512edaeda547dd7f14d63f9b3e5175d1aff5fa68e573d5169e6fe" }
+content_sha256: { frontmatter: "v2:cfc7c47727f5ac6f120aee64a9691a4d7dc6f1823f74e0cbb54404ae995efd50", body: "v2:397e84a5ff9512edaeda547dd7f14d63f9b3e5175d1aff5fa68e573d5169e6fe" }
 dependency_versions:
-  /decisions/adr-002-backlog-md-format-only.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: 5135e809/397e84a5 }
+  /decisions/adr-002-backlog-md-format-only.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: cfc7c477/397e84a5 }
 ---
 
 # Backlog.mdとは内容のハッシュで変化を見分けて双方向に変換する

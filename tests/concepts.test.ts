@@ -177,12 +177,13 @@ test("stopped: status: deprecated", async () => {
   const stale = await json(["stale", F]);
   expect(paths(stale.stale)).not.toContain(stopped);
   // t-stopped-new is newer than t-via-stopped, which depends on it.
-  expect(paths(stale.stale)).not.toContain("tasks/t-via-stopped.md");
+  // A dependency on a stopped document is compared as any other.
+  expect(paths(stale.stale)).toContain("tasks/t-via-stopped.md");
   expect(
     stale.stale.flatMap((s: { reasons: { dependency?: string }[] }) =>
       s.reasons.map((r) => r.dependency),
     ),
-  ).not.toContain("tasks/t-stopped-new.md");
+  ).toContain("tasks/t-stopped-new.md");
   const impact = await json(["impact", "decisions/d-new.md", "--bundle", F]);
   expect(paths(impact.affected)).not.toContain(stopped);
   expect(paths(impact.affected)).not.toContain("tasks/t-stopped-new.md");
@@ -407,9 +408,9 @@ test("finished: state", async () => {
   expect(
     paths((await json(["conflicts", F, "--settled", "done"])).requests),
   ).toContain("change-requests/cr-b.md");
-  // list: --state compares the value as written.
+  // list: --work-state compares the value as written.
   const byState = async (state: string) =>
-    paths((await json(["list", F, "--state", state])).documents);
+    paths((await json(["list", F, "--work-state", state])).documents);
   expect(await byState("closed")).toEqual([]);
   expect(await byState("Closed")).toEqual([]);
   expect(await byState(" Closed ")).toEqual([closed]);
@@ -452,7 +453,10 @@ test("content changes and other changes", async () => {
     // A change of state alone: stamp writes no new record.
     const file = join(dir, path);
     const text = await readFile(file, "utf8");
-    await writeFile(file, text.replace("state: to_do", "state: in_progress"));
+    await writeFile(
+      file,
+      text.replace("work_state: to_do", "work_state: in_progress"),
+    );
     const again = await cli(stamp);
     expect(again.code).not.toBe(0);
     expect(again.err).toContain("its content has not changed");
@@ -483,7 +487,7 @@ test("content changes and other changes", async () => {
     };
     const generated =
       /\ngenerated: \{ by: human:t, at: 2026-11-05T10:00:00\+09:00 \}\ncontent_sha256: \{ [^\n]+ \}\n/;
-    const state = await update({ set: { state: "done" } });
+    const state = await update({ set: { work_state: "done" } });
     expect(state).toMatch(generated);
     expect(state).toMatch(/\nmodified: \{ by: human:ito,/);
     // board and estimate_context over MCP take done, as --done.
@@ -528,11 +532,11 @@ test("withFiles reads a document as loadBundle does, when its frontmatter alone 
     const body =
       "\n# A\n\nSee [b](/b.md).\n\n- [c](c.md) and [d][d]\n\n[d]: d.md\n";
     const path = join(dir, "a.md");
-    writeFileSync(path, text("state: to_do\n", body));
+    writeFileSync(path, text("work_state: to_do\n", body));
     const bundle = await loadBundle(dir);
     expect(bundle.concepts.get("a.md")?.links).toHaveLength(3);
     for (const next of [
-      text("state: to_do\ndue: 2027-01-01\nowner: x\n", body),
+      text("work_state: to_do\ndue: 2027-01-01\nowner: x\n", body),
       text("", body),
       text("", `${body}\n[e](e.md)\n`),
     ]) {

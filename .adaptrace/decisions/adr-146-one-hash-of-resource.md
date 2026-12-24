@@ -1,17 +1,18 @@
 ---
 type: Decision
 title: snapshotとfinalizeは、resource_sha256も書く
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-134-document-lifecycle.md
   - /decisions/adr-138-versions-and-finalize.md
 created: { by: claude-code/claude-opus-5-6, at: 2026-12-23T11:18:26Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-23T11:18:28Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-6, at: 2026-12-23T11:18:27Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-6, at: 2026-12-23T11:18:27Z }
-content_sha256: { frontmatter: "v1:b102259d90e937e7c9cff2db6c2d306eca2300e53736608c8adff8fdeb73eb1a", body: "v1:5cd340385e78b3f130274ddf6ac35e12cb46f6bfc734737fafc894c2ee0ca118" }
+content_sha256: { frontmatter: "v2:064873a288837961e6a642f3e7ddedb9048bd9d06f70fd85739b8c75b1820fba", body: "v2:5cd340385e78b3f130274ddf6ac35e12cb46f6bfc734737fafc894c2ee0ca118" }
 dependency_versions:
-  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: b102259d/5cd34038 }
-  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: b102259d/5cd34038 }
+  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: 064873a2/5cd34038 }
+  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: 064873a2/5cd34038 }
 verified: { by: claude-code/claude-opus-5-6, at: 2026-12-23T11:18:28Z }
 ---
 

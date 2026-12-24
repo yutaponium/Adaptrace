@@ -1,19 +1,20 @@
 ---
 type: Decision
 title: マイルストーンの判定は、skillが残っている作業と要件を示し、扱いを利用者と決めて、マイルストーンの計画だけを変える
-state: accepted
+decision_state: accepted
 created: { by: process:git, at: 2026-11-26T18:44:57+09:00 }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-11-26T18:57:43+09:00, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T18:57:43+09:00, sha256: { frontmatter: "v1:3e8f11b76fc70965db92b53b5f8d7d39169b634e154c64de1f140301766fb61b", body: "v1:1f8ecb35d4712cc7cb8aaab0926e9d98237d5e009cee3263b355a1070ac5cebd" } }
 depends_on:
   - /decisions/adr-026-adopt-skill.md
   - /decisions/adr-040-coverage.md
   - /decisions/adr-039-change-decision-skill.md
-content_sha256: { frontmatter: "v1:3e8f11b76fc70965db92b53b5f8d7d39169b634e154c64de1f140301766fb61b", body: "v1:1f8ecb35d4712cc7cb8aaab0926e9d98237d5e009cee3263b355a1070ac5cebd" }
+content_sha256: { frontmatter: "v2:0667a98feb9a9a9dbf98272b98f5f76951188ea9a6e409f559006ff5cb181aab", body: "v2:1f8ecb35d4712cc7cb8aaab0926e9d98237d5e009cee3263b355a1070ac5cebd" }
 dependency_versions:
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 3e8f11b7/1f8ecb35 }
-  /decisions/adr-039-change-decision-skill.md: { by: claude-code/claude-opus-5-5, at: 2026-11-26T17:13:04+09:00, of: 3e8f11b7/1f8ecb35 }
-  /decisions/adr-040-coverage.md: { by: claude-code/claude-opus-5-5, at: 2026-11-26T18:38:34+09:00, of: 3e8f11b7/1f8ecb35 }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 0667a98f/1f8ecb35 }
+  /decisions/adr-039-change-decision-skill.md: { by: claude-code/claude-opus-5-5, at: 2026-11-26T17:13:04+09:00, of: 0667a98f/1f8ecb35 }
+  /decisions/adr-040-coverage.md: { by: claude-code/claude-opus-5-5, at: 2026-11-26T18:38:34+09:00, of: 0667a98f/1f8ecb35 }
 ---
 
 # マイルストーンの判定は、skillが残っている作業と要件を示し、扱いを利用者と決めて、マイルストーンの計画だけを変える

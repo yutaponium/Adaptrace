@@ -36,7 +36,7 @@ const A = hashed(
 async function bundle(): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-body-file-"));
   dirs.push(dir);
-  await writeFile(join(dir, "adaptrace.yml"), "format: 2\n");
+  await writeFile(join(dir, "adaptrace.yml"), "format: 3\n");
   await writeFile(join(dir, "a.md"), A);
   await writeFile(join(dir, "b.md"), A.replace(/a\.md/g, "b.md"));
   return dir;
@@ -244,7 +244,7 @@ test("a .body changed after it was read refuses the write", async () => {
 test("stamp --body-file gives no first version to the dependents of a document without content_sha256", async () => {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-body-file-"));
   dirs.push(dir);
-  await writeFile(join(dir, "adaptrace.yml"), "format: 2\n");
+  await writeFile(join(dir, "adaptrace.yml"), "format: 3\n");
   const doc = (title: string, extra = "") =>
     `---\ntype: Requirement\ntitle: ${title}\n${extra}---\n\n# ${title}\n`;
   await writeFile(join(dir, "a.md"), doc("A"));

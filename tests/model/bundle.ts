@@ -19,8 +19,8 @@ const pathOf = (id: string) => `/${fileOf(id)}`;
 // Several as a list, one as it is.
 const pathsOf = (ids: string[]) =>
   ids.length > 1 ? ids.map(pathOf) : pathOf(ids[0]!);
-const at = (clock: number) => new Date(clock * 1000).toISOString();
-const by = (clock: number) => ({ by: "human:sato", at: at(clock) });
+export const atOf = (clock: number) => new Date(clock * 1000).toISOString();
+const by = (clock: number) => ({ by: "human:sato", at: atOf(clock) });
 
 const TYPES: Record<M.Kind, string> = {
   item: "Requirement",
@@ -39,7 +39,7 @@ const typeOf = (d: M.Doc) =>
 
 // The model compares the content itself, and the documents by a hash: what is
 // recorded never differs here, so one hash does for all.
-const HASH = `v1:${"0123abcd".repeat(8)}`;
+const DIGEST = "0123abcd".repeat(8);
 
 type Entries = Record<string, LookEntry>;
 
@@ -69,7 +69,8 @@ function frontmatterOf(d: M.Doc, seen: Entries): Frontmatter {
     };
   if (d.generated !== null) {
     fm.generated = by(d.generated);
-    fm.content_sha256 = { frontmatter: HASH, body: HASH };
+    const hash = `${d.old ? "v1" : "v2"}:${DIGEST}`;
+    fm.content_sha256 = { frontmatter: hash, body: hash };
   }
   if (Object.keys(seen).length > 0) fm.dependency_versions = seen;
   return fm;

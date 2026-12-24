@@ -10,7 +10,7 @@ import {
   finishedStates,
   readBacklogConfig,
 } from "../backlog/backlog-files";
-import { newerFormatRefusal } from "../checks/conformance";
+import { formatRefusal } from "../checks/conformance";
 import {
   type Failure,
   isUsageError,
@@ -21,13 +21,14 @@ import {
 import { changedMessage, changedSince } from "../checks/write-check";
 import { type Bundle, loadBundle } from "../core/bundle";
 import { conceptAt } from "../core/graph";
-import type { Order } from "../core/impact";
+import type { Order, Unknown } from "../core/impact";
 import { resolvePath } from "../core/links";
 import { DATETIME, DEPENDENCY_KEYS, type FinishedStates } from "../core/schema";
 import { CLOCK_AHEAD_MS } from "../core/stamps";
 import { realDay, zonedSeconds } from "../core/time";
 import { replaceFile } from "../core/write-file";
 import { DEFAULT_JOBS } from "../llm/llm";
+import { untoldLines } from "../output";
 import { conceptPath, isNullText } from "../records/propose";
 
 export const DEFAULT_BUNDLE = ".adaptrace";
@@ -58,6 +59,8 @@ export const OPTIONS = {
   order: { type: "string" },
   type: { type: "string" },
   state: { type: "string" },
+  "work-state": { type: "string" },
+  "decision-state": { type: "string" },
   status: { type: "string" },
   columns: { type: "string" },
   sort: { type: "string" },
@@ -332,14 +335,28 @@ export async function writeChanges(
   return { written, writeError: null, refused: [] };
 }
 
-export async function openBundle(dir: string | undefined) {
+// `older` opens a bundle not migrated to this data format too (formatRefusal).
+export async function openBundle(dir: string | undefined, older = false) {
   const root = dir ?? DEFAULT_BUNDLE;
   const info = await stat(root).catch(() => null);
   if (!info?.isDirectory())
     throw new UsageError(`bundle directory '${root}' not found`);
-  const newer = newerFormatRefusal(root);
-  if (newer !== null) throw failure(newer);
+  const refused = formatRefusal(root, older);
+  if (refused !== null) throw failure(refused);
   return loadBundle(root);
+}
+
+// The documents that cannot be told to need a review or not (ADR-145): they
+// are not in the count, so a person is told of them.
+export function warnUnknown(unknown: readonly Unknown[]): void {
+  for (const { path, reason } of unknown) {
+    warn(`${path} cannot be told to need a review or not: ${reason}`);
+  }
+}
+
+// Of the commands with no such list in their results.
+export function warnUntold(bundle: Bundle): void {
+  for (const line of untoldLines(bundle)) warn(line);
 }
 
 export async function isDirectory(path: string): Promise<boolean> {

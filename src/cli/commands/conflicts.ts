@@ -3,7 +3,6 @@ import {
   conflicts,
   conflictsContext,
   judgePairs,
-  SETTLED_STATES,
 } from "../../analysis/conflicts";
 import type { Bundle } from "../../core/bundle";
 import { buildGraph } from "../../core/graph";
@@ -19,6 +18,7 @@ import {
   parseTimeout,
   pickFormat,
   UsageError,
+  warnUntold,
 } from "../shared";
 
 export async function runConflicts({
@@ -28,17 +28,18 @@ export async function runConflicts({
   const format = pickFormat(values.format, ["text", "markdown", "json"]);
   const settled =
     values.settled === undefined
-      ? SETTLED_STATES
+      ? undefined
       : values.settled
           .split(",")
           .map((v) => v.trim())
           .filter((v) => v !== "");
-  if (settled.length === 0) {
-    throw new UsageError("--settled needs at least one state value");
+  if (settled?.length === 0) {
+    throw new UsageError("--settled needs at least one decision_state value");
   }
   const timeout = parseTimeout(values.timeout);
   const jobs = parseJobs(values.jobs);
   const bundle = await openBundle(bundleDir);
+  warnUntold(bundle);
   const report = conflicts(bundle, buildGraph(bundle), settled);
   const llm = llmCommand(values.llm);
   const judged =

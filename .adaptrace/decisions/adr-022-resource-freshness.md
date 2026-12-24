@@ -1,18 +1,19 @@
 ---
 type: Decision
 title: Markdown以外のファイルは、OKFのresourceとsourcesで指し、SHA-256で変更を知らせる
-state: accepted
+decision_state: accepted
 created: { by: claude-code/opus-5.5, at: 2026-11-25T22:00:00+09:00 }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/opus-5.5, at: 2026-11-25T22:00:00+09:00, migrated: true }
 generated: { by: claude-code/opus-5.5, at: 2026-11-25T22:00:00+09:00 }
 depends_on:
   - /decisions/adr-008-okf-alignment.md
   - /decisions/adr-012-mcp-server.md
 verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00, sha256: { frontmatter: "v1:0d239e684452b7815262bfb01adbbd7250c811daa44c0dbd2e09f5a064a164bd", body: "v1:3fc086f8951cd7b3bfe53971c6e1b962fcf0b493c64565a0d0a20a2fe35649a4" } }
-content_sha256: { frontmatter: "v1:0d239e684452b7815262bfb01adbbd7250c811daa44c0dbd2e09f5a064a164bd", body: "v1:3fc086f8951cd7b3bfe53971c6e1b962fcf0b493c64565a0d0a20a2fe35649a4" }
+content_sha256: { frontmatter: "v2:93241266faf3d4700ae124238a08d486e64c7c14dc63b4a91b9b1cb2b8dc97f9", body: "v2:3fc086f8951cd7b3bfe53971c6e1b962fcf0b493c64565a0d0a20a2fe35649a4" }
 dependency_versions:
-  /decisions/adr-008-okf-alignment.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: 0d239e68/3fc086f8 }
-  /decisions/adr-012-mcp-server.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: 0d239e68/3fc086f8 }
+  /decisions/adr-008-okf-alignment.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: 93241266/3fc086f8 }
+  /decisions/adr-012-mcp-server.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: 93241266/3fc086f8 }
 ---
 
 # Markdown以外のファイルは、OKFのresourceとsourcesで指し、SHA-256で変更を知らせる

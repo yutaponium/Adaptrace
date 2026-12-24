@@ -10,6 +10,7 @@ import { buildGraph } from "../src/core/graph";
 import { baselineHash, documentHash } from "../src/core/hash";
 import { lastUpdated } from "../src/core/history";
 import { stale } from "../src/core/impact";
+import { asked, putDocs } from "./ask";
 import { hashRecords, stampFixture } from "./hashed";
 
 afterEach(() => {
@@ -389,8 +390,8 @@ test("link on a draft records generated; bad keys and targets are refused", asyn
   await writeFile(
     path,
     (await readFile(path, "utf8")).replace(
-      "state: to_do",
-      "status: draft\nstate: to_do",
+      "work_state: to_do",
+      "status: draft\nwork_state: to_do",
     ),
   );
   // The draft follows the rules (ADR-082): its record has the hash.
@@ -416,7 +417,11 @@ test("link on a draft records generated; bad keys and targets are refused", asyn
   expect(baselineHash(after).kind).toBe("hash");
   // A refusal by the bundle exits with 1, a usage error with 2 (ADR-095).
   for (const [args, message, exit] of [
-    [["--add", "supersedes=/decisions/sns.md"], "use supersede", 2],
+    [
+      ["--add", "supersedes=/decisions/sns.md"],
+      "a Task cannot have supersedes",
+      1,
+    ],
     [["--add", "depends_on=/decisions/sns.md"], "already has depends_on", 1],
     [["--add", "depends_on=/decisions/none.md"], "is not a document", 2],
     [["--add", "depends_on=/tasks/setup.md"], "cannot depend on itself", 2],
@@ -738,7 +743,7 @@ test("round 3: a request stays while another key still names the dependency; cyc
     path,
     (await readFile(path, "utf8")).replace(
       "depends_on: ../decisions/mail.md",
-      'depends_on:\n  - ../decisions/mail.md\n  - /decisions/gate.md\nderived_from: /decisions/gate.md\nreview_requested:\n  - { by: adaptrace/link, at: 2026-11-05T12:00:00+09:00, because: /decisions/gate.md, sha256: { frontmatter: "v1:0000000000000000000000000000000000000000000000000000000000000000", body: "v1:0000000000000000000000000000000000000000000000000000000000000000" } }',
+      'depends_on:\n  - ../decisions/mail.md\n  - /decisions/gate.md\nderived_from: /decisions/gate.md\nsatisfies: /tasks/setup.md\nreview_requested:\n  - { by: adaptrace/link, at: 2026-11-05T12:00:00+09:00, because: /decisions/gate.md, sha256: { frontmatter: "v1:0000000000000000000000000000000000000000000000000000000000000000", body: "v1:0000000000000000000000000000000000000000000000000000000000000000" } }',
     ),
   );
   await stamped(dir, "tasks/account.md", "2026-11-06T10:00:00+09:00");
@@ -760,14 +765,15 @@ test("round 3: a request stays while another key still names the dependency; cyc
   expect(
     ((await fm(dir, "tasks/account.md")).review_requested as unknown[]).length,
   ).toBe(1);
-  // decisions/mail.md -> tasks/account.md would close a cycle. gate's
-  // record gets a hash first, which link needs (v3.0.0).
+  // Of two documents still worked on: what a finalized decision depends on is
+  // a record of its time, and makes no cycle (ADR-134).
+  await stamped(dir, "tasks/setup.md", "2026-11-06T10:00:00+09:00");
   await hashRecords(dir);
   const io = capture();
   expect(
     await run([
       "link",
-      "decisions/gate.md",
+      "tasks/setup.md",
       "--add",
       "depends_on=/tasks/account.md",
       "--reviewed",
@@ -777,7 +783,7 @@ test("round 3: a request stays while another key still names the dependency; cyc
       dir,
     ]),
   ).toBe(1);
-  expect(io.err()).toContain("validate reports errors");
+  expect(io.err()).toContain("would be in a cycle");
 });
 
 test("round 4: blocks does not keep a removed dependency checked; --reviewed on a draft is refused", async () => {
@@ -812,8 +818,8 @@ test("round 4: blocks does not keep a removed dependency checked; --reviewed on 
   await writeFile(
     setup,
     (await readFile(setup, "utf8")).replace(
-      "state: to_do",
-      "status: draft\nstate: to_do",
+      "work_state: to_do",
+      "status: draft\nwork_state: to_do",
     ),
   );
   await hashRecords(dir, (p) => p === "tasks/setup.md");
@@ -1090,90 +1096,63 @@ test("requests on a document without content_sha256 are refused at the entry che
   );
 });
 
-test("link --remove takes supersedes off as an edit, so the dependents keep their review; --add does not (ADR-089, ADR-090)", async () => {
+test("link writes supersedes in a draft to be finalized, and takes it off as an edit; a finalized one keeps it (ADR-134)", async () => {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-link-"));
   await cp("tests/fixtures/health", dir, { recursive: true });
+  await writeFile(
+    join(dir, "decisions/next.md"),
+    "---\ntype: Decision\ntitle: Next\ngenerated: { by: human:sato, at: 2026-11-02T10:00:00+09:00 }\n---\n\n# Next\n",
+  );
   await hashRecords(dir);
-  const cli = async (...args: string[]) => {
+  const link = async (path: string, ...args: string[]) => {
     const io = capture();
-    const code = await run([...args, "--bundle", dir]);
+    const code = await run([
+      "link",
+      path,
+      ...args,
+      "--by",
+      "human:sato",
+      "--bundle",
+      dir,
+      "--format",
+      "json",
+      "--write",
+    ]);
     const [out, err] = [io.out(), io.err()];
     mock.restore();
     return { code, out, err };
   };
-  // A dependent that reviewed the decision as it is now.
-  const r = await cli(
-    "link",
-    "tasks/d.md",
-    "--add",
-    "depends_on=/decisions/new.md",
-    "--reviewed",
-    "--by",
-    "human:sato",
-    "--write",
-  );
-  expect(r.err).toBe("");
-  expect(r.code).toBe(0);
-  const generated = (await fm(dir, "decisions/new.md")).generated;
-  const removed = await cli(
-    "link",
-    "decisions/new.md",
-    "--remove",
-    "supersedes=/decisions/old.md",
-    "--by",
-    "human:sato",
-    "--write",
-  );
+  const NEXT = "decisions/next.md";
+  const added = await link(NEXT, "--add", "supersedes=/decisions/new.md");
+  expect(added.err).toBe("");
+  expect(added.code).toBe(0);
+  // Nothing is replaced until it is finalized.
+  expect((await fm(dir, NEXT)).supersedes).toBe("/decisions/new.md");
+  expect((await fm(dir, "decisions/new.md")).status).toBeUndefined();
+  const removed = await link(NEXT, "--remove", "supersedes=/decisions/new.md");
   expect(removed.err).toBe("");
   expect(removed.code).toBe(0);
-  const after = await fm(dir, "decisions/new.md");
+  const after = await fm(dir, NEXT);
   expect(after.supersedes).toBeUndefined();
-  expect(after.generated).toEqual(generated);
   expect(after.verified).toBeUndefined();
-  expect((await staleOf(dir, "tasks/d.md")).map((x) => x.kind)).not.toContain(
-    "older-than-dependency",
-  );
-  const added = await cli(
-    "link",
+  // A finalized one is a record of what it replaced.
+  const fixed = await link(
     "decisions/new.md",
-    "--add",
-    "supersedes=/decisions/old.md",
-    "--by",
-    "human:sato",
-  );
-  expect(added.code).toBe(2);
-  expect(added.err).toContain("use supersede");
-  // A deprecated document: only a supersedes is taken off, as one written
-  // back to its new document makes a cycle.
-  const deprecated = await cli(
-    "link",
-    "decisions/old.md",
     "--remove",
-    "supersedes=/decisions/older.md",
-    "--by",
-    "human:sato",
-    "--write",
+    "supersedes=/decisions/old.md",
   );
-  expect(deprecated.err).toBe("");
-  expect(deprecated.code).toBe(0);
-  expect((await fm(dir, "decisions/old.md")).supersedes).toBeUndefined();
-  const other = await cli(
-    "link",
+  expect(fixed.code).toBe(1);
+  expect(fixed.err).toContain("is finalized and its supersedes cannot be");
+  const other = await link(
     "decisions/old.md",
     "--add",
     "depends_on=/requirements/r.md",
-    "--by",
-    "human:sato",
-    "--format",
-    "json",
   );
   expect(other.code).toBe(1);
-  expect(other.err).toContain("decisions/old.md is deprecated");
-  // Used again, or the one in use changed instead: a person tells (ADR-148).
+  // What replaced it is linked instead (ADR-148).
   expect(JSON.parse(other.out).refused).toMatchObject([
-    { code: "phase-ask-person", action: "ask-person", command: null },
+    { code: "phase-not-allowed", action: "fix-command" },
   ]);
-  await rm(dir, { recursive: true, force: true });
 });
 
 test("link --reviewed refuses a document never recorded, as review does (ADR-097)", async () => {
@@ -1309,4 +1288,71 @@ test("link --dedupe leaves a target written twice once, writing only modified (A
     expect(refused.err()).not.toBe("");
     mock.restore();
   }
+});
+
+const dated = { generated: { by: "human:a", at: "2026-01-02T10:00:00+09:00" } };
+const settled = {
+  type: "Decision",
+  ...dated,
+  decision_state: "accepted",
+  finalized: dated.generated,
+};
+
+test("link judges each --add with those before it: amends names one document", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-link-"));
+  putDocs(dir, {
+    "d/a.md": settled,
+    "d/b.md": settled,
+    "d/n.md": { type: "Decision", ...dated },
+    "d/two.md": { type: "Decision", ...dated, amends: ["/d/a.md", "/d/b.md"] },
+    "d/one.md": { type: "Decision", ...dated, amends: "/d/a.md" },
+  });
+  const link = (path: string, ...args: string[]) =>
+    asked(["link", path, ...args, "--by", "human:a", "--bundle", dir]);
+  const both = await link(
+    "d/n.md",
+    "--add",
+    "amends=/d/a.md",
+    "--add",
+    "amends=/d/b.md",
+  );
+  expect(both.code).toBe(2);
+  expect(both.err).toContain("amends only one");
+  // Changed for another in one command.
+  const other = await link(
+    "d/one.md",
+    "--remove",
+    "amends=/d/a.md",
+    "--add",
+    "amends=/d/b.md",
+  );
+  expect(other).toMatchObject({
+    code: 0,
+    json: { added: [{ to: "/d/b.md" }] },
+  });
+  const { json } = await asked(["validate", dir]);
+  expect(json).toContainEqual(
+    expect.objectContaining({ code: "invalid-replacement", file: "d/two.md" }),
+  );
+  await rm(dir, { recursive: true, force: true });
+});
+
+test("link judges --add without what the same command removes: it breaks a cycle", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-link-"));
+  const task = { type: "Task", ...dated };
+  putDocs(dir, {
+    "t/x.md": { ...task, depends_on: "/t/y.md" },
+    "t/y.md": { ...task, depends_on: "/t/x.md" },
+    "t/z.md": task,
+  });
+  const args = ["link", "t/x.md", "--by", "human:a", "--bundle", dir];
+  const add = ["--add", "depends_on=/t/z.md"];
+  const swapped = await asked([
+    ...args,
+    "--remove",
+    "depends_on=/t/y.md",
+    ...add,
+  ]);
+  expect(swapped).toMatchObject({ code: 0, json: { written: false } });
+  await rm(dir, { recursive: true, force: true });
 });

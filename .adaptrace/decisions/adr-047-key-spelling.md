@@ -1,15 +1,16 @@
 ---
 type: Decision
 title: 依存関係のキーと型の書き間違いを、`validate` が既知の名前を示して警告する
-state: accepted
+decision_state: accepted
 created: { by: process:git, at: 2026-11-28T19:38:18+09:00 }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-11-28T19:56:13+09:00, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T19:56:13+09:00, sha256: { frontmatter: "v1:f2b6014692140e761196b9d6aeb800eccf8856dd678d689b3abcd62e5bb0e4eb", body: "v1:4c05148676ff00de138a4d53d156bd76972c082a73f1033eadd542e9d472d081" } }
 depends_on:
   - /decisions/adr-008-okf-alignment.md
-content_sha256: { frontmatter: "v1:f2b6014692140e761196b9d6aeb800eccf8856dd678d689b3abcd62e5bb0e4eb", body: "v1:4c05148676ff00de138a4d53d156bd76972c082a73f1033eadd542e9d472d081" }
+content_sha256: { frontmatter: "v2:c324dabff578cbb26a94aca9784d69f9e01dcf4fa043df8592cc99ce476f045c", body: "v2:4c05148676ff00de138a4d53d156bd76972c082a73f1033eadd542e9d472d081" }
 dependency_versions:
-  /decisions/adr-008-okf-alignment.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: f2b60146/4c051486 }
+  /decisions/adr-008-okf-alignment.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: c324dabf/4c051486 }
 ---
 
 # 依存関係のキーと型の書き間違いを、`validate` が既知の名前を示して警告する

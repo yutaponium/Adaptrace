@@ -10,12 +10,20 @@ import { realDay } from "../core/time";
 // The pseudo-column for the last update (ADR-010), not a frontmatter key.
 export const UPDATED = "updated";
 
-export const DEFAULT_COLUMNS = ["type", "state", "owner", "due", UPDATED];
+export const DEFAULT_COLUMNS = [
+  "type",
+  "work_state",
+  "decision_state",
+  "owner",
+  "due",
+  UPDATED,
+];
 
 export interface ListOptions {
   type?: string;
-  state?: string;
-  // Without it, deprecated documents are left out.
+  workState?: string;
+  decisionState?: string;
+  // Without it, retired documents are left out.
   status?: string;
   columns?: string[];
   sort?: string;
@@ -125,7 +133,14 @@ export function list(
       continue;
     }
     if (options.type !== undefined && fm.type !== options.type) continue;
-    if (options.state !== undefined && fm.state !== options.state) continue;
+    if (
+      (options.workState !== undefined &&
+        fm.work_state !== options.workState) ||
+      (options.decisionState !== undefined &&
+        fm.decision_state !== options.decisionState)
+    ) {
+      continue;
+    }
     const title = text(fm.title) ?? concept.path;
     const value = (key: string) =>
       key === UPDATED

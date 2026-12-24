@@ -1,21 +1,22 @@
 ---
 type: Decision
 title: 変更要求の受付は、skillで文書を作り、影響範囲と重なりを示すまでを支援する
-state: accepted
+decision_state: accepted
 created: { by: claude-code/opus-5.5, at: 2026-11-25T23:59:00+09:00 }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/opus-5.5, at: 2026-11-25T23:59:00+09:00, migrated: true }
 generated: { by: claude-code/opus-5.5, at: 2026-11-25T23:59:00+09:00, sha256: { frontmatter: "v1:633669e7ecb4dcdb232e1a63d2436c2c6db0e3c6832e81998158352c03acd5ce", body: "v1:4efd75de1fefc9a4bf09b442ef62c3cf6ca7586a2fa58225d6e0d7b195346645" } }
 depends_on:
   - /decisions/adr-023-changes-key.md
   - /decisions/adr-024-conflicts-llm.md
   - /decisions/adr-025-meeting.md
   - /decisions/adr-026-adopt-skill.md
-content_sha256: { frontmatter: "v1:633669e7ecb4dcdb232e1a63d2436c2c6db0e3c6832e81998158352c03acd5ce", body: "v1:4efd75de1fefc9a4bf09b442ef62c3cf6ca7586a2fa58225d6e0d7b195346645" }
+content_sha256: { frontmatter: "v2:e2221e987d7d299171c60e9d3dcb75e6244926cac57a7d939ecd70ce314c0e0f", body: "v2:4efd75de1fefc9a4bf09b442ef62c3cf6ca7586a2fa58225d6e0d7b195346645" }
 dependency_versions:
-  /decisions/adr-023-changes-key.md: { by: claude-code/opus-5.5, at: 2026-11-25T18:30:00+09:00, of: 633669e7/4efd75de }
-  /decisions/adr-024-conflicts-llm.md: { by: claude-code/opus-5.5, at: 2026-11-25T20:30:00+09:00, of: 633669e7/4efd75de }
-  /decisions/adr-025-meeting.md: { by: claude-code/opus-5.5, at: 2026-11-25T21:30:00+09:00, of: 633669e7/4efd75de }
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 633669e7/4efd75de }
+  /decisions/adr-023-changes-key.md: { by: claude-code/opus-5.5, at: 2026-11-25T18:30:00+09:00, of: e2221e98/4efd75de }
+  /decisions/adr-024-conflicts-llm.md: { by: claude-code/opus-5.5, at: 2026-11-25T20:30:00+09:00, of: e2221e98/4efd75de }
+  /decisions/adr-025-meeting.md: { by: claude-code/opus-5.5, at: 2026-11-25T21:30:00+09:00, of: e2221e98/4efd75de }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: e2221e98/4efd75de }
 ---
 
 # 変更要求の受付は、skillで文書を作り、影響範囲と重なりを示すまでを支援する

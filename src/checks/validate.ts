@@ -6,8 +6,9 @@ import {
   contentShape,
   HASH_METHOD,
 } from "../core/hash";
-import { isRetired } from "../core/lifecycle";
+import { isRetired, lifecycle } from "../core/lifecycle";
 import { forEachProseLine } from "../core/links";
+import { readEntry } from "../core/look";
 import {
   isReadableFile,
   isSourceList,
@@ -20,31 +21,15 @@ import {
   OKF_VERSION,
   writtenNullKeys,
 } from "../core/schema";
-import { isSeenEntry } from "../core/seen";
 import { canonical, suggestKey, suggestType } from "../core/spelling";
 import { realDay } from "../core/time";
 import { SEEN_KEY } from "../core/version";
+import { countsInCycle } from "./actions";
 import { isKeptList, KEPT_CODES, KEPT_KEY } from "./health-shape";
+import type { Issue, Severity } from "./issue";
+import { lifecycleIssues } from "./lifecycle-check";
 
-export type Severity = "error" | "warning";
-
-export interface Issue {
-  severity: Severity;
-  code: string;
-  file: string;
-  line?: number;
-  // The whole text: what is wrong, then what to do about it.
-  message: string;
-  // When the message carries advice, the two parts apart: a short line of
-  // what is wrong, for a list such as an editor's problems, and what to do.
-  // message stays whole, for the text output and for readers before them.
-  summary?: string;
-  advice?: string;
-  // The commands that record the document as it is (ADR-130): review or
-  // stamp. Left out when both would refuse it (the bundle is not migrated,
-  // its record cannot be read): what to do first is in the advice.
-  records?: ("review" | "stamp")[];
-}
+export type { Issue, Severity } from "./issue";
 
 const LOG_DATE_HEADING = /^##\s+(.*)$/;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -134,7 +119,7 @@ function checkConcept(concept: Concept, issues: Issue[]) {
       "invalid-status",
       "warning",
       "status",
-      `status must be one of ${LIFECYCLE_STATUSES.join(", ")} (OKF lifecycle); use 'state' for progress`,
+      `status must be one of ${LIFECYCLE_STATUSES.join(", ")} (OKF lifecycle); use 'work_state' for progress`,
     );
   }
 
@@ -259,7 +244,7 @@ function checkConcept(concept: Concept, issues: Issue[]) {
   }
 
   // The version of each dependency last reviewed (ADR-088, ADR-092): a
-  // mapping from a bundle absolute path to { by, at, verified, of }. Another
+  // mapping from a bundle absolute path to an entry (look.ts). Another
   // shape is not read, and stale lists the document against each
   // dependency.
   const seen = fm[SEEN_KEY];
@@ -269,14 +254,14 @@ function checkConcept(concept: Concept, issues: Issue[]) {
       typeof seen !== "object" ||
       Array.isArray(seen) ||
       Object.entries(seen as Record<string, unknown>).some(
-        ([k, v]) => !k.startsWith("/") || !isSeenEntry(v),
+        ([k, v]) => !k.startsWith("/") || readEntry(v) === null,
       ))
   ) {
     at(
       "invalid-dependency-versions",
       "warning",
       SEEN_KEY,
-      `'${SEEN_KEY}' must be a mapping from a bundle path starting with '/' to { by, at } with an optional 'verified: true' and an 'of' of two 8-digit lowercase hexadecimal numbers joined by '/'; adaptrace review writes it`,
+      `'${SEEN_KEY}' must be a mapping from a bundle path starting with '/' to { by, at, verified, standing, to, amended, of }, each left out when there is nothing to tell; adaptrace review writes it`,
     );
   }
 
@@ -454,7 +439,7 @@ function checkReserved(bundle: Bundle, issues: Issue[]) {
   }
 }
 
-function checkGraph(graph: Graph, issues: Issue[]) {
+function checkGraph(bundle: Bundle, graph: Graph, issues: Issue[]) {
   for (const u of graph.unresolved) {
     if (u.kind === "references") {
       issues.push({
@@ -483,7 +468,8 @@ function checkGraph(graph: Graph, issues: Issue[]) {
       message: messages[u.reason],
     });
   }
-  for (const cycle of findCycles(graph)) {
+  const lc = lifecycle(bundle);
+  for (const cycle of findCycles(graph, (e) => countsInCycle(lc, e))) {
     const [first] = cycle.edges;
     if (first === undefined) continue;
     const steps = cycle.edges
@@ -554,7 +540,8 @@ export function validate(bundle: Bundle, graph = buildGraph(bundle)): Issue[] {
     checkResources(bundle, concept, issues);
   }
   checkReserved(bundle, issues);
-  checkGraph(graph, issues);
+  checkGraph(bundle, graph, issues);
+  issues.push(...lifecycleIssues(bundle));
   return issues.sort(
     (a, b) => a.file.localeCompare(b.file) || (a.line ?? 0) - (b.line ?? 0),
   );

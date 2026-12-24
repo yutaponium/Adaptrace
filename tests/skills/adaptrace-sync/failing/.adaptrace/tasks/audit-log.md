@@ -1,7 +1,7 @@
 ---
 type: Task
 title: 監査ログを出力する
-state: to_do
+work_state: to_do
 tags:
   - audit
 satisfies: /requirements/req-2-audit.md

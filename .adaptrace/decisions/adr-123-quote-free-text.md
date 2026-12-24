@@ -1,14 +1,15 @@
 ---
 type: Decision
 title: コマンドに渡す自由な文は、一重引用符で囲む
-state: accepted
+decision_state: accepted
 depends_on: /decisions/adr-116-log.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-15T19:50:12Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-15T19:50:12Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-15T19:50:12Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T19:50:12Z }
-content_sha256: { frontmatter: "v1:58b240724aacff1f4af8065a12c90a57ae0560d91b2f2c2d1cbb513f2eef444b", body: "v1:c4f78833fcea6b45302bb5f8cd364d6ea140f577ae55f5ef379cb2a0763c3a84" }
+content_sha256: { frontmatter: "v2:d3b4450aaf1cf5c5632012695d2df565c746747dc9c4acb7da0d85a886087ffc", body: "v2:c4f78833fcea6b45302bb5f8cd364d6ea140f577ae55f5ef379cb2a0763c3a84" }
 dependency_versions:
-  /decisions/adr-116-log.md: { by: claude-code/claude-opus-5-5, at: 2026-12-15T07:02:00Z, of: 58b24072/c4f78833 }
+  /decisions/adr-116-log.md: { by: claude-code/claude-opus-5-5, at: 2026-12-15T07:02:00Z, of: d3b4450a/c4f78833 }
 ---
 
 # ADR-123: コマンドに渡す自由な文は、一重引用符で囲む

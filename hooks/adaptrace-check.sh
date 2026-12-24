@@ -101,10 +101,14 @@ cd "$project" || exit 0
 out=$(adaptrace validate .adaptrace --strict 2>&1)
 status=$?
 [ "$status" -eq 0 ] && exit 0
-# A bundle of a newer data format is refused whole (ADR-141), with no
-# summary line: Claude is told, so that it does not go on editing.
+# A bundle of another data format is refused whole (ADR-141, ADR-135), with
+# no summary line: Claude is told, so that it does not go on editing.
 if [ "$status" -eq 1 ] && printf '%s\n' "$out" | grep -Eq '^adaptrace: adaptrace\.yml has format [0-9]+, newer than .*update Adaptrace'; then
   printf '%s\n%s\n' 'adaptrace validate --strict could not check .adaptrace/: adaptrace.yml is newer than this version. Do not edit documents or adaptrace.yml to get past the check; tell the user what its message says.' "$out" >&2
+  exit 2
+fi
+if [ "$status" -eq 1 ] && printf '%s\n' "$out" | grep -Eq '^adaptrace: (adaptrace\.yml has format [0-9]+, older than|the bundle has no adaptrace\.yml)'; then
+  printf '%s\n%s\n' 'adaptrace validate --strict could not check .adaptrace/: the bundle is not migrated to the data format of this version. Do not edit documents or adaptrace.yml to get past the check: tell the user, who runs adaptrace migrate.' "$out" >&2
   exit 2
 fi
 # A result is exit 1 with the summary line. Anything else means adaptrace
@@ -117,7 +121,7 @@ fi
 # is compacted and in subagents; then the detailed advice for the problems
 # found, each piece whole once a session (and once for each subagent, which
 # has a context of its own), or in one sentence or not at all later.
-core='Do not edit a document by hand to get past a check or a refusal: tell the user (adaptrace migrate, or what the message says). Create a new document with adaptrace new --body-file, not by hand (ADR-110); change an existing one with set, link and supersede for the frontmatter (ADR-078) and with review or stamp --body-file for the body (ADR-111). Run each command without --write to preview it, show the preview to the user, and run it with --write only after the user approves. Never write content_sha256 or a sha256 by hand.'
+core='Do not edit a document by hand to get past a check or a refusal: tell the user (adaptrace migrate, or what the message says). Create a new document with adaptrace new --body-file, not by hand (ADR-110); change an existing one with set and link for the frontmatter (ADR-078) and with review or stamp --body-file for the body (ADR-111). Run each command without --write to preview it, show the preview to the user, and run it with --write only after the user approves. Never write content_sha256 or a sha256 by hand.'
 codes=$(printf '%s\n' "$out" | grep -oE '\[[a-z0-9-]+\]$' | sort -u)
 has() { printf '%s\n' "$codes" | grep -qx "\[$1\]"; }
 agent=$(field agent_id)
@@ -137,11 +141,6 @@ if has missing-recommended; then
   advise recommended \
     'For missing-recommended, ask the user for the value instead of guessing it; do not add status: draft.' \
     'For a missing recommended key (missing-recommended), ask the user for the value instead of guessing it; do not add status: draft to silence it.'
-  if printf '%s\n' "$out" | grep -Eq "no '(created|modified)'"; then
-    advise dates \
-      'For missing created and modified in a bundle without adaptrace.yml, tell the user to run adaptrace migrate --write once (ADR-063).' \
-      'For created and modified (ADR-063): when many existing documents lack them in a bundle without adaptrace.yml, the bundle has not had its dates migrated, so tell the user to run adaptrace migrate --write once (outside git, with --no-git), rather than asking for each date (in a bundle with adaptrace.yml, migrate writes no dates: ask the user about documents you did not create).'
-  fi
 fi
 if has missing-content-hash || has missing-generated || has frontmatter || has stale-generated || has invalid-content-hash; then
   advise new '' \
@@ -150,11 +149,11 @@ fi
 if has missing-content-hash; then
   advise hash \
     'For missing-content-hash in existing documents, do not edit them: tell the user about adaptrace migrate.' \
-    'missing-content-hash fails --strict: a document adaptrace new created has content_sha256; for existing documents, do not edit them, and tell the user that adaptrace migrate --write (outside git, with --no-git) brings a bundle without adaptrace.yml to the rules once and lists the documents left to a person.'
+    'missing-content-hash fails --strict: a document adaptrace new created has content_sha256; for existing documents, do not edit them, and tell the user about adaptrace migrate <document>, as the message says.'
 fi
 if has stale-generated; then
   advise edit 'For stale-generated, follow the advice in its message.' \
-    'Change the frontmatter of an existing document with commands, not by hand (ADR-078): adaptrace set <document> --set key=value --by <you> --write for keys such as title, sources, state, owner and tags (it writes modified, or generated and content_sha256 when title or sources change), adaptrace link for the dependency keys (it also removes supersedes) and adaptrace supersede to add supersedes; what no command changes (a new source with a resource or url) is edited by hand and recorded with adaptrace stamp, and removing one of two same dependency entries is recorded by setting only modified by hand. Change the body of an existing document with commands too (ADR-111): write the whole new body (no frontmatter) to the document path with .md plus .body, such as .adaptrace/tasks/x.md.body, and pass it with --body-file to adaptrace review <document> --by <who reviewed it> for a review, a wording fix included (add --meaning-changed when the meaning changed, --keep-requests to leave its review requests), or to adaptrace stamp <document> --by <you> for a change that is no review; run it without --write to preview the body and the record, show it to the user, and run it again with --write after the user approves, which writes both and removes the .body file. A body already changed by hand is recorded with the same commands without --body-file; with MCP, propose_update, propose_review and propose_stamp. For stale-generated, follow the advice in its message.'
+    'Change the frontmatter of an existing document with commands, not by hand (ADR-078): adaptrace set <document> --set key=value --by <you> --write for keys such as title, sources, work_state, owner and tags (it writes modified, or generated and content_sha256 when title or sources change), adaptrace link for the dependency keys; what no command changes (a new source with a resource or url) is edited by hand and recorded with adaptrace stamp, and removing one of two same dependency entries is recorded by setting only modified by hand. Change the body of an existing document with commands too (ADR-111): write the whole new body (no frontmatter) to the document path with .md plus .body, such as .adaptrace/tasks/x.md.body, and pass it with --body-file to adaptrace review <document> --by <who reviewed it> for a review, a wording fix included (add --meaning-changed when the meaning changed, --keep-requests to leave its review requests), or to adaptrace stamp <document> --by <you> for a change that is no review; run it without --write to preview the body and the record, show it to the user, and run it again with --write after the user approves, which writes both and removes the .body file. A body already changed by hand is recorded with the same commands without --body-file; with MCP, propose_update, propose_review and propose_stamp. For stale-generated, follow the advice in its message.'
 fi
 # occurred_at: missing-recommended when it is missing, invalid-datetime
 # when it has only a date (ADR-059).
@@ -169,13 +168,13 @@ if has frontmatter; then
   advice="$advice
 For a frontmatter error in a document that existed before, repair its YAML as it was, keeping its record keys; do not create it again."
 fi
-# A bundle whose adaptrace.yml is missing or older than this version: told
-# in the messages of other codes, not by a code of its own. An
-# unreadable adaptrace.yml is not for migrate: its messages say what to do.
-if [ ! -e .adaptrace/adaptrace.yml ] || printf '%s\n' "$out" | grep -q 'run adaptrace migrate on the whole bundle'; then
+# A document of an earlier format that a merge brought in: the bundle is
+# migrated again. An unreadable adaptrace.yml is not for migrate.
+if has older-hash-method; then
   advice="$advice
-When a command refuses a bundle without adaptrace.yml, or a document that does not follow the rules (ADR-082), do not edit it to get past the check: tell the user, who runs adaptrace migrate."
-elif printf '%s\n' "$out" | grep -Eq 'adaptrace\.yml.*fix it by hand'; then
+Do not edit documents for older-hash-method: tell the user, who runs adaptrace migrate."
+fi
+if printf '%s\n' "$out" | grep -Eq 'adaptrace\.yml.*fix it by hand'; then
   advice="$advice
 adaptrace.yml cannot be read: do not edit documents to get past the check; tell the user what its message says."
 fi

@@ -6,7 +6,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { run } from "../src/cli";
-import { documentHash } from "../src/core/hash";
+import { documentHash, V1 } from "../src/core/hash";
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -20,7 +20,7 @@ const AT = "2026-11-01T10:00:00+09:00";
 async function bundle(docs: Record<string, string>): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-baseline-"));
   dirs.push(dir);
-  await writeFile(join(dir, "adaptrace.yml"), "format: 2\n");
+  await writeFile(join(dir, "adaptrace.yml"), "format: 3\n");
   for (const [path, text] of Object.entries(docs)) {
     await writeFile(join(dir, path), text);
   }
@@ -140,7 +140,7 @@ test("review --meaning-changed refuses a title changed by hand", async () => {
 
 // As versions before ADR-086 wrote them: the hash in the record.
 function legacy(text: string, path: string): string {
-  const h = documentHash(text, path);
+  const h = documentHash(text, path, V1);
   if (h === null) throw new Error(`cannot hash ${path}`);
   return text.replace(
     `at: ${AT} }`,
@@ -162,8 +162,10 @@ test("migrate takes content_sha256 from the hash of the newest entry, only where
     "c.md": changed,
     "r.md": requested,
   });
-  const out = await cli(["migrate", dir, "--write"]);
-  expect(out.out).toContain("m.md  hash from the records");
+  // The first migration.
+  await rm(join(dir, "adaptrace.yml"));
+  const out = await cli(["migrate", dir, "--no-git", "--write"]);
+  expect(out.out).toContain("m.md  dates, hash from the records");
   expect(await readFile(join(dir, "m.md"), "utf8")).toContain(
     "\ncontent_sha256: {",
   );
@@ -178,7 +180,8 @@ test("migrate takes content_sha256 from the hash of the newest entry, only where
   }
   // The record's hash tells c.md changed after it: no one's word adds
   // content_sha256 to it; the person reviews it.
-  const left = out.out.split("\n").find((l) => l.includes("c.md  ")) ?? "";
+  const left =
+    out.out.split("\n").find((l) => /c\.md {2}(?!dates)/.test(l)) ?? "";
   expect(left).toContain("it has no content_sha256");
   expect(left).toContain("--reviewed");
   expect(left).not.toContain("migrate <document> --by <you>;");
@@ -345,7 +348,7 @@ test("an empty or null review_requested is no request", async () => {
 
 test("the first migration outside git keeps the note on a missing content date where content_sha256 is added", async () => {
   const base = `---\ntype: Requirement\ntitle: A\n---\n\n# A\n`;
-  const h = documentHash(base, "a.md");
+  const h = documentHash(base, "a.md", V1);
   if (h === null) throw new Error("cannot hash a.md");
   const text = base.replace(
     "\n---\n\n",
@@ -364,19 +367,11 @@ test("a document never recorded, with content_sha256 from a request, is checked:
     "a.md": hashed(doc("A"), "a.md"),
     "c.md": hashed(doc("C"), "c.md"),
     "b.md": hashed(doc("B"), "b.md"),
-    "d.md": "---\ntype: Task\ntitle: D\ndepends_on: [/a.md]\n---\n\n# D\n",
+    "d.md": hashed(
+      `---\ntype: Task\ntitle: D\ndepends_on: [/a.md]\nreview_requested:\n  - { by: adaptrace/link, at: ${AT}, because: /a.md }\n---\n\n# D\n`,
+      "d.md",
+    ),
   });
-  const sup = await cli([
-    "supersede",
-    "a.md",
-    "c.md",
-    "--by",
-    "human:ito",
-    "--bundle",
-    dir,
-    "--write",
-  ]);
-  expect(sup.code).toBe(0);
   const path = join(dir, "d.md");
   const written = await readFile(path, "utf8");
   expect(written).toContain("content_sha256:");
@@ -403,7 +398,7 @@ test("a document whose newest legacy hash matches is told to migrate the whole b
   const dir = await bundle({ "a.md": legacy(doc("A"), "a.md") });
   const out = await cli(["validate", dir]);
   expect(out.out).toContain("run adaptrace migrate on the whole bundle");
-  await cli(["migrate", dir, "--write"]);
+  await cli(["migrate", dir, "--no-git", "--write"]);
   expect(await readFile(join(dir, "a.md"), "utf8")).toContain(
     "\ncontent_sha256: {",
   );
@@ -417,7 +412,7 @@ test("a legacy hash that matches beside an entry without one is not told to migr
   const dir = await bundle({ "a.md": text });
   const out = await cli(["validate", dir]);
   expect(out.out).not.toContain("run adaptrace migrate on the whole bundle");
-  await cli(["migrate", dir, "--write"]);
+  await cli(["migrate", dir, "--no-git", "--write"]);
   expect(await readFile(join(dir, "a.md"), "utf8")).not.toContain(
     "\ncontent_sha256:",
   );

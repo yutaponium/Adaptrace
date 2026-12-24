@@ -10,8 +10,9 @@ import { isFinished, waitPairs } from "../backlog/board";
 import type { Bundle } from "../core/bundle";
 import type { EdgeKind, Graph } from "../core/graph";
 import { impact, reviewSteps } from "../core/impact";
-import { isRetired } from "../core/lifecycle";
-import { DONE_STATES, type FinishedStates, statesFor } from "../core/schema";
+import { isRetired, leadingGraph, lifecycle } from "../core/lifecycle";
+import { DONE_STATES, type FinishedStates } from "../core/schema";
+import { type States, statesIn } from "../core/state";
 import {
   DEFAULT_JOBS,
   fence,
@@ -20,11 +21,10 @@ import {
   runCommand,
 } from "../llm/llm";
 
-export interface EstimateItem {
+export interface EstimateItem extends States {
   path: string;
   type: string | null;
   title: string;
-  state: string | null;
   // The people in `owner`, which may be a name or a list of names.
   owners: string[];
   due: string | null;
@@ -76,8 +76,8 @@ function text(value: unknown): string | null {
 }
 
 // What changing `targets` reaches. `done` lists the states that mean
-// finished (finishedStates); a status: draft document is not finished
-// whatever its state (ADR-073). Deprecated documents are left
+// finished (finishedStates); a draft is not finished
+// whatever its work_state (ADR-073). Deprecated documents are left
 // out, also as starting documents. Update dates play no part, so git is not
 // read.
 export function estimate(
@@ -97,18 +97,17 @@ export function estimate(
     via: EstimateItem["via"],
   ): EstimateItem => {
     const fm = bundle.concepts.get(path)?.frontmatter ?? {};
-    const state = text(fm.state);
     return {
       path,
       type: text(fm.type),
       title: text(fm.title) ?? path,
-      state,
+      ...statesIn(fm),
       owners: peopleIn(fm.owner),
       due: text(fm.due),
       depth,
       via,
       step: 0,
-      reopens: fm.type === "Task" && isFinished(fm, statesFor("Task", done)),
+      reopens: fm.type === "Task" && isFinished(bundle, path, done),
     };
   };
   const deprecated = (p: string) => isRetired(bundle, p);
@@ -128,7 +127,7 @@ export function estimate(
     (a, b) => a.depth - b.depth || a.path.localeCompare(b.path),
   );
   const steps = reviewSteps(
-    graph,
+    lifecycle(bundle),
     live,
     items.map((i) => i.path),
   );
@@ -142,11 +141,11 @@ export function estimate(
   // Milestones not yet reached that wait for an affected task.
   const milestones = new Map<string, MilestoneAtRisk>();
   const affectedTasks = new Set(tasks.map((t) => t.path));
-  for (const { waiter, waitee } of waitPairs(graph)) {
+  for (const { waiter, waitee } of waitPairs(leadingGraph(bundle, graph))) {
     if (!affectedTasks.has(waitee)) continue;
     const fm = bundle.concepts.get(waiter)?.frontmatter;
     if (fm?.type !== "Milestone" || isRetired(bundle, waiter)) continue;
-    if (isFinished(fm, statesFor(fm.type, done))) continue;
+    if (isFinished(bundle, waiter, done)) continue;
     const m = milestones.get(waiter) ?? {
       path: waiter,
       title: text(fm.title) ?? waiter,
@@ -163,7 +162,7 @@ export function estimate(
     ignored: targets.filter(deprecated),
     items,
     byType: count(items.map((i) => i.type ?? "(no type)")),
-    tasksByState: count(tasks.map((t) => t.state ?? "(no state)")),
+    tasksByState: count(tasks.map((t) => t.work_state ?? "(no state)")),
     owners: [...new Set(items.flatMap((i) => i.owners))].sort(),
     milestones: [...milestones.values()].sort((a, b) =>
       a.path.localeCompare(b.path),

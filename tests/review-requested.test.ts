@@ -1,12 +1,11 @@
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { validate } from "../src/checks/validate";
 import { run } from "../src/cli";
 import { loadBundle } from "../src/core/bundle";
 import { addReviewRequest } from "../src/core/frontmatter";
-import { documentHash } from "../src/core/hash";
 import { openReviewRequests } from "../src/core/history";
 import { migrateDates } from "../src/records/migrate/format1";
 import { hashRecords } from "./hashed";
@@ -30,7 +29,7 @@ async function bundle(files: Record<string, string>): Promise<string> {
     await writeFile(join(dir, path), text);
   }
   // A bundle of this version's data format (ADR-082).
-  await writeFile(join(dir, "adaptrace.yml"), "format: 2\n");
+  await writeFile(join(dir, "adaptrace.yml"), "format: 3\n");
   return dir;
 }
 
@@ -174,52 +173,6 @@ test("addReviewRequest adds to the list and keeps the other lines", () => {
   );
 });
 
-test("supersede moves a new document with an open request forward, and the request stays", async () => {
-  const dir = await bundle({
-    "decisions/old.md": `---\ntype: Decision\ntitle: Old\n${GEN}---\n\n# Old\n`,
-    "decisions/new.md": `---\ntype: Decision\ntitle: New\n${GEN}---\n\n# New\n`,
-  });
-  // The documents follow the rules (ADR-082): hashed records, and an open
-  // request with the hash of the content.
-  await hashRecords(dir);
-  const newPath = join(dir, "decisions/new.md");
-  const recorded = await readFile(newPath, "utf8");
-  await writeFile(
-    newPath,
-    addReviewRequest(
-      recorded,
-      {
-        by: "adaptrace/supersede",
-        at: "2026-11-02T10:00:00+09:00",
-        because: "/decisions/new.md",
-        sha256: documentHash(recorded, "decisions/new.md"),
-      },
-      "generated",
-    ) ?? recorded,
-  );
-  try {
-    spyOn(console, "log").mockImplementation(() => {});
-    spyOn(console, "error").mockImplementation(() => {});
-    expect(
-      await run([
-        "supersede",
-        "--by",
-        "adaptrace/test",
-        "decisions/old.md",
-        "decisions/new.md",
-        "--bundle",
-        dir,
-        "--write",
-      ]),
-    ).toBe(0);
-    const bundleNow = await loadBundle(dir);
-    const doc = bundleNow.concepts.get("decisions/new.md");
-    expect(doc && openReviewRequests(doc)).toHaveLength(1);
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
-
 test("migrate-dates dates a document with a request, and the request stays", async () => {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-review-requested-git-"));
   const env = {
@@ -263,67 +216,6 @@ test("migrate-dates dates a document with a request, and the request stays", asy
     ]);
     const a = plan.changes.find((c) => c.path === "tasks/a.md");
     expect(a?.text).toContain("review_requested:");
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
-
-test("supersede requests at the time written, and names a review_requested that is not a list", async () => {
-  const old = `---\ntype: Decision\ntitle: Old\n${GEN}---\n\n# Old\n`;
-  const fresh = `---\ntype: Decision\ntitle: New\n${GEN}---\n\n# New\n`;
-  const dir = await bundle({
-    "decisions/old.md": old,
-    "decisions/new.md": fresh,
-    "tasks/a.md": DOC(`depends_on: /decisions/old.md\n${GEN}`),
-  });
-  // The documents follow the rules (ADR-082): hashed records and requests.
-  await hashRecords(dir);
-  try {
-    const log = spyOn(console, "log").mockImplementation(() => {});
-    const ahead = new Date(Date.now() + 5 * 60 * 1000);
-    const at = `${ahead.toISOString().slice(0, 19)}Z`;
-    await run([
-      "supersede",
-      "--by",
-      "adaptrace/test",
-      "decisions/old.md",
-      "decisions/new.md",
-      "--bundle",
-      dir,
-      "--at",
-      at,
-      "--format",
-      "json",
-    ]);
-    const change = JSON.parse(String(log.mock.calls[0]?.[0])).changes.find(
-      (c: { path: string }) => c.path === "tasks/a.md",
-    );
-    expect(change.requestAdded).toBe(true);
-    expect(change.requested).toBe(at);
-    mock.restore();
-    await writeFile(
-      join(dir, "tasks/a.md"),
-      DOC(
-        `depends_on: /decisions/old.md\n${GEN}review_requested: { by: x, at: 2026-11-02T10:00:00+09:00 }\n`,
-      ),
-    );
-    await hashRecords(dir, (p) => p === "tasks/a.md");
-    spyOn(console, "log").mockImplementation(() => {});
-    const error = spyOn(console, "error").mockImplementation(() => {});
-    expect(
-      await run([
-        "supersede",
-        "--by",
-        "adaptrace/test",
-        "decisions/old.md",
-        "decisions/new.md",
-        "--bundle",
-        dir,
-      ]),
-    ).toBe(1);
-    expect(error.mock.calls.map((c) => String(c[0])).join("\n")).toContain(
-      "tasks/a.md: review_requested is not a list",
-    );
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -378,8 +270,8 @@ test("progress and impact count requests about the change, through supersede cha
     `review_requested:\n  - { by: adaptrace/supersede, at: 2026-11-02T10:00:00+09:00, because: ${because} }\n`;
   const dir = await bundle({
     "change-requests/cr.md": `---\ntype: Change Request\ntitle: CR\nreceived_at: 2026-11-03T10:00:00+09:00\nchanges: /decisions/n2.md\n${later("03")}---\n\n# CR\n`,
-    "decisions/n1.md": `---\ntype: Decision\ntitle: N1\nstatus: deprecated\n${later("01")}---\n\n# N1\n`,
-    "decisions/n2.md": `---\ntype: Decision\ntitle: N2\nderived_from: /change-requests/cr.md\nsupersedes: /decisions/n1.md\n${later("04")}---\n\n# N2\n`,
+    "decisions/n1.md": `---\ntype: Decision\ntitle: N1\nstatus: deprecated\nsuperseded_by: /decisions/n2.md\nfinalized: { by: human:sato, at: 2026-11-01T10:00:00+09:00, migrated: true }\n${later("01")}---\n\n# N1\n`,
+    "decisions/n2.md": `---\ntype: Decision\ntitle: N2\nderived_from: /change-requests/cr.md\nsupersedes: /decisions/n1.md\nfinalized: { by: human:sato, at: 2026-11-04T10:00:00+09:00, supersedes: /decisions/n1.md, migrated: true }\n${later("04")}---\n\n# N2\n`,
     "decisions/other.md": `---\ntype: Decision\ntitle: Other\n${later("01")}---\n\n# Other\n`,
     // About n1, which n2 replaces: counts.
     "tasks/a.md": DOC(

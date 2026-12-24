@@ -1,20 +1,21 @@
 ---
 type: Decision
 title: 仕様駆動開発をSpec Kitで試行する
-state: accepted
+decision_state: accepted
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-18T17:22:23Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-18T17:22:29Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
 depends_on:
   - /decisions/adr-125-vscode-extension.md
   - /decisions/adr-003-docs-language.md
   - /decisions/adr-002-backlog-md-format-only.md
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-18T17:22:23Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-18T17:22:23Z }
-content_sha256: { frontmatter: "v1:01f74dfa293f81224a87469cb8d0fa623b2bd047c0b5acca9317357bd503f86b", body: "v1:e07290050d09d165cf5144f640c5ad8d13c7477bec13367f020dcb1c18dd6af5" }
+content_sha256: { frontmatter: "v2:a10fd2dee8445a25e2e4ea61679ec9eae6c15c8a3238949e88ab32c39b5f3df7", body: "v2:e07290050d09d165cf5144f640c5ad8d13c7477bec13367f020dcb1c18dd6af5" }
 verified: { by: claude-code/claude-opus-5-5, at: 2026-12-18T17:22:29Z }
 dependency_versions:
-  /decisions/adr-002-backlog-md-format-only.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: 01f74dfa/e0729005 }
-  /decisions/adr-003-docs-language.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: 01f74dfa/e0729005 }
-  /decisions/adr-125-vscode-extension.md: { by: claude-code/claude-opus-5-5, at: 2026-12-17T04:39:40Z, of: 01f74dfa/e0729005 }
+  /decisions/adr-002-backlog-md-format-only.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: a10fd2de/e0729005 }
+  /decisions/adr-003-docs-language.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: a10fd2de/e0729005 }
+  /decisions/adr-125-vscode-extension.md: { by: claude-code/claude-opus-5-5, at: 2026-12-17T04:39:40Z, of: a10fd2de/e0729005 }
 ---
 
 # ADR-129: 仕様駆動開発をSpec Kitで試行する

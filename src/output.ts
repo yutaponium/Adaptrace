@@ -7,6 +7,9 @@ import type { Bundle } from "./core/bundle";
 import type { Graph } from "./core/graph";
 import type { Updated } from "./core/history";
 import type { ImpactReport, StaleReport } from "./core/impact";
+import { untold } from "./core/lifecycle";
+import type { Against } from "./core/look";
+import { type States, statesIn } from "./core/state";
 import { code, escapeMarkdown } from "./core/text";
 import type { AssessContext } from "./llm/assess";
 import type { Assessment } from "./llm/llm";
@@ -14,7 +17,6 @@ import type { LinkChange } from "./records/link";
 import type { MigratePlan } from "./records/migrate";
 import type { ReviewChange } from "./records/review";
 import type { StampPlan } from "./records/stamp";
-import type { SupersedePlan } from "./records/supersede";
 
 export function plural(n: number, word: string): string {
   return `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -36,7 +38,7 @@ export function graphToJson(bundle: Bundle, graph: Graph, references: boolean) {
       type: c.frontmatter.type ?? null,
       title: title(bundle, c.path),
       status: c.frontmatter.status ?? "stable",
-      state: c.frontmatter.state ?? null,
+      ...statesIn(c.frontmatter),
     })),
     edges: edges.map(({ from, to, kind }) => ({ from, to, kind })),
     backlinks: Object.fromEntries(
@@ -80,6 +82,25 @@ function updatedJson(updated: Updated | null | undefined) {
     : null;
 }
 
+// The states of a document in words: one, or both when it has both.
+export function stateWords(s: States): string {
+  const { work_state: work, decision_state: decision } = s;
+  return work && decision
+    ? `${work}, decision ${decision}`
+    : (work ?? decision ?? "");
+}
+
+// How a dependency stands (againstOf), in the outputs of impact, stale and
+// assess alike; null for what is not compared or cannot be told.
+function againstJson(a: Against | null) {
+  return {
+    to: a?.to ?? null,
+    version: a?.version ?? null,
+    reviewedVersion: a?.reviewed ?? null,
+    since: a?.since ?? null,
+  };
+}
+
 export function impactToJson(report: ImpactReport) {
   return {
     target: report.target,
@@ -93,11 +114,33 @@ export function impactToJson(report: ImpactReport) {
       updated: updatedJson(a.updated),
       needsReview: a.needsReview,
       requested: a.requested,
-      version: a.against?.version ?? null,
-      reviewedVersion: a.against?.reviewed ?? null,
-      since: a.against?.since ?? null,
+      ...againstJson(a.against),
     })),
+    unknown: report.unknown,
   };
+}
+
+// What differs in a dependency since the last review of a document, in words.
+export function sinceWords(
+  a: Pick<Against, "target" | "to" | "since">,
+): string {
+  return a.since
+    .map(
+      (s) =>
+        ({
+          never: "never reviewed against it",
+          content:
+            "its own content changed after that review, or the entry came from another branch",
+          version: "its meaning changed",
+          standing: "it was retired, rejected or put in effect again",
+          amended: "what amends it changed",
+          target:
+            a.to === a.target
+              ? "it is itself in effect again"
+              : `it leads to ${a.to} now`,
+        })[s],
+    )
+    .join("; ");
 }
 
 export function healthToJson(findings: HealthFinding[]) {
@@ -107,7 +150,7 @@ export function healthToJson(findings: HealthFinding[]) {
     ...(f.line === undefined ? {} : { line: f.line }),
     message: f.message,
     ...(f.edge === undefined ? {} : { kind: f.edge.kind, to: f.edge.to }),
-    ...(f.replacedBy === undefined ? {} : { replacedBy: f.replacedBy }),
+    ...(f.leadsTo === undefined ? {} : { leadsTo: f.leadsTo }),
     ...(f.via === undefined
       ? {}
       : { via: f.via.map(({ from, to, kind }) => ({ from, to, kind })) }),
@@ -145,6 +188,7 @@ export function staleToJson(report: StaleReport) {
                   dependency: r.dependency,
                   via: r.kinds,
                   dependencyUpdated: updatedJson(r.dependencyUpdated),
+                  to: r.to ?? null,
                   version: r.version ?? null,
                   reviewedVersion: r.reviewed ?? null,
                   since: r.since ?? null,
@@ -191,6 +235,22 @@ export function indent(text: string, prefix: string): string[] {
     .map((l) => `${prefix}${l}`);
 }
 
+// The documents whose phase cannot be told (ADR-145), beside a result that
+// may take them for ones in use: a line for each reason.
+export function untoldLines(bundle: Bundle): string[] {
+  const by = new Map<string, string[]>();
+  for (const { path, reason } of untold(bundle)) {
+    by.set(reason, [...(by.get(reason) ?? []), path]);
+  }
+  return [...by].map(([reason, paths]) => {
+    const some =
+      paths.length > 3
+        ? `${paths.slice(0, 3).join(", ")} and ${paths.length - 3} more`
+        : paths.join(", ");
+    return `whether these are retired cannot be told, so this result may be wrong for them: ${some}: ${reason}`;
+  });
+}
+
 export function assessToJson(
   ctx: AssessContext,
   assessments: Assessment[] | null,
@@ -204,11 +264,20 @@ export function assessToJson(
       updated: updatedJson(item.updated),
       needsReview: item.needsReview,
       requested: item.requested,
-      version: item.against?.version ?? null,
-      reviewedVersion: item.against?.reviewed ?? null,
-      since: item.against?.since ?? null,
+      ...againstJson(item.against),
       baseline: item.baseline,
       change: item.change,
+      // What it names, where that leads, whether that is in effect, and what
+      // replaced or amends it.
+      shown: item.shown,
+      related: item.related.map(({ path, relation, of, standing }) => ({
+        path,
+        relation,
+        of,
+        standing,
+      })),
+      // Why a person decides, and no LLM is asked; null when one can judge.
+      askPerson: item.askPerson,
       // True when the target had not changed, by its version and in git,
       // with no review request: nothing to review, so no LLM is asked and
       // nothing is proposed (ADR-101).
@@ -309,49 +378,8 @@ export function pushWriteTail(
   if (writeError !== null) lines.push(`Not written: ${writeError}`);
 }
 
-// The JSON of supersede, stamp, link and review: shared by the CLI and the
+// The JSON of stamp, link and review: shared by the CLI and the
 // MCP propose_* tools (ADR-076), so that both report the same.
-export interface SupersedeResult {
-  plan: SupersedePlan;
-  // One per change, in the same order.
-  diffs: string[];
-  newIssues: Issue[];
-  // Whether the new issues include errors: then nothing is written.
-  errors: boolean;
-  written: string[];
-  writeError: string | null;
-}
-
-export function supersedeToJson(result: SupersedeResult) {
-  const { plan } = result;
-  return {
-    old: plan.old,
-    new: plan.new,
-    changes: plan.changes.map((c, n) => ({
-      path: c.path,
-      written: result.written.includes(c.path),
-      relinked: c.relinked,
-      inherited: c.inherited,
-      notInherited: c.notInherited,
-      dropped: c.dropped,
-      addedSupersedes: c.addedSupersedes,
-      deprecated: c.deprecated,
-      stamped: c.stamped,
-      requested: c.requested,
-      requestAdded: c.requestAdded,
-      diff: result.diffs[n] ?? "",
-    })),
-    review: plan.review,
-    blocking: plan.blocking,
-    waiting: plan.waiting,
-    requests: plan.requests,
-    unreadable: plan.unreadable,
-    newIssues: result.newIssues,
-    errors: result.errors,
-    writeError: result.writeError,
-  };
-}
-
 export interface StampResult {
   plan: StampPlan;
   // One per change, in the same order.
@@ -372,6 +400,7 @@ export function stampToJson(result: StampResult) {
       record: c.record,
       written: result.written.includes(c.path),
       diff: result.diffs[n] ?? "",
+      ...(c.confirm === undefined ? {} : { confirm: c.confirm }),
     })),
     skipped: result.plan.skipped,
     ...(result.readSha256 === undefined
@@ -404,6 +433,8 @@ export function linkChangeToJson(result: LinkChangeResult) {
           removed: c.removed,
           deduped: c.deduped,
           dropped: c.dropped,
+          unreviewed: c.unreviewed,
+          confirm: c.confirm,
         }
       : { settled: c.settled, kept: c.kept }),
     ...("recorded" in c ? { recorded: c.recorded } : {}),

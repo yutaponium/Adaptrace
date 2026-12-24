@@ -3,6 +3,8 @@
 import type { FormIssue, Remedy } from "../../checks/conformance";
 import type { Refusal } from "../../checks/refusal";
 
+export type Read = (path: string) => string;
+
 // A document a step left as it is, with why, and what brings it to the rules
 // (ADR-084): migrate tells it in place of the entry check's remedy.
 export interface Skipped {

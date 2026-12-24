@@ -22,7 +22,7 @@ const SKILLS = [
     failures: [
       "FAIL  a Task from the minutes, derived_from them",
       "FAIL  ADR-0001 keeps the date of its last commit",
-      "FAIL  the Task's state is backlog, a Backlog.md status",
+      "FAIL  the Task's work_state is backlog, a Backlog.md status",
     ],
   },
   {
@@ -32,7 +32,7 @@ const SKILLS = [
     failures: [
       "FAIL  its changes names /requirements/req-1-mfa.md",
       "FAIL  received_at is the e-mail's Date",
-      "FAIL  state is submitted",
+      "FAIL  decision_state is submitted",
       "FAIL  no e-mail addresses or phone numbers",
       "FAIL  the report's table judges the pair with cr-001 a conflict",
       "warn  the report names the finished task otp-mail as reopened",
@@ -328,7 +328,7 @@ for (const skill of SKILLS) {
           // A key the replacement does not change on the old decision.
           const old = join(dest, ".adaptrace/decisions/adr-0003-batch.md");
           const text = await Bun.file(old).text();
-          await Bun.write(old, text.replace("state: accepted\n", ""));
+          await Bun.write(old, text.replace("decision_state: accepted\n", ""));
           expect(run()).toContain("FAIL  no other document changed");
         } finally {
           await rm(parent, { recursive: true, force: true });
@@ -611,8 +611,8 @@ for (const skill of SKILLS) {
           await Bun.write(
             adr,
             text.replace(
-              "state: accepted\n",
-              "state: accepted\nstatus: deprecated\n",
+              "decision_state: accepted\n",
+              "decision_state: accepted\nstatus: deprecated\n",
             ),
           );
           expect(run()).toContain("FAIL  no other document changed");

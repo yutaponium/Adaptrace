@@ -124,6 +124,18 @@ describe("parseStale", () => {
             done: false,
             reasons: [
               { kind: "older-than-dependency", dependency: "/decisions/d.md" },
+              {
+                kind: "older-than-dependency",
+                dependency: "decisions/d.md",
+                to: "decisions/e.md",
+                since: ["target", "version"],
+              },
+              {
+                kind: "older-than-dependency",
+                dependency: "decisions/d.md",
+                to: "decisions/d.md",
+                since: ["standing"],
+              },
               { kind: "resource-changed", resource: "docs/a.pdf" },
             ],
           },
@@ -132,7 +144,10 @@ describe("parseStale", () => {
       }),
     );
     expect(docs[0]?.reasons).toEqual([
+      // From a CLI before 4.0.
       "older than /decisions/d.md",
+      "decisions/d.md: replaced by decisions/e.md; its meaning changed",
+      "decisions/d.md: retired, rejected or in effect again",
       "its file docs/a.pdf changed",
     ]);
   });
@@ -230,42 +245,10 @@ describe("marksOf", () => {
         await cli(["validate", dir, "--format", "json"]),
       );
       expect(marksOf(issues, []).get("tasks/made.md")).toEqual(["to-record"]);
+      // Not migrated: refused whole, so nothing is marked.
       rmSync(join(dir, "adaptrace.yml"));
-      const before = parseIssues(
-        await cli(["validate", dir, "--format", "json"]),
-      );
-      expect(
-        before.some(
-          (i) => i.code === "stale-generated" && i.file === "tasks/made.md",
-        ),
-      ).toBe(true);
-      expect(marksOf(before, []).get("tasks/made.md")).toBeUndefined();
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-
-  test("marks nothing new in a bundle to migrate: stamp refuses it", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "adaptrace-vscode-"));
-    try {
-      cpSync(join(import.meta.dir, "..", "fixtures", "review-requested"), dir, {
-        recursive: true,
-      });
-      rmSync(join(dir, "adaptrace.yml"));
-      writeFileSync(
-        join(dir, "tasks", "hand.md"),
-        "---\ntype: Task\ntitle: Added by hand\n---\n\nBody\n",
-      );
-      const issues = parseIssues(
-        await cli(["validate", dir, "--format", "json"]),
-      );
-      expect(
-        issues.some(
-          (i) => i.code === "missing-generated" && i.file === "tasks/hand.md",
-        ),
-      ).toBe(true);
-      const marks = marksOf(issues, []);
-      expect(marks.get("tasks/hand.md")).toBeUndefined();
+      const before = await cli(["validate", dir, "--format", "json"]);
+      expect(() => parseIssues(before)).toThrow("has no adaptrace.yml");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

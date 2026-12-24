@@ -1,21 +1,22 @@
 ---
 type: Decision
 title: 版のない依存先も、効力、改定、行き先は比べる
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-088-dependency-hash.md
   - /decisions/adr-103-first-version-as-recorded.md
   - /decisions/adr-134-document-lifecycle.md
   - /decisions/adr-140-v4-development.md
 created: { by: claude-code/claude-opus-5-6, at: 2026-12-23T06:39:01Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-23T06:39:01Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-6, at: 2026-12-23T06:39:01Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-6, at: 2026-12-23T06:39:01Z }
-content_sha256: { frontmatter: "v1:39a7ed12c7e12ac50f5b8ba238fc34f92dd8cd5b09df8e93acbf7ddb5e2af3c4", body: "v1:b94de3c3060ba108931df92783e0a1e028677caa24e9edf4d04e97d511149e66" }
+content_sha256: { frontmatter: "v2:a0433f91c9ff016dfab8dc9aa76cbee62e75331cb726df7239804c7174381a49", body: "v2:b94de3c3060ba108931df92783e0a1e028677caa24e9edf4d04e97d511149e66" }
 dependency_versions:
-  /decisions/adr-088-dependency-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T06:26:46Z, of: 39a7ed12/b94de3c3 }
-  /decisions/adr-103-first-version-as-recorded.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T11:58:57Z, of: 39a7ed12/b94de3c3 }
-  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: 39a7ed12/b94de3c3 }
-  /decisions/adr-140-v4-development.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:07Z, of: 39a7ed12/b94de3c3 }
+  /decisions/adr-088-dependency-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T06:26:46Z, of: a0433f91/b94de3c3 }
+  /decisions/adr-103-first-version-as-recorded.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T11:58:57Z, of: a0433f91/b94de3c3 }
+  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: a0433f91/b94de3c3 }
+  /decisions/adr-140-v4-development.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:07Z, of: a0433f91/b94de3c3 }
 ---
 
 # ADR-142: 版のない依存先も、効力、改定、行き先は比べる

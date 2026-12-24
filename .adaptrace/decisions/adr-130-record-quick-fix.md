@@ -1,22 +1,23 @@
 ---
 type: Decision
 title: VS Codeの拡張機能の記録のQuick Fixのために、CLIに記録できるコマンドと内容の確認を加える
-state: accepted
+decision_state: accepted
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-18T17:43:00Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-18T18:22:23Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
 depends_on:
   - /decisions/adr-125-vscode-extension.md
   - /decisions/adr-129-spec-kit-pilot.md
   - /decisions/adr-105-write-conflict-check.md
   - /decisions/adr-078-frontmatter-by-tools.md
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-18T18:22:23Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-18T18:22:23Z }
-content_sha256: { frontmatter: "v1:1aa30b29333ca7bdc6a80be6272c1e6d6fc655ed630000c2309d2baa0f9347b8", body: "v1:3bcf1d94efb6653c8d95fdd1ecbf6ee384cd7673ba80a9052d870714704fd189" }
+content_sha256: { frontmatter: "v2:b19de47676b19c6ce852f77f804db3d712efacf8d7f996117fc4df7f3efbc6f3", body: "v2:3bcf1d94efb6653c8d95fdd1ecbf6ee384cd7673ba80a9052d870714704fd189" }
 verified: { by: claude-code/claude-opus-5-5, at: 2026-12-18T17:43:10Z }
 dependency_versions:
-  /decisions/adr-078-frontmatter-by-tools.md: { by: claude-code/claude-opus-5-5, at: 2026-12-07T18:41:55Z, of: 1aa30b29/3bcf1d94 }
-  /decisions/adr-105-write-conflict-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T17:21:07Z, of: 1aa30b29/3bcf1d94 }
-  /decisions/adr-125-vscode-extension.md: { by: claude-code/claude-opus-5-5, at: 2026-12-17T04:39:40Z, of: 1aa30b29/3bcf1d94 }
-  /decisions/adr-129-spec-kit-pilot.md: { by: claude-code/claude-opus-5-5, at: 2026-12-18T17:22:23Z, of: 1aa30b29/3bcf1d94 }
+  /decisions/adr-078-frontmatter-by-tools.md: { by: claude-code/claude-opus-5-5, at: 2026-12-07T18:41:55Z, of: b19de476/3bcf1d94 }
+  /decisions/adr-105-write-conflict-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T17:21:07Z, of: b19de476/3bcf1d94 }
+  /decisions/adr-125-vscode-extension.md: { by: claude-code/claude-opus-5-5, at: 2026-12-17T04:39:40Z, of: b19de476/3bcf1d94 }
+  /decisions/adr-129-spec-kit-pilot.md: { by: claude-code/claude-opus-5-5, at: 2026-12-18T17:22:23Z, of: b19de476/3bcf1d94 }
 ---
 
 # ADR-130: VS Codeの拡張機能の記録のQuick Fixのために、CLIに記録できるコマンドと内容の確認を加える

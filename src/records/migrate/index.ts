@@ -4,14 +4,13 @@
 // record, and adaptrace.yml with the format. To format 3: to3.ts. What cannot
 // be done without a person is listed; of a document named, a person's word or
 // review is recorded (--by, --stamp, --reviewed).
-import { formIssues, VALIDATE_ERRORS } from "../../checks/conformance";
 import {
   insideRepository,
   migrateBundleCommand,
   word,
 } from "../../checks/next-command";
-import { type Failure, usageError, why } from "../../checks/refusal";
-import { type Bundle, withFiles } from "../../core/bundle";
+import { type Failure, why } from "../../checks/refusal";
+import type { Bundle } from "../../core/bundle";
 import {
   CONFIG_FILE,
   configText,
@@ -19,38 +18,25 @@ import {
   readConfig,
   unusableConfig,
 } from "../../core/config";
-import { BASELINE_KEY } from "../../core/hash";
+import { V2 } from "../../core/hash";
 import { hasContentDate } from "../../core/history";
-import type { RecordKind } from "../../core/record-kind";
 import type { Stamp } from "../../core/stamps";
-import { sameVersion } from "../../core/version";
 import { raisedConfig } from "./config";
-import { hashDated, migrateDates, planBackfill, planVouched } from "./format1";
-import { planBaselines, planCarried, planSeen } from "./format2/baselines";
-import { asRecorded, V1, versionOf } from "./format2/hash";
-import { planStamped, planWholeReview } from "./format2/record";
+import { hashDated, migrateDates, planBackfill } from "./format1";
+import { planBaselines, planSeen } from "./format2/baselines";
+import { V1 } from "./format2/hash";
+import { isOlder, planNamed3 } from "./format3";
 import { gitReady } from "./git";
+import { gathering, leftOver, NO_CONTENT_DATE, planNamed } from "./named";
 import {
-  type MigrateChange,
   type MigrateOptions,
   type MigratePlan,
   merge,
-  type Skipped,
+  type Read,
 } from "./plan";
 import { planFormat3 } from "./to3";
 
 export type { MigrateOptions, MigratePlan } from "./plan";
-
-type Read = (path: string) => string;
-
-// The note of migrate --no-git on a document that follows the rules but
-// has no date of its content, which git may have given (ADR-085).
-const GIT_COULD_DATE =
-  "no date of its content (generated), which git could have given: if git dated it, migrate the bundle where it is in git, not this copy";
-// Beside a remedy that records: which of them dates the document.
-const GIT_COULD_DATE_RECORDS = `${GIT_COULD_DATE} (once the bundle is migrated, adaptrace migrate <document> --reviewed records a date; --by does not)`;
-const NO_CONTENT_DATE =
-  "no date of its content (generated), which git could have given: if git dated it, migrate the bundle where it is in git, not this copy; if not, once the bundle is migrated, record it with adaptrace migrate <document> --reviewed --by <you>, which writes created too";
 
 // The plan to the format after the one the bundle has, or for the documents
 // named in options. Nothing is written.
@@ -74,8 +60,12 @@ export function planMigrate(
   const { named } = options;
   // --no-git is for a migration that asks git: the first one, and the one to
   // format 3. No command looks at git in a bundle between them (ADR-085).
+  // One more is for the documents of an earlier format that a merge brought in.
+  const olds =
+    from !== null && from > 2 && [...bundle.concepts.values()].some(isOlder);
   const asksGit =
-    named === undefined && (from === null || (from === 2 && latest > 2));
+    named === undefined &&
+    (from === null || (from === 2 && latest > 2) || olds);
   if (options.noGit && !asksGit) {
     return {
       ...why("no-git-in-migrated", null, null),
@@ -97,10 +87,15 @@ export function planMigrate(
           error:
             "the bundle is not migrated yet: run adaptrace migrate on the whole bundle first, then name the documents it lists",
         }
-      : planNamed(bundle, read, stamp, named, options, from);
+      : from > 2
+        ? planNamed3(bundle, read, stamp, named, options)
+        : planNamed(bundle, read, stamp, named, options);
   }
-  if (from === 2 && latest > 2) {
-    return planFormat3(bundle, read, stamp, { noGit: options.noGit ?? false });
+  if ((from === 2 && latest > 2) || olds) {
+    return planFormat3(bundle, read, stamp, {
+      noGit: options.noGit ?? false,
+      from: olds ? 3 : 2,
+    });
   }
   if (from !== null && from > 2) {
     return {
@@ -108,137 +103,13 @@ export function planMigrate(
       to: from,
       changes: [],
       config: null,
-      notes: [],
-      remaining: [],
+      ...leftOver(bundle, [], V2),
       refused: [],
       confirm: [],
       next: null,
     };
   }
   return planFormat2(bundle, read, stamp, options.noGit ?? false, from, latest);
-}
-
-// The changes as they are gathered, each step reading what the one before it
-// left.
-function gathering(bundle: Bundle, read: Read) {
-  const changes = new Map<string, MigrateChange>();
-  return {
-    changes,
-    notes: [] as Skipped[],
-    current: () =>
-      withFiles(
-        bundle,
-        [...changes.values()].map((c) => ({ path: c.path, text: c.text })),
-      ),
-    readNow: (path: string) => changes.get(path)?.text ?? read(path),
-  };
-}
-
-// The documents a person named, recorded on their word or review.
-function planNamed(
-  bundle: Bundle,
-  read: Read,
-  stamp: Stamp,
-  named: string[],
-  options: MigrateOptions,
-  format: number,
-): MigratePlan | Failure {
-  const { changes, notes, current, readNow } = gathering(bundle, read);
-  if (options.stamp) {
-    const plan = planStamped(
-      bundle,
-      named,
-      read,
-      stamp,
-      options.given ?? false,
-    );
-    if ("error" in plan) return plan;
-    merge(changes, plan.stamped, "stamped");
-    merge(changes, plan.dependents, "dependencies");
-  } else if (options.reviewed) {
-    // One document, as review takes (ADR-088): documents reviewed
-    // together would record each other in the order given. The CLI
-    // refuses more; any other caller is held to it here.
-    if (new Set(named).size !== 1) {
-      return usageError(
-        "migrate --reviewed takes the one document you reviewed, as review does",
-      );
-    }
-    // Those with no version before (ADR-088): their dependents could
-    // not compare with them, and compare from the dates now.
-    const hashed = new Set(
-      [...new Set(named)].filter(
-        (p) =>
-          bundle.concepts.get(p) !== undefined &&
-          versionOf(bundle.concepts.get(p)?.frontmatter) === null,
-      ),
-    );
-    // Reviews that keep the version dependents compare with: those that
-    // write no generated (ADR-088).
-    const keeping = new Set<string>();
-    for (const path of [...new Set(named)]) {
-      const refused = planReviewed(current(), path, readNow, stamp, options);
-      if ("error" in refused) return refused;
-      if (refused.kind === "reviewed") {
-        keeping.add(path);
-      }
-      changes.set(path, {
-        path,
-        before: changes.get(path)?.before ?? refused.before,
-        text: refused.text,
-        steps: ["reviewed"],
-      });
-    }
-    // A review that keeps the meaning but writes generated beside
-    // verified alone moves the version: the dependents' entries that
-    // held the old one get the new one, and no other (ADR-088).
-    const after = current();
-    for (const path of keeping) {
-      const old = versionOf(bundle.concepts.get(path)?.frontmatter);
-      const now = versionOf(after.concepts.get(path)?.frontmatter);
-      if (old === null || now === null || sameVersion(old, now)) continue;
-      merge(
-        changes,
-        planCarried(after, readNow, notes, path, old, now),
-        "dependencies",
-      );
-    }
-    if (hashed.size > 0) {
-      merge(
-        changes,
-        planSeen(current(), readNow, notes, hashed, {
-          bundle,
-          paths: keeping,
-        }),
-        "dependencies",
-      );
-    }
-  } else {
-    const vouched = planVouched(current(), named, readNow, stamp);
-    merge(changes, vouched.changes, "hash");
-    notes.push(...vouched.skipped);
-    // The documents just hashed are compared from now on (ADR-088).
-    const hashed = new Set(vouched.changes.map((c) => c.path));
-    if (hashed.size > 0) {
-      merge(
-        changes,
-        planSeen(current(), readNow, notes, hashed),
-        "dependencies",
-      );
-    }
-  }
-  return {
-    from: format,
-    to: format,
-    changes: [...changes.values()],
-    // The data format is declared by the migration of the whole bundle
-    // (ADR-082), not for named documents.
-    config: null,
-    ...leftOver(current(), notes, named),
-    refused: [],
-    confirm: [],
-    next: null,
-  };
 }
 
 // The whole bundle, to format 2.
@@ -377,7 +248,7 @@ function planFormat2(
     to: 2,
     changes: [...changes.values()],
     config,
-    ...leftOver(current(), notes),
+    ...leftOver(current(), notes, V1),
     refused: [],
     confirm: [],
     // One format at a time (ADR-149): what this leaves is committed, and
@@ -387,130 +258,4 @@ function planFormat2(
         ? `adaptrace migrate ${word(bundle.root)}${insideRepository(bundle.root) ? "" : " --no-git"}`
         : null,
   };
-}
-
-// What the steps left, as they are told: the notes, and the documents that
-// still do not follow the rules, in the bundle `after` the changes.
-function leftOver(
-  after: Bundle,
-  notes: Skipped[],
-  named?: string[],
-): Pick<MigratePlan, "notes" | "remaining"> {
-  // A document a step left: the issue stays, and why the step left it
-  // goes beside it, with the remedy the step tells (ADR-084). validate's
-  // errors are fixed first, whatever the step said.
-  const noted = new Map<string, Skipped>();
-  for (const n of notes) {
-    // Not a note of a document that follows the rules beside another issue.
-    if (n.reason === `it has ${BASELINE_KEY} already`) continue;
-    if (!noted.has(n.path)) noted.set(n.path, n);
-  }
-  const remaining = formIssues(
-    after,
-    named === undefined ? undefined : [...new Set(named)],
-    { migrated: true, method: V1 },
-  ).map((i) => {
-    const left = noted.get(i.path);
-    // A document without a content date that does not follow the rules
-    // is told that git could date it, beside its own remedy (not stamp).
-    if (left?.reason === NO_CONTENT_DATE && i.reason !== VALIDATE_ERRORS) {
-      return {
-        ...i,
-        note:
-          i.remedy.kind === "migrate" || i.remedy.kind === "reviewed"
-            ? GIT_COULD_DATE_RECORDS
-            : GIT_COULD_DATE,
-      };
-    }
-    return left === undefined || i.reason === VALIDATE_ERRORS
-      ? i
-      : {
-          ...i,
-          note: left.reason,
-          ...(left.remedy === undefined ? {} : { remedy: left.remedy }),
-        };
-  });
-  return {
-    // A note of a document named that has a hash already is told (the
-    // person asked about it); one with validate's errors is fixed by hand
-    // first, whatever a step said.
-    notes: notes.filter(
-      (n) =>
-        !(
-          n.reason === NO_CONTENT_DATE &&
-          remaining.some((i) => i.path === n.path)
-        ) &&
-        !remaining.some(
-          (i) => i.path === n.path && i.reason === VALIDATE_ERRORS,
-        ),
-    ),
-    remaining,
-  };
-}
-
-// migrate <document> --reviewed (ADR-084): the records made anew from the
-// person's review of the whole document, in a migrated bundle.
-function planReviewed(
-  bundle: Bundle,
-  path: string,
-  read: (path: string) => string,
-  stamp: Stamp,
-  options: MigrateOptions,
-): { before: string; text: string; kind?: RecordKind } | Failure {
-  const [issue] = formIssues(bundle, [path], {
-    migrated: true,
-    method: V1,
-  });
-  const concept = bundle.concepts.get(path);
-  // A document with no content date, or a legacy timestamp behind a later
-  // record, follows the rules, and no other command records it anew. Nor is
-  // one refused whose content changed without a record: it has to be recorded
-  // before the migration to format 3 (ADR-149).
-  if (
-    issue === undefined &&
-    concept !== undefined &&
-    hasContentDate(concept) &&
-    asRecorded(concept) !== false &&
-    concept.frontmatter.timestamp === undefined
-  ) {
-    return {
-      ...why("already-follows-rules", path, null),
-      error: `${path} follows the rules already; record a review with adaptrace review`,
-    };
-  }
-  // validate's errors are fixed by hand first, and a later version's hash
-  // is read by that version: nothing else stops the review.
-  if (issue?.reason === VALIDATE_ERRORS) {
-    return {
-      ...why("record-to-fix", path, null),
-      error: `${path}: ${issue.reason}; fix them by hand first, then run migrate again`,
-    };
-  }
-  if (issue?.remedy.kind === "update") {
-    return {
-      ...why("record-from-later-version", path, null),
-      error: `${path}: ${issue.reason}; update Adaptrace instead of recording over it`,
-    };
-  }
-  const change = planWholeReview(bundle, path, read, stamp, {
-    changed: options.meaningChanged ?? false,
-    ack: options.ack ?? [],
-    given: options.given ?? false,
-    keepRequests: options.keepRequests ?? false,
-  });
-  if ("error" in change) return change;
-  // A review that leaves the document not following the rules is fixed by
-  // hand first.
-  const [left] = formIssues(
-    withFiles(bundle, [{ path, text: change.text }]),
-    [path],
-    { migrated: true, method: V1 },
-  );
-  if (left !== undefined) {
-    return {
-      ...why("record-to-fix", path, null),
-      error: `${path}: ${left.reason}, and a review does not fix it; fix it by hand first, then run migrate again`,
-    };
-  }
-  return change;
 }

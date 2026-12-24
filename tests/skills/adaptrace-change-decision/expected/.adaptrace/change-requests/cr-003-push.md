@@ -1,7 +1,7 @@
 ---
 type: Change Request
 title: プッシュ通知でもコードを受け取れるようにする
-state: deferred
+decision_state: deferred
 requested_by: /stakeholders/a-corp.md
 received_at: 2026-11-18T15:00:00+09:00
 changes: /requirements/req-1-mfa.md

@@ -1,7 +1,5 @@
 import type { ProgressReport, ProgressStatus } from "../../analysis/progress";
 import { progress } from "../../analysis/progress";
-import { compareWarning } from "../../checks/conformance";
-import { buildGraph } from "../../core/graph";
 import { lastUpdated } from "../../core/history";
 import { findConcept } from "../../core/impact";
 import { code } from "../../core/text";
@@ -12,7 +10,7 @@ import {
   openBundle,
   pickFormat,
   UsageError,
-  warn,
+  warnUnknown,
 } from "../shared";
 
 export async function runProgress({
@@ -29,14 +27,8 @@ export async function runProgress({
   if (request === null) {
     throw new UsageError(`'${dir}' is not a document in ${bundle.root}`);
   }
-  const report = progress(
-    bundle,
-    buildGraph(bundle),
-    lastUpdated(bundle),
-    request,
-  );
-  const warning = compareWarning(bundle.root);
-  if (warning !== null) warn(warning);
+  const report = progress(bundle, lastUpdated(bundle), request);
+  warnUnknown(report.unknown);
   console.log(
     format === "json"
       ? JSON.stringify(progressToJson(report), null, 2)
@@ -78,23 +70,23 @@ export function formatProgress(
   if (items.length === 0) {
     lines.push(
       report.deprecated.length > 0
-        ? `Every document it reaches is deprecated: ${report.deprecated.map(c).join(", ")}.`
+        ? `Every document it reaches is retired: ${report.deprecated.map(c).join(", ")}.`
         : "No documents depend on it yet. Link the documents the change starts from to it (for example with derived_from).",
     );
     return lines.join("\n");
   }
   const detail = (i: ProgressReport["items"][number]) => {
     if (i.review === "waiting") {
-      return `after ${i.waitingFor.map(c).join(", ")}${i.draft ? "; a draft (status: draft)" : i.waitsForDraft ? "; waits for a draft" : ""}`;
+      return `after ${i.waitingFor.map(c).join(", ")}${i.draft ? "; a draft" : i.waitsForDraft ? "; waits for a draft" : ""}`;
     }
     if (i.review === "to-review") {
       const why = [
-        i.draft ? "a draft (status: draft)" : null,
+        i.draft ? "a draft" : null,
         i.requested ? "a review request left (review_requested)" : null,
         i.updated === null
           ? "update date unknown"
           : i.changed.length > 0
-            ? `older than ${i.changed.map(c).join(", ")}`
+            ? `changed since its review: ${i.changed.map(c).join(", ")}`
             : null,
       ].filter((x) => x !== null);
       return why.join("; ");
@@ -128,7 +120,7 @@ export function formatProgress(
     `${counts.reviewed} of ${plural(items.length, "document")} reviewed: ${counts["to-review"]} to review now, ${counts.waiting} waiting for documents upstream.`,
     ...(report.drafts + report.waitingForDrafts > 0
       ? [
-          `Left until the drafts are approved or deprecated: ${plural(report.drafts, "draft")} (status: draft), ${report.waitingForDrafts} waiting for a draft.`,
+          `Left until the drafts are approved or retired: ${plural(report.drafts, "draft")}, ${report.waitingForDrafts} waiting for a draft.`,
         ]
       : []),
   );

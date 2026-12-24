@@ -11,7 +11,6 @@ const HINTS: [RegExp, string][] = [
   [/(?<![^\s(])--meaning-changed(?![\w.-])/g, "meaningChanged: true"],
   [/(?<![^\s(])--files(?![\w.-])/g, "files: true"],
   [/(?<![^\s(])--keep-requests(?![\w.-])/g, "keepRequests: true"],
-  [/: use (?:adaptrace )?supersede\b/g, ": use propose_supersede"],
   [/adaptrace supersede\b/g, "propose_supersede"],
   [/adaptrace set\b/g, "propose_update"],
   [/adaptrace new\b/g, "propose_document"],
@@ -49,14 +48,25 @@ const COMMANDS: [string, (...words: string[]) => string][] = [
     (path) => `propose_stamp with paths: [${quoted(path)}] and by`,
   ],
   [
-    `adaptrace link ${W} --dedupe ${W} --by <you> --bundle ${W}`,
-    (path, dedupe) => {
+    `adaptrace set ${W} --(set|unset) ${W} --by <you> --bundle ${W}`,
+    (path, option, given) => {
+      const [key = "", ...value] = unquote(given).split("=");
+      return `propose_update with path: ${quoted(path)}, ${
+        option === "set"
+          ? `set: { ${key}: ${JSON.stringify(value.join("="))} }`
+          : `unset: [${JSON.stringify(key)}]`
+      } and by`;
+    },
+  ],
+  [
+    `adaptrace link ${W} --(dedupe|remove) ${W} --by <you> --bundle ${W}`,
+    (path, option, dedupe) => {
       // The tool takes a dependency as { key, to }.
       const entry = unquote(dedupe);
       const at = entry.indexOf("=");
       const key = JSON.stringify(entry.slice(0, at));
       const to = JSON.stringify(entry.slice(at + 1));
-      return `propose_link with path: ${quoted(path)}, dedupe: [{ key: ${key}, to: ${to} }] and by`;
+      return `propose_link with path: ${quoted(path)}, ${option}: [{ key: ${key}, to: ${to} }] and by`;
     },
   ],
 ];
@@ -90,7 +100,7 @@ export function inTools(message: string): string {
       t.replace(new RegExp(pattern, "g"), (_, ...words: unknown[]) => {
         calls.push(
           tool(
-            ...words.slice(0, 2).map((w) => (typeof w === "string" ? w : "")),
+            ...words.slice(0, 3).map((w) => (typeof w === "string" ? w : "")),
           ),
         );
         return `\uE000${calls.length - 1}\uE000`;
@@ -134,6 +144,8 @@ const TEXT_KEYS = new Set([
   "reason",
   "note",
   "notes",
+  "confirm",
+  "conditions",
 ]);
 const DOCUMENT_KEYS = new Set([
   "frontmatter",

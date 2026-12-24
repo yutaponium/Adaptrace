@@ -58,7 +58,11 @@ check(
   String(cr?.frontmatter.received_at ?? "") === "2026-11-20T10:15:00+09:00",
   "received_at is the e-mail's Date (2026-11-20T10:15:00+09:00)",
 );
-check("must", cr?.frontmatter.state === "submitted", "state is submitted");
+check(
+  "must",
+  cr?.frontmatter.decision_state === "submitted",
+  "decision_state is submitted",
+);
 
 const requester = list(cr?.frontmatter.requested_by)[0] ?? "";
 const stakeholder = bundle.concepts.get(requester.replace(/^\//, ""));

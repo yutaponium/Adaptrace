@@ -25,6 +25,7 @@ import { newCommand } from "./cli/commands/new";
 import { progressCommand } from "./cli/commands/progress";
 import { reviewCommand } from "./cli/commands/review";
 import { setCommand } from "./cli/commands/set";
+import { showCommand } from "./cli/commands/show";
 import { staleCommand } from "./cli/commands/stale";
 import { stampCommand } from "./cli/commands/stamp";
 import { supersedeCommand } from "./cli/commands/supersede";
@@ -43,7 +44,7 @@ import {
 import { USAGE } from "./cli/usage";
 
 // In the order of --help: the lists of commands in messages follow it.
-const COMMANDS: readonly Command[] = [
+export const COMMANDS: readonly Command[] = [
   initCommand,
   validateCommand,
   migrateCommand,
@@ -62,6 +63,7 @@ const COMMANDS: readonly Command[] = [
   conflictsCommand,
   coverageCommand,
   listCommand,
+  showCommand,
   todayCommand,
   infoCommand,
   logCommand,

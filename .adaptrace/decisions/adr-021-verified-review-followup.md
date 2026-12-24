@@ -1,14 +1,15 @@
 ---
 type: Decision
 title: 見直しの記録で、gitの日時をgeneratedに書き込まない
-state: accepted
+decision_state: accepted
 created: { by: claude-code/opus-5.5, at: 2026-11-25T21:00:00+09:00 }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/opus-5.5, at: 2026-11-25T21:00:00+09:00, migrated: true }
 generated: { by: claude-code/opus-5.5, at: 2026-11-25T21:00:00+09:00, sha256: { frontmatter: "v1:f78f5af6f9038415ac711e77603756cb345011cbedf4c05c0415bb4bdbd6e79d", body: "v1:657ca17850b3f97312cd55d33a76efe168b015fb07c8bbe7d7ad724b20919acd" } }
 depends_on: /decisions/adr-020-verified-review.md
-content_sha256: { frontmatter: "v1:f78f5af6f9038415ac711e77603756cb345011cbedf4c05c0415bb4bdbd6e79d", body: "v1:657ca17850b3f97312cd55d33a76efe168b015fb07c8bbe7d7ad724b20919acd" }
+content_sha256: { frontmatter: "v2:01e8f6cca4629d8597756259e13a311e2d76e25035b48d2ae84693d1e5ff7a13", body: "v2:657ca17850b3f97312cd55d33a76efe168b015fb07c8bbe7d7ad724b20919acd" }
 dependency_versions:
-  /decisions/adr-020-verified-review.md: { by: claude-code/opus-5.5, at: 2026-11-25T20:00:00+09:00, of: f78f5af6/657ca178 }
+  /decisions/adr-020-verified-review.md: { by: claude-code/opus-5.5, at: 2026-11-25T20:00:00+09:00, of: 01e8f6cc/657ca178 }
 ---
 
 # 見直しの記録で、gitの日時をgeneratedに書き込まない

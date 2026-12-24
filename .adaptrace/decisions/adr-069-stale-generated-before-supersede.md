@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: supersedeは更新漏れを隠さず、更新漏れの検出は付け替えだけを除く
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-029-no-git-dates.md
   - /decisions/adr-053-supersede-command.md
@@ -10,16 +10,17 @@ depends_on:
   - /decisions/adr-065-review-requested.md
   - /decisions/adr-066-review-request-not-record.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-02T23:58:39Z }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-03T23:15:26+09:00, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T23:15:26+09:00, sha256: { frontmatter: "v1:8bc22a223720a487dd3d799c3ca9b8a034bf259ae11b44156b07873e21544ea7", body: "v1:1f483b31c634814c12c0971b9de9c63f5c876cd6266357bb94048c2540a76a60" } }
-content_sha256: { frontmatter: "v1:8bc22a223720a487dd3d799c3ca9b8a034bf259ae11b44156b07873e21544ea7", body: "v1:1f483b31c634814c12c0971b9de9c63f5c876cd6266357bb94048c2540a76a60" }
+content_sha256: { frontmatter: "v2:3d8fd13783b7b00c0cb4a898668128f549c08929a82b2cfceb80f6f71fdb1315", body: "v2:1f483b31c634814c12c0971b9de9c63f5c876cd6266357bb94048c2540a76a60" }
 dependency_versions:
-  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: 8bc22a22/1f483b31 }
-  /decisions/adr-053-supersede-command.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T00:30:03+09:00, of: 8bc22a22/1f483b31 }
-  /decisions/adr-061-basis-for-old-adrs.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T19:36:35+09:00, of: 8bc22a22/1f483b31 }
-  /decisions/adr-063-semantics.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, of: 8bc22a22/1f483b31 }
-  /decisions/adr-065-review-requested.md: { by: claude-code/claude-opus-5-5, at: 2026-12-01T22:25:39+09:00, of: 8bc22a22/1f483b31 }
-  /decisions/adr-066-review-request-not-record.md: { by: claude-code/claude-opus-5-5, at: 2026-12-01T23:45:06+09:00, of: 8bc22a22/1f483b31 }
+  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: 3d8fd137/1f483b31 }
+  /decisions/adr-053-supersede-command.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T00:30:03+09:00, of: 3d8fd137/1f483b31 }
+  /decisions/adr-061-basis-for-old-adrs.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T19:36:35+09:00, of: 3d8fd137/1f483b31 }
+  /decisions/adr-063-semantics.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, of: 3d8fd137/1f483b31 }
+  /decisions/adr-065-review-requested.md: { by: claude-code/claude-opus-5-5, at: 2026-12-01T22:25:39+09:00, of: 3d8fd137/1f483b31 }
+  /decisions/adr-066-review-request-not-record.md: { by: claude-code/claude-opus-5-5, at: 2026-12-01T23:45:06+09:00, of: 3d8fd137/1f483b31 }
 ---
 
 # supersedeは更新漏れを隠さず、更新漏れの検出は付け替えだけを除く

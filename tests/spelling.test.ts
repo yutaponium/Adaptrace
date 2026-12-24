@@ -16,7 +16,8 @@ test("misspelled dependency keys and types are warned with the meant name", asyn
     "warning key-spelling tasks/login.md:7 key 'blocked_by' is not read as a dependency. Adaptrace records this relation on the other document: write 'blocks' there, or 'depends_on' here",
     "warning key-spelling tasks/login.md:8 key 'recieved_at' looks like 'received_at'; as written, Adaptrace does not read it",
     "warning key-spelling tasks/other.md:4 key 'dependencies' looks like 'depends_on'; as written, it is not read as a dependency",
-    "warning key-spelling tasks/other.md:5 key 'superseded_by' is not read as a dependency. Adaptrace records this relation on the other document: write 'supersedes' there",
+    // Not a misspelling: a copy, out of its place (ADR-145).
+    "error phase-unknown tasks/other.md:5 superseded_by is only for a document that is finalized; to retire this one, leave status: deprecated alone: fix it by hand",
     "warning key-spelling tasks/other.md:8 key 'satisifes' looks like 'satisfies'; as written, it is not read as a dependency",
   ]);
 });
@@ -24,7 +25,10 @@ test("misspelled dependency keys and types are warned with the meant name", asyn
 test("suggestKey: known and unrelated keys pass, near misses name the key", () => {
   for (const key of [
     "depends_on",
-    "state",
+    // A copy Adaptrace writes in the document that was replaced.
+    "superseded_by",
+    "work_state",
+    "decision_state",
     "status",
     "owner",
     "due",
@@ -69,8 +73,8 @@ test("suggestKey: known and unrelated keys pass, near misses name the key", () =
   expect(suggestKey("requestedBy")?.key).toBe("requested_by");
   expect(suggestKey("depend")?.key).toBe("depends_on");
   expect(suggestKey("derived")?.key).toBe("derived_from");
-  expect(suggestKey("states")?.key).toBe("state");
-  expect(suggestKey("stated")?.key).toBe("state");
+  expect(suggestKey("work_states")?.key).toBe("work_state");
+  expect(suggestKey("decision_stat")?.key).toBe("decision_state");
   expect(suggestKey("depends_to")?.key).toBe("depends_on");
   expect(suggestKey("blocking")).toEqual({
     key: "blocks",
@@ -85,7 +89,6 @@ test("suggestKey: known and unrelated keys pass, near misses name the key", () =
   expect(suggestKey("satisfied")?.reverse).toBe(true);
   expect(suggestKey("roles")?.key).toBe("role");
   expect(suggestKey("backlogs")?.key).toBe("backlog");
-  expect(suggestKey("statue")?.key).toBe("state");
   expect(suggestKey("backlgo")?.key).toBe("backlog");
   expect(suggestKey("satisifes")?.key).toBe("satisfies");
   for (const [key, meant] of [

@@ -46,6 +46,7 @@ import {
   pickFormat,
   pickOption,
   UsageError,
+  warnUntold,
 } from "../shared";
 
 export async function runMeeting({
@@ -56,7 +57,7 @@ export async function runMeeting({
 }: Context): Promise<number> {
   // --write needs the day planned and a name: the minutes find the
   // draft by meetings/<date>-<name>.md. A tentative name is fine; a
-  // change is a new draft that supersedes the old one.
+  // change is a new draft, and the old one is cancelled.
   const meetingDate = values.date;
   const meetingName = values.name;
   if (
@@ -106,6 +107,7 @@ export async function runMeeting({
   const timeout = parseTimeout(values.timeout);
   const jobs = parseJobs(values.jobs);
   const bundle = await openBundle(bundleDir);
+  warnUntold(bundle);
   const requests = [...new Set([dir, ...rest])].map((arg) => {
     const found = findConcept(bundle, arg);
     if (found === null) {
@@ -128,7 +130,7 @@ export async function runMeeting({
       ? null
       : isRetired(bundle, takenPath)
         ? `${takenPath} already exists and is deprecated (replaced); give another --name`
-        : `${takenPath} already exists; if it is the same meeting, use it; otherwise give another --date or --name (a moved meeting gets a new draft that supersedes the old one)`;
+        : `${takenPath} already exists; if it is the same meeting, use it; otherwise give another --date or --name (a moved meeting gets a new draft, and the old one is cancelled with adaptrace set --set status=deprecated)`;
   const graph = buildGraph(bundle);
   // The full plan is for judging; what is shown, written or given to
   // the LLM for the invitation is the view (ADR-025).
@@ -220,7 +222,7 @@ export async function runMeeting({
   const taken = new Set([...bundle.files].map((f) => f.toLowerCase()));
   // The same meeting already has a document: not a second one. A
   // meeting moved to another day or renamed gets a new draft, and the
-  // old one is replaced with supersede.
+  // old one is cancelled.
   const exists = takenMessage;
   if (meetingDate === undefined || meetingName === undefined) {
     // Never over an existing file, in any case: -2, -3, ... Nor over
@@ -276,7 +278,7 @@ export async function runMeeting({
   };
   // A taken path stopped --write above; a preview only shows it.
   let writeError: string | null = null;
-  // As new, supersede and extract: a draft with errors is not written.
+  // As new and extract: a draft with errors is not written.
   // All new issues, not only those on the draft's own file: a cycle is
   // reported on another document.
   const draftErrors =
@@ -394,7 +396,8 @@ export function formatMeeting(
     // again may not be what is meant.
     const status = [
       r.deprecated ? "deprecated" : null,
-      r.state ? `state ${r.state}` : null,
+      r.decision_state ? `decision_state ${r.decision_state}` : null,
+      r.work_state ? `work_state ${r.work_state}` : null,
     ]
       .filter((x) => x !== null)
       .join(", ");

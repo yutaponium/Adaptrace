@@ -15,8 +15,9 @@ import {
   withRecordedContent,
   withRecordedDependencies,
 } from "../core/record-kind";
-import { RESERVED_FILENAMES } from "../core/schema";
+import { RESERVED_FILENAMES, stateKeysOf } from "../core/schema";
 import { newStamps } from "../core/stamps";
+import { stateText } from "../core/state";
 import { type ProposalSet, proposeFiles } from "../records/propose";
 import { fence, parseAnswer, runCommand, withoutFrontmatter } from "./llm";
 
@@ -75,7 +76,8 @@ export async function extractContext(
       type: String(c.frontmatter.type ?? ""),
       title: String(c.frontmatter.title ?? c.path),
       state:
-        typeof c.frontmatter.state === "string" ? c.frontmatter.state : null,
+        stateText(c.frontmatter.decision_state) ??
+        stateText(c.frontmatter.work_state),
     }));
   return {
     meeting,
@@ -215,9 +217,13 @@ export function draftDocuments(
       // A person promotes the draft once they have read it.
       status: "draft",
     };
-    for (const key of ["state", "owner", "due"] as const) {
-      const value = item[key];
-      if (typeof value === "string" && value.trim() !== "")
+    // The state goes to the key its type has.
+    for (const [key, value] of [
+      [stateKeysOf(item.type)[0], item.state],
+      ["owner", item.owner],
+      ["due", item.due],
+    ] as const) {
+      if (key && typeof value === "string" && value.trim() !== "")
         frontmatter[key] = value;
     }
     if (item.tags && item.tags.length > 0) frontmatter.tags = item.tags;
@@ -294,7 +300,7 @@ export interface WriteOutcome {
 // only some could leave a link to a file someone else wrote. "wx" still
 // refuses to overwrite a file that appears during the write. Nor is
 // anything written when the drafts would bring validate errors, as with
-// new and supersede.
+// new.
 export async function writeDrafts(
   root: string,
   result: ExtractResult,

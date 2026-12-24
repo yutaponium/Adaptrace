@@ -35,6 +35,10 @@ export const DEPENDENCY_KEYS = {
   // A change request names the documents it would change (ADR-023). Not a
   // review chain: a request not yet decided makes nothing out of date.
   changes: { label: "changes", propagates: false },
+  // The one document a finalized one changes a part of (ADR-134). It is
+  // reviewed against that document, and what depends on that document
+  // against this one, by how they look (look.ts), not along this key.
+  amends: { label: "amends", propagates: false },
 } as const;
 
 export type DependencyKey = keyof typeof DEPENDENCY_KEYS;
@@ -67,7 +71,15 @@ export const KNOWN_KEYS = [
   "resource",
   "resource_sha256",
   "sources",
-  "state",
+  // How far the work is, and what was decided (ADR-136).
+  "work_state",
+  "decision_state",
+  "decisions",
+  // When its content was settled, and what it did to others (ADR-135).
+  "finalized",
+  // Copies of what others did to it (ADR-134).
+  "superseded_by",
+  "amended_by",
   "received_at",
   "requested_by",
   "side",
@@ -104,14 +116,18 @@ export const RECOMMENDED_KEYS: Record<string, readonly (readonly string[])[]> =
       ["satisfies", "derived_from", "depends_on", "sources"],
       ...DATED,
     ],
-    Decision: [["state"], ["derived_from", "depends_on", "sources"], ...DATED],
-    Task: [["state"], ["owner"], ...DATED],
-    Risk: [["state"], ["owner"], ...DATED],
+    Decision: [
+      ["decision_state"],
+      ["derived_from", "depends_on", "sources"],
+      ...DATED,
+    ],
+    Task: [["work_state"], ["owner"], ...DATED],
+    Risk: [["work_state"], ["owner"], ...DATED],
     "Change Request": [
       ["received_at"],
       ["requested_by"],
       ["changes"],
-      ["state"],
+      ["decision_state"],
       ...DATED,
     ],
     Milestone: [["due"], ...DATED],
@@ -122,17 +138,6 @@ export const RECOMMENDED_KEYS: Record<string, readonly (readonly string[])[]> =
 export const DEPENDENCY_KEY_NAMES = Object.keys(
   DEPENDENCY_KEYS,
 ) as DependencyKey[];
-
-// The keys moved from the old document to the new one in the documents
-// that point at it, by supersede (ADR-053). supersedes is the record of earlier
-// replacements, and changes is a change request's own decision, so neither
-// is moved.
-export const RELINKED_KEYS = [
-  "depends_on",
-  "derived_from",
-  "satisfies",
-  "blocks",
-] as const;
 
 // YAML's ways to write null on purpose: "null", "Null", "NULL", "~", or
 // the tag "!!null" alone or before one of them or an empty string. An empty
@@ -159,15 +164,32 @@ export function writtenNullKeys(lines: readonly string[]): Set<string> {
   return keys;
 }
 
-// state values that mean the work is finished, while the document stays
+// The keys the state of a document of a type is in (ADR-136); none for a type
+// that has none.
+export type StateKey = "work_state" | "decision_state";
+const STATE_KEYS: Readonly<Record<string, readonly StateKey[]>> = {
+  Task: ["work_state"],
+  Issue: ["work_state"],
+  Risk: ["work_state"],
+  Milestone: ["work_state"],
+  Decision: ["decision_state"],
+  Approval: ["decision_state"],
+  "Change Request": ["work_state", "decision_state"],
+};
+export function stateKeysOf(type: unknown): readonly StateKey[] {
+  return typeof type === "string" && Object.hasOwn(STATE_KEYS, type)
+    ? (STATE_KEYS[type] ?? [])
+    : [];
+}
+
+// work_state values that mean the work is finished, while the document stays
 // valid (ADR-063): a Task done, a Risk closed, a change request
-// implemented. Stopped, rejected or replaced documents are status:
-// deprecated instead. Compared without case or surrounding spaces. The
-// full list of state values is not settled (docs/STATUS.md), so commands
-// take another list with --done.
+// implemented. Stopped documents are status: deprecated instead. Compared
+// without case or surrounding spaces. The full list of values is not settled
+// (docs/STATUS.md), so commands take another list with --done.
 export const DONE_STATES = ["done", "closed", "implemented"];
 
-// The finished state values, for Tasks and for other types: the Backlog.md
+// The finished work_state values, for Tasks and for other types: the Backlog.md
 // statuses are Task statuses, so they change the Task list only (ADR-073).
 export interface FinishedStates {
   all: readonly string[];

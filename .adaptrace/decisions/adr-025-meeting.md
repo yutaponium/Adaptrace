@@ -1,9 +1,10 @@
 ---
 type: Decision
 title: 変更要求を協議する会議の準備は、参加者と議題と下書きを示し、日程調整と送信はしない
-state: accepted
+decision_state: accepted
 created: { by: claude-code/opus-5.5, at: 2026-11-25T21:30:00+09:00 }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/opus-5.5, at: 2026-11-25T21:30:00+09:00, migrated: true }
 generated: { by: claude-code/opus-5.5, at: 2026-11-25T21:30:00+09:00 }
 depends_on:
   - /decisions/adr-012-mcp-server.md
@@ -11,12 +12,12 @@ depends_on:
   - /decisions/adr-023-changes-key.md
   - /decisions/adr-024-conflicts-llm.md
 verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00, sha256: { frontmatter: "v1:63b0c417b248b3740f56a6ef2608ec7f2e2a382fb42d2e50fe048e53f54dadaf", body: "v1:61cc939ed8d0e0355418e71d0c0667074e65a18593175b60fbc5c3fec3a26f4a" } }
-content_sha256: { frontmatter: "v1:63b0c417b248b3740f56a6ef2608ec7f2e2a382fb42d2e50fe048e53f54dadaf", body: "v1:61cc939ed8d0e0355418e71d0c0667074e65a18593175b60fbc5c3fec3a26f4a" }
+content_sha256: { frontmatter: "v2:2316a40fbdfd19a0660173b3ebb532cf2df2d35acb0481ae54027c60f34c3970", body: "v2:61cc939ed8d0e0355418e71d0c0667074e65a18593175b60fbc5c3fec3a26f4a" }
 dependency_versions:
-  /decisions/adr-012-mcp-server.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: 63b0c417/61cc939e }
-  /decisions/adr-015-extract.md: { by: claude-code/opus-5.5, at: 2026-10-29T15:00:00+09:00, of: 63b0c417/61cc939e }
-  /decisions/adr-023-changes-key.md: { by: claude-code/opus-5.5, at: 2026-11-25T18:30:00+09:00, of: 63b0c417/61cc939e }
-  /decisions/adr-024-conflicts-llm.md: { by: claude-code/opus-5.5, at: 2026-11-25T20:30:00+09:00, of: 63b0c417/61cc939e }
+  /decisions/adr-012-mcp-server.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: 2316a40f/61cc939e }
+  /decisions/adr-015-extract.md: { by: claude-code/opus-5.5, at: 2026-10-29T15:00:00+09:00, of: 2316a40f/61cc939e }
+  /decisions/adr-023-changes-key.md: { by: claude-code/opus-5.5, at: 2026-11-25T18:30:00+09:00, of: 2316a40f/61cc939e }
+  /decisions/adr-024-conflicts-llm.md: { by: claude-code/opus-5.5, at: 2026-11-25T20:30:00+09:00, of: 2316a40f/61cc939e }
 ---
 
 # 変更要求を協議する会議の準備は、参加者と議題と下書きを示し、日程調整と送信はしない

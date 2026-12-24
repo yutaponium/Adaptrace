@@ -1,17 +1,18 @@
 ---
 type: Decision
 title: "依存関係のヘルスチェックをCLIの `health` に作り、エラーにせず提案として示す"
-state: accepted
+decision_state: accepted
 created: { by: claude-code/opus-5.5, at: 2026-11-26T09:50:45+09:00 }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/opus-5.5, at: 2026-11-26T09:50:45+09:00, migrated: true }
 generated: { by: claude-code/opus-5.5, at: 2026-11-26T09:50:45+09:00, sha256: { frontmatter: "v1:2da0744cfdb81b4847da9a1437c29ce9163a39429ec75541c40d7a9aee943a9d", body: "v1:9768c08f974539f9e6785935e91deb27def23ca125848e7182e6a7ebb1b65f0f" } }
 depends_on:
   - /decisions/adr-009-deadlock-warning.md
   - /decisions/adr-026-adopt-skill.md
-content_sha256: { frontmatter: "v1:2da0744cfdb81b4847da9a1437c29ce9163a39429ec75541c40d7a9aee943a9d", body: "v1:9768c08f974539f9e6785935e91deb27def23ca125848e7182e6a7ebb1b65f0f" }
+content_sha256: { frontmatter: "v2:91ffbedf44260e7a40dbe3d5705d6d6d659fa8aedd08dc7bf7015b8aa79eeb36", body: "v2:9768c08f974539f9e6785935e91deb27def23ca125848e7182e6a7ebb1b65f0f" }
 dependency_versions:
-  /decisions/adr-009-deadlock-warning.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: 2da0744c/9768c08f }
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 2da0744c/9768c08f }
+  /decisions/adr-009-deadlock-warning.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: 91ffbedf/9768c08f }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 91ffbedf/9768c08f }
 ---
 
 # 依存関係のヘルスチェックをCLIの `health` に作り、エラーにせず提案として示す

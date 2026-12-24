@@ -4,14 +4,14 @@ import type { Bundle } from "../core/bundle";
 import type { Frontmatter } from "../core/frontmatter";
 import { baselineHash } from "../core/hash";
 import { updatedOf } from "../core/history";
-import { isRetired } from "../core/lifecycle";
+import { isRetired, lifecycle } from "../core/lifecycle";
 import {
+  askedOf,
   entryOf,
-  propagatingTargets,
-  type SeenEntry,
-  seenOf,
-  unreviewed,
-} from "../core/seen";
+  lookOf,
+  reviewedTargets,
+  viewed,
+} from "../core/look";
 import { recordTime, type Stamp, withModified } from "../core/stamps";
 import {
   ownOf,
@@ -45,8 +45,8 @@ export function firstVersionDependents(
 ): DependentWrite[] | (Failure & { path: string; of: string[] }) {
   // Only one Adaptrace never wrote: with no content_sha256 before. Its
   // content is then as its author wrote it. Adaptrace refreshes
-  // content_sha256 when it rewrites a document with no record (link's and
-  // supersede's review requests), a change the dependents did not see; and
+  // content_sha256 when it rewrites a document with no record (link's
+  // review requests), a change the dependents did not see; and
   // a content changed since content_sha256 is one too (ADR-103).
   const asItWas = (p: string) =>
     baselineHash(before.concepts.get(p)?.frontmatter).kind === "none";
@@ -57,24 +57,26 @@ export function firstVersionDependents(
       asItWas(p),
   );
   if (firsts.length === 0) return [];
+  const lc = lifecycle(after);
   // The entries to add, per dependent.
-  const adds = new Map<string, { fm: Frontmatter; keys: string[] }>();
+  const adds = new Map<
+    string,
+    { fm: Frontmatter; entries: [string, object][] }
+  >();
   for (const concept of after.concepts.values()) {
     const fm = concept.frontmatter;
     if (isRetired(after, concept.path)) continue;
     // Only a document with a version of its own compares: one with no
     // record takes its dependencies when it is first recorded.
     if (versionOf(fm) === null) continue;
-    const targets = propagatingTargets(after, fm, concept.path);
     // Only a dependency it had before the write: one the write adds (a
-    // review request of link, supersede or sync) was not written against.
-    const was = before.concepts.get(concept.path)?.frontmatter;
+    // review request of link or sync) was not written against.
+    const was = before.concepts.get(concept.path);
     const had =
-      was === undefined ? [] : propagatingTargets(before, was, concept.path);
-    const seen = seenOf(fm);
-    // Not one it has a review request about, nor a deprecated one: a
-    // review leaves those as they are too (ADR-094).
-    const skipped = unreviewed(after, fm, concept.path, targets);
+      was === undefined ? [] : reviewedTargets(lifecycle(before), was);
+    // Not one it has a review request about: a review leaves those as they
+    // are too (ADR-094).
+    const asked = askedOf(lc, concept.path, fm);
     // Only one with no date before this write: its first record then
     // dates its content, which it was written against. One with a date
     // (a generated without content_sha256, for example) is recorded here as
@@ -87,29 +89,37 @@ export function firstVersionDependents(
     // An entry there, read or not, stays (one not read is the person's).
     const raw = fm[SEEN_KEY];
     const has = (p: string) =>
-      seen.has(seenKey(p)) ||
-      (raw !== null &&
-        typeof raw === "object" &&
-        Object.hasOwn(raw as object, seenKey(p)));
-    const keys = firsts.filter(
-      (p) =>
-        targets.includes(p) &&
-        had.includes(p) &&
-        !has(p) &&
-        !skipped.has(p) &&
-        !dated(p),
+      raw !== null &&
+      typeof raw === "object" &&
+      Object.hasOwn(raw as object, seenKey(p));
+    const entries = viewed(lc, concept).flatMap(
+      ({ target, follow }): [string, object][] => {
+        if (
+          !firsts.includes(target) ||
+          !had.includes(target) ||
+          has(target) ||
+          asked.has(target) ||
+          dated(target)
+        ) {
+          return [];
+        }
+        const told = lookOf(lc, target, concept.path, follow);
+        const entry = told.ok ? entryOf(told.look, ownOf(fm)) : null;
+        return entry === null ? [] : [[target, entry]];
+      },
     );
-    if (keys.length === 0) continue;
+    if (entries.length === 0) continue;
     // One not written here that does not follow the rules of the data
     // format is left as it is, as every command leaves it (ADR-082): stale
     // tells it until it is fixed and reviewed.
     if (!written.includes(concept.path)) {
       if (recordsCheck(before, [concept.path]) !== null) continue;
     }
-    adds.set(concept.path, { fm, keys });
+    adds.set(concept.path, { fm, entries });
   }
   const out: DependentWrite[] = [];
-  for (const [path, { fm, keys }] of adds) {
+  for (const [path, { fm, entries }] of adds) {
+    const keys = entries.map(([target]) => target);
     // From the mapping as written, so an entry this version does not read
     // stays as it is.
     const raw = fm[SEEN_KEY];
@@ -117,11 +127,9 @@ export function firstVersionDependents(
       raw === undefined
         ? {}
         : raw !== null && typeof raw === "object" && !Array.isArray(raw)
-          ? (raw as Record<string, SeenEntry>)
+          ? (raw as Record<string, object>)
           : null;
-    const next: Record<string, SeenEntry> | null =
-      written === null ? null : { ...written };
-    if (next === null) {
+    if (written === null) {
       return {
         path,
         of: keys,
@@ -129,10 +137,8 @@ export function firstVersionDependents(
         error: `${path}: its dependency_versions is not a mapping, so it cannot take the first version of ${keys.join(", ")}; edit it by hand`,
       };
     }
-    for (const p of keys) {
-      const version = versionOf(after.concepts.get(p)?.frontmatter);
-      if (version !== null) next[seenKey(p)] = entryOf(version, ownOf(fm));
-    }
+    const next = { ...written };
+    for (const [target, entry] of entries) next[seenKey(target)] = entry;
     const text = read(path);
     const seen = writeSeen(text, next, fm[SEEN_KEY]);
     if (seen === null) {

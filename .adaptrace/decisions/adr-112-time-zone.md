@@ -1,21 +1,22 @@
 ---
 type: Decision
 title: skillは原則として--atを付けず、CLIが書く日時のタイムゾーンをadaptrace.ymlで決める
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-080-record-time.md
   - /decisions/adr-082-entry-check.md
   - /decisions/adr-100-supersede-generated-by.md
   - /decisions/adr-110-new-at.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-15T03:42:54Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-15T03:50:04Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-15T03:50:04Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T03:50:04Z }
-content_sha256: { frontmatter: "v1:e3935d5ee6903f72ffd6b59ab12324c7e2c50962e8c2ad07e48d758ac7b19765", body: "v1:a49b27630b28884f9d86cde8dcf4c76dd477d9994121198bcc0f011ed88f0dda" }
+content_sha256: { frontmatter: "v2:a1fbc90e9e79f2a47e9c4f25bfd00c0ebec569fec24ab380cc97db97c559b133", body: "v2:a49b27630b28884f9d86cde8dcf4c76dd477d9994121198bcc0f011ed88f0dda" }
 dependency_versions:
-  /decisions/adr-080-record-time.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T15:41:49Z, of: e3935d5e/a49b2763 }
-  /decisions/adr-082-entry-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, of: e3935d5e/a49b2763 }
-  /decisions/adr-100-supersede-generated-by.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T09:09:50Z, of: e3935d5e/a49b2763 }
-  /decisions/adr-110-new-at.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T23:48:28Z, of: e3935d5e/a49b2763 }
+  /decisions/adr-080-record-time.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T15:41:49Z, of: a1fbc90e/a49b2763 }
+  /decisions/adr-082-entry-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, of: a1fbc90e/a49b2763 }
+  /decisions/adr-100-supersede-generated-by.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T09:09:50Z, of: a1fbc90e/a49b2763 }
+  /decisions/adr-110-new-at.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T23:48:28Z, of: a1fbc90e/a49b2763 }
 ---
 
 # skillは原則として--atを付けず、CLIが書く日時のタイムゾーンをadaptrace.ymlで決める

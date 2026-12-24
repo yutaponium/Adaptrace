@@ -1,19 +1,20 @@
 ---
 type: Decision
 title: 人が手で変更するのは本文だけにし、フロントマターはCLI、MCPのツール、skillで変更する
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-077-review-command.md
   - /decisions/adr-063-semantics.md
   - /decisions/adr-072-link-and-settle.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-07T18:41:55Z }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-07T18:41:55Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T18:41:55Z, sha256: { frontmatter: "v1:a87664886173e8149071e87e1fa98ac21225208e182c3fba8fc7e84c6bae7284", body: "v1:1de0cc68115e084d8d7861de6a5b10547b64dc92c3c3be642c715c1ebf0e254e" } }
-content_sha256: { frontmatter: "v1:a87664886173e8149071e87e1fa98ac21225208e182c3fba8fc7e84c6bae7284", body: "v1:1de0cc68115e084d8d7861de6a5b10547b64dc92c3c3be642c715c1ebf0e254e" }
+content_sha256: { frontmatter: "v2:a045b67fcb77b8f8e894303da49714e6c2c0f40e6d83120d9d9264506f879f61", body: "v2:1de0cc68115e084d8d7861de6a5b10547b64dc92c3c3be642c715c1ebf0e254e" }
 dependency_versions:
-  /decisions/adr-063-semantics.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, of: a8766488/1de0cc68 }
-  /decisions/adr-072-link-and-settle.md: { by: claude-code/claude-opus-5-5, at: 2026-12-04T03:19:37Z, of: a8766488/1de0cc68 }
-  /decisions/adr-077-review-command.md: { by: claude-code/claude-opus-5-5, at: 2026-12-07T17:44:14Z, of: a8766488/1de0cc68 }
+  /decisions/adr-063-semantics.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, of: a045b67f/1de0cc68 }
+  /decisions/adr-072-link-and-settle.md: { by: claude-code/claude-opus-5-5, at: 2026-12-04T03:19:37Z, of: a045b67f/1de0cc68 }
+  /decisions/adr-077-review-command.md: { by: claude-code/claude-opus-5-5, at: 2026-12-07T17:44:14Z, of: a045b67f/1de0cc68 }
 ---
 
 # 人が手で変更するのは本文だけにし、フロントマターはCLI、MCPのツール、skillで変更する

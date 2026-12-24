@@ -1,6 +1,6 @@
 ---
 type: Change Request
 title: Already approved
-state: approved
+decision_state: approved
 changes: /requirements/mfa.md
 ---

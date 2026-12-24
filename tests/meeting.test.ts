@@ -282,7 +282,7 @@ test("a requester by name who also owns a document stays unknown; drafts escape 
   const bundle = withFiles(base, [
     {
       path: "change-requests/cr-sms.md",
-      text: '---\ntype: Change Request\ntitle: "SMS *now* <b>"\nstate: submitted\nrequested_by: sato\nchanges: /requirements/mfa.md\n---\n',
+      text: '---\ntype: Change Request\ntitle: "SMS *now* <b>"\ndecision_state: submitted\nrequested_by: sato\nchanges: /requirements/mfa.md\n---\n',
     },
   ]);
   const p = meetingPlan(bundle, buildGraph(bundle), REQUESTS, "internal");
@@ -352,7 +352,7 @@ test("only a Stakeholder document with side: internal makes a person internal", 
     },
     {
       path: "change-requests/cr-idp.md",
-      text: "---\ntype: Change Request\ntitle: IdP\nstate: rejected\nrequested_by:\n  - 顧客B社\n  - 業務部門\nchanges: /decisions/auth.md\n---\n",
+      text: "---\ntype: Change Request\ntitle: IdP\ndecision_state: rejected\nrequested_by:\n  - 顧客B社\n  - 業務部門\nchanges: /decisions/auth.md\n---\n",
     },
   ]);
   const p = meetingPlan(bundle, buildGraph(bundle), REQUESTS, "internal");
@@ -387,7 +387,7 @@ test("only a Stakeholder document with side: internal makes a person internal", 
     false,
   );
   expect(text).toContain("Check before inviting");
-  expect(text).toContain("(state rejected)");
+  expect(text).toContain("(decision_state rejected)");
   // The customer's view shows no paths as names.
   const customer = customerView(
     meetingPlan(bundle, buildGraph(bundle), REQUESTS, "customer"),
@@ -564,7 +564,7 @@ test("meeting --write does not write a draft that closes a cycle elsewhere", asy
     const path = "meetings/2026-12-03-loop.md";
     await Bun.write(
       join(dir, "tasks/wait.md"),
-      `---\ntype: Task\ntitle: Wait\nstate: to_do\ndepends_on: /${path}\n---\n\n# Wait\n`,
+      `---\ntype: Task\ntitle: Wait\nwork_state: to_do\ndepends_on: /${path}\n---\n\n# Wait\n`,
     );
     const request = join(dir, "change-requests/cr-sms.md");
     const text = await readFile(request, "utf8");

@@ -22,6 +22,7 @@ import { comments, editFrontmatter, parseDocument } from "../core/frontmatter";
 import { findConcept } from "../core/impact";
 import { DEPENDENCY_KEYS } from "../core/schema";
 import { type Stamp, withModified } from "../core/stamps";
+import { copied } from "../records/permit";
 import { recordStamp } from "../records/stamp";
 
 // What a record names: a suggestion's code and, for one about a
@@ -141,7 +142,10 @@ export function planKept(
   const refused = entryCheck(bundle, [path]);
   if (refused !== null) return refused;
   const before = read(path);
-  const parsed = parseDocument(before);
+  // In any phase: what it writes is no content (ADR-134).
+  const start = copied(bundle, path, before);
+  if (typeof start !== "string") return start;
+  const parsed = parseDocument(start);
   if (!parsed.ok || parsed.frontmatter === null) {
     return {
       ...why("unreadable-frontmatter", path, null),
@@ -202,7 +206,7 @@ export function planKept(
     : (list[index] as Kept);
   const next = keep ? [...list, kept] : list.filter((_, i) => i !== index);
   const edited = editFrontmatter(
-    before,
+    start,
     next.length === 0 ? {} : { [KEPT_KEY]: next },
     next.length === 0 ? [KEPT_KEY] : [],
     undefined,

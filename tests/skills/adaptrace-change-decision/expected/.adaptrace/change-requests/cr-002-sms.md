@@ -1,7 +1,7 @@
 ---
 type: Change Request
 title: ワンタイムコードをSMSでも受け取れるようにする
-state: approved
+decision_state: approved
 requested_by: /stakeholders/business.md
 received_at: 2026-11-18T09:30:00+09:00
 changes: /requirements/req-1-mfa.md

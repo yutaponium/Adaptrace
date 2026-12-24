@@ -55,27 +55,33 @@ test("a new Communication needs when, how and with whom", () => {
 });
 
 test("one of the alternatives is enough; empty values do not count", () => {
-  expect(codes({ type: "Decision", state: "accepted" })).toEqual([
+  expect(codes({ type: "Decision", decision_state: "accepted" })).toEqual([
     "no 'derived_from' or 'depends_on' or 'sources': recommended for a new Decision; 'derived_from: null' if it has none",
   ]);
   expect(
-    codes({ type: "Decision", state: "accepted", depends_on: "/r.md" }),
+    codes({
+      type: "Decision",
+      decision_state: "accepted",
+      depends_on: "/r.md",
+    }),
   ).toEqual([]);
-  expect(codes({ type: "Task", state: "x", owner: [""] })).toEqual([
+  expect(codes({ type: "Task", work_state: "x", owner: [""] })).toEqual([
     "no 'owner': recommended for a new Task",
   ]);
-  expect(codes({ type: "Task", state: "", owner: [] })).toEqual([
-    "no 'state': recommended for a new Task",
+  expect(codes({ type: "Task", work_state: "", owner: [] })).toEqual([
+    "no 'work_state': recommended for a new Task",
     "no 'owner': recommended for a new Task",
   ]);
 });
 
 test("a type written in another case still gets its keys", () => {
-  expect(codes({ type: "change-request", state: "proposed" })).toEqual([
-    "no 'received_at': recommended for a new Change Request",
-    "no 'requested_by': recommended for a new Change Request",
-    "no 'changes': recommended for a new Change Request",
-  ]);
+  expect(codes({ type: "change-request", decision_state: "proposed" })).toEqual(
+    [
+      "no 'received_at': recommended for a new Change Request",
+      "no 'requested_by': recommended for a new Change Request",
+      "no 'changes': recommended for a new Change Request",
+    ],
+  );
 });
 
 test("a type not listed still gets created and modified (ADR-063)", () => {
@@ -219,11 +225,11 @@ test("sources, or a recommended key written as null, is enough", () => {
       type: "Change Request",
       received_at: null,
       requested_by: "a",
-      state: "proposed",
+      decision_state: "proposed",
       changes: null,
     }),
   ).toEqual([]);
-  expect(codes({ type: "Task", state: "to_do", owner: null })).toEqual([]);
+  expect(codes({ type: "Task", work_state: "to_do", owner: null })).toEqual([]);
   // But not sources: no basis is derived_from: null.
   expect(codes({ type: "Requirement", sources: null })).toEqual([
     "no 'derived_from' or 'depends_on' or 'sources': recommended for a new Requirement; 'derived_from: null' if it has none",
@@ -232,9 +238,9 @@ test("sources, or a recommended key written as null, is enough", () => {
   expect(
     missingRecommended(
       "x.md",
-      { type: "Task", state: "to_do", owner: null, ...DATES },
+      { type: "Task", work_state: "to_do", owner: null, ...DATES },
       false,
-      writtenNullKeys(["type: Task", "state: to_do", "owner:"]),
+      writtenNullKeys(["type: Task", "work_state: to_do", "owner:"]),
     ).map((i) => i.message),
   ).toEqual(["no 'owner': recommended for a Task"]);
 });
@@ -270,7 +276,7 @@ test("null is told from a key left with no value", () => {
       "x.md",
       {
         type: "Decision",
-        state: "accepted",
+        decision_state: "accepted",
         title: "a\nderived_from: null",
         ...DATES,
       },
@@ -280,9 +286,18 @@ test("null is told from a key left with no value", () => {
   ).toEqual(["missing-recommended"]);
   const blank = missingRecommended(
     "x.md",
-    { type: "Decision", state: "accepted", depends_on: null, ...DATES },
+    {
+      type: "Decision",
+      decision_state: "accepted",
+      depends_on: null,
+      ...DATES,
+    },
     false,
-    writtenNullKeys(["type: Decision", "state: accepted", "depends_on:"]),
+    writtenNullKeys([
+      "type: Decision",
+      "decision_state: accepted",
+      "depends_on:",
+    ]),
   );
   expect(blank.map((i) => i.code)).toEqual(["missing-recommended"]);
 });
@@ -294,7 +309,7 @@ test("validate warns about sources that are not a list of mappings", async () =>
     const doc = (name: string, sources: string) =>
       writeFile(
         join(dir, "tasks", `${name}.md`),
-        `---\ntype: Decision\ntitle: ${name}\nstate: accepted\nsources: ${sources}\n---\n\n# ${name}\n`,
+        `---\ntype: Decision\ntitle: ${name}\ndecision_state: accepted\nsources: ${sources}\n---\n\n# ${name}\n`,
       );
     await doc("string", '["RFP v2"]');
     await doc("mapping", "{ resource: ../rfp.pdf }");
@@ -317,7 +332,7 @@ test("a datetime key written as null gets no invalid-datetime warning", async ()
     await cp("tests/fixtures/strict", dir, { recursive: true });
     await writeFile(
       join(dir, "tasks", "cr.md"),
-      "---\ntype: Change Request\ntitle: CR\nstate: proposed\nrequested_by: sato\nreceived_at: null\nchanges: ~\ncreated: null\nmodified: null\n---\n\n# CR\n",
+      "---\ntype: Change Request\ntitle: CR\ndecision_state: proposed\nrequested_by: sato\nreceived_at: null\nchanges: ~\ncreated: null\nmodified: null\n---\n\n# CR\n",
     );
     await writeFile(
       join(dir, "tasks", "m.md"),
@@ -334,7 +349,7 @@ test("a datetime key written as null gets no invalid-datetime warning", async ()
     // A key left with no value is a mistake, still warned about.
     await writeFile(
       join(dir, "tasks", "blank.md"),
-      "---\ntype: Task\ntitle: B\nstate: to_do\nowner: a\nstale_after:\n---\n\n# B\n",
+      "---\ntype: Task\ntitle: B\nwork_state: to_do\nowner: a\nstale_after:\n---\n\n# B\n",
     );
     const blank = validate(await loadBundle(dir)).filter(
       (i) => i.file === "tasks/blank.md" && i.code === "invalid-datetime",

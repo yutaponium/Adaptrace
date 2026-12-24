@@ -1,21 +1,22 @@
 ---
 type: Decision
 title: ADRにも内容のハッシュを追加してよい。移行とskillでは、ハッシュを書く場面を限る
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-064-content-hash.md
   - /decisions/adr-068-dates-and-wording-review.md
   - /decisions/adr-070-content-hash-split.md
   - /decisions/adr-072-link-and-settle.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-04T09:18:35+09:00 }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-04T04:12:50Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-04T04:12:50Z, sha256: { frontmatter: "v1:f66cf8893256aa8b83753578e58984cccd1005e33ff5b144e7cd1874db96ca0d", body: "v1:58ab0fb190bd33d47609c6598ec69e947734d9ee7237d043c0d1f7903e86deac" } }
-content_sha256: { frontmatter: "v1:f66cf8893256aa8b83753578e58984cccd1005e33ff5b144e7cd1874db96ca0d", body: "v1:58ab0fb190bd33d47609c6598ec69e947734d9ee7237d043c0d1f7903e86deac" }
+content_sha256: { frontmatter: "v2:97f0c3c076b1e4797d4f665d86c99b410de39c67cc5e4b28345a48807dcaf595", body: "v2:58ab0fb190bd33d47609c6598ec69e947734d9ee7237d043c0d1f7903e86deac" }
 dependency_versions:
-  /decisions/adr-064-content-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, of: f66cf889/58ab0fb1 }
-  /decisions/adr-068-dates-and-wording-review.md: { by: claude-code/claude-opus-5-5, at: 2026-12-03T01:59:33+09:00, of: f66cf889/58ab0fb1 }
-  /decisions/adr-070-content-hash-split.md: { by: claude-code/claude-opus-5-5, at: 2026-12-03T23:40:00+09:00, of: f66cf889/58ab0fb1 }
-  /decisions/adr-072-link-and-settle.md: { by: claude-code/claude-opus-5-5, at: 2026-12-04T03:19:37Z, of: f66cf889/58ab0fb1 }
+  /decisions/adr-064-content-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, of: 97f0c3c0/58ab0fb1 }
+  /decisions/adr-068-dates-and-wording-review.md: { by: claude-code/claude-opus-5-5, at: 2026-12-03T01:59:33+09:00, of: 97f0c3c0/58ab0fb1 }
+  /decisions/adr-070-content-hash-split.md: { by: claude-code/claude-opus-5-5, at: 2026-12-03T23:40:00+09:00, of: 97f0c3c0/58ab0fb1 }
+  /decisions/adr-072-link-and-settle.md: { by: claude-code/claude-opus-5-5, at: 2026-12-04T03:19:37Z, of: 97f0c3c0/58ab0fb1 }
 ---
 
 # ADRにも内容のハッシュを追加してよい。移行とskillでは、ハッシュを書く場面を限る

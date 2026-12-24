@@ -158,7 +158,7 @@ const ACTION_LABELS: Record<SyncAction["kind"], string> = {
   archived: "ARCHIVED in Backlog.md",
   "duplicate-link": "SKIPPED (backlog.id used twice)",
   pending: "PENDING (excluded by --direction)",
-  "unmapped-state": "SKIPPED (state has no Backlog.md status)",
+  "unmapped-state": "SKIPPED (work_state has no Backlog.md status)",
 };
 
 const CHANGE_KINDS: SyncAction["kind"][] = [
@@ -176,7 +176,7 @@ export function formatSync(plan: SyncPlan, written: boolean): string {
     if (a.kind === "missing") {
       lines.push(`${label} ${a.adaptrace}  (${a.id})`);
     } else if (a.kind === "unmapped-state") {
-      lines.push(`${label} ${a.adaptrace}  state '${a.state}'`);
+      lines.push(`${label} ${a.adaptrace}  work_state '${a.state}'`);
     } else if (a.kind === "archived") {
       lines.push(
         `${label} ${a.adaptrace} <-> ${a.backlogPath} (${a.id})${a.changed ? "  [changed in Adaptrace; not exported]" : ""}`,

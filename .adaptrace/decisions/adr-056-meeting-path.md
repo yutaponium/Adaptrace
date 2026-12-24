@@ -1,19 +1,20 @@
 ---
 type: Decision
 title: 会議の前に作る下書きは、会議の予定日と会議体の名前でパスを付け、変えるときは置き換える
-state: accepted
+decision_state: accepted
 created: { by: process:git, at: 2026-11-30T03:33:51+09:00 }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-11-30T03:37:50+09:00, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T03:37:50+09:00, sha256: { frontmatter: "v1:fb24030ef8e0e5dd27bbdf4f3258b84c25990bd2b136b6a580bd57da2c2cddb3", body: "v1:3f064ec90a1cf347deda3bd9620f4d40c18b7e5ac8fe3219abc4ff66707b1e2b" } }
 depends_on:
   - /decisions/adr-025-meeting.md
   - /decisions/adr-052-meeting-keys.md
   - /decisions/adr-053-supersede-command.md
-content_sha256: { frontmatter: "v1:fb24030ef8e0e5dd27bbdf4f3258b84c25990bd2b136b6a580bd57da2c2cddb3", body: "v1:3f064ec90a1cf347deda3bd9620f4d40c18b7e5ac8fe3219abc4ff66707b1e2b" }
+content_sha256: { frontmatter: "v2:d36a5e42df94301cb47ea895acbf53cbaec9ef302993724fe924542bdc400abf", body: "v2:3f064ec90a1cf347deda3bd9620f4d40c18b7e5ac8fe3219abc4ff66707b1e2b" }
 dependency_versions:
-  /decisions/adr-025-meeting.md: { by: claude-code/opus-5.5, at: 2026-11-25T21:30:00+09:00, of: fb24030e/3f064ec9 }
-  /decisions/adr-052-meeting-keys.md: { by: claude-code/claude-opus-5-5, at: 2026-11-29T02:58:31+09:00, of: fb24030e/3f064ec9 }
-  /decisions/adr-053-supersede-command.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T00:30:03+09:00, of: fb24030e/3f064ec9 }
+  /decisions/adr-025-meeting.md: { by: claude-code/opus-5.5, at: 2026-11-25T21:30:00+09:00, of: d36a5e42/3f064ec9 }
+  /decisions/adr-052-meeting-keys.md: { by: claude-code/claude-opus-5-5, at: 2026-11-29T02:58:31+09:00, of: d36a5e42/3f064ec9 }
+  /decisions/adr-053-supersede-command.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T00:30:03+09:00, of: d36a5e42/3f064ec9 }
 ---
 
 # 会議の前に作る下書きは、会議の予定日と会議体の名前でパスを付け、変えるときは置き換える

@@ -10,7 +10,7 @@ import { editFrontmatter } from "../src/core/frontmatter";
 import { contentChanged } from "../src/core/stamps";
 import { draftDocuments } from "../src/llm/extract";
 import { createServer } from "../src/mcp";
-import { baselined, hashRecords } from "./hashed";
+import { baselined } from "./hashed";
 
 // created, modified, and generated moved only by a change of the content
 // (ADR-063).
@@ -27,7 +27,7 @@ const DOC = (fm: string, body = "text") =>
 async function bundle(files: Record<string, string>): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-stamps-"));
   for (const [path, text] of Object.entries({
-    "adaptrace.yml": "format: 2\n",
+    "adaptrace.yml": "format: 3\n",
     ...files,
   })) {
     await mkdir(join(dir, path, ".."), { recursive: true });
@@ -63,11 +63,11 @@ async function server(dir: string) {
 
 test("contentChanged reads the body, title, dependency keys and sources only", () => {
   const before = DOC(
-    `state: to_do\ndepends_on: /a.md\nsources:\n  - { title: RFP, resource: ../rfp.pdf }\n${GEN}`,
+    `work_state: to_do\ndepends_on: /a.md\nsources:\n  - { title: RFP, resource: ../rfp.pdf }\n${GEN}`,
   );
   const same = (from: string, to: string) =>
     contentChanged(before, before.replace(from, to), "tasks/a.md");
-  expect(same("state: to_do", "state: done")).toBe(false);
+  expect(same("work_state: to_do", "work_state: done")).toBe(false);
   expect(same(GEN, "")).toBe(false);
   // Written another way, or with blank lines around the body: the same.
   expect(same("depends_on: /a.md", "depends_on: [/a.md]")).toBe(false);
@@ -111,9 +111,11 @@ test("propose_update moves generated only when the content changes, and modified
     );
   };
   const dir = await bundle({
-    "tasks/a.md": hashed("state: to_do\ndepends_on: /tasks/b.md\n"),
+    "tasks/a.md": hashed("work_state: to_do\ndepends_on: /tasks/b.md\n"),
     "tasks/b.md": DOC(GEN),
-    "tasks/t.md": DOC("state: to_do\ntimestamp: 2026-11-01T10:00:00+09:00\n"),
+    "tasks/t.md": DOC(
+      "work_state: to_do\ntimestamp: 2026-11-01T10:00:00+09:00\n",
+    ),
   });
   const { client, update } = await server(dir);
   try {
@@ -121,8 +123,11 @@ test("propose_update moves generated only when the content changes, and modified
     const kept =
       /\ngenerated: \{ by: human:sato, at: 2026-11-01T10:00:00\+09:00 \}\n/;
     // The state alone: generated stays; modified goes above it.
-    const state = await update({ path: "tasks/a.md", set: { state: "done" } });
-    expect(state.content).toContain("state: done");
+    const state = await update({
+      path: "tasks/a.md",
+      set: { work_state: "done" },
+    });
+    expect(state.content).toContain("work_state: done");
     expect(state.content).toMatch(modified);
     expect(state.content).toMatch(/\nmodified: [^\n]+\ngenerated:/);
     expect(state.content).toMatch(kept);
@@ -138,7 +143,7 @@ test("propose_update moves generated only when the content changes, and modified
       ],
       [{ unset: ["modified"] }, "'modified' is a record"],
       [
-        { set: { state: "done" }, unset: ["timestamp"] },
+        { set: { work_state: "done" }, unset: ["timestamp"] },
         "'timestamp' is a record",
       ],
       [{ set: { review_requested: [] } }, "'review_requested' is a record"],
@@ -154,7 +159,7 @@ test("propose_update moves generated only when the content changes, and modified
     for (const removed of ["review", "resources"]) {
       const r = await update({
         path: "tasks/a.md",
-        set: { state: "done" },
+        set: { work_state: "done" },
         [removed]: true,
       });
       expect(r.isError).toBe(true);
@@ -163,19 +168,25 @@ test("propose_update moves generated only when the content changes, and modified
     // false never did anything: it is let through.
     const off = await update({
       path: "tasks/a.md",
-      set: { state: "done" },
+      set: { work_state: "done" },
       review: false,
       resources: false,
     });
     expect(off.isError).toBe(false);
     // A legacy timestamp does not follow the rules (ADR-082): refused,
     // with the way to bring it to them.
-    const legacy = await update({ path: "tasks/t.md", set: { state: "done" } });
+    const legacy = await update({
+      path: "tasks/t.md",
+      set: { work_state: "done" },
+    });
     expect(legacy.isError).toBe(true);
     expect(legacy.text).toContain("tasks/t.md:");
     expect(legacy.text).toContain("propose_migrate with reviewed: true");
     // A value it has already: nothing to change, so modified stays.
-    const same = await update({ path: "tasks/a.md", set: { state: "to_do" } });
+    const same = await update({
+      path: "tasks/a.md",
+      set: { work_state: "to_do" },
+    });
     expect(same.isError).toBe(true);
     expect(same.text).toContain("nothing to change");
     // The same body written another way, or an empty one: refused.
@@ -193,7 +204,7 @@ test("propose_update moves generated only when the content changes, and modified
     ]) {
       const r = await update({ path: "tasks/a.md", ...args });
       expect(r.content).toMatch(
-        /\ngenerated: \{ by: human:ito, at: 20\d\d-[^ ]+ \}\n(?:[^\n]*\n)*content_sha256: \{ frontmatter: "v1:[0-9a-f]{64}", body: "v1:[0-9a-f]{64}" \}\n/,
+        /\ngenerated: \{ by: human:ito, at: 20\d\d-[^ ]+ \}\n(?:[^\n]*\n)*content_sha256: \{ frontmatter: "v2:[0-9a-f]{64}", body: "v2:[0-9a-f]{64}" \}\n/,
       );
       expect(r.content).toMatch(modified);
     }
@@ -210,7 +221,7 @@ test("propose_update moves generated only when the content changes, and modified
     // A body edited by hand after the record: recorded first.
     await writeFile(
       join(dir, "tasks/a.md"),
-      hashed("state: to_do\ndepends_on: /tasks/b.md\n").replace(
+      hashed("work_state: to_do\ndepends_on: /tasks/b.md\n").replace(
         "\ntext\n",
         "\nhand\n",
       ),
@@ -285,10 +296,10 @@ test("propose_update refuses ack and reads sources as the other tools do", async
     // The messages name the parameters, not the CLI's options.
     const both = await update({
       path: "tasks/a.md",
-      set: { state: "x" },
-      unset: ["state"],
+      set: { work_state: "x" },
+      unset: ["work_state"],
     });
-    expect(both.text).toBe("'state' is given to both set and unset");
+    expect(both.text).toBe("'work_state' is given to both set and unset");
   } finally {
     await client.close();
     await rm(dir, { recursive: true, force: true });
@@ -307,7 +318,7 @@ test("propose_document and extract write created, modified and generated alike",
         title: "N",
         by: "human:ito",
         frontmatter: {
-          state: "to_do",
+          work_state: "to_do",
           created: { by: "x", at: "2020-01-01T00:00:00Z" },
         },
       },
@@ -316,7 +327,7 @@ test("propose_document and extract write created, modified and generated alike",
     const content = (JSON.parse(first?.text ?? "") as { content: string })
       .content;
     expect(content).toMatch(
-      /\ncreated: \{ by: human:ito, at: (?<at>[^ ]+) \}\nmodified: \{ by: human:ito, at: \k<at> \}\ngenerated: \{ by: human:ito, at: \k<at> \}\ncontent_sha256: \{ frontmatter: "v1:[0-9a-f]{64}", body: "v1:[0-9a-f]{64}" \}\n---/,
+      /\ncreated: \{ by: human:ito, at: (?<at>[^ ]+) \}\nmodified: \{ by: human:ito, at: \k<at> \}\ngenerated: \{ by: human:ito, at: \k<at> \}\ncontent_sha256: \{ frontmatter: "v2:[0-9a-f]{64}", body: "v2:[0-9a-f]{64}" \}\n---/,
     );
     const drafted = draftDocuments(
       await loadBundle(dir),
@@ -364,72 +375,6 @@ test("validate checks the form of created and modified", async () => {
       "tasks/no-at.md invalid-created",
       "tasks/text.md invalid-created",
     ]);
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
-
-test("supersede puts a new modified before a new generated", async () => {
-  const { run } = await import("../src/cli");
-  const dir = await bundle({
-    "decisions/old.md": "---\ntype: Decision\ntitle: Old\n---\n\n# Old\n",
-    "decisions/new.md": "---\ntype: Decision\ntitle: New\n---\n\n# New\n",
-  });
-  try {
-    const { spyOn } = await import("bun:test");
-    spyOn(console, "log").mockImplementation(() => {});
-    await run([
-      "supersede",
-      "--by",
-      "adaptrace/test",
-      "decisions/old.md",
-      "decisions/new.md",
-      "--bundle",
-      dir,
-      "--write",
-    ]);
-    const text = await Bun.file(join(dir, "decisions/new.md")).text();
-    expect(text).toMatch(
-      /\nmodified: [^\n]+\ngenerated: [^\n]+\ncontent_sha256: [^\n]+\n---/,
-    );
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
-
-test("supersede --at in the past does not move a later modified back", async () => {
-  const { run } = await import("../src/cli");
-  const later = "{ by: human:sato, at: 2026-11-20T10:00:00+09:00 }";
-  const dir = await bundle({
-    "decisions/old.md": `---\ntype: Decision\ntitle: Old\nmodified: ${later}\ngenerated: { by: human:sato, at: 2026-11-01T10:00:00+09:00 }\n---\n\n# Old\n`,
-    "decisions/new.md":
-      "---\ntype: Decision\ntitle: New\ngenerated: { by: human:sato, at: 2026-11-01T10:00:00+09:00 }\n---\n\n# New\n",
-  });
-  // supersede needs the hash in the new document's record (v3.0.0).
-  await hashRecords(dir);
-  try {
-    const { spyOn } = await import("bun:test");
-    spyOn(console, "log").mockImplementation(() => {});
-    await run([
-      "supersede",
-      "--by",
-      "adaptrace/test",
-      "decisions/old.md",
-      "decisions/new.md",
-      "--bundle",
-      dir,
-      "--at",
-      "2026-11-05T10:00:00+09:00",
-      "--write",
-    ]);
-    const old = await Bun.file(join(dir, "decisions/old.md")).text();
-    expect(old).toContain("status: deprecated");
-    // The later modified stays whole: who changed it then, and when.
-    expect(old).toContain(`\nmodified: ${later}\n`);
-    const added = await Bun.file(join(dir, "decisions/new.md")).text();
-    expect(added).toMatch(
-      /\nmodified: \{ by: [^,]+, at: 2026-11-05T10:00:00\+09:00 \}\n/,
-    );
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

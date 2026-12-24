@@ -1,17 +1,18 @@
 ---
 type: Decision
 title: 同じキーに2回書いた依存先は、link --dedupeで1つにする
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-090-link-remove-edit.md
   - /decisions/adr-112-time-zone.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-15T04:37:18Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-15T04:42:30Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-15T04:42:30Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T04:42:30Z }
-content_sha256: { frontmatter: "v1:9233815442c082b022a1d5bc6799402f5f0451de4474e195bc130ebdcd6d0b62", body: "v1:5e96e9bb26daaae39699b48d238456c0babbf5128c499b77e9eaa4524a80557f" }
+content_sha256: { frontmatter: "v2:b1434e9550aea22581878d7b49f3d1eebd510517641da877b0c7aa0795003c40", body: "v2:5e96e9bb26daaae39699b48d238456c0babbf5128c499b77e9eaa4524a80557f" }
 dependency_versions:
-  /decisions/adr-090-link-remove-edit.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:47:46Z, of: 92338154/5e96e9bb }
-  /decisions/adr-112-time-zone.md: { by: claude-code/claude-opus-5-5, at: 2026-12-15T03:50:04Z, of: 92338154/5e96e9bb }
+  /decisions/adr-090-link-remove-edit.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:47:46Z, of: b1434e95/5e96e9bb }
+  /decisions/adr-112-time-zone.md: { by: claude-code/claude-opus-5-5, at: 2026-12-15T03:50:04Z, of: b1434e95/5e96e9bb }
 ---
 
 # ADR-113: 同じキーに2回書いた依存先は、`link --dedupe` で1つにする

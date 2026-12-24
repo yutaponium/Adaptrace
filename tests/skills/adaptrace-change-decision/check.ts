@@ -72,7 +72,7 @@ const DECIDED = [
   },
 ];
 for (const d of DECIDED) {
-  const state = String(fm(d.path).state);
+  const state = String(fm(d.path).decision_state);
   // A rejected request is no longer valid: status: deprecated (ADR-063).
   // Approved and deferred ones stay live.
   const status = fm(d.path).status;
@@ -84,7 +84,7 @@ for (const d of DECIDED) {
   check(
     "must",
     d.state.test(state),
-    `${d.name} uses ${d.states} (state: ${state})`,
+    `${d.name} uses ${d.states} (decision_state: ${state})`,
   );
   const text = read(d.path);
   const section = /^## 判断\s*$([\s\S]*)/m.exec(text)?.[1] ?? "";
@@ -183,7 +183,7 @@ if (existsSync(join(repo, ".git"))) {
       let skipping = false;
       for (const l of front.split("\n")) {
         if (
-          /^(state|generated|modified|status|content_sha256|dependency_versions):/.test(
+          /^(decision_state|generated|modified|status|content_sha256|dependency_versions):/.test(
             l,
           )
         )

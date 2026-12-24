@@ -10,6 +10,7 @@ import {
   HASH_METHOD,
   recordHash,
   sameHash,
+  V1,
 } from "./hash";
 import { recordTime, timeOf } from "./stamps";
 
@@ -90,7 +91,8 @@ export function wellFormedRecord(entry: unknown): boolean {
 
 // Whether migrate on the whole bundle takes content_sha256 for `concept`
 // from the sha256 versions before ADR-086 wrote (ADR-086): it has none,
-// every newest entry has a hash, and one of them is the content now.
+// every newest entry has a hash, and one of them is the content now. Those
+// hashes are always of v1 (recordHash).
 export function legacyBaseline(
   concept: Pick<Concept, "frontmatter" | "body" | "path">,
   method = HASH_METHOD,
@@ -101,7 +103,7 @@ export function legacyBaseline(
   if (newest.length === 0 || newest.some((r) => r.kind !== "hash")) {
     return false;
   }
-  const now = conceptHash(concept, method);
+  const now = conceptHash(concept, V1);
   return newest.some((r) => r.kind === "hash" && sameHash(r.hash, now));
 }
 
@@ -140,6 +142,6 @@ export function backfillable(
     return false;
   }
   const legacy = newest.flatMap((r) => (r.kind === "hash" ? [r.hash] : []));
-  const now = conceptHash(concept, method);
+  const now = conceptHash(concept, V1);
   return legacy.length === 0 || legacy.some((h) => sameHash(h, now));
 }

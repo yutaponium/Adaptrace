@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: 文書の段階と遷移を定め、段階ごとにできる操作を決める
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-008-okf-alignment.md
   - /decisions/adr-022-resource-freshness.md
@@ -15,21 +15,22 @@ depends_on:
   - /decisions/adr-130-record-quick-fix.md
   - /decisions/adr-132-source-layers.md
 created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z }
-content_sha256: { frontmatter: "v1:ba28fa6281fdb8c18a36f52d3584a0666b4eefd8fb28c2326bf896d8b7179b0e", body: "v1:0d59fcf631ef8b2e45267270a65c5c34d3724d687667941c548f5d092d74c55f" }
+content_sha256: { frontmatter: "v2:528909d2c734791a7d008fbb57426305aec1694694c8c22998c6a3f744b74817", body: "v2:0d59fcf631ef8b2e45267270a65c5c34d3724d687667941c548f5d092d74c55f" }
 dependency_versions:
-  /decisions/adr-008-okf-alignment.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: ba28fa62/0d59fcf6 }
-  /decisions/adr-022-resource-freshness.md: { by: claude-code/opus-5.5, at: 2026-11-25T22:00:00+09:00, of: ba28fa62/0d59fcf6 }
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: ba28fa62/0d59fcf6 }
-  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: ba28fa62/0d59fcf6 }
-  /decisions/adr-061-basis-for-old-adrs.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T19:36:35+09:00, of: ba28fa62/0d59fcf6 }
-  /decisions/adr-086-content-baseline.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z, of: ba28fa62/0d59fcf6 }
-  /decisions/adr-088-dependency-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T06:26:46Z, of: ba28fa62/0d59fcf6 }
-  /decisions/adr-092-dependency-versions.md: { by: claude-code/claude-opus-5-5, at: 2026-12-11T02:48:05Z, of: ba28fa62/0d59fcf6 }
-  /decisions/adr-098-meaning-without-body.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T06:45:49Z, of: ba28fa62/0d59fcf6 }
-  /decisions/adr-130-record-quick-fix.md: { by: claude-code/claude-opus-5-5, at: 2026-12-18T18:22:23Z, of: ba28fa62/0d59fcf6 }
-  /decisions/adr-132-source-layers.md: { by: claude-code/claude-opus-5-5, at: 2026-12-18T19:22:37Z, of: ba28fa62/0d59fcf6 }
+  /decisions/adr-008-okf-alignment.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: 528909d2/0d59fcf6 }
+  /decisions/adr-022-resource-freshness.md: { by: claude-code/opus-5.5, at: 2026-11-25T22:00:00+09:00, of: 528909d2/0d59fcf6 }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 528909d2/0d59fcf6 }
+  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: 528909d2/0d59fcf6 }
+  /decisions/adr-061-basis-for-old-adrs.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T19:36:35+09:00, of: 528909d2/0d59fcf6 }
+  /decisions/adr-086-content-baseline.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z, of: 528909d2/0d59fcf6 }
+  /decisions/adr-088-dependency-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T06:26:46Z, of: 528909d2/0d59fcf6 }
+  /decisions/adr-092-dependency-versions.md: { by: claude-code/claude-opus-5-5, at: 2026-12-11T02:48:05Z, of: 528909d2/0d59fcf6 }
+  /decisions/adr-098-meaning-without-body.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T06:45:49Z, of: 528909d2/0d59fcf6 }
+  /decisions/adr-130-record-quick-fix.md: { by: claude-code/claude-opus-5-5, at: 2026-12-18T18:22:23Z, of: 528909d2/0d59fcf6 }
+  /decisions/adr-132-source-layers.md: { by: claude-code/claude-opus-5-5, at: 2026-12-18T19:22:37Z, of: 528909d2/0d59fcf6 }
 ---
 
 # ADR-134: 文書の段階と遷移を定め、段階ごとにできる操作を決める

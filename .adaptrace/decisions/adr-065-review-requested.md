@@ -1,21 +1,22 @@
 ---
 type: Decision
 title: Adaptraceが自動で書き換えた文書は、見直しの依頼をフロントマターに記録する
-state: accepted
+decision_state: accepted
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-01T22:25:39+09:00 }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-01T22:25:39+09:00, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-01T22:25:39+09:00, sha256: { frontmatter: "v1:2db8dfc2e112121f1c2662b6c2737966525a0103ee61b7219548b2baed84dcfa", body: "v1:6cde8e904518b7cc475f36b5c10efb6a59e144d749a17540ffb62552c2277153" } }
 depends_on:
   - /decisions/adr-020-verified-review.md
   - /decisions/adr-053-supersede-command.md
   - /decisions/adr-063-semantics.md
   - /decisions/adr-064-content-hash.md
-content_sha256: { frontmatter: "v1:2db8dfc2e112121f1c2662b6c2737966525a0103ee61b7219548b2baed84dcfa", body: "v1:6cde8e904518b7cc475f36b5c10efb6a59e144d749a17540ffb62552c2277153" }
+content_sha256: { frontmatter: "v2:2a424721ff7a455a34e97588b2f185d1930a3148f9ca4d5ec246ceddeaf95bd3", body: "v2:6cde8e904518b7cc475f36b5c10efb6a59e144d749a17540ffb62552c2277153" }
 dependency_versions:
-  /decisions/adr-020-verified-review.md: { by: claude-code/opus-5.5, at: 2026-11-25T20:00:00+09:00, of: 2db8dfc2/6cde8e90 }
-  /decisions/adr-053-supersede-command.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T00:30:03+09:00, of: 2db8dfc2/6cde8e90 }
-  /decisions/adr-063-semantics.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, of: 2db8dfc2/6cde8e90 }
-  /decisions/adr-064-content-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, of: 2db8dfc2/6cde8e90 }
+  /decisions/adr-020-verified-review.md: { by: claude-code/opus-5.5, at: 2026-11-25T20:00:00+09:00, of: 2a424721/6cde8e90 }
+  /decisions/adr-053-supersede-command.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T00:30:03+09:00, of: 2a424721/6cde8e90 }
+  /decisions/adr-063-semantics.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, of: 2a424721/6cde8e90 }
+  /decisions/adr-064-content-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, of: 2a424721/6cde8e90 }
 ---
 
 # Adaptraceが自動で書き換えた文書は、見直しの依頼をフロントマターに記録する

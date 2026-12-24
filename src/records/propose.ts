@@ -14,6 +14,7 @@ export { isNullText, writtenNullKeys };
 
 import { entryCheck, recordsCheck } from "../checks/conformance";
 import { type Failure, usageError, why } from "../checks/refusal";
+import { refusedInNew } from "../checks/set-keys";
 import { type Issue, validate } from "../checks/validate";
 import { contentShapeProblem } from "../core/hash";
 import { withRecord } from "../core/record-kind";
@@ -172,6 +173,10 @@ export function newDocument(
   const title = input.title.trim();
   if (type === "") return usageError("type must not be empty");
   if (title === "") return usageError("title must not be empty");
+  for (const key of Object.keys(input.frontmatter ?? {})) {
+    const no = refusedInNew(key);
+    if (no !== null) return usageError(no);
+  }
   if (bundle.files.has(file)) {
     return { ...usageError(`'${file}' already exists`), exists: true };
   }

@@ -11,6 +11,7 @@ import { findConcept } from "../core/impact";
 import { isRetired } from "../core/lifecycle";
 import { withRecordedContent } from "../core/record-kind";
 import { newStamps } from "../core/stamps";
+import { type States, statesIn } from "../core/state";
 import { safeWords } from "../core/text";
 import { fence, parseAnswer, runCommand } from "../llm/llm";
 import type { Proposal } from "../records/propose";
@@ -34,10 +35,9 @@ export interface Person {
   roles: string[];
 }
 
-export interface MeetingRequest {
+export interface MeetingRequest extends States {
   path: string;
   title: string;
-  state: string | null;
   deprecated: boolean;
   // Whether changes names any document (targets are the live ones).
   named: boolean;
@@ -172,7 +172,7 @@ export function meetingPlan(
     plan.push({
       path,
       title: text(fm.title) ?? path,
-      state: text(fm.state),
+      ...statesIn(fm),
       deprecated: isRetired(bundle, path),
       named:
         changedBy(graph, path).length > 0 ||
@@ -438,7 +438,7 @@ export async function draftInvitation(
 }
 
 export const MEETING_INSTRUCTIONS =
-  "Prepare the meeting that settles these change requests. For the customer meeting, use only what this tool returns: do not read the requests or other documents for the invitation, since they name internal documents. Invite the participants listed (names and roles only; look up how to reach them outside the bundle). For the agenda, use the overlaps and baselines (internal meeting) or only the requests and the points the customer has to decide (customer meeting: do not share internal analysis). Draft the invitation in the language of the documents, with the date and place left to people, and the Meeting document with propose_document: type Meeting, status draft, depends_on the requests, at meetings/<YYYY-MM-DD>-<name>.md: the day the meeting is planned for, and a short name for the path in lowercase letters, digits and hyphens (such as a-corp-b-weekly). Ask the user for the day and the meeting's name; a tentative day and name are fine, and a later change is a new draft that supersedes the old one (adaptrace supersede). If that path already exists, show it and ask whether it is the same meeting: if so, use it; if not, ask for another name. Do not overwrite it with propose_update, even when propose_document suggests it. Use the meeting's name as the user says it (such as 顧客A様B部会定例) as the title, not the short name. Do not ask for occurred_at and participants, which propose_document reports as missing: the minutes write them after the meeting. Do not send anything or write files: show the user the drafts, and let them send.";
+  "Prepare the meeting that settles these change requests. For the customer meeting, use only what this tool returns: do not read the requests or other documents for the invitation, since they name internal documents. Invite the participants listed (names and roles only; look up how to reach them outside the bundle). For the agenda, use the overlaps and baselines (internal meeting) or only the requests and the points the customer has to decide (customer meeting: do not share internal analysis). Draft the invitation in the language of the documents, with the date and place left to people, and the Meeting document with propose_document: type Meeting, status draft, depends_on the requests, at meetings/<YYYY-MM-DD>-<name>.md: the day the meeting is planned for, and a short name for the path in lowercase letters, digits and hyphens (such as a-corp-b-weekly). Ask the user for the day and the meeting's name; a tentative day and name are fine, and a later change is a new draft, and the old one is cancelled (adaptrace set --set status=deprecated). If that path already exists, show it and ask whether it is the same meeting: if so, use it; if not, ask for another name. Do not overwrite it with propose_update, even when propose_document suggests it. Use the meeting's name as the user says it (such as 顧客A様B部会定例) as the title, not the short name. Do not ask for occurred_at and participants, which propose_document reports as missing: the minutes write them after the meeting. Do not send anything or write files: show the user the drafts, and let them send.";
 
 export interface MeetingResult {
   // For the customer, customerView of the plan.

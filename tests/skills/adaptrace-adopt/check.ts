@@ -149,8 +149,8 @@ check(
 // sync does, so that sync can export it (ADR-074).
 check(
   "must",
-  task?.frontmatter.state === "backlog",
-  `the Task's state is backlog, a Backlog.md status (state: ${String(task?.frontmatter.state)})`,
+  task?.frontmatter.work_state === "backlog",
+  `the Task's work_state is backlog, a Backlog.md status (work_state: ${String(task?.frontmatter.work_state)})`,
 );
 check("should", linked(graph, task, req1), "the Task depends on REQ-1");
 check("should", linked(graph, risk, adr1), "the Risk depends on ADR-0001");

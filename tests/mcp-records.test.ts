@@ -9,8 +9,10 @@ import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { run } from "../src/cli";
+import { loadBundle } from "../src/core/bundle";
+import { V1 } from "../src/core/hash";
 import { createServer } from "../src/mcp";
-import { hashRecords, stampFixture } from "./hashed";
+import { baselined, hashRecords, stampFixture } from "./hashed";
 
 const dirs: string[] = [];
 
@@ -42,6 +44,19 @@ async function hashed(): Promise<string> {
   return dir;
 }
 
+// hashed(), as a bundle of format 2 has it.
+async function hashed2(): Promise<string> {
+  const dir = await hashed();
+  await writeFile(join(dir, "adaptrace.yml"), "format: 2\n");
+  for (const path of (await loadBundle(dir)).concepts.keys()) {
+    const file = join(dir, path);
+    const text = await readFile(file, "utf8");
+    if (!text.includes("\ncontent_sha256:")) continue;
+    await writeFile(file, baselined(text, path, V1));
+  }
+  return dir;
+}
+
 // The CLI, quiet, in the bundle at dir.
 async function cli(dir: string, args: string[]): Promise<number> {
   spyOn(console, "log").mockImplementation(() => {});
@@ -49,19 +64,6 @@ async function cli(dir: string, args: string[]): Promise<number> {
   const code = await run([...args, "--bundle", dir]);
   mock.restore();
   return code;
-}
-
-// The CLI's JSON output, in the bundle at dir.
-async function cliOut(
-  dir: string,
-  args: string[],
-): Promise<{ changes: Record<string, unknown>[] }> {
-  const log = spyOn(console, "log").mockImplementation(() => {});
-  spyOn(console, "error").mockImplementation(() => {});
-  await run([...args, "--bundle", dir]);
-  const out = String(log.mock.calls[0]?.[0]);
-  mock.restore();
-  return JSON.parse(out);
 }
 
 interface Result {
@@ -208,7 +210,7 @@ test("propose_migrate proposes what migrate <document> --reviewed writes, for on
 });
 
 test("propose_migrate proposes what migrate --stamp and --keep-requests write", async () => {
-  const [a, b] = [await hashed(), await hashed()];
+  const [a, b] = [await hashed2(), await hashed2()];
   const path = "tasks/setup.md";
   for (const dir of [a, b]) {
     const p = join(dir, path);
@@ -319,55 +321,23 @@ test("propose_stamp proposes what stamp writes", async () => {
   await mcp.close();
 });
 
-test("propose_supersede proposes what supersede writes", async () => {
-  const [a, b] = [await copy(), await copy()];
-  // supersede needs the hash in the new document's record (v3.0.0).
-  for (const d of [a, b]) {
-    await hashRecords(d, (p) => p === "decisions/sns.md");
-  }
-  expect(
-    await cli(b, [
-      "supersede",
-      "decisions/mail.md",
-      "decisions/sns.md",
-      "--by",
-      "human:sato",
-      "--write",
-    ]),
-  ).toBe(0);
-  const mcp = await connect(a);
-  const before = await readFile(join(a, "decisions/sns.md"), "utf8");
+test("propose_supersede is refused as supersede is, with what to do instead", async () => {
+  const dir = await copy();
+  const mcp = await connect(dir);
   const r = await mcp.call("propose_supersede", {
     old: "decisions/mail.md",
     new: "decisions/sns.md",
     by: "human:sato",
   });
-  await sameAsCli(r, b);
-  expect(await readFile(join(a, "decisions/sns.md"), "utf8")).toBe(before);
-  expect(r.value.old).toBe("decisions/mail.md");
-  expect(r.value.new).toBe("decisions/sns.md");
-  expect((r.value.review as string[]).length).toBeGreaterThan(0);
-  // The same summary of each change as supersede --format json, such as
-  // what the new document does not take over and why.
-  const cliJson = await cliOut(a, [
-    "supersede",
-    "decisions/mail.md",
-    "decisions/sns.md",
-    "--by",
-    "human:sato",
-    "--format",
-    "json",
-  ]);
-  const summary = (changes: Record<string, unknown>[]) =>
-    changes.map(({ diff: _, written: __, stamped, requested, ...rest }) => ({
-      ...rest,
-      // The time written: the two runs may differ by a second.
-      stamped: stamped !== null,
-      requested: requested !== null,
-    }));
-  expect(summary(r.value.changes as Record<string, unknown>[])).toEqual(
-    summary(cliJson.changes),
+  expect(r.isError).toBe(true);
+  expect(r.text).toContain(
+    "decisions/mail.md: supersede no longer replaces a document",
   );
+  const missing = await mcp.call("propose_supersede", {
+    old: "nope.md",
+    new: "decisions/sns.md",
+  });
+  expect(missing.text).toBe("'nope.md' is not a document");
   await mcp.close();
 });
 
@@ -417,7 +387,7 @@ test("propose_review proposes what review writes, with a body fixed in the revie
   // meaningChanged with nothing changed names the parameter: a document
   // with no request and no dependency changed (ADR-098).
   const nothing = await mcp.call("propose_review", {
-    path: "decisions/sns.md",
+    path: "requirements/notify.md",
     meaningChanged: true,
     by: "human:sato",
   });
@@ -450,13 +420,14 @@ test("the record tools refuse what the CLI refuses", async () => {
   expect(nothing.isError).toBe(true);
   // The plans name the CLI's options: the tools name their parameters.
   expect(nothing.text).toBe("nothing to change: give add, remove or dedupe");
-  // CLI hints become the tools that do the same.
   const supersedes = await mcp.call("propose_link", {
     path: "tasks/setup.md",
     add: [{ key: "supersedes", to: "/decisions/sns.md" }],
     by: "human:sato",
   });
-  expect(supersedes.text).toEndWith(": use propose_supersede");
+  expect(supersedes.text).toStartWith(
+    "tasks/setup.md: a Task cannot have supersedes",
+  );
   // A record without a hash does not follow the rules (ADR-082): the
   // tools refuse it, as the CLI does, and name propose_migrate (ADR-089).
   const raw = await connect(await copy(true));
@@ -470,19 +441,6 @@ test("the record tools refuse what the CLI refuses", async () => {
   expect(unhashed.text).toStartWith(
     "tasks/setup.md: it has no content_sha256 (the hash of the content Adaptrace last wrote or recorded): if you checked that its content is as its record records, add the hash: call propose_migrate with by; otherwise review it, then call propose_migrate with reviewed: true and by (meaningChanged: true when the meaning changed)",
   );
-  const same = await mcp.call("propose_supersede", {
-    old: "decisions/mail.md",
-    new: "decisions/mail.md",
-    by: "human:sato",
-  });
-  expect(same.isError).toBe(true);
-  expect(same.text).toBe("the old and the new document are the same");
-  // by is needed for propose_supersede too, as --by is for supersede.
-  const supersedeNoBy = await mcp.call("propose_supersede", {
-    old: "decisions/mail.md",
-    new: "decisions/sns.md",
-  });
-  expect(supersedeNoBy.isError).toBe(true);
   // by is needed, as --by is for the CLI.
   const noBy = await mcp.call("propose_review", { path: "tasks/setup.md" });
   expect(noBy.isError).toBe(true);

@@ -24,12 +24,13 @@ export function word(text: string): string {
     : `'${text.replaceAll("'", "'\\''")}'`;
 }
 
-// migrate on the whole bundle. --no-git is for the first migration of a
-// bundle outside git, the one with no adaptrace.yml: a migrated bundle
-// refuses it (ADR-085).
+// migrate on the whole bundle. --no-git is for a bundle outside git (ADR-085):
+// it is told only where there is something to migrate, and not for format 1,
+// whose migration does not look at git and refuses it.
 export function migrateBundleCommand(root: string): string {
-  const noGit = readConfig(root).state === "missing" && !insideRepository(root);
-  return `adaptrace migrate ${word(root)}${noGit ? " --no-git" : ""}`;
+  const config = readConfig(root);
+  const asks = !(config.state === "ok" && config.format === 1);
+  return `adaptrace migrate ${word(root)}${asks && !insideRepository(root) ? " --no-git" : ""}`;
 }
 
 // migrate --reviewed on one document, after a person reviewed it whole.

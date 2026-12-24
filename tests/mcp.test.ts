@@ -98,7 +98,7 @@ test("read tools return the same data as the CLI", async () => {
     "requirements/security-mfa.md",
   );
   expect((await call("coverage", { milestone: "nope.md" })).isError).toBe(true);
-  expect((await call("board")).value.columns[0].state).toBe("in_progress");
+  expect((await call("board")).value.columns[0].work_state).toBe("in_progress");
   expect((await call("read_document", { path: "nope.md" })).isError).toBe(true);
 });
 
@@ -108,7 +108,7 @@ test("propose_document drafts a file, reports its issues and writes nothing", as
       path: "tasks/new-task",
       type: "Task",
       title: "New task",
-      frontmatter: { state: "to_do", depends_on: ["/tasks/missing.md"] },
+      frontmatter: { work_state: "to_do", depends_on: ["/tasks/missing.md"] },
       by: "claude-code/test",
     })
   ).value;
@@ -166,11 +166,11 @@ test("propose_update changes only the given keys, as set does", async () => {
   const result = (
     await call("propose_update", {
       path: "requirements/security-mfa.md",
-      set: { state: "accepted" },
+      set: { decision_state: "accepted" },
       by: "human:ito",
     })
   ).value;
-  expect(result.diff).toContain("+state: accepted");
+  expect(result.diff).toContain("+decision_state: accepted");
   expect(result.diff).toContain("+modified: { by: human:ito,");
   expect(result.diff).not.toContain("-title:");
   expect(result.diff).not.toContain("-generated:");
@@ -197,7 +197,7 @@ test("propose_update changes only the given keys, as set does", async () => {
   );
   for (const args of [
     { unset: ["type"], by: "human:ito" },
-    { set: { state: "accepted" } },
+    { set: { decision_state: "accepted" } },
     { by: "human:ito" },
   ]) {
     expect(
@@ -227,7 +227,7 @@ test("sync_plan shows the errors a sync would bring, as the CLI preview does", a
   const other = new Client({ name: "test", version: "0" });
   try {
     await put("b/index.md", "# B\n");
-    await put("b/adaptrace.yml", "format: 2\n");
+    await put("b/adaptrace.yml", "format: 3\n");
     await put(
       "backlog/config.yml",
       'statuses: ["To Do", "Done"]\ntask_prefix: "back"\n',

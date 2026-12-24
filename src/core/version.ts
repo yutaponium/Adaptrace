@@ -1,6 +1,6 @@
 // The version of a document, and what a record of one is written with
 // (ADR-088, ADR-092): what stays the same whatever dependency_versions holds
-// of a dependency beside it (seen.ts for format 2, look.ts for format 3).
+// of a dependency beside it (look.ts).
 import type { Concept } from "./bundle";
 import {
   comments,
@@ -118,6 +118,9 @@ export function hasRecord(concept: Pick<Concept, "frontmatter">): boolean {
 export function seenKey(conceptPath: string): string {
   return `/${conceptPath}`;
 }
+
+export const UNSAFE_SEEN =
+  "dependency_versions cannot be written safely (a comment on it, a quoted key or a value that is not a mapping, for example); edit it by hand";
 
 // The document with dependency_versions set to `next` (removed when empty),
 // or null when that cannot be written safely. `had` is the value there now.

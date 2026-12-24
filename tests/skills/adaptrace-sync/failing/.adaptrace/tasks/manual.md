@@ -1,7 +1,7 @@
 ---
 type: Task
 title: 会員向けの操作マニュアルを書く
-state: to_do
+work_state: to_do
 tags:
   - docs
 generated:

@@ -40,15 +40,15 @@ function fm(text: string) {
 test("editFrontmatter keeps CRLF line endings and a BOM", () => {
   const crlf = editFrontmatter(
     "---\r\ntype: Task\r\ntitle: A\r\n---\r\n\r\nBody\r\n",
-    { state: "done" },
+    { work_state: "done" },
   );
   expect(crlf).toBe(
-    "---\r\ntype: Task\r\ntitle: A\r\nstate: done\r\n---\r\n\r\nBody\r\n",
+    "---\r\ntype: Task\r\ntitle: A\r\nwork_state: done\r\n---\r\n\r\nBody\r\n",
   );
   const bom = editFrontmatter("﻿---\ntype: Task\n---\nBody\n", {
-    state: "done",
+    work_state: "done",
   });
-  expect(bom.startsWith("﻿---\ntype: Task\nstate: done\n---")).toBe(true);
+  expect(bom.startsWith("﻿---\ntype: Task\nwork_state: done\n---")).toBe(true);
 });
 
 test("editFrontmatter replaces a whole list, even unindented items with colons", () => {

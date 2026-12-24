@@ -4,7 +4,7 @@
 // command can tell (whether a request is approved, say) is left to it.
 import { posix } from "node:path";
 import type { Frontmatter } from "../core/frontmatter";
-import { dependencyTargets } from "../core/graph";
+import { dependencyTargets, type Edge } from "../core/graph";
 import {
   destinationOf,
   documentAt,
@@ -24,8 +24,7 @@ import { word } from "./next-command";
 import { type Refusal, type RefusalCode, refusal } from "./refusal";
 import { refusedKey } from "./set-keys";
 
-// amends is not one of DEPENDENCY_KEYS until format 3.
-export type LinkKey = DependencyKey | "amends";
+export type LinkKey = DependencyKey;
 
 // What may be told of each operation. Without it, judge() answers for the
 // operation as a whole: conditional when some of it would be refused.
@@ -494,7 +493,7 @@ const reopenIt = (s: Subject): Next =>
         command: command(s, "set", "--unset status"),
       }
     : askPerson(
-        "reopen it first, with set --set status=draft as a draft, or with set --unset status as approved",
+        "reopen it first, with adaptrace set --set status=draft as a draft, or with adaptrace set --unset status as approved",
       );
 
 // A fixed or retired document, for what its phase does not allow: what to do
@@ -793,36 +792,11 @@ function conditionsOfSet(s: Subject): string[] {
   if (s.is.phase === "fixed") out.push("sources only gains entries");
   return out;
 }
-// As refusedKey, for the keys that format 3 adds, or changes with another
-// command (ADR-134 to ADR-139). What a connector writes (ADR-137) comes with it.
-const LIFECYCLE_KEYS = new Map([
-  // What a document may have and become follows from it (ADR-147).
-  [
-    "type",
-    "'type' is given when a document is made: make a new one of the type, and cancel this one if it is no longer needed",
-  ],
-  [
-    "state",
-    "'state' is two keys: use work_state for progress, or decision_state for a decision",
-  ],
-  ["amends", "'amends' is a dependency key: use adaptrace link"],
-  ["supersedes", "'supersedes' is a dependency key: use adaptrace link"],
-  ["decisions", "'decisions' is a record: use adaptrace decide"],
-  ["work_events", "'work_events' is a record: use adaptrace event"],
-  ["origin", "'origin' is a record of where the document came from"],
-  ["snapshot", "'snapshot' is a record: use adaptrace snapshot"],
-  ["finalized", "'finalized' is a record: use adaptrace finalize"],
-  ["moved", "'moved' is a record: use adaptrace move"],
-  ["superseded_by", "'superseded_by' is a copy: finalize writes it"],
-  ["amended_by", "'amended_by' is a copy: finalize writes it"],
-]);
 
 // Null when the key may be set.
 function setKey(s: Subject, d: Details["set"]): Judgement | null {
   const { key, value } = d;
-  // One left after the migration may go.
-  if (key === "state" && value === undefined) return null;
-  const why = LIFECYCLE_KEYS.get(key) ?? refusedKey(key);
+  const why = refusedKey(key, value === undefined);
   if (why !== null) return usage(s, why, "leave it out of set");
   if (key === "decision_state" && has(s.fm.finalized)) {
     return tooLate(s, "its decision_state cannot change");
@@ -877,12 +851,28 @@ function gains(now: unknown, next: unknown): boolean {
 // The dependencies a cycle is made of (ADR-134). A version is left out: what
 // amends one is no part of what it is made from.
 const CYCLE_KEYS: readonly LinkKey[] = [...PROPAGATING_KEYS, "amends"];
+// Only documents still worked on lead further: what a fixed or a retired one
+// depends on is a record of its time. One that cannot be told does not
+// either: validate shows it, and the cycle there may be once it is fixed.
+function worked(lc: Lifecycle, path: string): boolean {
+  const is = phaseOf(lc, path);
+  return is.ok && (is.phase === "draft" || is.phase === "updating");
+}
+const inCycles = (lc: Lifecycle, key: LinkKey, target: string) =>
+  key !== "amends" || lc.facts.get(target)?.version !== true;
+// Whether a dependency there is may make a cycle, for validate.
+export function countsInCycle(lc: Lifecycle, edge: Edge): boolean {
+  return (
+    edge.kind !== "references" &&
+    CYCLE_KEYS.includes(edge.kind) &&
+    inCycles(lc, edge.kind, edge.to) &&
+    worked(lc, edge.from)
+  );
+}
 function cycleTargets(lc: Lifecycle, path: string, key: LinkKey): string[] {
   const concept = lc.bundle.concepts.get(path);
   if (concept === undefined) return [];
-  return targetsOf(lc.bundle, concept, key).filter(
-    (t) => key !== "amends" || lc.facts.get(t)?.version !== true,
-  );
+  return targetsOf(lc.bundle, concept, key).filter((t) => inCycles(lc, key, t));
 }
 
 const reopened = (s: Subject): Judgement =>
@@ -893,17 +883,11 @@ function uncircled(s: Subject, key: LinkKey, target: string): Judgement {
 }
 
 // Refused when the document would be in a cycle, with `added` among what it
-// depends on. Only documents still worked on lead further: what a fixed one
-// depends on is a record of its time. One that cannot be told does not either:
-// validate shows it, and the cycle there may be once it is fixed.
+// depends on.
 function circle(s: Subject, added: string | null): Judgement | null {
   const { lc } = s;
   const next = (at: string): string[] => {
-    const is = phaseOf(lc, at);
-    const worked =
-      at === s.path ||
-      (is.ok && (is.phase === "draft" || is.phase === "updating"));
-    if (!worked) return [];
+    if (at !== s.path && !worked(lc, at)) return [];
     const out = CYCLE_KEYS.flatMap((k) => cycleTargets(lc, at, k));
     if (at === s.path && added !== null) out.push(added);
     return [...new Set(out)].sort();

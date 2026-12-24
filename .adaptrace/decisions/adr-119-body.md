@@ -1,19 +1,20 @@
 ---
 type: Decision
 title: 既存の文書の本文は、adaptrace bodyで.bodyに書き出してから変更する
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-026-adopt-skill.md
   - /decisions/adr-110-new-at.md
   - /decisions/adr-111-body-file-for-records.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-15T12:59:51Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-15T13:04:57Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-15T13:04:57Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T13:04:57Z }
-content_sha256: { frontmatter: "v1:1542f7c1d146107b081526a5c05e5f186a9f1d1e0ef35138207202d5e5508381", body: "v1:d207a0a6aee74a2dd3aae66092eb8d37397acdd1eab1943edd7196e5d8c0b145" }
+content_sha256: { frontmatter: "v2:df125bcd341105acf8644763be9ae0988b2991785f2850759979609adc1dc984", body: "v2:d207a0a6aee74a2dd3aae66092eb8d37397acdd1eab1943edd7196e5d8c0b145" }
 dependency_versions:
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 1542f7c1/d207a0a6 }
-  /decisions/adr-110-new-at.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T23:48:28Z, of: 1542f7c1/d207a0a6 }
-  /decisions/adr-111-body-file-for-records.md: { by: claude-code/claude-opus-5-5, at: 2026-12-14T23:23:44Z, of: 1542f7c1/d207a0a6 }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: df125bcd/d207a0a6 }
+  /decisions/adr-110-new-at.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T23:48:28Z, of: df125bcd/d207a0a6 }
+  /decisions/adr-111-body-file-for-records.md: { by: claude-code/claude-opus-5-5, at: 2026-12-14T23:23:44Z, of: df125bcd/d207a0a6 }
 ---
 
 # ADR-119: 既存の文書の本文は、adaptrace bodyで.bodyに書き出してから変更する

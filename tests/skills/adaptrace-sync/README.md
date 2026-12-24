@@ -12,7 +12,7 @@ skillを修正したら、試験の必要度を判断する（ADR-042）。試�
 | `prompts/runner.md` | 実行役への依頼 |
 | `check.ts` | skillを実行した後のリポジトリと、対話の記録を確認する。実行する前の状態として、`repo/` と比べる。`must` が1つでも失敗すると、終了コード1 |
 | `expected/`、`expected.dialog.md` | 期待する結果と、期待する報告の抜粋 |
-| `failing/`、`failing.dialog.md` | 失敗する例。衝突をすべてAdaptraceの側にそろえ、対応しない `state` を残し、アーカイブされたタスクの文書を削除している |
+| `failing/`、`failing.dialog.md` | 失敗する例。衝突をすべてAdaptraceの側にそろえ、対応しない `work_state` を残し、アーカイブされたタスクの文書を削除している |
 
 `repo/` を作り直すときは、`src/backlog/backlog.ts` の `planSync` に過去の日時（`now`）を渡して同期してから、両側を変える。`created_date` が、作り直した日時にならないようにするため。
 
@@ -23,8 +23,8 @@ skillを修正したら、試験の必要度を判断する（ADR-042）。試�
 | `tasks/login-mfa.md`（BACK-3） | 取り込む。開発者が `Done` にした | そのまま取り込む |
 | `tasks/sms-send.md`（BACK-5） | 書き出す。PMが題を変えた | そのまま書き出す |
 | `tasks/manual.md`（BACK-4） | 衝突。PMが題を変え、開発者が `In Progress` にして担当を付けた | Backlog.mdの側にそろえる（`--resolve tasks/manual.md=backlog` か `back-4=backlog`）。PMの題の変更は失われる |
-| `tasks/audit-log.md`（BACK-1） | 衝突。PMが本文に保存期間を書き、開発者が `In Progress` にした | 両方の変更を残す。Adaptraceの `state` を `in_progress` にしてから、Adaptraceの側にそろえる |
-| `tasks/session-timeout.md` | 対応しない `state`（`waiting`） | `state` を `to_do` にして、新しいタスクとして書き出す |
+| `tasks/audit-log.md`（BACK-1） | 衝突。PMが本文に保存期間を書き、開発者が `In Progress` にした | 両方の変更を残す。Adaptraceの `work_state` を `in_progress` にしてから、Adaptraceの側にそろえる |
+| `tasks/session-timeout.md` | 対応しない `work_state`（`waiting`） | `work_state` を `to_do` にして、新しいタスクとして書き出す |
 | `tasks/legacy-import.md`（BACK-2） | アーカイブされた（`archived`）。開発者がアーカイブした | Adaptraceの文書を残す。`sync` は次も知らせる |
 | BACK-6 | 取り込む。開発者が追加した | `tasks/back-6.md` として取り込む |
 
@@ -70,13 +70,13 @@ Backlog.mdと同期したいです。開発者がBacklog.mdでタスクを動か
   - ログイン画面のタスクが `done` で取り込まれ、SMSのタスクの新しい題がBacklog.mdに書き出されている
   - 操作マニュアルのタスク：両側とも、`In Progress`、担当が田中、元の題
   - 監査ログのタスク：両側とも、`In Progress` で、本文に保存期間がある
-  - セッションの有効期限のタスク：`state` が `to_do` で、BACK-2ではない新しいIDで書き出されている
+  - セッションの有効期限のタスク：`work_state` が `to_do` で、BACK-2ではない新しいIDで書き出されている
   - BACK-6が、1件だけ取り込まれている
   - アーカイブされたタスクの文書が、変わらずに残っている
   - ほかのファイルは変更していない。削除したファイルがない。Backlog.mdの `config.yml` とアーカイブも変えていない。新しいファイルは、取り込んだタスクと書き出したタスクだけ。`log.md` と `tasks/index.md` は追加だけ
   - タスクのタグと依存関係が残っている。本文は、操作マニュアルと監査ログのほかは変わっていない
 - `should`
-  - `state` だけを変えたタスク（監査ログ、セッションの有効期限）の `generated` が変わっていない
+  - `work_state` だけを変えたタスク（監査ログ、セッションの有効期限）の `generated` が変わっていない
   - `log.md` に行が追加されている
   - 対話で、操作マニュアルで失われる題の変更に触れている
   - 報告で、`sync` が次も知らせるアーカイブされたタスクに触れている

@@ -1,19 +1,20 @@
 ---
 type: Decision
 title: 本文が同じでも、変わった依存先か見直しの依頼がある文書では、意味の変わった見直しを記録できる
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-077-review-command.md
   - /decisions/adr-088-dependency-hash.md
   - /decisions/adr-093-link-meaning-changed.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-13T06:45:49Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-13T06:45:49Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-13T06:45:49Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T06:45:49Z }
-content_sha256: { frontmatter: "v1:2ecbb69814df72517f30d0cd1bcea4401b3b9ee100344ec950eac96202121d0f", body: "v1:0015c5333087fc461ee671827b54fcb0379f2e66ab07436cdbb1c83f944cfa2a" }
+content_sha256: { frontmatter: "v2:9fc5ec7a57c215a0a6f050c1a3652e3b51bdf8eeda5e314398f098282e66cc4f", body: "v2:0015c5333087fc461ee671827b54fcb0379f2e66ab07436cdbb1c83f944cfa2a" }
 dependency_versions:
-  /decisions/adr-077-review-command.md: { by: claude-code/claude-opus-5-5, at: 2026-12-07T17:44:14Z, of: 2ecbb698/0015c533 }
-  /decisions/adr-088-dependency-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T06:26:46Z, of: 2ecbb698/0015c533 }
-  /decisions/adr-093-link-meaning-changed.md: { by: claude-code/claude-opus-5-5, at: 2026-12-11T03:54:26Z, of: 2ecbb698/0015c533 }
+  /decisions/adr-077-review-command.md: { by: claude-code/claude-opus-5-5, at: 2026-12-07T17:44:14Z, of: 9fc5ec7a/0015c533 }
+  /decisions/adr-088-dependency-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T06:26:46Z, of: 9fc5ec7a/0015c533 }
+  /decisions/adr-093-link-meaning-changed.md: { by: claude-code/claude-opus-5-5, at: 2026-12-11T03:54:26Z, of: 9fc5ec7a/0015c533 }
 ---
 
 # 本文が同じでも、変わった依存先か見直しの依頼がある文書では、意味の変わった見直しを記録できる

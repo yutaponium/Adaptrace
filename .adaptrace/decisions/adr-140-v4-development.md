@@ -1,21 +1,22 @@
 ---
 type: Decision
 title: v4.0は、決まりをモデルで検査しながら、専用のブランチで開発する
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-129-spec-kit-pilot.md
   - /decisions/adr-131-speckit-existing-rules.md
   - /decisions/adr-134-document-lifecycle.md
   - /decisions/adr-138-versions-and-finalize.md
 created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:07Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:07Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:07Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:07Z }
-content_sha256: { frontmatter: "v1:6e937fdb27c43c4008b5330fd53b4e7784b34b43b7235d13f404eb6c8e4fa429", body: "v1:5b548a4383b053fa0a8730aa8f9fdffe79e3d0c0187bc261084a998ac14fc5ca" }
+content_sha256: { frontmatter: "v2:93af6a2374ec0ae681b785c1992313efbf569aa78cc466522ea8edb8a44f17bc", body: "v2:5b548a4383b053fa0a8730aa8f9fdffe79e3d0c0187bc261084a998ac14fc5ca" }
 dependency_versions:
-  /decisions/adr-129-spec-kit-pilot.md: { by: claude-code/claude-opus-5-5, at: 2026-12-18T17:22:23Z, of: 6e937fdb/5b548a43 }
-  /decisions/adr-131-speckit-existing-rules.md: { by: claude-code/claude-opus-5-5, at: 2026-12-18T19:15:26Z, of: 6e937fdb/5b548a43 }
-  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: 6e937fdb/5b548a43 }
-  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: 6e937fdb/5b548a43 }
+  /decisions/adr-129-spec-kit-pilot.md: { by: claude-code/claude-opus-5-5, at: 2026-12-18T17:22:23Z, of: 93af6a23/5b548a43 }
+  /decisions/adr-131-speckit-existing-rules.md: { by: claude-code/claude-opus-5-5, at: 2026-12-18T19:15:26Z, of: 93af6a23/5b548a43 }
+  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: 93af6a23/5b548a43 }
+  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: 93af6a23/5b548a43 }
 ---
 
 # ADR-140: v4.0は、決まりをモデルで検査しながら、専用のブランチで開発する

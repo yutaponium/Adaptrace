@@ -1,17 +1,18 @@
 ---
 type: Decision
 title: CLIを1つの実行ファイルにして、タグを付けたときにGitHub Actionsで作り、Releaseに添付する
-state: accepted
+decision_state: accepted
 created: { by: process:git, at: 2026-11-26T16:08:41+09:00 }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-11-26T16:18:34+09:00, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T16:18:34+09:00, sha256: { frontmatter: "v1:3707e63dff58b85faa2998dc86722b3cde964f6f13d90a649860723ff080a74e", body: "v1:abb6dafe6132da041ac164231b7801658f655cbee2f906cbac446523aae49cf3" } }
 depends_on:
   - /decisions/adr-001-typescript-bun.md
   - /decisions/adr-035-pin-actions.md
-content_sha256: { frontmatter: "v1:3707e63dff58b85faa2998dc86722b3cde964f6f13d90a649860723ff080a74e", body: "v1:abb6dafe6132da041ac164231b7801658f655cbee2f906cbac446523aae49cf3" }
+content_sha256: { frontmatter: "v2:65cd184f8c29ac4a7cadd5fa6e6992cd4f6f0da702658916b85dcba554e54b21", body: "v2:abb6dafe6132da041ac164231b7801658f655cbee2f906cbac446523aae49cf3" }
 dependency_versions:
-  /decisions/adr-001-typescript-bun.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: 3707e63d/abb6dafe }
-  /decisions/adr-035-pin-actions.md: { by: claude-code/opus-5.5, at: 2026-11-26T10:51:06+09:00, of: 3707e63d/abb6dafe }
+  /decisions/adr-001-typescript-bun.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: 65cd184f/abb6dafe }
+  /decisions/adr-035-pin-actions.md: { by: claude-code/opus-5.5, at: 2026-11-26T10:51:06+09:00, of: 65cd184f/abb6dafe }
 ---
 
 # CLIを1つの実行ファイルにして、タグを付けたときにGitHub Actionsで作り、Releaseに添付する

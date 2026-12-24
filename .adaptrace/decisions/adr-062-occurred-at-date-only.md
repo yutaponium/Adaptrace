@@ -1,17 +1,18 @@
 ---
 type: Decision
 title: 日付だけの `occurred_at` も、`validate --strict` で失敗にしない
-state: accepted
+decision_state: accepted
 created: { by: process:git, at: 2026-11-30T20:53:15+09:00 }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-11-30T20:58:32+09:00, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T20:58:32+09:00, sha256: { frontmatter: "v1:ad5ff0c6298846f5d10b21eaa0a5f13932407b4d21403a2d57d67231792baffa", body: "v1:23e09855a9bdca87df597dbc6ce1c645d1ae554096941ca777134c4d257cbfaa" } }
 depends_on:
   - /decisions/adr-052-meeting-keys.md
   - /decisions/adr-059-occurred-at-warning.md
-content_sha256: { frontmatter: "v1:ad5ff0c6298846f5d10b21eaa0a5f13932407b4d21403a2d57d67231792baffa", body: "v1:23e09855a9bdca87df597dbc6ce1c645d1ae554096941ca777134c4d257cbfaa" }
+content_sha256: { frontmatter: "v2:e7447b2995712fe9801cfd4fb6562d38e898d59075b04123f8e2ebf01efa82a8", body: "v2:23e09855a9bdca87df597dbc6ce1c645d1ae554096941ca777134c4d257cbfaa" }
 dependency_versions:
-  /decisions/adr-052-meeting-keys.md: { by: claude-code/claude-opus-5-5, at: 2026-11-29T02:58:31+09:00, of: ad5ff0c6/23e09855 }
-  /decisions/adr-059-occurred-at-warning.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T19:24:26+09:00, of: ad5ff0c6/23e09855 }
+  /decisions/adr-052-meeting-keys.md: { by: claude-code/claude-opus-5-5, at: 2026-11-29T02:58:31+09:00, of: e7447b29/23e09855 }
+  /decisions/adr-059-occurred-at-warning.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T19:24:26+09:00, of: e7447b29/23e09855 }
 ---
 
 # 日付だけの `occurred_at` も、`validate --strict` で失敗にしない

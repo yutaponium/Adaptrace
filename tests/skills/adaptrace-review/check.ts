@@ -140,7 +140,7 @@ check(
 
 check(
   "must",
-  doc(CR)?.frontmatter.state === "implemented",
+  doc(CR)?.frontmatter.work_state === "implemented",
   "the change request is implemented",
 );
 // Nothing left stale: updating the request's generated last would make

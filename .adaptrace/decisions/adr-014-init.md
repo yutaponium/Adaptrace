@@ -1,13 +1,14 @@
 ---
 type: Decision
 title: accordant initは足りないファイルだけを作り、既存のファイルは上書きしない
-state: accepted
+decision_state: accepted
 derived_from: null
 created: { by: claude-code/opus-5.5, at: 2026-10-29T15:00:00+09:00 }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/opus-5.5, at: 2026-10-29T15:00:00+09:00, migrated: true }
 generated: { by: claude-code/opus-5.5, at: 2026-10-29T15:00:00+09:00 }
 verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00, sha256: { frontmatter: "v1:dc8d315c65ce1104bf3ec5c17c4ec9638123ff4410a662e258c9c42559a64582", body: "v1:8dfe256cfb5e9f6419767bfa116be5ca73c128f160db71f91cd3952d6312ba96" } }
-content_sha256: { frontmatter: "v1:dc8d315c65ce1104bf3ec5c17c4ec9638123ff4410a662e258c9c42559a64582", body: "v1:8dfe256cfb5e9f6419767bfa116be5ca73c128f160db71f91cd3952d6312ba96" }
+content_sha256: { frontmatter: "v2:f3235c5f3e53865c1fc7dbfd7731b733ec98114dad75aba6e99a365ba73356d1", body: "v2:8dfe256cfb5e9f6419767bfa116be5ca73c128f160db71f91cd3952d6312ba96" }
 ---
 
 # accordant initは足りないファイルだけを作り、既存のファイルは上書きしない

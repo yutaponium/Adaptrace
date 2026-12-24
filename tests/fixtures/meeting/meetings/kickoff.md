@@ -1,6 +1,7 @@
 ---
 type: Meeting
 title: キックオフ
+finalized: { by: human:sato, at: 2026-10-01T15:00:00+09:00, migrated: true }
 generated: { by: human:sato, at: 2026-10-01T15:00:00+09:00 }
 ---
 

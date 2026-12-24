@@ -138,6 +138,15 @@ function toConcept(
 
 // A copy of the bundle with concept files replaced or added, without
 // touching the disk. Used to show what a proposed change would do.
+export function withConcepts(
+  bundle: Bundle,
+  concepts: readonly Concept[],
+): Bundle {
+  const next = new Map(bundle.concepts);
+  for (const c of concepts) next.set(c.path, c);
+  return { ...bundle, concepts: next };
+}
+
 export function withFiles(
   bundle: Bundle,
   files: { path: string; text: string }[],

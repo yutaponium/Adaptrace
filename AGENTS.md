@@ -18,8 +18,8 @@ v3.3.0をリリースした。データの形式とコマンドは、Semantic Ve
 
 1. **データは常にプレーンなMarkdown**（YAMLフロントマター）。独自のDBやクラウドサービスを前提にしない
 2. **OKFの仕様に従う。** 仕様にない拡張は、OKFの拡張の仕組みの中で行う
-3. **依存関係はフロントマターのキー**（`depends_on`、`derived_from`、`satisfies`、`blocks`、`supersedes`、`changes`）で表す。本文のMarkdownリンクは「参照」であり、依存関係と混ぜない
-4. **OKFの予約語を流用しない**（ADR-008）。`status` はライフサイクル（`draft` / `stable` / `deprecated`）だけ、進み具合は `state`、最終更新は `generated.at`。依存関係のパスは `/` で始めるバンドル絶対パス。スキーマの正は `docs/spec/schema.md`
+3. **依存関係はフロントマターのキー**（`depends_on`、`derived_from`、`satisfies`、`blocks`、`supersedes`、`changes`、`amends`）で表す。本文のMarkdownリンクは「参照」であり、依存関係と混ぜない
+4. **OKFの予約語を流用しない**（ADR-008）。`status` はライフサイクル（`draft` / `stable` / `deprecated`）だけ、作業の進み具合は `work_state`、判断の状況は `decision_state`、確定の記録は `finalized`（ADR-135、ADR-136）、最終更新は `generated.at`。依存関係のパスは `/` で始めるバンドル絶対パス。スキーマの正は `docs/spec/schema.md`
 5. **特定のLLMやエージェントに依存しない。** LLMを使う機能は、使わなくても他の機能が動くようにする
 6. **ユーザーの文書を勝手に書き換えない。** 更新案は提示し、適用は人が決める
 7. **Backlog.mdとは形式だけ合わせる**（ADR-002）。コードを取り込む場合は、著作権表示とライセンスを `THIRD_PARTY_NOTICES.md` に残す
@@ -56,7 +56,8 @@ bun src/cli.ts assess <文書> --llm "<コマンド>" --by <actor> # LLM によ�
 bun src/cli.ts init / extract <議事録> --llm "<コマンド>" # バンドルの作成と、議事録からの下書き
 bun src/cli.ts estimate <文書>... --request <変更要求> # 変更が届く範囲と工数の目安
 bun src/cli.ts new <パス> --type <型> --title <タイトル> # 新しい文書の作成（--set key=value、--files でファイルのSHA-256を記録、--write で作成）
-bun src/cli.ts supersede <古い文書> <新しい文書> # 判断の置き換え。依存関係を付け替える（--write で書き込む）
+bun src/cli.ts supersede <古い文書> <新しい文書> # いつも断り、代わりに行うことを示す。置き換えは、後の版の finalize で行う（ADR-134）
+bun src/cli.ts show <文書>           # 1つの文書の内容、依存関係、段階、できる操作
 bun src/cli.ts link <文書> --add <キー>=<依存先> --by <actor> # 依存関係の変更と記録（--remove、--dedupe、--reviewed、--meaning-changed）
 bun src/cli.ts review <文書> --by <actor>    # 見直しを記録し、依頼を済ませる。記録の方法は文書の状態から決める（--meaning-changed、--because、--keep-requests、--files。--body-file で新しい本文と記録を1回で書く）
 bun src/cli.ts stamp <文書> --by <actor> # 見直しでない内容の変更の記録（generated。見直しは review。--body-file で新しい本文を渡す）
@@ -130,14 +131,14 @@ tests/           テスト。fixtures/ に検証用の OKF バンドル、skills
 
 ### 既存の記述との関係
 
-- 意思決定の記録（`.adaptrace/decisions/` のADR）、`.adaptrace/log.md`、`CHANGELOG.md` は記録なので、後から書き換えない。ただし、`CHANGELOG.md` のまだリリースしていない節（Unreleased）は、リリースまで書き換えてよい（ADR-036）。古い用語は下の用語集で読み替える。ただし、ADRのフロントマターに見直しの記録（`verified`）を追加するのは、書き換えに当たらない（ADR-029）。根拠（`sources`、`derived_from`、`depends_on`）のないADRに、根拠を追加するのも同じである（ADR-061）。日時のキー（`created`、`modified`）の追加も同じである（ADR-068）。`content_sha256` の追加と、それに伴う `modified` の更新も同じである（ADR-086）
+- 意思決定の記録（`.adaptrace/decisions/` のADR）、`.adaptrace/log.md`、`CHANGELOG.md` は記録なので、後から書き換えない。ただし、`CHANGELOG.md` のまだリリースしていない節（Unreleased）は、リリースまで書き換えてよい（ADR-036）。古い用語は下の用語集で読み替える。承認したADRは、確定した文書として扱う（ADR-135）。本文、`title`、`decision_state` は変えられない。見直しの記録、根拠の追加など、確定した文書にできる変更は `adaptrace` のコマンドで行う。できることは `bun src/cli.ts show <文書>` で確認する。新しいADRは `status: draft` を付けずに下書きとして作り、承認されたら `finalize` で確定する。`finalize` は後の版で加わるので、それまでは下書きのまま残し、内容は承認の後に変えない
 - `CODE_OF_CONDUCT.md` はContributor Covenantの翻訳に従う。この決まりで書き換えない
 - CLIの出力、エラーメッセージ、MCPのツール名は英語のまま。ドキュメントで引用するときは、コードの文言をそのまま引用する
 - 文言を修正するときも、ADRの番号、コマンド、識別子、見出しへのリンクは変えない
 
 ### 用語集
 
-英語の識別子（コマンド名、オプション、フロントマターのキー、`state` の値など）は訳さず、そのまま書く。
+英語の識別子（コマンド名、オプション、フロントマターのキー、`work_state` の値など）は訳さず、そのまま書く。
 
 | 使う | 英語・識別子 | 注記・使わない言い方 |
 | --- | --- | --- |
@@ -155,12 +156,15 @@ tests/           テスト。fixtures/ に検証用の OKF バンドル、skills
 | 陳腐化、陳腐化の検出 | `stale` | 説明では「依存先より古い」と書いてよい |
 | 影響の判定 | `assess` | LLMによる、見直しが必要かどうかの判定 |
 | 更新案 | | 「更新の提案」「修正案」としない。適用は人が決める |
-| 下書き | draft | `extract` と `propose_document` が作る新しい文書の案。「ドラフト」としない。ライフサイクルの `status: draft` とは別のもの |
+| 下書き | draft | `extract` と `propose_document` が作る新しい文書の案。「ドラフト」としない。段階の「下書き」（まだ確定していない文書、`status: draft` の文書）も同じ語で書くので、紛らわしい場合は「段階が下書きの文書」と書く |
 | 変更要求 | change request | |
 | 見積もり | `estimate` | 「見積り」としない。工数は「人時」で書く |
 | 議事録 | minutes | |
 | 最終更新 | `generated.at` | |
-| 進み具合 | `state` | `status`（ライフサイクル）と混同しない |
+| 進み具合 | `work_state` | 作業の進み具合。`status`（ライフサイクル）と混同しない |
+| 判断の状況 | `decision_state` | 承認、却下、保留など。値の意味は `adaptrace.yml` の `decision_states` で決める |
+| 段階 | phase | 文書の状態。下書き、更新中、固定、廃止の4つ（ADR-134）。記録から求め、キーには書かない |
+| 確定する | finalize | 書き換えない文書の内容を固定すること。記録は `finalized` |
 | 適用する | apply | 差分や更新案を「当てる」としない |
 | ディレクトリ | directory | 仕様と開発者向けのドキュメントでは「フォルダ」としない。利用者向けのドキュメント（`README.md`、`docs/guide/`）では「フォルダ」と書いてよい |
 | サーバー、ユーザー、メンテナー | | 長音を省かない |

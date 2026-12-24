@@ -4,10 +4,11 @@
 // (dependency_versions). What the documents that depend on it see is its
 // version, which only a generated written moves (versionOf in version.ts).
 
-import type { Bundle } from "./bundle";
+import { type Bundle, withFiles } from "./bundle";
 import type { Frontmatter } from "./frontmatter";
 import { withBaseline } from "./hash";
-import { type SeenMode, withRefreshedSeen, withSeen } from "./seen";
+import { lifecycle } from "./lifecycle";
+import { type LookMode, writeLooks } from "./look";
 
 export type RecordKind =
   // The person reviewed the document against its dependencies, with no
@@ -22,14 +23,13 @@ export type RecordKind =
   // stamp (generated), a draft's link, assess's generated proposal.
   | "changed"
   // A review request written: link without --reviewed, a sync import
-  // that only adds dependencies (ADR-096), the documents supersede
-  // relinks. No change of meaning, no review.
+  // that only adds dependencies (ADR-096). No change of meaning, no
+  // review.
   | "requested"
   // Dependencies removed alone: a link that only removes (ADR-090), a
   // sync import that only removes them (ADR-096). No change of meaning.
   | "unlinked"
-  // Another edit: set, the sync import, propose_update, supersede's new
-  // document.
+  // Another edit: set, the sync import, propose_update.
   | "edited"
   // A new document: new, extract, meeting, sync's new tasks,
   // propose_document.
@@ -91,30 +91,21 @@ export function reviewsDependencies(kind: RecordKind): boolean {
   return RECORD_RULES[kind].dependencies === "all" && kind !== "created";
 }
 
-// The document with content_sha256 written, and the entries of
-// dependency_versions written for the content before moved to it
-// (ADR-092). Null when it cannot be written safely.
+// The document with content_sha256 written. Null when it cannot be written
+// safely.
 export function withRecordedContent(text: string, path: string): string | null {
-  const out = withBaseline(text, path);
-  return out === null ? null : withRefreshedSeen(text, out);
+  return withBaseline(text, path);
 }
 
-// What the write records in dependency_versions. `before` is the
-// frontmatter before the write (null for a new document); `also`, the
-// dependencies a "kept" write takes at their version now (those a draft
-// is written against).
-export function seenModeOf(
-  kind: RecordKind,
-  before: Frontmatter | null,
-  also: string[] = [],
-): SeenMode {
-  // A new document is no review: what its check leaves out is written
-  // too (ADR-094).
+// What the write does to dependency_versions. `before` is the frontmatter
+// before the write (null for a new document).
+function lookModeOf(kind: RecordKind, before: Frontmatter | null): LookMode {
   return kind === "created"
     ? { kind: "created" }
-    : RECORD_RULES[kind].dependencies === "all"
-      ? { kind: "review", also }
-      : { kind: "edit", before, also };
+    : {
+        kind: RECORD_RULES[kind].dependencies === "all" ? "review" : "edit",
+        before,
+      };
 }
 
 // The document with dependency_versions written as the write records it,
@@ -126,30 +117,27 @@ export function withRecordedDependencies(
   bundle: Bundle,
   kind: RecordKind,
   before: Frontmatter | null,
-  also: string[] = [],
 ): string | null {
-  return withSeen(text, path, bundle, seenModeOf(kind, before, also));
+  return writeLooks(text, path, lifecycle(bundle), lookModeOf(kind, before));
 }
 
-// Both, for a write of one document: content first (it reads the hash the
-// text had), then the dependencies.
+// Both, for a write of one document: content first, as an entry tells the
+// content it was written for.
 export function withRecord(
   text: string,
   path: string,
   bundle: Bundle,
   kind: RecordKind,
   before: Frontmatter | null,
-  also: string[] = [],
 ): { text: string } | { error: "content" | "dependencies" } {
   const content = withRecordedContent(text, path);
   if (content === null) return { error: "content" };
   const recorded = withRecordedDependencies(
     content,
     path,
-    bundle,
+    withFiles(bundle, [{ path, text: content }]),
     kind,
     before,
-    also,
   );
   if (recorded === null) return { error: "dependencies" };
   return { text: recorded };

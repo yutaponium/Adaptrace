@@ -1,19 +1,20 @@
 ---
 type: Decision
 title: 書き込みの入口で文書の形式を1回だけ検査し、規則はバンドルのデータ形式の版で選ぶ
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-008-okf-alignment.md
   - /decisions/adr-064-content-hash.md
   - /decisions/adr-075-release-v2.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:56:27Z }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, sha256: { frontmatter: "v1:cf59a06955463403f42b5e9b79c344272b47fee6f3d8793e4ea12df353ea5e69", body: "v1:920623bde6cd2c5e93a6c2832bf22a694b2ff91f2fc2a87ed2d20753caebe4b8" } }
-content_sha256: { frontmatter: "v1:cf59a06955463403f42b5e9b79c344272b47fee6f3d8793e4ea12df353ea5e69", body: "v1:920623bde6cd2c5e93a6c2832bf22a694b2ff91f2fc2a87ed2d20753caebe4b8" }
+content_sha256: { frontmatter: "v2:b8b264e84773cdc3101ab998447ed4df1e3c244fb44cdc8d7af560b706e10186", body: "v2:920623bde6cd2c5e93a6c2832bf22a694b2ff91f2fc2a87ed2d20753caebe4b8" }
 dependency_versions:
-  /decisions/adr-008-okf-alignment.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: cf59a069/920623bd }
-  /decisions/adr-064-content-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, of: cf59a069/920623bd }
-  /decisions/adr-075-release-v2.md: { by: claude-code/claude-opus-5-5, at: 2026-12-07T15:14:39Z, of: cf59a069/920623bd }
+  /decisions/adr-008-okf-alignment.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: b8b264e8/920623bd }
+  /decisions/adr-064-content-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, of: b8b264e8/920623bd }
+  /decisions/adr-075-release-v2.md: { by: claude-code/claude-opus-5-5, at: 2026-12-07T15:14:39Z, of: b8b264e8/920623bd }
 ---
 
 # 書き込みの入口で文書の形式を1回だけ検査し、規則はバンドルのデータ形式の版で選ぶ

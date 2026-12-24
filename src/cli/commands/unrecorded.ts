@@ -21,7 +21,7 @@ export async function runUnrecorded({
   if (values.root !== undefined && !(await isDirectory(values.root))) {
     throw new UsageError(`--root '${values.root}' is not a directory`);
   }
-  const bundle = await openBundle(bundleDir);
+  const bundle = await openBundle(bundleDir, true);
   const result = unrecorded(bundle, values.root);
   if ("error" in result) throw failure(result);
   console.log(

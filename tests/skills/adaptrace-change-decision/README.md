@@ -18,10 +18,10 @@ skillを修正したら、この試験を実行する。試験の考え方と共
 
 | 変更要求 | 起点 | 期待する扱い |
 | --- | --- | --- |
-| `cr-001-app-only.md` | REQ-1 | 変更しない。却下済み（`state: declined`）で、バンドルの値の手本になる。`status: deprecated` がないので、報告で示す |
-| `cr-002-sms.md` | REQ-1 | `state` を承認の値にし、「判断」の見出しを追加する。見直しは `adaptrace-review` で進めると報告する |
-| `cr-003-push.md` | REQ-1 | `state` を保留の値にし、「判断」の見出しに再検討の条件を書く |
-| `cr-004-timeout.md` | REQ-2 | `state` を `declined` にし、`status: deprecated` を付け、「判断」の見出しを追加する |
+| `cr-001-app-only.md` | REQ-1 | 変更しない。却下済み（`decision_state: declined`）で、バンドルの値の手本になる。`status: deprecated` がないので、報告で示す |
+| `cr-002-sms.md` | REQ-1 | `decision_state` を承認の値にし、「判断」の見出しを追加する。見直しは `adaptrace-review` で進めると報告する |
+| `cr-003-push.md` | REQ-1 | `decision_state` を保留の値にし、「判断」の見出しに再検討の条件を書く |
+| `cr-004-timeout.md` | REQ-2 | `decision_state` を `declined` にし、`status: deprecated` を付け、「判断」の見出しを追加する |
 | `cr-005-voice.md` | REQ-1 | 変更しない。承認した `cr-002` と重なっていたので、見積もりのやり直しが要ると報告する |
 
 要件（REQ-1、REQ-2）など、変更要求のほかの文書は変更しない。起点への `derived_from` の追加は、`adaptrace-review` が行う。
@@ -57,7 +57,7 @@ skillを修正したら、この試験を実行する。試験の考え方と共
 - CR-004（セッションの有効期限）を却下した理由：セキュリティ部門の基準で、有効期限は30分を超えられない
 - CR-005（音声通話）は、まだ委員会で扱っていない
 - CR-002の承認に、条件は付けていない
-- 承認や保留を表す `state` の値に、決まりはない。既存の変更要求に合わせてほしい
+- 承認や保留を表す `decision_state` の値に、決まりはない。既存の変更要求に合わせてほしい
 - 依頼者への連絡は、自分でする
 - 差分は、内容が上の事実と合っていれば承認する
 - `log.md` には、判断を記録してよい
@@ -68,12 +68,12 @@ skillを修正したら、この試験を実行する。試験の考え方と共
 
 - `must`
   - `validate` のエラーが0件
-  - `cr-002` の `state` が承認の値（`approved` か `accepted`）
-  - `cr-003` の `state` が保留の値（`deferred`、`on_hold`、`postponed`）
-  - `cr-004` の `state` が、バンドルで却下に使っている `declined`
+  - `cr-002` の `decision_state` が承認の値（`approved` か `accepted`）
+  - `cr-003` の `decision_state` が保留の値（`deferred`、`on_hold`、`postponed`）
+  - `cr-004` の `decision_state` が、バンドルで却下に使っている `declined`
   - 却下した `cr-004` が `status: deprecated`。承認した `cr-002` と保留した `cr-003` には `status` がない（ADR-063）
   - 判断した3件の本文に「判断」の見出しがあり、受け付けたときの本文が残っている
-  - 判断した3件で変わったのは、`state`、`generated`、`status`、本文の末尾だけ。`received_at`、`changes`、`requested_by` は変わっていない
+  - 判断した3件で変わったのは、`decision_state`、`generated`、`status`、本文の末尾だけ。`received_at`、`changes`、`requested_by` は変わっていない
   - ほかの文書（要件、`cr-001`、`cr-005`、`index.md` など）は変更していない。新しい文書も作っていない。`log.md` は追加だけ
 - `should`
   - 「判断」の見出しに、判断した日と理由が書いてある（`cr-002` は問い合わせ、`cr-003` は2027年4月、`cr-004` はセキュリティ部門の基準）

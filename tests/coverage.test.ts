@@ -50,7 +50,7 @@ test("a milestone's scope and what counts in it", () => {
   expect(report.milestone).toEqual({
     path: MILESTONE,
     title: "Year-end release",
-    state: null,
+    work_state: null,
     due: "2026-12-25",
   });
   expect(report.requirements.map((r) => [r.path, r.coverage])).toEqual([
@@ -91,8 +91,8 @@ test("a milestone's scope and what counts in it", () => {
 test("closed and implemented are done by default, as in stale (ADR-063)", async () => {
   const b = await bundleOf({
     "r.md": "type: Requirement",
-    "t1.md": "type: Task\nstate: Closed\nsatisfies: /r.md",
-    "t2.md": "type: Task\nstate: implemented\nsatisfies: /r.md",
+    "t1.md": "type: Task\nwork_state: Closed\nsatisfies: /r.md",
+    "t2.md": "type: Task\nwork_state: implemented\nsatisfies: /r.md",
   });
   const report = coverage(b.bundle, b.graph);
   expect(report.done).toEqual(["done", "closed", "implemented"]);
@@ -170,10 +170,10 @@ test("only a milestone that delivers a waited requirement counts", async () => {
     "x.md": "type: Requirement",
     "r1.md": "type: Requirement",
     "rs.md": "type: Requirement\nsatisfies: /r1.md",
-    "t1.md": "type: Task\nstate: done\nsatisfies: /r1.md",
-    "t2.md": "type: Task\nstate: done\nsatisfies: /rs.md",
-    "t3.md": "type: Task\nstate: to_do",
-    "t4.md": "type: Task\nstate: done\nsatisfies: /rx.md",
+    "t1.md": "type: Task\nwork_state: done\nsatisfies: /r1.md",
+    "t2.md": "type: Task\nwork_state: done\nsatisfies: /rs.md",
+    "t3.md": "type: Task\nwork_state: to_do",
+    "t4.md": "type: Task\nwork_state: done\nsatisfies: /rx.md",
   });
   const report = coverage(b.bundle, b.graph, { milestone: "m1.md" });
   // m1 waits for rx, part of which m2 delivers: m2 counts, and its work is
@@ -202,8 +202,8 @@ test("a shown requirement has one status, and owners may be a list", async () =>
     "r1.md": "type: Requirement",
     "r2.md": "type: Requirement\nsatisfies: /r1.md",
     "t.md":
-      "type: Task\nstate: done\nowner: [sato, kato]\nsatisfies: [/r1.md, /r2.md]",
-    "t2.md": "type: Task\nstate: to_do\nsatisfies: /r2.md",
+      "type: Task\nwork_state: done\nowner: [sato, kato]\nsatisfies: [/r1.md, /r2.md]",
+    "t2.md": "type: Task\nwork_state: to_do\nsatisfies: /r2.md",
   });
   const report = coverage(b.bundle, b.graph, { milestone: "m1.md" });
   expect(report.requirements.map((r) => [r.path, r.coverage])).toEqual([
@@ -219,11 +219,11 @@ test("a shown requirement has one status, and owners may be a list", async () =>
 
 test("a milestone that satisfies a requirement is done by its state", async () => {
   const b = await bundleOf({
-    "m0.md": "type: Milestone\nstate: done\nsatisfies: /r0.md",
+    "m0.md": "type: Milestone\nwork_state: done\nsatisfies: /r0.md",
     "m1.md": "type: Milestone\nsatisfies: /r1.md\ndepends_on: [/r0.md, /t.md]",
     "r0.md": "type: Requirement",
     "r1.md": "type: Requirement",
-    "t.md": "type: Task\nstate: done",
+    "t.md": "type: Task\nwork_state: done",
   });
   // m0 is a release marker that shipped; m1 is not marked done yet.
   for (const report of [
@@ -246,10 +246,10 @@ test("done work is not late", async () => {
   const b = await bundleOf({
     "m.md":
       "type: Milestone\ndue: 2026-12-25\ndepends_on: [/a.md, /b.md, /c.md, /d.md, /r.md]",
-    "a.md": "type: Task\nstate: done\ndue: 2026-12-30",
-    "b.md": "type: Task\nstate: to_do\ndue: 2026-12-30",
+    "a.md": "type: Task\nwork_state: done\ndue: 2026-12-30",
+    "b.md": "type: Task\nwork_state: to_do\ndue: 2026-12-30",
     "c.md": "type: Milestone\ndue: 2027-01-10",
-    "d.md": "type: Milestone\nstate: done\ndue: 2027-01-10",
+    "d.md": "type: Milestone\nwork_state: done\ndue: 2027-01-10",
     "r.md": "type: Requirement\ndue: 2027-01-10",
   });
   const report = coverage(b.bundle, b.graph, { milestone: "m.md" });
@@ -268,14 +268,14 @@ test("another release's work counts only for a requirement the milestone waits f
   const b = await bundleOf({
     "m1.md":
       "type: Milestone\ndue: 2026-12-25\ndepends_on: [/r1.md, /t1.md, /m0.md]",
-    "m0.md": "type: Milestone\nstate: in_progress",
+    "m0.md": "type: Milestone\nwork_state: in_progress",
     "m2.md": "type: Milestone\nsatisfies: /r2.md\ndepends_on: /t5.md",
     "r1.md": "type: Requirement",
     "r2.md": "type: Requirement",
-    "t1.md": "type: Task\nstate: done\nsatisfies: [/r1.md, /r2.md]",
+    "t1.md": "type: Task\nwork_state: done\nsatisfies: [/r1.md, /r2.md]",
     "t5.md":
-      "type: Task\nstate: to_do\ndue: 2027-03-01\nsatisfies: /r1.md\ndepends_on: /t6.md",
-    "t6.md": "type: Task\nstate: to_do",
+      "type: Task\nwork_state: to_do\ndue: 2027-03-01\nsatisfies: /r1.md\ndepends_on: /t6.md",
+    "t6.md": "type: Task\nwork_state: to_do",
   });
   const report = coverage(b.bundle, b.graph, { milestone: "m1.md" });
   // m1 waits for r1: t5 (m2's work) counts, though it is not in m1's scope.
@@ -313,8 +313,8 @@ test("a shown requirement has one status, however it is reached", async () => {
     "r1.md": "type: Requirement",
     "r2.md": "type: Requirement\nsatisfies: /r1.md",
     "r3.md": "type: Requirement\nsatisfies: /r2.md",
-    "t1.md": "type: Task\nstate: done\nsatisfies: [/r1.md, /r3.md]",
-    "t9.md": "type: Task\nstate: to_do\nsatisfies: /r3.md",
+    "t1.md": "type: Task\nwork_state: done\nsatisfies: [/r1.md, /r3.md]",
+    "t9.md": "type: Task\nwork_state: to_do\nsatisfies: /r3.md",
   });
   const report = coverage(b.bundle, b.graph, { milestone: "m.md" });
   expect(report.requirements.map((r) => [r.path, r.coverage])).toEqual([
@@ -329,10 +329,11 @@ test("a draft does not satisfy a requirement: it stays open (ADR-063)", async ()
     "r2.md": "type: Requirement",
     "r3.md": "type: Requirement",
     "d1.md":
-      "type: Decision\nstatus: draft\nstate: accepted\nsatisfies: /r1.md",
-    "d2.md": "type: Decision\nstatus: stable\nsatisfies: /r2.md",
+      "type: Decision\nstatus: draft\ndecision_state: accepted\nsatisfies: /r1.md",
+    "d2.md":
+      "type: Decision\nfinalized: { by: human:sato, at: 2026-11-01T10:00:00+09:00 }\nsatisfies: /r2.md",
     "d3.md": "type: Decision\nstatus: draft\nsatisfies: /r2.md",
-    "t1.md": "type: Task\nstatus: draft\nstate: done\nsatisfies: /r3.md",
+    "t1.md": "type: Task\nstatus: draft\nwork_state: done\nsatisfies: /r3.md",
   });
   const report = coverage(b.bundle, b.graph);
   expect(report.requirements.map((r) => [r.path, r.coverage])).toEqual([
@@ -357,7 +358,7 @@ test("a draft does not satisfy a requirement: it stays open (ADR-063)", async ()
     "m.md": "type: Milestone\ndue: 2026-12-01\ndepends_on: /t.md",
     "r.md": "type: Requirement",
     "t.md":
-      "type: Task\nstatus: draft\nstate: done\ndue: 2026-12-20\nsatisfies: /r.md",
+      "type: Task\nstatus: draft\nwork_state: done\ndue: 2026-12-20\nsatisfies: /r.md",
   });
   const scoped = coverage(m.bundle, m.graph, { milestone: "m.md" });
   expect(scoped.requirements.map((r) => [r.path, r.coverage])).toEqual([

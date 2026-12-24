@@ -8,7 +8,6 @@ import { type Bundle, type Concept, withFiles } from "../core/bundle";
 import {
   type BundleConfig,
   configProblem,
-  FORMAT,
   notMigrated,
   readConfig,
 } from "../core/config";
@@ -16,9 +15,11 @@ import { buildGraph } from "../core/graph";
 import {
   BASELINE_KEY,
   baselineHash,
+  contentShapeProblem,
   HASH_METHOD,
   type HashMethod,
   hashable,
+  OLDER_METHOD,
   recordHash,
   safeBaseline,
 } from "../core/hash";
@@ -65,6 +66,9 @@ export type Remedy =
   // What no command can fix: validate's errors, a frontmatter that cannot
   // be read or edited safely, the records given for a new document.
   | { kind: "hand"; fix: string }
+  // A hash an earlier version wrote, in a bundle of this format: migrate on
+  // the whole bundle writes it anew (ADR-149).
+  | { kind: "older" }
   // A record a later version wrote: that version reads it.
   | { kind: "update" };
 
@@ -80,11 +84,17 @@ function recordIssue(concept: Concept, method = HASH_METHOD): FormIssue | null {
   if (
     issue !== null &&
     issue.remedy.kind !== "update" &&
+    issue.remedy.kind !== "older" &&
     !hashable(
       [...concept.frontmatterLines, ""].join("\n") + concept.body,
       method,
     )
   ) {
+    const shape = contentShapeProblem(
+      concept.frontmatterLines.slice(1, -1),
+      concept.frontmatter,
+      method,
+    );
     return {
       path: concept.path,
       reason: `${issue.reason}, and its content keys are not in the simple forms (non-json-content)`,
@@ -92,8 +102,8 @@ function recordIssue(concept: Concept, method = HASH_METHOD): FormIssue | null {
         kind: "hand",
         fix:
           issue.remedy.kind === "hand"
-            ? `fix the content keys by hand as adaptrace validate shows; also ${issue.remedy.fix}`
-            : "fix the content keys by hand as adaptrace validate shows, then follow the advice for the rest",
+            ? `fix the content keys by hand (${shape}); also ${issue.remedy.fix}`
+            : `fix the content keys by hand (${shape}), then follow the advice for the rest`,
       },
     };
   }
@@ -112,6 +122,10 @@ function recordIssueOf(concept: Concept, method: HashMethod): FormIssue | null {
       reason: "it has a hash of a method a later version wrote",
       remedy: { kind: "update" },
     };
+  }
+  // One a merge brought in: nothing is recorded beside it either.
+  if (base.kind === "older-method") {
+    return { path, reason: OLDER_METHOD, remedy: { kind: "older" } };
   }
   // Every record entry, latest or not, in the form the commands read: one
   // without by, or with an at that has no time or UTC offset, is not
@@ -247,14 +261,8 @@ export function formIssues(
   } = {},
 ): FormIssue[] {
   const wanted = paths === undefined ? null : new Set(paths);
-  const errors = new Set(
-    options.errors === false
-      ? []
-      : withErrors(
-          bundle,
-          paths === undefined ? [...bundle.concepts.keys()] : [...paths],
-        ),
-  );
+  const errors =
+    options.errors === false ? new Map<string, string[]>() : errorsIn(bundle);
   const issues: FormIssue[] = [];
   const notMigrated = options.migrated !== true && unmigrated(bundle.root);
   // A file whose frontmatter cannot be read is no concept: validate
@@ -264,18 +272,19 @@ export function formIssues(
     issues.push({
       path: e.path,
       reason: VALIDATE_ERRORS,
-      remedy: { kind: "hand", fix: "fix them first" },
+      remedy: { kind: "hand", fix: fixErrors([e.message]) },
     });
   }
   for (const concept of bundle.concepts.values()) {
     if (wanted !== null && !wanted.has(concept.path)) continue;
     // validate's errors first: they are fixed by hand before anything
     // else, and a record issue would hide them.
-    if (errors.has(concept.path)) {
+    const found = errors.get(concept.path);
+    if (found !== undefined) {
       issues.push({
         path: concept.path,
         reason: VALIDATE_ERRORS,
-        remedy: { kind: "hand", fix: "fix them first" },
+        remedy: { kind: "hand", fix: fixErrors(found) },
       });
       continue;
     }
@@ -353,6 +362,13 @@ export function refusalOf(root: string, issue: FormIssue): Refusal {
       );
     case "hand":
       return refusal("record-to-fix", path, message);
+    case "older":
+      return refusal(
+        "older-hash-method",
+        path,
+        message,
+        migrateBundleCommand(root),
+      );
     case "update":
       return refusal("record-from-later-version", path, message);
   }
@@ -426,17 +442,6 @@ export function unmigrated(root: string): boolean {
   return notMigrated(readConfig(root));
 }
 
-// For the commands that compare a document with its dependencies (stale,
-// impact, progress): a bundle not migrated to this format has no
-// dependency_versions (ADR-088), so its documents are listed against every
-// dependency. Null when it is migrated, or newer.
-export function compareWarning(root: string): string | null {
-  if (notMigrated(readConfig(root))) {
-    return `the bundle is not migrated to data format ${FORMAT}, so dependency_versions is missing: a document is listed as older than each dependency with content_sha256, and a dependency without it is not compared: run ${migrateBundleCommand(root)}`;
-  }
-  return null;
-}
-
 // configIssue as a refusal (ADR-107).
 export function configRefusal(bundle: Bundle): Failure | null {
   return configRefusalOf(bundle.root, readConfig(bundle.root));
@@ -454,13 +459,17 @@ export function configRefusalOf(
   return { ...why(problem.code, null, command), error: problem.message };
 }
 
-// The refusal for a bundle of a newer data format, or null: for every
-// command and tool that opens a bundle, reading ones too (ADR-141). This
-// version would read its keys by the wrong rules and show no problem. The
-// other states are left to the commands that write.
-export function newerFormatRefusal(root: string): Failure | null {
+// The refusal for a bundle of another data format, or of none, or null: for
+// every command and tool that opens a bundle, reading ones too (ADR-141).
+// This version would read its keys by the wrong rules and show no problem.
+// `older` lets one that is not migrated yet pass: for what brings it here, or
+// reads no key that changed. A setting that does not read is left to the
+// commands that need it.
+export function formatRefusal(root: string, older = false): Failure | null {
   const config = readConfig(root);
-  return config.state === "newer" ? configRefusalOf(root, config) : null;
+  return config.state === "newer" || (!older && notMigrated(config))
+    ? configRefusalOf(root, config)
+    : null;
 }
 
 // Why no document of the bundle may be written, from its adaptrace.yml,
@@ -492,10 +501,15 @@ export function adviceOf(issue: { remedy: Remedy }): string {
       return reviewedAdvice;
     case "hand":
       return remedy.fix;
+    case "older":
+      return olderAdvice;
     case "update":
       return "update Adaptrace to the version that wrote it";
   }
 }
+
+export const olderAdvice =
+  "run adaptrace migrate on the whole bundle; where its content changed after its record, record that first with adaptrace migrate <document> --stamp or --reviewed";
 
 // The advice for `concept`, or null when it follows the rules (apart from
 // validate's errors): for validate's messages.
@@ -519,19 +533,43 @@ function beforeMigration(issue: FormIssue): FormIssue {
 }
 
 // The documents among `paths` that validate reports an error for: they
-// are fixed first, as new and supersede do. A dependency whose document is
+// are fixed first, as new does. A dependency whose document is
 // gone is not: the record comes first, and link removes it after (it
 // refuses a document changed without a record), as review records it.
 export function withErrors(bundle: Bundle, paths: string[]): string[] {
-  const errors = new Set(
-    validate(bundle)
-      .filter((i) => i.severity === "error" && i.code !== "dependency-target")
-      .map((i) => i.file),
-  );
+  const errors = errorsIn(bundle);
+  return paths.filter((p) => errors.has(p));
+}
+
+// The errors themselves are told, as validate opens no bundle of an earlier
+// format.
+export const fixErrors = (messages: readonly string[]) =>
+  `fix them first: ${messages.join("; ")}`;
+
+// What those errors are, by document.
+export function errorsIn(bundle: Bundle): Map<string, string[]> {
+  const errors = new Map<string, string[]>();
+  const add = (path: string, message: string) =>
+    errors.set(path, [...(errors.get(path) ?? []), message]);
+  const issues = validate(bundle).filter((i) => i.severity === "error");
+  for (const i of issues) {
+    if (i.code !== "dependency-target") add(i.file, i.message);
+  }
   // Other dependency-target errors (a URL, a path outside the bundle, a
   // file that is not a document) still stop it.
-  for (const u of buildGraph(bundle).unresolved) {
-    if (u.kind !== "references" && u.reason !== "missing") errors.add(u.from);
+  const wrong = new Set(
+    buildGraph(bundle).unresolved.flatMap((u) =>
+      u.kind !== "references" && u.reason !== "missing" ? [u.from] : [],
+    ),
+  );
+  for (const path of wrong) {
+    const told = issues.filter(
+      (i) => i.file === path && i.code === "dependency-target",
+    );
+    if (told.length === 0 && !errors.has(path)) {
+      add(path, "a dependency is not a document");
+    }
+    for (const i of told) add(path, i.message);
   }
-  return paths.filter((p) => errors.has(p));
+  return errors;
 }

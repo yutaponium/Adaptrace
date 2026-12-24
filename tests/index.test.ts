@@ -35,7 +35,7 @@ const doc = (title: string) =>
 async function bundle() {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-index-"));
   dirs.push(dir);
-  await writeFile(join(dir, "adaptrace.yml"), "format: 2\n");
+  await writeFile(join(dir, "adaptrace.yml"), "format: 3\n");
   await writeFile(
     join(dir, "index.md"),
     '---\nokf_version: "0.2"\n---\n\n# B\n\n* [Tasks](tasks/index.md)\n',

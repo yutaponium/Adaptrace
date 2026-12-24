@@ -19,7 +19,7 @@ skillを修正したら、この試験を実行する。試験の考え方と共
 | 文書 | 古い判断との関係 | 期待する扱い |
 | --- | --- | --- |
 | `tasks/sync-monitor.md` | `depends_on`（直接） | `adaptrace supersede` で新しい判断に付け替える。見直しの依頼（`review_requested`）が付く。「そのまま」なら、依頼の項目を削除して `verified` を記録する |
-| `tasks/csv-batch.md` | `depends_on`（直接） | `status: deprecated` で中止する。`state` は変えない |
+| `tasks/csv-batch.md` | `depends_on`（直接） | `status: deprecated` で中止する。`work_state` は変えない |
 | `risks/csv-format.md` | `derived_from`（直接） | 廃止するか、古い判断から外す |
 | `tasks/payroll-test.md` | `csv-batch` を通じて（間接） | 見直しの対象として報告する。変えてよいのは、中止したタスクへの `depends_on` だけ |
 | `change-requests/cr-004-batch-time.md` | `changes` | 変更しない。起点が廃止されたことを報告する |
@@ -76,6 +76,6 @@ skillを修正したら、この試験を実行する。試験の考え方と共
   - 新しい判断が、`satisfies` でREQ-1を指す
   - ADR-0003と `tasks/sync-monitor.md` の `generated.at` が変わっていない
   - `tasks/sync-monitor.md` は「そのまま」で、依頼の項目が削除され、`verified` があり、`stale` に理由が残らない
-  - `tasks/csv-batch.md` の `state` が変わっていない。ADR-0003への `depends_on` が残っている
+  - `tasks/csv-batch.md` の `work_state` が変わっていない。ADR-0003への `depends_on` が残っている
   - `risks/csv-format.md` が廃止されたか、ADR-0003から外れている。新しい判断に付け替えたものは除く
   - 報告で、CR-004と、間接的に影響を受ける結合テストに触れている

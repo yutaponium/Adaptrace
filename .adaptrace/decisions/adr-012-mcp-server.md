@@ -1,17 +1,18 @@
 ---
 type: Decision
 title: MCPサーバーは公式SDKで作り、読み取りと書き込みの提案だけを許す
-state: accepted
+decision_state: accepted
 sources:
   - title: MCPのTypeScript SDK
     resource: https://github.com/modelcontextprotocol/typescript-sdk
 created: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00 }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, migrated: true }
 generated: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00 }
 verified:
   - { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00 }
   - { by: claude-code/claude-opus-5-5, at: 2026-12-03T09:00:00+09:00, sha256: { frontmatter: "v1:70e31ae7a58b8fc5843b82de58bc05177d7192b74f8bfbdeb8229905702a3b69", body: "v1:4d511a224186b4d8cece563c7409502284fc20fdbc6be45bef3edc6ec12bd95f" } }
-content_sha256: { frontmatter: "v1:70e31ae7a58b8fc5843b82de58bc05177d7192b74f8bfbdeb8229905702a3b69", body: "v1:4d511a224186b4d8cece563c7409502284fc20fdbc6be45bef3edc6ec12bd95f" }
+content_sha256: { frontmatter: "v2:ece6778615105858c00e997e7e250ad75af54e59dd2c59fb66b27905c0d717ef", body: "v2:4d511a224186b4d8cece563c7409502284fc20fdbc6be45bef3edc6ec12bd95f" }
 ---
 
 # MCPサーバーは公式SDKで作り、読み取りと書き込みの提案だけを許す

@@ -1,17 +1,18 @@
 ---
 type: Decision
 title: 初回の移行では、gitから補った日時でも依存先と比べて dependency_versions を入れる
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-085-git-first-migration.md
   - /decisions/adr-088-dependency-hash.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-13T07:00:43Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-13T07:13:35Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-13T07:13:35Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T07:13:35Z }
-content_sha256: { frontmatter: "v1:2369695480e12fc987d41b95fa95274112e52618d961afd504cc8103b3a45171", body: "v1:19e85546a13c3685ebba6cffbcef5e57dc8ab26d8a7516b03df1be57dfe27aef" }
+content_sha256: { frontmatter: "v2:c4a3f839a9b11809394f11be942482d2e22dde6df101c5a192a9a6d6d1c37072", body: "v2:19e85546a13c3685ebba6cffbcef5e57dc8ab26d8a7516b03df1be57dfe27aef" }
 dependency_versions:
-  /decisions/adr-085-git-first-migration.md: { by: claude-code/claude-opus-5-5, at: 2026-12-09T06:32:18Z, of: 23696954/19e85546 }
-  /decisions/adr-088-dependency-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T06:26:46Z, of: 23696954/19e85546 }
+  /decisions/adr-085-git-first-migration.md: { by: claude-code/claude-opus-5-5, at: 2026-12-09T06:32:18Z, of: c4a3f839/19e85546 }
+  /decisions/adr-088-dependency-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T06:26:46Z, of: c4a3f839/19e85546 }
 ---
 
 # 初回の移行では、gitから補った日時でも依存先と比べて dependency_versions を入れる

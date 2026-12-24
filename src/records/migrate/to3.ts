@@ -16,7 +16,13 @@ import {
   parseDocument,
   safeEdit,
 } from "../../core/frontmatter";
-import { BASELINE_KEY, hashable, safeBaseline, V2 } from "../../core/hash";
+import {
+  BASELINE_KEY,
+  baselineHash,
+  hashable,
+  safeBaseline,
+  V2,
+} from "../../core/hash";
 import { copiesOf, type Lifecycle, lifecycleOf } from "../../core/lifecycle";
 import { entryOf, lookOf, readEntry } from "../../core/look";
 import { DONE_STATES, isDoneState } from "../../core/schema";
@@ -33,14 +39,17 @@ import { raisedConfig } from "./config";
 import { planBaselines, planSeen } from "./format2/baselines";
 import * as format2 from "./format2/hash";
 import { dependencyState, propagatingTargets, seenOf } from "./format2/seen";
-import { isRetired } from "./format2/standing";
+import { isRetired, retiredBefore } from "./format2/standing";
+import { planKept } from "./format3";
 import { gitReady } from "./git";
+import { leftOver } from "./named";
 import {
   type Confirm,
   type MigrateChange,
   type MigratePlan,
   type MigrateRefusal,
   merge,
+  type Read,
   type Skipped,
 } from "./plan";
 import {
@@ -52,8 +61,6 @@ import {
   type Settings,
 } from "./refuse3";
 import { meaningChanges } from "./verify";
-
-type Read = (path: string) => string;
 
 const NOT_GIT =
   "not a git repository: make a copy of the bundle, to go back to if the migration stops part way, then give --no-git";
@@ -77,11 +84,11 @@ export function planFormat3(
   bundle: Bundle,
   read: Read,
   stamp: Stamp,
-  { noGit }: { noGit: boolean },
+  { noGit, from }: { noGit: boolean; from: 2 | 3 },
 ): MigratePlan | Failure {
   const refused: MigrateRefusal[] = [];
-  const config = raisedConfig(bundle, 3, 2);
-  if ("error" in config) {
+  const config = from === 3 ? null : raisedConfig(bundle, 3, 2);
+  if (config !== null && "error" in config) {
     refused.push(
       refuse(
         "unsafe-edit",
@@ -123,14 +130,30 @@ export function planFormat3(
   const readNow = (path: string) => changes.get(path)?.text ?? read(path);
   const baselines = planBaselines(bundle, read, stamp);
   merge(changes, baselines, "baseline");
+  // In a bundle of format 3, the documents of format 2 that a merge brought in,
+  // and no other (ADR-149).
+  const mine = (concept: Concept | undefined) =>
+    from === 2 ||
+    baselineHash(concept?.frontmatter, V2).kind === "older-method";
   if (baselines.length > 0) {
     const hashed = new Set(baselines.map((c) => c.path));
-    merge(changes, planSeen(current(), readNow, notes, hashed), "dependencies");
+    const now = current();
+    merge(
+      changes,
+      // The others have the entries of format 3 already: planKept, below.
+      planSeen(now, readNow, notes, hashed).filter((c) =>
+        mine(now.concepts.get(c.path)),
+      ),
+      "dependencies",
+    );
   }
   const before = current();
+  const only = new Set(
+    [...before.concepts.values()].filter(mine).map((c) => c.path),
+  );
 
   const plan = {
-    from: 2,
+    from,
     to: 3,
     changes: [] as MigrateChange[],
     config: null,
@@ -140,27 +163,31 @@ export function planFormat3(
     confirm: [] as Confirm[],
     next: null,
   };
-  refused.push(...documentRefusals(before));
+  refused.push(...documentRefusals(before, only, from));
   if (!recordTypes.ok || !decisionStates.ok) return plan;
   const settings: Settings = {
     recordTypes: recordTypes.value,
     decisionStates: decisionStates.value,
   };
-  refused.push(...replacementRefusals(before, settings));
-  plan.confirm = toConfirm(before, settings);
+  refused.push(...replacementRefusals(before, settings, only));
+  const retired = retiredBefore(before, only);
+  plan.confirm = toConfirm(before, settings, only, retired);
   // The steps are tried even so, for the texts that cannot be written: they are
   // told with the rest. What they plan is not used then.
   const told = refused.length > 0;
 
-  // One step in every document it concerns. A text that would not read back as
+  // One step in every document it concerns: of those to migrate, but where
+  // others are given. A text that would not read back as
   // meant, or lose a comment, is a reason too. No name: no step of its own.
   const step = (
     name: MigrateChange["steps"][number] | null,
     key: string,
     edit: (concept: Concept, text: string) => string | null,
+    concerns: (path: string) => boolean = (path) => only.has(path),
   ) => {
     for (const concept of current().concepts.values()) {
       const { path } = concept;
+      if (!concerns(path)) continue;
       const text = readNow(path);
       const next = edit(concept, text);
       if (next === text) continue;
@@ -204,6 +231,7 @@ export function planFormat3(
   // By the documents as they were: state has just been moved.
   step("finalized", "finalized", ({ path }, text) => {
     const concept = before.concepts.get(path) as Concept;
+    if (Object.hasOwn(concept.frontmatter, "finalized")) return text;
     const fate = fateOf(concept, settings);
     if (fate !== "approved" && fate !== "rejected") return text;
     const rejected = fate === "rejected";
@@ -213,11 +241,19 @@ export function planFormat3(
     });
     return value === null ? text : withFinalized(text, value);
   });
-  const copies = copiesToWrite(lifecycle(), before);
-  step("copies", "superseded_by", ({ path }, text) => {
-    const by = copies.get(path);
-    return by === undefined ? text : safeEdit(text, { superseded_by: by });
-  });
+  const replaced = lifecycle();
+  const copies = copiesToWrite(replaced, before);
+  step(
+    "copies",
+    "superseded_by",
+    ({ path }, text) => {
+      const by = copies.get(path);
+      return by === undefined ? text : safeEdit(text, { superseded_by: by });
+    },
+    (path) =>
+      only.has(path) ||
+      (replaced.replacers.get(path) ?? []).some((p) => only.has(p)),
+  );
   step("hash", BASELINE_KEY, ({ path, frontmatter }, text) =>
     // One whose content cannot be hashed at all is refused already.
     Object.hasOwn(frontmatter, BASELINE_KEY) && hashable(text, V2)
@@ -230,27 +266,42 @@ export function planFormat3(
     // Not a mapping: refused already.
     const was = frontmatter[SEEN_KEY] ?? {};
     if (typeof was !== "object" || Array.isArray(was)) return text;
-    const next = seenAfter(before, lc, path);
+    const next = seenAfter(before, lc, path, retired);
     // How a dependency looks may not be told for a reason told before.
     if (next === null) return told ? text : null;
     return writeSeen(text, next, frontmatter[SEEN_KEY] ?? undefined);
   });
-  step(null, "modified", ({ path }, text) => {
-    if (!changes.has(path)) return text;
-    const next = withModifiedForward(text, stamp);
-    if (next === text) return text;
-    // A quoted key is not replaced, but written again beside it.
-    const back = parseDocument(next);
-    const modified = back.ok ? back.frontmatter?.modified : undefined;
-    const keys = frontmatterLines(next).filter((l) =>
-      /^["']?modified["']?\s*:/.test(l),
+  if (from === 3) {
+    // Whatever was reviewed against one that had no version yet stays so.
+    const hashed = new Set(baselines.map((c) => c.path));
+    merge(
+      changes,
+      planKept(bundle, current(), hashed, readNow, notes),
+      "dependencies",
     );
-    return keys.length === 1 &&
-      JSON.stringify(modified) === JSON.stringify({ ...stamp })
-      ? next
-      : null;
-  });
-  if (refused.length > 0 || "error" in config) return plan;
+  }
+  const written = new Set(changes.keys());
+  step(
+    null,
+    "modified",
+    ({ path }, text) => {
+      if (!changes.has(path)) return text;
+      const next = withModifiedForward(text, stamp);
+      if (next === text) return text;
+      // A quoted key is not replaced, but written again beside it.
+      const back = parseDocument(next);
+      const modified = back.ok ? back.frontmatter?.modified : undefined;
+      const keys = frontmatterLines(next).filter((l) =>
+        /^["']?modified["']?\s*:/.test(l),
+      );
+      return keys.length === 1 &&
+        JSON.stringify(modified) === JSON.stringify({ ...stamp })
+        ? next
+        : null;
+    },
+    (path) => written.has(path),
+  );
+  if (refused.length > 0 || (config !== null && "error" in config)) return plan;
   for (const c of changes.values()) {
     if (!onlyRecords(c.before, c.text)) {
       refused.push(
@@ -263,11 +314,16 @@ export function planFormat3(
     }
   }
   if (refused.length > 0) return plan;
-  for (const m of meaningChanges(before, lifecycle())) {
+  for (const m of meaningChanges(before, lifecycle(), only)) {
     refused.push(refuse("migration-changes-meaning", m.path, m.message));
   }
   if (refused.length > 0) return plan;
-  return { ...plan, changes: [...changes.values()], config };
+  return {
+    ...plan,
+    changes: [...changes.values()],
+    config,
+    ...(from === 3 ? leftOver(current(), notes, V2) : {}),
+  };
 }
 
 // The key the state of a document moves to (ADR-136), or null when its type
@@ -341,6 +397,7 @@ function seenAfter(
   before: Bundle,
   lc: Lifecycle,
   path: string,
+  retired: (path: string) => boolean,
 ): Record<string, object> | null {
   const concept = before.concepts.get(path) as Concept;
   const { frontmatter: fm } = concept;
@@ -355,7 +412,7 @@ function seenAfter(
     // Reviewed, or not compared: as it looks now. One retired is taken so
     // too, whatever its entry says, as v3.x never told of its changes; a
     // person confirms those (ADR-149).
-    if (hasRecord(concept) && (since === null || isRetired(before, target))) {
+    if (hasRecord(concept) && (since === null || retired(target))) {
       const told = lookOf(lc, target, path);
       if (!told.ok) return null;
       const entry = entryOf(told.look, own);
@@ -404,10 +461,16 @@ function onlyRecords(before: string, after: string): boolean {
 }
 
 // What only a person can tell, after the migration (FR-013).
-function toConfirm(bundle: Bundle, settings: Settings): Confirm[] {
+function toConfirm(
+  bundle: Bundle,
+  settings: Settings,
+  only: ReadonlySet<string>,
+  retired: (path: string) => boolean,
+): Confirm[] {
   const out: Confirm[] = [];
   for (const concept of bundle.concepts.values()) {
     const { path, frontmatter: fm } = concept;
+    if (!only.has(path)) continue;
     const tell = (kind: Confirm["kind"], message: string, about?: string[]) =>
       out.push({ kind, path, message, ...(about ? { about } : {}) });
     const state = fm.state ?? null;
@@ -424,7 +487,9 @@ function toConfirm(bundle: Bundle, settings: Settings): Confirm[] {
         `it is ${String(state)}, but what was decided about it is not known: it counts as undecided until that is recorded`,
       );
     }
-    const fate = fateOf(concept, settings);
+    const fate = Object.hasOwn(fm, "finalized")
+      ? "approved"
+      : fateOf(concept, settings);
     const recorded = Object.hasOwn(fm, BASELINE_KEY);
     if (
       fate === "undecided" &&
@@ -443,10 +508,8 @@ function toConfirm(bundle: Bundle, settings: Settings): Confirm[] {
         "it has no generated with by and at, so by whom and when it was finalized is not known: it becomes a draft",
       );
     }
-    if (isRetired(bundle, path)) continue;
-    const gone = propagatingTargets(bundle, fm, path).filter((t) =>
-      isRetired(bundle, t),
-    );
+    if (retired(path)) continue;
+    const gone = propagatingTargets(bundle, fm, path).filter(retired);
     if (gone.length > 0) {
       tell(
         "retired-dependency",

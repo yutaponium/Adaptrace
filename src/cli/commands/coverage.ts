@@ -3,8 +3,9 @@ import { coverage, isWorkType } from "../../analysis/coverage";
 import { buildGraph } from "../../core/graph";
 import { findConcept } from "../../core/impact";
 import { isRetired } from "../../core/lifecycle";
+import type { States } from "../../core/state";
 import { oneLine, safeWords } from "../../core/text";
-import { docLink, plural } from "../../output";
+import { docLink, plural, stateWords } from "../../output";
 import {
   type Command,
   type Context,
@@ -12,6 +13,7 @@ import {
   openBundle,
   pickFormat,
   UsageError,
+  warnUntold,
 } from "../shared";
 
 export async function runCoverage({
@@ -21,6 +23,7 @@ export async function runCoverage({
   const format = pickFormat(values.format, ["text", "markdown", "json"]);
   const done = await doneStates(values.done, values.backlog);
   const bundle = await openBundle(bundleDir);
+  warnUntold(bundle);
   let milestone: string | undefined;
   if (values.milestone !== undefined) {
     const found = findConcept(bundle, values.milestone);
@@ -80,8 +83,8 @@ export function formatCoverage(
     markdown
       ? oneLine(docLink(title, path, linkBase, table))
       : `${oneLine(title)}  ${oneLine(path)}`;
-  const state = (s: { state: string | null }) =>
-    s.state === null ? "(no state)" : w(s.state);
+  const state = (s: States) =>
+    stateWords(s) === "" ? "(no state)" : w(stateWords(s));
   // A satisfier's progress: draft when it is one (not approved), a
   // requirement's status, a Task's or a Milestone's state; nothing for the
   // others.
@@ -92,9 +95,7 @@ export function formatCoverage(
       s.coverage !== null
         ? s.coverage
         : s.draft
-          ? s.state === null
-            ? ""
-            : w(s.state)
+          ? w(stateWords(s))
           : s.done === null
             ? ""
             : state(s);
@@ -102,7 +103,11 @@ export function formatCoverage(
   };
   // A work item's state: a draft says so, without "(no state)".
   const scopeState = (i: NonNullable<CoverageReport["scope"]>[number]) =>
-    i.draft ? (i.state === null ? "draft" : `draft, ${w(i.state)}`) : state(i);
+    !i.draft
+      ? state(i)
+      : stateWords(i) === ""
+        ? "draft"
+        : `draft, ${w(stateWords(i))}`;
   const m = report.milestone;
   const heading = m
     ? `Requirement coverage for ${markdown ? doc(m.title, m.path) : `${oneLine(m.title)} (${oneLine(m.path)})`}${m.due ? `, due ${w(m.due)}` : ""}`

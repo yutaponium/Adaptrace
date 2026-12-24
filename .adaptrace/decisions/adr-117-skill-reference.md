@@ -1,17 +1,18 @@
 ---
 type: Decision
 title: 場面を限って使う共通の決まりは、各skillのreference.mdに置く
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-104-skill-common-path.md
   - /decisions/adr-037-plugin.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-15T07:29:04Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-15T07:45:52Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-15T07:45:52Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T07:45:52Z }
-content_sha256: { frontmatter: "v1:72cc638dfea9a89f199ceb0332ae1c2271f34ed11aede981a43bfa05d47ea7b5", body: "v1:25661b279c80aa651d975a2a1e3c3d13492fa1561bcfaf6564882a3f2bae06c6" }
+content_sha256: { frontmatter: "v2:75cf4e128bcdff776f61efc536c51d335bfadf472e7cfb90757c74048394b2b7", body: "v2:25661b279c80aa651d975a2a1e3c3d13492fa1561bcfaf6564882a3f2bae06c6" }
 dependency_versions:
-  /decisions/adr-037-plugin.md: { by: claude-code/claude-opus-5-5, at: 2026-11-26T12:41:24+09:00, of: 72cc638d/25661b27 }
-  /decisions/adr-104-skill-common-path.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T14:09:06Z, of: 72cc638d/25661b27 }
+  /decisions/adr-037-plugin.md: { by: claude-code/claude-opus-5-5, at: 2026-11-26T12:41:24+09:00, of: 75cf4e12/25661b27 }
+  /decisions/adr-104-skill-common-path.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T14:09:06Z, of: 75cf4e12/25661b27 }
 ---
 
 # ADR-117: 場面を限って使う共通の決まりは、各skillのreference.mdに置く

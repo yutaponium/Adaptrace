@@ -1,21 +1,22 @@
 ---
 type: Decision
 title: 依存先を見直した時点の版をハッシュで記録し、日時で比べない
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-086-content-baseline.md
   - /decisions/adr-072-link-and-settle.md
   - /decisions/adr-078-frontmatter-by-tools.md
   - /decisions/adr-082-entry-check.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-10T03:02:20Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-10T06:26:46Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-10T06:26:46Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T06:26:46Z }
-content_sha256: { frontmatter: "v1:b4583eebcbcaa3ff0fd22e71965094a89ada1b2a42dcb818c959b635a3d0513c", body: "v1:b7e772621a8ffd6bbbd0911c726fd282d2303305cac0247e6e3c35fc0922ae31" }
+content_sha256: { frontmatter: "v2:5a572ccad11bb19a1265daeb800259f8972e5ef2324707697e0859decefddcfa", body: "v2:b7e772621a8ffd6bbbd0911c726fd282d2303305cac0247e6e3c35fc0922ae31" }
 dependency_versions:
-  /decisions/adr-072-link-and-settle.md: { by: claude-code/claude-opus-5-5, at: 2026-12-04T03:19:37Z, of: b4583eeb/b7e77262 }
-  /decisions/adr-078-frontmatter-by-tools.md: { by: claude-code/claude-opus-5-5, at: 2026-12-07T18:41:55Z, of: b4583eeb/b7e77262 }
-  /decisions/adr-082-entry-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, of: b4583eeb/b7e77262 }
-  /decisions/adr-086-content-baseline.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z, of: b4583eeb/b7e77262 }
+  /decisions/adr-072-link-and-settle.md: { by: claude-code/claude-opus-5-5, at: 2026-12-04T03:19:37Z, of: 5a572cca/b7e77262 }
+  /decisions/adr-078-frontmatter-by-tools.md: { by: claude-code/claude-opus-5-5, at: 2026-12-07T18:41:55Z, of: 5a572cca/b7e77262 }
+  /decisions/adr-082-entry-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, of: 5a572cca/b7e77262 }
+  /decisions/adr-086-content-baseline.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z, of: 5a572cca/b7e77262 }
 ---
 
 # 依存先を見直した時点の版をハッシュで記録し、日時で比べない

@@ -12,6 +12,7 @@ import {
   givenDone,
   openBundle,
   pickFormat,
+  warnUntold,
 } from "../shared";
 
 export async function runBoard({
@@ -20,6 +21,7 @@ export async function runBoard({
 }: Context): Promise<number> {
   const format = pickFormat(values.format, ["text", "markdown", "json"]);
   const bundle = await openBundle(bundleDir);
+  warnUntold(bundle);
   const config = await backlogConfig(values.backlog);
   const columns = board(
     bundle,

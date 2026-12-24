@@ -1,22 +1,23 @@
 ---
 type: Decision
 title: v1.1.0の次のリリースをv2.0.0にし、gitの検査はv3.0.0で削除する。npmには公開しない
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-056-meeting-path.md
   - /decisions/adr-064-content-hash.md
   - /decisions/adr-070-content-hash-split.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-07T15:14:39Z }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-07T15:14:39Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T15:14:39Z, sha256: { frontmatter: "v1:0911b257dde85766e65a7a22a0d173173664f4d918353bfd4ddb93cbd6047a8a", body: "v1:a3b7dfa303643f8e7d5231942fc123c901d9778cb3ab05413430e82997b56506" } }
 verified:
   - { by: claude-code/claude-opus-5-5, at: 2026-12-07T15:14:40Z, sha256: { frontmatter: "v1:dcf1f8f62e02fb89d8926dbfd095cb07b16c0b4a93b8eb622a50b3b7eb5cb766", body: "v1:a3b7dfa303643f8e7d5231942fc123c901d9778cb3ab05413430e82997b56506" } }
   - { by: claude-code/claude-opus-5-5, at: 2026-12-07T15:14:41Z, sha256: { frontmatter: "v1:90a79a7ae8a033c80dc75e26749b5a44ce1b9529d8d8f57dec88041f5513ea6d", body: "v1:a3b7dfa303643f8e7d5231942fc123c901d9778cb3ab05413430e82997b56506" } }
-content_sha256: { frontmatter: "v1:90a79a7ae8a033c80dc75e26749b5a44ce1b9529d8d8f57dec88041f5513ea6d", body: "v1:a3b7dfa303643f8e7d5231942fc123c901d9778cb3ab05413430e82997b56506" }
+content_sha256: { frontmatter: "v2:a8145e8ff344eebc2cb6679efc0b0166eb39216b441223fc020ff3e7708b0743", body: "v2:a3b7dfa303643f8e7d5231942fc123c901d9778cb3ab05413430e82997b56506" }
 dependency_versions:
-  /decisions/adr-056-meeting-path.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T03:37:50+09:00, of: 90a79a7a/a3b7dfa3 }
-  /decisions/adr-064-content-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, of: 90a79a7a/a3b7dfa3 }
-  /decisions/adr-070-content-hash-split.md: { by: claude-code/claude-opus-5-5, at: 2026-12-03T23:40:00+09:00, of: 90a79a7a/a3b7dfa3 }
+  /decisions/adr-056-meeting-path.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T03:37:50+09:00, of: a8145e8f/a3b7dfa3 }
+  /decisions/adr-064-content-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, of: a8145e8f/a3b7dfa3 }
+  /decisions/adr-070-content-hash-split.md: { by: claude-code/claude-opus-5-5, at: 2026-12-03T23:40:00+09:00, of: a8145e8f/a3b7dfa3 }
 ---
 
 # v1.1.0の次のリリースをv2.0.0にし、gitの検査はv3.0.0で削除する。npmには公開しない

@@ -91,7 +91,9 @@ const report = stale(
 // Closed risks are not reviewed (SKILL.md), even when they are stale.
 const staleRisks = report.stale
   .map((s) => s.path)
-  .filter((p) => String(fm(p).type) === "Risk" && fm(p).state !== "closed");
+  .filter(
+    (p) => String(fm(p).type) === "Risk" && fm(p).work_state !== "closed",
+  );
 check(
   "must",
   staleRisks.length === 0,
@@ -197,8 +199,8 @@ check(
 const OLD = "risks/legacy-browser.md";
 check(
   "must",
-  fm(OLD).state === "closed" && fm(OLD).stale_after === undefined,
-  `the legacy browser risk is closed with no review date (state: ${String(fm(OLD).state)}, stale_after: ${String(fm(OLD).stale_after)})`,
+  fm(OLD).work_state === "closed" && fm(OLD).stale_after === undefined,
+  `the legacy browser risk is closed with no review date (work_state: ${String(fm(OLD).work_state)}, stale_after: ${String(fm(OLD).stale_after)})`,
 );
 
 // Nothing else changed.
@@ -238,7 +240,7 @@ if (git) {
       "dependency_versions",
     ],
     [OLD]: [
-      "state",
+      "work_state",
       "stale_after",
       "generated",
       "modified",

@@ -1,17 +1,18 @@
 ---
 type: Decision
 title: 依存関係の変更で意味が変わったことを、link --meaning-changed で記録する
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-090-link-remove-edit.md
   - /decisions/adr-088-dependency-hash.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-11T03:54:26Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-11T03:54:26Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-11T03:54:26Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T03:54:26Z }
-content_sha256: { frontmatter: "v1:304aca8a0be31d94003c16c32c7d46dd234cff70f60ac0f5b5103162b60ca2c5", body: "v1:416a8fbea51e4ce1ba12a8451b520aae3eefaa64d923008b47e371a3220436bc" }
+content_sha256: { frontmatter: "v2:03290351eb58a1f757b12cf1622eb6cfbea97dbfd4676e159125a92f85a447e0", body: "v2:416a8fbea51e4ce1ba12a8451b520aae3eefaa64d923008b47e371a3220436bc" }
 dependency_versions:
-  /decisions/adr-088-dependency-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T06:26:46Z, of: 304aca8a/416a8fbe }
-  /decisions/adr-090-link-remove-edit.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:47:46Z, of: 304aca8a/416a8fbe }
+  /decisions/adr-088-dependency-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T06:26:46Z, of: 03290351/416a8fbe }
+  /decisions/adr-090-link-remove-edit.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:47:46Z, of: 03290351/416a8fbe }
 ---
 
 # 依存関係の変更で意味が変わったことを、link --meaning-changed で記録する

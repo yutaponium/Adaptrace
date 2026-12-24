@@ -1,19 +1,20 @@
 ---
 type: Decision
 title: 見直しの記録を、adaptrace review と propose_review にまとめる
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-076-mcp-write-tools.md
   - /decisions/adr-072-link-and-settle.md
   - /decisions/adr-026-adopt-skill.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-07T17:44:14Z }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-07T17:44:14Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T17:44:14Z, sha256: { frontmatter: "v1:f3e968c379490b53013e298209558ea5753d2169c18382688fe0df5d388b4ce4", body: "v1:5f63978c32ba5c50f8fdbadc1ee1281c75a1074a20286b5696307b45f972695b" } }
-content_sha256: { frontmatter: "v1:f3e968c379490b53013e298209558ea5753d2169c18382688fe0df5d388b4ce4", body: "v1:5f63978c32ba5c50f8fdbadc1ee1281c75a1074a20286b5696307b45f972695b" }
+content_sha256: { frontmatter: "v2:ad07c53884a989c1b63415405ca875d856dff399d9cfee7d03ad8b22eb29b66b", body: "v2:5f63978c32ba5c50f8fdbadc1ee1281c75a1074a20286b5696307b45f972695b" }
 dependency_versions:
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: f3e968c3/5f63978c }
-  /decisions/adr-072-link-and-settle.md: { by: claude-code/claude-opus-5-5, at: 2026-12-04T03:19:37Z, of: f3e968c3/5f63978c }
-  /decisions/adr-076-mcp-write-tools.md: { by: claude-code/claude-opus-5-5, at: 2026-12-07T16:50:26Z, of: f3e968c3/5f63978c }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: ad07c538/5f63978c }
+  /decisions/adr-072-link-and-settle.md: { by: claude-code/claude-opus-5-5, at: 2026-12-04T03:19:37Z, of: ad07c538/5f63978c }
+  /decisions/adr-076-mcp-write-tools.md: { by: claude-code/claude-opus-5-5, at: 2026-12-07T16:50:26Z, of: ad07c538/5f63978c }
 ---
 
 # 見直しの記録を、`adaptrace review` と `propose_review` にまとめる

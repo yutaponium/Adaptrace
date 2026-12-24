@@ -11,38 +11,16 @@ async function findings() {
   return health(bundle, buildGraph(bundle));
 }
 
-test("a live document pointing at a deprecated one, with what replaced it", async () => {
+test("a document still worked on whose dependency leads to a retired one", async () => {
   const found = (await findings()).filter(
     (f) => f.code === "deprecated-target",
   );
+  // What was replaced leads to its replacement, which is live: new.md is
+  // what a, g and i depend on. Nothing took the place of the stopped task.
   expect(
-    found.map((f) => [f.file, f.edge?.kind, f.edge?.to, f.replacedBy]),
-  ).toEqual([
-    // The replacement itself is not told to point at itself.
-    ["decisions/new.md", "depends_on", "decisions/old.md", []],
-    ["tasks/a.md", "depends_on", "decisions/old.md", ["decisions/new.md"]],
-    // No replacement for a stopped task.
-    ["tasks/e.md", "depends_on", "tasks/f.md", []],
-    // blocks counts too.
-    ["tasks/g.md", "blocks", "decisions/old.md", ["decisions/new.md"]],
-    // Through a deprecated replacement to the live one, and directly.
-    [
-      "tasks/i.md",
-      "derived_from",
-      "decisions/older.md",
-      ["decisions/new.md", "decisions/solo.md"],
-    ],
-  ]);
-  expect(found[0]?.message).toContain("This document replaces it");
-  // supersedes points at the deprecated document by design, and changes is
-  // the request's history (cr-1); a deprecated document's own dependencies
-  // are not reported.
-  expect(
-    found.some(
-      (f) => f.edge?.kind === "supersedes" || f.edge?.kind === "changes",
-    ),
-  ).toBe(false);
-  expect(found.some((f) => f.file === "decisions/old.md")).toBe(false);
+    found.map((f) => [f.file, f.edge?.kind, f.edge?.to, f.leadsTo]),
+  ).toEqual([["tasks/e.md", "depends_on", "tasks/f.md", "tasks/f.md"]]);
+  expect(found[0]?.message).toContain("tasks/f.md, which is retired");
 });
 
 test("a dependency reached anyway through the same key is redundant", async () => {
@@ -116,23 +94,6 @@ test("the repeated entry, not the first, is the one to remove", async () => {
   ]);
 });
 
-test("a replacement pointing at what it replaces hears of the other replacements", async () => {
-  const base = await loadBundle(ROOT);
-  const bundle = withFiles(base, [
-    {
-      path: "decisions/other.md",
-      text: "---\ntype: Decision\nsupersedes: /decisions/old.md\n---\n",
-    },
-  ]);
-  const found = health(bundle, buildGraph(bundle)).find(
-    (f) => f.file === "decisions/new.md" && f.code === "deprecated-target",
-  );
-  expect(found?.replacedBy).toEqual(["decisions/other.md"]);
-  expect(found?.message).toContain(
-    "This document replaces it (also superseded by decisions/other.md)",
-  );
-});
-
 test("a change request about a deprecated document only is not an orphan", async () => {
   const base = await loadBundle(ROOT);
   const bundle = withFiles(base, [
@@ -151,14 +112,13 @@ test("a change request about a deprecated document only is not an orphan", async
 test("a live document with no dependency to or from a live one is an orphan", async () => {
   const found = (await findings()).filter((f) => f.code === "orphan");
   // lonely's body link is a reference, not a dependency. g's only
-  // dependency is on a deprecated document. Deprecated ones are not listed.
+  // dependency leads to what replaced a deprecated document. Deprecated ones are not listed.
   // solo only supersedes a deprecated decision, which is what it is for.
   // a-corp (a requested_by path) and sato (an owner title) are named by
   // live documents; nobody is not.
   expect(found.map((f) => f.file)).toEqual([
     "risks/lonely.md",
     "stakeholders/nobody.md",
-    "tasks/g.md",
   ]);
 });
 
@@ -219,18 +179,20 @@ test("health prints text and json, and exits 0", async () => {
       "tasks/a.md:7  depends_on tasks/c.md is also reached through depends_on tasks/b.md -> tasks/c.md.",
     );
     expect(text).toContain("[orphan]");
-    expect(text.split("\n").at(-1)).toBe("10 findings");
+    expect(text.split("\n").at(-1)).toBe("5 findings");
     expect(await run(["health", "--bundle", ROOT, "--format", "json"])).toBe(0);
     const json = JSON.parse(String(log.mock.calls[1]?.[0]));
-    expect(json[3]).toEqual({
+    expect(
+      json.find((f: { code: string }) => f.code === "deprecated-target"),
+    ).toEqual({
       code: "deprecated-target",
-      file: "tasks/a.md",
+      file: "tasks/e.md",
       line: 5,
       message:
-        "depends_on decisions/old.md, which is deprecated. Superseded by decisions/new.md: point there, remove the entry, or keep it as history",
+        "depends_on tasks/f.md, which is retired. Remove the entry, point at what takes its place, or keep it as history",
       kind: "depends_on",
-      to: "decisions/old.md",
-      replacedBy: ["decisions/new.md"],
+      to: "tasks/f.md",
+      leadsTo: "tasks/f.md",
     });
     expect(await run(["health", "tests/fixtures/valid"])).toBe(0);
     expect(String(log.mock.calls[2]?.[0])).toBe("0 findings");

@@ -1,7 +1,7 @@
 ---
 type: Task
 title: 操作マニュアルを書く
-state: in_progress
+work_state: in_progress
 tags:
   - docs
 generated:

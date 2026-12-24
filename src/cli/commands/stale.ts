@@ -1,17 +1,15 @@
-import { compareWarning } from "../../checks/conformance";
 import { buildGraph } from "../../core/graph";
 import { lastUpdated } from "../../core/history";
 import { type StaleReason, type StaleReport, stale } from "../../core/impact";
 import { resourceStates } from "../../core/resource";
 import type { Version } from "../../core/version";
-import { day, plural, staleToJson } from "../../output";
+import { day, plural, sinceWords, staleToJson } from "../../output";
 import {
   type Command,
   type Context,
   doneStates,
   openBundle,
   pickFormat,
-  warn,
 } from "../shared";
 
 export async function runStale({
@@ -29,8 +27,6 @@ export async function runStale({
     resourceStates(bundle),
     done,
   );
-  const warning = compareWarning(bundle.root);
-  if (warning !== null) warn(warning);
   console.log(
     format === "json"
       ? JSON.stringify(staleToJson(report), null, 2)
@@ -48,7 +44,7 @@ export function formatStale(report: StaleReport): string {
   for (const doc of [...open, ...done]) {
     if (doc === done[0]) {
       lines.push(
-        "Done (state is a done value): reopen only if the change needs it",
+        "Done (work_state is a done value): reopen only if the change needs it",
       );
     }
     lines.push(`${doc.path}  updated ${day(doc.updated)}`);
@@ -69,9 +65,8 @@ export function formatStale(report: StaleReport): string {
     }
   }
   if (report.unknown.length > 0) {
-    lines.push(
-      `Update date unknown, not compared with dependencies: ${report.unknown.join(", ")}`,
-    );
+    lines.push("Not compared with their dependencies:");
+    for (const u of report.unknown) lines.push(`  ${u.path}: ${u.reason}`);
   }
   lines.push(
     `${plural(report.stale.length, "stale document")}${done.length > 0 ? ` (${done.length} done)` : ""}`,
@@ -79,18 +74,22 @@ export function formatStale(report: StaleReport): string {
   return lines.join("\n");
 }
 
-// Why a dependency counts as changed (ADR-092), with the version the
-// document was last reviewed against and the one now.
+// What differs in a dependency (look.ts), with the version the document was
+// last reviewed against and the one now when they do.
 function sinceText(r: StaleReason): string {
   const v = (x: Version | null | undefined) =>
     x == null
       ? "-"
       : `${x.by} at ${x.at}${x.verified === true ? " (verified)" : ""}`;
-  return r.since === "never"
-    ? `never reviewed against it; its version now: ${v(r.version)}`
-    : r.since === "content"
-      ? `reviewed against its version now (${v(r.version)}), but for other content of this document: its content changed after that review, or the entry came from another branch`
-      : `reviewed against ${v(r.reviewed)}; its version now: ${v(r.version)}`;
+  const since = r.since ?? [];
+  const words = sinceWords({
+    target: r.dependency ?? "",
+    to: r.to ?? r.dependency ?? "",
+    since,
+  });
+  return since.includes("version")
+    ? `${words}; reviewed against ${v(r.reviewed)}; its version now: ${v(r.version)}`
+    : `${words}; its version now: ${v(r.version)}`;
 }
 
 export const staleCommand: Command = {

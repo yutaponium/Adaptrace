@@ -1,18 +1,19 @@
 ---
 type: Decision
 title: Spec Kitの仕様と計画で、既存の規則を書き出してから設計する
-state: accepted
+decision_state: accepted
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-18T19:15:26Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-18T19:15:29Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
 depends_on:
   - /decisions/adr-129-spec-kit-pilot.md
   - /decisions/adr-130-record-quick-fix.md
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-18T19:15:26Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-18T19:15:26Z }
-content_sha256: { frontmatter: "v1:8ad1b12ce66b629501bab956e7120293df2cc5ac3212184303db8743e1b8a367", body: "v1:b988fdf4b942ce023baad014e8e62d5912d3af110962c3ae82a75f9755b6f3d9" }
+content_sha256: { frontmatter: "v2:977e85cf28bfb6293afed58083aa6f20fca53402b02e70f955ef4ca7b55b2ffe", body: "v2:b988fdf4b942ce023baad014e8e62d5912d3af110962c3ae82a75f9755b6f3d9" }
 verified: { by: claude-code/claude-opus-5-5, at: 2026-12-18T19:15:29Z }
 dependency_versions:
-  /decisions/adr-129-spec-kit-pilot.md: { by: claude-code/claude-opus-5-5, at: 2026-12-18T17:22:23Z, of: 8ad1b12c/b988fdf4 }
-  /decisions/adr-130-record-quick-fix.md: { by: claude-code/claude-opus-5-5, at: 2026-12-18T18:22:23Z, of: 8ad1b12c/b988fdf4 }
+  /decisions/adr-129-spec-kit-pilot.md: { by: claude-code/claude-opus-5-5, at: 2026-12-18T17:22:23Z, of: 977e85cf/b988fdf4 }
+  /decisions/adr-130-record-quick-fix.md: { by: claude-code/claude-opus-5-5, at: 2026-12-18T18:22:23Z, of: 977e85cf/b988fdf4 }
 ---
 
 # ADR-131: Spec Kitの仕様と計画で、既存の規則を書き出してから設計する

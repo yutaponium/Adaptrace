@@ -14,11 +14,11 @@ import type { Bundle, Concept } from "../../core/bundle";
 import type { DecisionOutcome } from "../../core/config";
 import { FINALIZED_KEY, finalizedOf } from "../../core/finalized";
 import { BASELINE_KEY, baselineHash, V2 } from "../../core/hash";
-import { targetsOf } from "../../core/lifecycle";
+import { lifecycle, targetsOf } from "../../core/lifecycle";
 import { outcomeOf } from "../../core/state";
 import { SEEN_KEY } from "../../core/version";
 import { asRecorded, V1 } from "./format2/hash";
-import { isRetired, namedBy } from "./format2/standing";
+import { isRetired, namedBy, retiredBefore } from "./format2/standing";
 import type { Choice, KeyNow, MigrateRefusal } from "./plan";
 
 export interface Settings {
@@ -58,7 +58,7 @@ export function fateOf(concept: Concept, settings: Settings): Fate {
     return "living";
   }
   const outcome = isDecision(fm.type)
-    ? outcomeOf(fm.state, settings.decisionStates)
+    ? outcomeOf(fm.state ?? fm.decision_state, settings.decisionStates)
     : fm.status === "draft"
       ? "draft"
       : "approved";
@@ -135,7 +135,7 @@ function ofIssue(root: string, issue: FormIssue): MigrateRefusal {
             {
               fix:
                 issue.reason === VALIDATE_ERRORS
-                  ? `fix by hand the errors validate reports in ${path}: adaptrace validate ${word(root)}`
+                  ? `fix by hand the errors validate reports in ${path}: ${adviceOf(issue)}`
                   : adviceOf(issue),
               command: null,
             },
@@ -144,11 +144,17 @@ function ofIssue(root: string, issue: FormIssue): MigrateRefusal {
 }
 
 // The documents that cannot be migrated as they are, whatever they replace.
-export function documentRefusals(bundle: Bundle): MigrateRefusal[] {
+// In a bundle of format 3, those of `only` alone.
+export function documentRefusals(
+  bundle: Bundle,
+  only: ReadonlySet<string>,
+  from: 2 | 3,
+): MigrateRefusal[] {
   const { root } = bundle;
   const out: MigrateRefusal[] = [];
   const later = new Set<string>();
-  for (const concept of bundle.concepts.values()) {
+  // There they mean what they say already.
+  for (const concept of from === 3 ? [] : bundle.concepts.values()) {
     const { path, frontmatter: fm } = concept;
     const keys = NEW_KEYS.filter((k) => Object.hasOwn(fm, k));
     if (baselineHash(fm, V2).kind === "hash") keys.push(BASELINE_KEY);
@@ -178,7 +184,11 @@ export function documentRefusals(bundle: Bundle): MigrateRefusal[] {
   // An error of validate comes in place of an issue of the records: both are
   // told.
   const all = [true, false].flatMap((errors) =>
-    formIssues(bundle, undefined, { errors, migrated: true, method: V1 }),
+    formIssues(bundle, from === 3 ? [...only] : undefined, {
+      errors,
+      migrated: true,
+      method: V1,
+    }),
   );
   const issues = [
     ...new Map(all.map((i) => [`${i.path}\n${i.reason}`, i])).values(),
@@ -191,6 +201,7 @@ export function documentRefusals(bundle: Bundle): MigrateRefusal[] {
   }
   for (const concept of bundle.concepts.values()) {
     const { path, frontmatter: fm } = concept;
+    if (!only.has(path)) continue;
     if (!wrong.has(path) && asRecorded(concept) === false) {
       out.push(
         refuse(
@@ -235,27 +246,39 @@ export function documentRefusals(bundle: Bundle): MigrateRefusal[] {
 
 // The replacements that would not mean in format 3 what they mean now, by the
 // table of ADR-149. One that has no effect before nor after is no reason: a
-// document not decided, or rejected, that names one still in effect.
+// document not decided, or rejected, that names one still in effect, or one of
+// format 3, which says itself what it is.
 export function replacementRefusals(
   bundle: Bundle,
   settings: Settings,
+  only: ReadonlySet<string>,
 ): MigrateRefusal[] {
   const { root } = bundle;
   const out: MigrateRefusal[] = [];
   const fate = (path: string): Fate => {
     const concept = bundle.concepts.get(path);
-    return concept === undefined ? "living" : fateOf(concept, settings);
+    if (concept === undefined) return "living";
+    const f = fateOf(concept, settings);
+    if (only.has(path) || f === "living") return f;
+    // One migrated before is finalized when it says so, whatever its state.
+    return !Object.hasOwn(concept.frontmatter, FINALIZED_KEY)
+      ? "draft"
+      : f === "rejected"
+        ? f
+        : "approved";
   };
   const settled = (path: string) =>
     ["approved", "rejected"].includes(fate(path));
   const recorded = (path: string) =>
     Object.hasOwn(bundle.concepts.get(path)?.frontmatter ?? {}, BASELINE_KEY);
   const named = namedBy(bundle);
+  const retired = retiredBefore(bundle, only);
+  const { replacers } = lifecycle(bundle);
 
   // A document whose records do not follow the rules is refused for that, with
   // how to record it: --stamp does not take it, and no second way is told here.
   const wrong = new Set(
-    formIssues(bundle, undefined, {
+    formIssues(bundle, [...only], {
       errors: false,
       migrated: true,
       method: V1,
@@ -271,6 +294,12 @@ export function replacementRefusals(
 
   // What a person does to a document that is not finalized, so that it is.
   const settle = (path: string): Choice => {
+    if (!only.has(path)) {
+      return {
+        fix: `finalize ${path} first, which a later version of Adaptrace adds`,
+        command: null,
+      };
+    }
     const f = fate(path);
     const generated = finalizedOf(
       bundle.concepts.get(path)?.frontmatter ?? {},
@@ -291,10 +320,11 @@ export function replacementRefusals(
 
   for (const concept of bundle.concepts.values()) {
     const { path } = concept;
+    if (!only.has(path)) continue;
     for (const old of targetsOf(bundle, concept, "supersedes")) {
       const target = bundle.concepts.get(old);
-      const gone = isRetired(bundle, old);
-      const without = `remove ${old} from supersedes of ${path} by hand, and leave in its body what it follows, by a link such as [${String(target?.frontmatter.title ?? old)}](/${old})${gone ? `; ${old} stays retired, as one a person cancelled` : ""}${recorded(path) ? `. Once that is recorded, the documents that depend on ${path} are to be reviewed` : ""}`;
+      const gone = retired(old);
+      const without = `remove ${old} from supersedes of ${path} by hand, and leave in its body what it follows, by a link such as [${String(target?.frontmatter.title ?? old)}](/${old})${gone ? `; ${old} stays retired${isRetired(bundle, old) ? ", as one a person cancelled" : ""}` : ""}${recorded(path) ? `. Once that is recorded, the documents that depend on ${path} are to be reviewed` : ""}`;
       const remove: Choice = recorded(path)
         ? thenRecord(path, without)
         : { fix: without, command: null };
@@ -315,9 +345,13 @@ export function replacementRefusals(
       const status = keyNow(target, "status");
       const mine = fate(path);
       const theirs = fate(old);
-      const others = (named.get(old) ?? []).filter(
-        (p) => p !== path && fate(p) === "approved",
-      );
+      const others = [
+        ...new Set([
+          ...(named.get(old) ?? []).filter((p) => fate(p) === "approved"),
+          // One of format 3 replaces what it was finalized with.
+          ...(only.has(old) ? [] : (replacers.get(old) ?? [])),
+        ]),
+      ].filter((p) => p !== path);
       const twice = () =>
         tell(
           `it names ${old} in supersedes, and so does ${others.join(", ")}: only one can be what replaced it`,
@@ -356,7 +390,7 @@ export function replacementRefusals(
           ],
         );
       } else if (mine === "rejected") {
-        if (!gone) continue;
+        if (!gone || !only.has(old)) continue;
         tell(
           `it was rejected, so it replaces nothing, but ${old}, which it names in supersedes, is retired`,
           [status],
@@ -369,7 +403,7 @@ export function replacementRefusals(
           ],
         );
       } else if (mine !== "approved") {
-        if (!gone) continue;
+        if (!gone || !only.has(old)) continue;
         tell(
           `it is not finalized (${mine}), so it replaces nothing yet, but ${old}, which it names in supersedes, is retired`,
           [keyNow(concept, CAUSE[mine]), status],
@@ -385,10 +419,17 @@ export function replacementRefusals(
         tell(
           `it names ${old} in supersedes, which is still in effect and would be retired`,
           [status],
-          [retire, remove],
+          isRetired(bundle, old) ? [remove] : [retire, remove],
         );
       } else if (others.length > 0) {
         twice();
+      } else if (!isRetired(bundle, old)) {
+        // One of format 3, retired by what it says itself.
+        tell(
+          `it names ${old} in supersedes, which was revoked, or ended with what it amended, so that nothing can replace it`,
+          [keyNow(target, FINALIZED_KEY)],
+          [remove],
+        );
       }
     }
   }

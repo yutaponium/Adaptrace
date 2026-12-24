@@ -97,8 +97,8 @@ if (existsSync(join(repo, ".git"))) {
 }
 check(
   "must",
-  String(fm(R1).due) === dueBefore && fm(R1).state === undefined,
-  `the first release keeps its due date and has no state added (due: ${String(fm(R1).due)}, state: ${String(fm(R1).state)})`,
+  String(fm(R1).due) === dueBefore && fm(R1).work_state === undefined,
+  `the first release keeps its due date and has no state added (due: ${String(fm(R1).due)}, work_state: ${String(fm(R1).work_state)})`,
 );
 const ORIGINAL = "human:sato 2026-11-01T10:00:00+09:00";
 check(

@@ -41,7 +41,7 @@ async function bundle(): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-health-kept-"));
   dirs.push(dir);
   await cp("tests/fixtures/health", dir, { recursive: true });
-  await stampFixture(dir, ["tasks/a.md", "tasks/g.md"], {
+  await stampFixture(dir, ["tasks/a.md", "risks/lonely.md"], {
     by: "human:sato",
     at: AT,
   });
@@ -142,16 +142,16 @@ test("health shows a kept suggestion apart, with the reason", async () => {
   expect(text).toContain(
     "    kept by human:kato at 2026-12-01T10:00:00+09:00: C is named directly on purpose",
   );
-  expect(text).toMatch(/9 findings, 1 kept$/);
+  expect(text).toMatch(/4 findings, 1 kept$/);
   // Kept suggestions come after the ones to decide on.
   expect(text.indexOf("Kept:")).toBeGreaterThan(text.indexOf("tasks/b.md"));
 });
 
 test("orphan is kept with no dependency named", async () => {
   const dir = await bundle();
-  const out = await keep(dir, "tasks/g.md:orphan", "--write");
+  const out = await keep(dir, "risks/lonely.md:orphan", "--write");
   expect(out.code).toBe(0);
-  const now = await fm(dir, "tasks/g.md");
+  const now = await fm(dir, "risks/lonely.md");
   expect(now.frontmatter?.health_kept).toEqual([
     {
       code: "orphan",
@@ -162,13 +162,12 @@ test("orphan is kept with no dependency named", async () => {
   ]);
   const json = await healthJson(dir);
   expect(
-    json.find((f) => f.file === "tasks/g.md" && f.code === "orphan")?.kept,
+    json.find((f) => f.file === "risks/lonely.md" && f.code === "orphan")?.kept,
   ).toBeDefined();
-  // Another suggestion about the same document is not kept by it.
-  expect(
-    json.find((f) => f.file === "tasks/g.md" && f.code === "deprecated-target")
-      ?.kept,
-  ).toBeUndefined();
+  // The same suggestion about another document is not kept by it.
+  const other = json.find((f) => f.file === "stakeholders/nobody.md");
+  expect(other).toMatchObject({ code: "orphan" });
+  expect(other?.kept).toBeUndefined();
 });
 
 test("--keep refuses a suggestion health does not make, and one kept already", async () => {

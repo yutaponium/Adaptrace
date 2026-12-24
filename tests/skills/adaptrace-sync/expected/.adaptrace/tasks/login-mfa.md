@@ -1,7 +1,7 @@
 ---
 type: Task
 title: ログイン画面のMFA対応
-state: done
+work_state: done
 tags:
   - auth
 satisfies: /requirements/req-1-mfa.md

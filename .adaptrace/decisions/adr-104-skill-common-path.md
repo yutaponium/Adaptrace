@@ -1,17 +1,18 @@
 ---
 type: Decision
 title: skillの冒頭に、よく通る流れの要約を置く
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-026-adopt-skill.md
   - /decisions/adr-042-skill-test-judgement.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-13T14:08:54Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-13T14:09:06Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-13T14:09:06Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T14:09:06Z }
-content_sha256: { frontmatter: "v1:fe4ab9ecd0e6c40c03312f0f625cd4c46476295b32b308e16c51a71548cbdebd", body: "v1:34022685563608d61a913dd424d8dc0883bd7eebfd323fcddba295ec1dd73503" }
+content_sha256: { frontmatter: "v2:d5039dde2be2f5781158254f177adad84bf33ecb2ba9b39aac644204cdc418f5", body: "v2:34022685563608d61a913dd424d8dc0883bd7eebfd323fcddba295ec1dd73503" }
 dependency_versions:
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: fe4ab9ec/34022685 }
-  /decisions/adr-042-skill-test-judgement.md: { by: claude-code/claude-opus-5-5, at: 2026-11-26T19:19:44+09:00, of: fe4ab9ec/34022685 }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: d5039dde/34022685 }
+  /decisions/adr-042-skill-test-judgement.md: { by: claude-code/claude-opus-5-5, at: 2026-11-26T19:19:44+09:00, of: d5039dde/34022685 }
 ---
 
 # skillの冒頭に、よく通る流れの要約を置く

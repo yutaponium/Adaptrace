@@ -1,19 +1,20 @@
 ---
 type: Decision
 title: 既存の文書の本文も--body-fileで渡し、本文と記録を1回で書く
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-110-new-at.md
   - /decisions/adr-105-write-conflict-check.md
   - /decisions/adr-077-review-command.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-14T23:05:14Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-14T23:23:44Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-14T23:23:44Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T23:23:44Z }
-content_sha256: { frontmatter: "v1:f7d4eda95911db95646296e8c54126f3ffff602eeaa4c56c8d8bfbc50f0db0ef", body: "v1:a5afedc2eca9e0b383223f77756338abfd5ad5bfdeacf489068d46484e32ca7f" }
+content_sha256: { frontmatter: "v2:6d124435d39134035e096e1da1b3a68d28bf47e49aedb57cb2c9aa4470361aaf", body: "v2:a5afedc2eca9e0b383223f77756338abfd5ad5bfdeacf489068d46484e32ca7f" }
 dependency_versions:
-  /decisions/adr-077-review-command.md: { by: claude-code/claude-opus-5-5, at: 2026-12-07T17:44:14Z, of: f7d4eda9/a5afedc2 }
-  /decisions/adr-105-write-conflict-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T17:21:07Z, of: f7d4eda9/a5afedc2 }
-  /decisions/adr-110-new-at.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T23:48:28Z, of: f7d4eda9/a5afedc2 }
+  /decisions/adr-077-review-command.md: { by: claude-code/claude-opus-5-5, at: 2026-12-07T17:44:14Z, of: 6d124435/a5afedc2 }
+  /decisions/adr-105-write-conflict-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T17:21:07Z, of: 6d124435/a5afedc2 }
+  /decisions/adr-110-new-at.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T23:48:28Z, of: 6d124435/a5afedc2 }
 ---
 
 # 既存の文書の本文も--body-fileで渡し、本文と記録を1回で書く

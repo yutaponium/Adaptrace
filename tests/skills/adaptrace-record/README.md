@@ -71,7 +71,7 @@ skillを修正したら、この試験を実行する。試験の考え方と共
   - 既存の文書を変更していない。`index.md` と `log.md` は行の追加だけ
 - `should`
   - `Communication` が依存関係のキーを持たない
-  - 新しいタスクの `state` が `to_do`
+  - 新しいタスクの `work_state` が `to_do`
   - `communications/index.md` があり、ルートの `index.md` がリンクしている
   - `validate` の警告が0件
   - 報告で、Shift_JISの要望を変更要求として受け付けるよう案内している

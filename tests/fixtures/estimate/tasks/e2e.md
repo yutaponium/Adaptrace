@@ -1,7 +1,7 @@
 ---
 type: Task
 title: E2E テスト
-state: done
+work_state: done
 owner: yamada
 depends_on: /acceptance/mfa.md
 ---

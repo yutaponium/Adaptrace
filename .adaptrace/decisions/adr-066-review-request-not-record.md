@@ -1,20 +1,21 @@
 ---
 type: Decision
 title: 見直しの依頼を追加した変更は、更新漏れの検出で記録として数えない
-state: accepted
+decision_state: accepted
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-01T23:45:06+09:00 }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-01T23:45:06+09:00, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-01T23:45:06+09:00 }
 verified: { by: claude-code/claude-opus-5-5, at: 2026-12-01T23:57:13+09:00, sha256: { frontmatter: "v1:0b6e36f59129919a146cb8a7b3ae08ac40ea3e168a0358da2c2e9b6718207099", body: "v1:6518bc6ffc930b2a9cd7748cac2e9a873ff40cbe42af82b8654a774498e40f5d" } }
 depends_on:
   - /decisions/adr-029-no-git-dates.md
   - /decisions/adr-063-semantics.md
   - /decisions/adr-065-review-requested.md
-content_sha256: { frontmatter: "v1:0b6e36f59129919a146cb8a7b3ae08ac40ea3e168a0358da2c2e9b6718207099", body: "v1:6518bc6ffc930b2a9cd7748cac2e9a873ff40cbe42af82b8654a774498e40f5d" }
+content_sha256: { frontmatter: "v2:99f99a7cd9b6140fd256a2aee9d30974ba11cb51538ce9de2dc1ab7e73a4c301", body: "v2:6518bc6ffc930b2a9cd7748cac2e9a873ff40cbe42af82b8654a774498e40f5d" }
 dependency_versions:
-  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: 0b6e36f5/6518bc6f }
-  /decisions/adr-063-semantics.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, of: 0b6e36f5/6518bc6f }
-  /decisions/adr-065-review-requested.md: { by: claude-code/claude-opus-5-5, at: 2026-12-01T22:25:39+09:00, of: 0b6e36f5/6518bc6f }
+  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: 99f99a7c/6518bc6f }
+  /decisions/adr-063-semantics.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, of: 99f99a7c/6518bc6f }
+  /decisions/adr-065-review-requested.md: { by: claude-code/claude-opus-5-5, at: 2026-12-01T22:25:39+09:00, of: 99f99a7c/6518bc6f }
 ---
 
 # 見直しの依頼を追加した変更は、更新漏れの検出で記録として数えない

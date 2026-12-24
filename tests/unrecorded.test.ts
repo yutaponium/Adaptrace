@@ -127,7 +127,7 @@ describe("the list (US1)", () => {
     await rm(join(dir, ".git"), { recursive: true });
     const bundle = join(dir, "b");
     await mkdir(bundle);
-    await writeFile(join(bundle, "adaptrace.yml"), "format: 2\n");
+    await writeFile(join(bundle, "adaptrace.yml"), "format: 3\n");
     const r = await cli(["unrecorded", bundle]);
     expect(r.code).toBe(0);
     expect(r.text).toContain("Only the bundle was looked in");
@@ -145,7 +145,7 @@ describe("the list (US1)", () => {
     const dir = await temp();
     const bundle = join(dir, "b");
     await mkdir(bundle);
-    await writeFile(join(bundle, "adaptrace.yml"), "format: 2\n");
+    await writeFile(join(bundle, "adaptrace.yml"), "format: 3\n");
     expect((await listed(bundle)).bundleOnly).toBe(false);
     await rm(join(dir, ".git"), { recursive: true });
     expect((await listed(bundle)).bundleOnly).toBe(true);
@@ -247,7 +247,7 @@ describe("what is left out (FR-003, FR-004, FR-004a, FR-004b)", () => {
     const dir = await temp();
     const bundle = join(dir, ".config/adaptrace");
     await mkdir(join(bundle, "files"), { recursive: true });
-    await writeFile(join(bundle, "adaptrace.yml"), "format: 2\n");
+    await writeFile(join(bundle, "adaptrace.yml"), "format: 3\n");
     await writeFile(join(bundle, "files/a.pdf"), "x");
     await writeFile(join(dir, ".config/other.json"), "{}");
     await writeFile(join(dir, "top.txt"), "x");
@@ -260,7 +260,7 @@ describe("what is left out (FR-003, FR-004, FR-004a, FR-004b)", () => {
     const bundle = join(dir, ".foo/sub/bundle");
     await mkdir(join(dir, ".foo/sub/leak"), { recursive: true });
     await mkdir(bundle, { recursive: true });
-    await writeFile(join(bundle, "adaptrace.yml"), "format: 2\n");
+    await writeFile(join(bundle, "adaptrace.yml"), "format: 3\n");
     await writeFile(join(bundle, "a.pdf"), "x");
     await writeFile(join(dir, ".foo/sub/top.bin"), "x");
     await writeFile(join(dir, ".foo/sub/leak/secret.txt"), "x");
@@ -274,7 +274,7 @@ describe("what is left out (FR-003, FR-004, FR-004a, FR-004b)", () => {
     const { bundle } = await workspace();
     const nested = join(bundle, "sub");
     await mkdir(nested, { recursive: true });
-    await writeFile(join(nested, "adaptrace.yml"), "format: 2\n");
+    await writeFile(join(nested, "adaptrace.yml"), "format: 3\n");
     await writeFile(join(nested, "x.pdf"), "x");
     await doc(join(nested, "points.md"), "resource: ../../pm/orphan.xlsx\n");
     const json = await listed(bundle);
@@ -324,7 +324,7 @@ describe("what is left out (FR-003, FR-004, FR-004a, FR-004b)", () => {
     const bundle = join(dir, ".adaptrace");
     await mkdir(join(dir, "realdir"), { recursive: true });
     await mkdir(bundle, { recursive: true });
-    await writeFile(join(bundle, "adaptrace.yml"), "format: 2\n");
+    await writeFile(join(bundle, "adaptrace.yml"), "format: 3\n");
     await writeFile(join(dir, "realdir/file.txt"), "x");
     await writeFile(join(dir, "real.txt"), "x");
     await symlink(join(dir, "realdir"), join(dir, "linkdir"));
@@ -343,7 +343,7 @@ describe("what is left out (FR-003, FR-004, FR-004a, FR-004b)", () => {
     const dir = await temp();
     const real = join(await temp(), "real");
     await mkdir(join(real, "attachments"), { recursive: true });
-    await writeFile(join(real, "adaptrace.yml"), "format: 2\n");
+    await writeFile(join(real, "adaptrace.yml"), "format: 3\n");
     await writeFile(join(real, "attachments/memo.pdf"), "x");
     await writeFile(join(dir, "a.bin"), "x");
     await symlink(real, join(dir, "bundle"));
@@ -354,13 +354,13 @@ describe("what is left out (FR-003, FR-004, FR-004a, FR-004b)", () => {
 
   test("another bundle holding the bundle: its documents are left out, its other files listed", async () => {
     const dir = await temp();
-    await writeFile(join(dir, "adaptrace.yml"), "format: 2\n");
+    await writeFile(join(dir, "adaptrace.yml"), "format: 3\n");
     await writeFile(join(dir, "wbs.xlsx"), "x");
     await writeFile(join(dir, "index.md"), "# Outer\n");
     await mkdir(join(dir, "mid/sub"), { recursive: true });
-    await writeFile(join(dir, "mid/adaptrace.yml"), "format: 2\n");
+    await writeFile(join(dir, "mid/adaptrace.yml"), "format: 3\n");
     await writeFile(join(dir, "mid/other.md"), "# Mid\n");
-    await writeFile(join(dir, "mid/sub/adaptrace.yml"), "format: 2\n");
+    await writeFile(join(dir, "mid/sub/adaptrace.yml"), "format: 3\n");
     await writeFile(join(dir, "mid/sub/a.pdf"), "x");
     const r = await listed(join(dir, "mid/sub"), "--root", dir);
     expect(r.files).toEqual(["mid/sub/a.pdf", "wbs.xlsx"]);
@@ -371,7 +371,7 @@ describe("what is left out (FR-003, FR-004, FR-004a, FR-004b)", () => {
     const dir = await temp();
     const bundle = join(dir, "private/.adaptrace");
     await mkdir(join(bundle, "att"), { recursive: true });
-    await writeFile(join(bundle, "adaptrace.yml"), "format: 2\n");
+    await writeFile(join(bundle, "adaptrace.yml"), "format: 3\n");
     await writeFile(join(bundle, "att/memo.pdf"), "x");
     await writeFile(join(bundle, "att/debug.log"), "x");
     await writeFile(join(dir, ".gitignore"), "*.log\n");
@@ -389,7 +389,7 @@ describe("what is left out (FR-003, FR-004, FR-004a, FR-004b)", () => {
     const other = await temp();
     const b2 = join(other, "out/sub/.adaptrace");
     await mkdir(join(b2, "att"), { recursive: true });
-    await writeFile(join(b2, "adaptrace.yml"), "format: 2\n");
+    await writeFile(join(b2, "adaptrace.yml"), "format: 3\n");
     await writeFile(join(b2, "att/a.pdf"), "x");
     await writeFile(join(b2, "att/b.txt"), "x");
     await writeFile(join(other, ".gitignore"), "out/\n");
@@ -409,7 +409,7 @@ describe("what is left out (FR-003, FR-004, FR-004a, FR-004b)", () => {
     await mkdir(join(b2, "att"), { recursive: true });
     await writeFile(
       join(b2, "adaptrace.yml"),
-      'format: 2\nunrecorded_exclude:\n  - "docs/"\n',
+      'format: 3\nunrecorded_exclude:\n  - "docs/"\n',
     );
     await writeFile(join(b2, "att/a.pdf"), "x");
     await writeFile(join(b2, "att/b.txt"), "x");
@@ -507,7 +507,7 @@ describe("unrecorded_exclude (US3, FR-011, FR-011a)", () => {
     expect((await listed(bundle)).files).toContain("src/deep/b.ts");
     await writeFile(
       config,
-      "format: 2\nunrecorded_exclude:\n  - src/\n  - pm/orphan.xlsx\n",
+      "format: 3\nunrecorded_exclude:\n  - src/\n  - pm/orphan.xlsx\n",
     );
     const json = await listed(bundle);
     expect(json.files).toEqual([
@@ -518,9 +518,9 @@ describe("unrecorded_exclude (US3, FR-011, FR-011a)", () => {
     ]);
     // src/ counts once: it is not entered.
     expect(json.excluded.config).toBe(2);
-    await writeFile(config, 'format: 2\nunrecorded_exclude:\n  - "*.ts"\n');
+    await writeFile(config, 'format: 3\nunrecorded_exclude:\n  - "*.ts"\n');
     expect((await listed(bundle)).files).toEqual(LISTED);
-    await writeFile(config, "format: 2\n");
+    await writeFile(config, "format: 3\n");
     expect((await listed(bundle)).files).toContain("src/a.ts");
   });
 
@@ -528,7 +528,7 @@ describe("unrecorded_exclude (US3, FR-011, FR-011a)", () => {
     const { bundle } = await workspace();
     await writeFile(
       join(bundle, "adaptrace.yml"),
-      'format: 2\nunrecorded_exclude: ["pm/", "!pm/", "!build.tmp"]\n',
+      'format: 3\nunrecorded_exclude: ["pm/", "!pm/", "!build.tmp"]\n',
     );
     const files = (await listed(bundle)).files;
     expect(files).toContain("pm/orphan.xlsx");
@@ -539,7 +539,7 @@ describe("unrecorded_exclude (US3, FR-011, FR-011a)", () => {
     const { bundle } = await workspace();
     await writeFile(
       join(bundle, "adaptrace.yml"),
-      'format: 2\nunrecorded_exclude: ["src/", "[abc"]\n',
+      'format: 3\nunrecorded_exclude: ["src/", "[abc"]\n',
     );
     const r = await cli(["unrecorded", bundle, "--format", "json"]);
     expect(r.code).toBe(1);
@@ -562,7 +562,7 @@ describe("the root (R2, FR-001a)", () => {
       await rm(join(dir, ".git"), { recursive: true });
       await writeFile(join(dir, "outside.txt"), "x");
       await mkdir(join(dir, "b"), { recursive: true });
-      await writeFile(join(dir, "b/adaptrace.yml"), "format: 2\n");
+      await writeFile(join(dir, "b/adaptrace.yml"), "format: 3\n");
       await writeFile(join(dir, "b/inside.txt"), "x");
       // No .git: the bundle, not a directory whose bounds are unknown.
       const none = await listed(join(dir, "b"));
@@ -581,7 +581,7 @@ describe("the root (R2, FR-001a)", () => {
 
   test("a bundle that is the home directory is refused without --root", async () => {
     const home = await temp();
-    await writeFile(join(home, "adaptrace.yml"), "format: 2\n");
+    await writeFile(join(home, "adaptrace.yml"), "format: 3\n");
     await writeFile(join(home, "secret.txt"), "x");
     const saved = process.env.HOME;
     process.env.HOME = home;
@@ -605,7 +605,7 @@ describe("the root (R2, FR-001a)", () => {
     const home = await temp();
     const bundle = join(home, "proj");
     await mkdir(bundle);
-    await writeFile(join(bundle, "adaptrace.yml"), "format: 2\n");
+    await writeFile(join(bundle, "adaptrace.yml"), "format: 3\n");
     await writeFile(join(home, "diary.txt"), "x");
     // temp() made home/.git: a repository of dotfiles.
     expect(statSync(join(home, ".git")).isDirectory()).toBe(true);
@@ -687,7 +687,7 @@ describe("the root (R2, FR-001a)", () => {
 
   test("every name of the home directory is checked (HOME set elsewhere)", async () => {
     const home = await temp();
-    await writeFile(join(home, "adaptrace.yml"), "format: 2\n");
+    await writeFile(join(home, "adaptrace.yml"), "format: 3\n");
     const saved = { home: process.env.HOME, profile: process.env.USERPROFILE };
     process.env.HOME = await temp();
     process.env.USERPROFILE = home;
@@ -704,7 +704,7 @@ describe("the root (R2, FR-001a)", () => {
 
   test("a home directory written through a link is still refused", async () => {
     const real = await temp();
-    await writeFile(join(real, "adaptrace.yml"), "format: 2\n");
+    await writeFile(join(real, "adaptrace.yml"), "format: 3\n");
     const home = join(await temp(), "home");
     await symlink(real, home);
     const saved = process.env.HOME;
@@ -756,7 +756,7 @@ test("10000 files and 100 documents in less than 2 seconds (SC-004)", async () =
   const dir = await temp();
   const bundle = join(dir, ".adaptrace");
   await mkdir(join(bundle, "tasks"), { recursive: true });
-  await writeFile(join(bundle, "adaptrace.yml"), "format: 2\n");
+  await writeFile(join(bundle, "adaptrace.yml"), "format: 3\n");
   for (let d = 0; d < 100; d++) {
     await mkdir(join(dir, `d${d}`));
     await Promise.all(

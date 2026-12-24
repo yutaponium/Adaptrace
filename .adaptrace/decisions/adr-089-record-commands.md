@@ -1,21 +1,22 @@
 ---
 type: Decision
 title: 記録の手段を review、stamp、migrate の3つにし、MCPに移行のツールを追加する
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-077-review-command.md
   - /decisions/adr-076-mcp-write-tools.md
   - /decisions/adr-084-remedies.md
   - /decisions/adr-088-dependency-hash.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-10T07:18:05Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-10T07:32:59Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-10T07:32:59Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T07:32:59Z }
-content_sha256: { frontmatter: "v1:46958e97136c014fefc4cfce9bd5ebbbb04344dc0a439d7af7cc556552629848", body: "v1:f54d3a12ea8a9f32be027ae1662c662484273cb59fe332fd6dc66be6bdf10666" }
+content_sha256: { frontmatter: "v2:f938d2102b1adc115cbe93fd14cf06e6dc7726e986f45ba8962143fc08075229", body: "v2:f54d3a12ea8a9f32be027ae1662c662484273cb59fe332fd6dc66be6bdf10666" }
 dependency_versions:
-  /decisions/adr-076-mcp-write-tools.md: { by: claude-code/claude-opus-5-5, at: 2026-12-07T16:50:26Z, of: 46958e97/f54d3a12 }
-  /decisions/adr-077-review-command.md: { by: claude-code/claude-opus-5-5, at: 2026-12-07T17:44:14Z, of: 46958e97/f54d3a12 }
-  /decisions/adr-084-remedies.md: { by: claude-code/claude-opus-5-5, at: 2026-12-09T05:07:18Z, of: 46958e97/f54d3a12 }
-  /decisions/adr-088-dependency-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T06:26:46Z, of: 46958e97/f54d3a12 }
+  /decisions/adr-076-mcp-write-tools.md: { by: claude-code/claude-opus-5-5, at: 2026-12-07T16:50:26Z, of: f938d210/f54d3a12 }
+  /decisions/adr-077-review-command.md: { by: claude-code/claude-opus-5-5, at: 2026-12-07T17:44:14Z, of: f938d210/f54d3a12 }
+  /decisions/adr-084-remedies.md: { by: claude-code/claude-opus-5-5, at: 2026-12-09T05:07:18Z, of: f938d210/f54d3a12 }
+  /decisions/adr-088-dependency-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T06:26:46Z, of: f938d210/f54d3a12 }
 ---
 
 # 記録の手段を review、stamp、migrate の3つにし、MCPに移行のツールを追加する

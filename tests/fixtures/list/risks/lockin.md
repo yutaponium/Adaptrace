@@ -1,7 +1,7 @@
 ---
 type: Risk
 title: Locked in to IdP-X
-state: open
+work_state: open
 owner: [sato, tanaka]
 probability: 0.3
 impact: high

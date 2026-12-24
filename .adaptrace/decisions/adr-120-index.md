@@ -1,17 +1,18 @@
 ---
 type: Decision
 title: index.mdの目次の行は、adaptrace indexで書く
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-026-adopt-skill.md
   - /decisions/adr-116-log.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-15T13:40:29Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:40:15Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:40:15Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:40:15Z }
-content_sha256: { frontmatter: "v1:3c3e1e05cb8fc75005749e1242307f5ddca93144930d950ebe5709b61158b4cd", body: "v1:6ad959e96091815fb5fa7315424a9184a5796d61b7cb616910d648ad35de2320" }
+content_sha256: { frontmatter: "v2:24bd7b6c6028e80ad90c4e685b24c316317ece5ea711c44681263bd4a1782c27", body: "v2:6ad959e96091815fb5fa7315424a9184a5796d61b7cb616910d648ad35de2320" }
 dependency_versions:
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 3c3e1e05/6ad959e9 }
-  /decisions/adr-116-log.md: { by: claude-code/claude-opus-5-5, at: 2026-12-15T07:02:00Z, of: 3c3e1e05/6ad959e9 }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 24bd7b6c/6ad959e9 }
+  /decisions/adr-116-log.md: { by: claude-code/claude-opus-5-5, at: 2026-12-15T07:02:00Z, of: 24bd7b6c/6ad959e9 }
 ---
 
 # ADR-120: index.mdの目次の行は、adaptrace indexで書く

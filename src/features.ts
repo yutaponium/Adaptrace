@@ -28,6 +28,11 @@ export const FEATURES = [
   "new-files",
   // A refusal is printed as JSON with --format json (ADR-107).
   "refused-json",
+  // adaptrace show, and lifecycle and actions of read_document
+  // (specs/004-format3-migration).
+  "show",
+  // work_state and decision_state in place of state (ADR-136).
+  "split-state",
   // The sync plan's statuses, and linked on unmapped-state (ADR-122).
   "sync-statuses",
   // adaptrace.yml's timezone (ADR-112).

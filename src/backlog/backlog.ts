@@ -6,19 +6,24 @@ import { posix } from "node:path";
 import { adviceOf, formIssueOf } from "../checks/conformance";
 import { hashDrift, staleGenerated } from "../checks/drift";
 import { type Failure, usageError, why } from "../checks/refusal";
-import { type Bundle, type Concept, withFiles } from "../core/bundle";
+import {
+  type Bundle,
+  type Concept,
+  withConcepts,
+  withFiles,
+} from "../core/bundle";
 import { bundleTimeZone } from "../core/config";
-import type { Frontmatter } from "../core/frontmatter";
+import { type Frontmatter, parseDocument } from "../core/frontmatter";
 import { BASELINE_KEY, contentHash, hashable } from "../core/hash";
+import { isDraft } from "../core/lifecycle";
 import { resolvePath } from "../core/links";
 import {
   dependencyChangeKind,
   type RecordKind,
-  seenModeOf,
+  withRecordedDependencies,
   writesGenerated,
 } from "../core/record-kind";
 import { DEPENDENCY_KEY_NAMES, writtenNullKeys } from "../core/schema";
-import { nextSeen, propagatingTargets } from "../core/seen";
 import {
   bodyText,
   CONTENT_KEYS,
@@ -27,8 +32,9 @@ import {
   STAMP_KEYS,
 } from "../core/stamps";
 import { isoSeconds, zonedSeconds } from "../core/time";
-import { hasRecord, SEEN_KEY } from "../core/version";
+import { hasRecord, SEEN_KEY, UNSAFE_SEEN } from "../core/version";
 import { replaceFile } from "../core/write-file";
+import { copied, permitted } from "../records/permit";
 import { recordStamp } from "../records/stamp";
 import {
   type Backlog,
@@ -178,7 +184,7 @@ function adaptraceView(
   }
   return {
     title: typeof fm.title === "string" ? fm.title : "",
-    state: typeof fm.state === "string" ? fm.state : null,
+    state: typeof fm.work_state === "string" ? fm.work_state : null,
     tags: strings(fm.tags).sort(),
     dependencies: [...dependencies].sort(),
     body: normalizeBody(concept.body),
@@ -305,9 +311,6 @@ interface Write {
   // How an Adaptrace write is recorded (record-kind.ts), for an import
   // into an existing task; others are edits or new documents.
   kind?: RecordKind;
-  // An import into a draft: the dependencies new to it are taken at their
-  // version now, as link takes them (ADR-096).
-  draft?: true;
 }
 
 // A dependency value as compared: its path from the bundle root, without
@@ -355,6 +358,7 @@ export function importKind(
   after: Frontmatter,
   path: string,
   bodyChanged: boolean,
+  draft: boolean,
 ): RecordKind {
   const others = CONTENT_KEYS.filter((k) => k !== "depends_on");
   if (bodyChanged || contentKeysChanged(before, after, path, others)) {
@@ -363,7 +367,7 @@ export function importKind(
   const { added, removed } = dependsOnChange(before, after, path);
   if (added.length === 0 && removed.size === 0) return "edited";
   return dependencyChangeKind({
-    draft: before.status === "draft",
+    draft,
     added: added.length > 0,
   });
 }
@@ -475,7 +479,7 @@ function adaptraceFrontmatter(
   // records the sync (modified only). ADR-063.
   write:
     | { kind: "new"; body: string }
-    | { kind: "import"; bodyChanged: boolean; body: string }
+    | { kind: "import"; bodyChanged: boolean; body: string; draft: boolean }
     | {
         kind: "record";
       },
@@ -491,8 +495,8 @@ function adaptraceFrontmatter(
   // A key written as null (ADR-063) stays null when Backlog.md has no
   // value; one left with no value is dropped, as before.
   const keepNull = (key: string) => base[key] === null && nulls.has(key);
-  if (view.state !== null) fm.state = view.state;
-  else if (!keepNull("state")) delete fm.state;
+  if (view.state !== null) fm.work_state = view.state;
+  else if (!keepNull("work_state")) delete fm.work_state;
   if (view.tags.length > 0) fm.tags = view.tags;
   else if (!keepNull("tags")) delete fm.tags;
   // depends_on: keep entries that are not linked Backlog.md tasks, then add
@@ -544,7 +548,7 @@ function adaptraceFrontmatter(
     (write.bodyChanged || contentKeysChanged(base, fm, conceptPath));
   const kind =
     write.kind === "import"
-      ? importKind(base, fm, conceptPath, write.bodyChanged)
+      ? importKind(base, fm, conceptPath, write.bodyChanged, write.draft)
       : "edited";
   if (write.kind === "import") {
     const requests = withImportRequests(
@@ -680,18 +684,59 @@ export function planSync(
       }
       return true;
     }
-    const timed = recordStamp(
-      path,
-      fm,
-      { by: options.generatedBy, at: nowAt },
-      false,
-    );
-    if (!("error" in timed)) return false;
+    const text = bundle.texts.get(path);
+    // Its phase may not be told, or its copies not be put right.
+    const judged = bundle.concepts.has(path)
+      ? permitted(bundle, path, "set", { key: "backlog", value: {} })
+      : null;
+    const ready = text === undefined ? "" : copied(bundle, path, text);
+    const timed =
+      judged !== null && "error" in judged
+        ? judged
+        : typeof ready !== "string"
+          ? ready
+          : recordStamp(
+              path,
+              fm,
+              { by: options.generatedBy, at: nowAt },
+              false,
+            );
+    if (!("error" in timed)) {
+      // Before any id is given, as others would depend on it.
+      const concept = bundle.concepts.get(path);
+      if (
+        concept === undefined ||
+        withRecordedDependencies(
+          // As sync writes it, which keeps no comment.
+          serialize(startOf(concept), concept.body, "adaptrace"),
+          path,
+          bundle,
+          "edited",
+          concept.frontmatter,
+        ) !== null
+      ) {
+        return false;
+      }
+      if (!leftOutPaths.has(path)) {
+        leftOutPaths.add(path);
+        plan.errors.push({ path, message: `not synced: ${UNSAFE_SEEN}` });
+      }
+      return true;
+    }
     if (!leftOutPaths.has(path)) {
       leftOutPaths.add(path);
       plan.errors.push({ path, message: timed.error });
     }
     return true;
+  };
+  // A task as a write starts from it: with its copies put right (ADR-145),
+  // which leftOut made sure can be done.
+  const startOf = (concept: Concept): Frontmatter => {
+    const text = bundle.texts.get(concept.path) ?? "";
+    const ready = copied(bundle, concept.path, text);
+    if (typeof ready !== "string" || ready === text) return concept.frontmatter;
+    const parsed = parseDocument(ready);
+    return (parsed.ok ? parsed.frontmatter : null) ?? concept.frontmatter;
   };
   // Ids for Adaptrace tasks that will be exported for the first time.
   const exportIds = new Map<string, string>();
@@ -706,7 +751,7 @@ export function planSync(
     for (const concept of bundle.concepts.values()) {
       if (!isTask(concept) || linkInfo(concept)) continue;
       // A task whose state has no status is skipped, so it gets no id.
-      const state = concept.frontmatter.state;
+      const state = concept.frontmatter.work_state;
       if (
         statusFor(typeof state === "string" ? state : null, backlog.config) ===
         null
@@ -775,7 +820,7 @@ export function planSync(
       side: "adaptrace",
       path: concept.path,
       frontmatter: adaptraceFrontmatter(
-        concept.frontmatter,
+        startOf(concept),
         concept.path,
         view,
         id,
@@ -817,6 +862,7 @@ export function planSync(
             kind: "import",
             bodyChanged: bodyText(bodyBefore) !== bodyText(view.body),
             body: `\n${view.body}\n`,
+            draft: isDraft(bundle, path),
           },
       nulls,
     );
@@ -859,8 +905,8 @@ export function planSync(
           frontmatter,
           path,
           bodyText(bodyBefore) !== bodyText(view.body),
+          isDraft(bundle, path),
         );
-    const draft = concept !== undefined && base.status === "draft";
     if (
       concept !== undefined &&
       (kind === "requested" || kind === "unlinked") &&
@@ -915,7 +961,6 @@ export function planSync(
       frontmatter,
       body: `\n${view.body}\n`,
       ...(kind === undefined ? {} : { kind }),
-      ...(draft ? { draft } : {}),
     });
   };
 
@@ -932,7 +977,7 @@ export function planSync(
         prefixOk &&
         !leftOutPaths.has(concept.path)
       ) {
-        const state = concept.frontmatter.state;
+        const state = concept.frontmatter.work_state;
         plan.actions.push({
           kind: "unmapped-state",
           adaptrace: concept.path,
@@ -985,7 +1030,7 @@ export function planSync(
           side: "adaptrace",
           path: concept.path,
           frontmatter: adaptraceFrontmatter(
-            concept.frontmatter,
+            startOf(concept),
             concept.path,
             mine,
             task.id,
@@ -1025,7 +1070,7 @@ export function planSync(
         task,
         theirs,
         concept.path,
-        concept.frontmatter,
+        startOf(concept),
         false,
         fields,
         writtenNullKeys(concept.frontmatterLines),
@@ -1048,7 +1093,7 @@ export function planSync(
         task,
         theirs,
         concept.path,
-        concept.frontmatter,
+        startOf(concept),
         false,
         fields,
         writtenNullKeys(concept.frontmatterLines),
@@ -1070,7 +1115,8 @@ export function planSync(
     importFrom(task, backlogView(task), path, {}, true, []);
   }
   leaveOutDependents(plan, leftOutPaths, (p) => bundle.concepts.has(p));
-  withSeenWrites(bundle, plan.writes);
+  leaveOutRefused(bundle, plan);
+  withSeenWrites(bundle, plan);
   return plan;
 }
 
@@ -1114,47 +1160,133 @@ export function leaveOutDependents(
   );
 }
 
+// The imports that judge() refuses in a document there now, left out with the
+// reason: each key they change is judged as set and link judge it, and a body
+// as stamp does. Against the bundle with the new tasks of this run, as one may
+// come to depend on them, and without the dependencies its other imports take
+// out, as two tasks may come to depend the other way round. One left out keeps
+// its dependencies, so the rest is judged again.
+function leaveOutRefused(bundle: Bundle, plan: SyncPlan): void {
+  const isNew = (w: Write) =>
+    w.side === "adaptrace" && !bundle.concepts.has(w.path);
+  const withNew = withFiles(
+    bundle,
+    plan.writes.filter(isNew).map((w) => ({ path: w.path, text: textOf(w) })),
+  );
+  const refused = new Set<string>();
+  const key = "depends_on" as const;
+  for (let more = true; more; ) {
+    more = false;
+    const imports = plan.writes.flatMap((w) => {
+      const concept = bundle.concepts.get(w.path);
+      return w.side !== "adaptrace" ||
+        w.kind === undefined ||
+        !concept ||
+        refused.has(w.path)
+        ? []
+        : [
+            {
+              w,
+              concept,
+              ...dependsOnChange(concept.frontmatter, w.frontmatter, w.path),
+            },
+          ];
+    });
+    const without = withConcepts(
+      withNew,
+      imports
+        .filter((i) => i.removed.size > 0)
+        .map(({ w, concept, added }) => ({
+          ...concept,
+          frontmatter: {
+            ...concept.frontmatter,
+            [key]: strings(w.frontmatter[key]).filter(
+              (v) => !added.includes(v),
+            ),
+          },
+        })),
+    );
+    for (const { w, concept, added, removed } of imports) {
+      const before = concept.frontmatter;
+      const judged = [
+        ...["title", "work_state", "tags", "backlog"]
+          .filter((k) => !Bun.deepEquals(before[k], w.frontmatter[k]))
+          .map((k) =>
+            permitted(withNew, w.path, "set", {
+              key: k,
+              value: w.frontmatter[k],
+            }),
+          ),
+        ...added.map((target) =>
+          permitted(without, w.path, "link-add", { key, target }),
+        ),
+        ...[...removed].map((target) =>
+          permitted(withNew, w.path, "link-remove", { key, target }),
+        ),
+        ...(bodyText(concept.body) === bodyText(w.body)
+          ? []
+          : [permitted(withNew, w.path, "stamp", { bodyChanged: true })]),
+      ];
+      const no = judged.find((j) => "error" in j);
+      if (no === undefined || !("error" in no)) continue;
+      refused.add(w.path);
+      more = true;
+      plan.errors.push({ path: w.path, message: `not imported: ${no.error}` });
+    }
+  }
+  plan.writes = plan.writes.filter(
+    (w) => w.side !== "adaptrace" || !refused.has(w.path),
+  );
+  plan.actions = plan.actions.filter(
+    (a) => a.kind !== "import" || !refused.has(a.adaptrace),
+  );
+}
+
+const textOf = (w: Write) => serialize(w.frontmatter, w.body, w.side);
+
 // dependency_versions in each Adaptrace document sync writes (ADR-088), from
 // the bundle as these writes leave it, so a new task depending on another
 // new one gets its version. sync reviews nothing: a task it imports into
 // keeps its entries (but for dependencies it no longer has), as an edit,
 // a review request or removing alone keeps them (ADR-096), and a new one
 // is taken as written against its dependencies now.
-function withSeenWrites(bundle: Bundle, writes: Write[]): void {
-  const own = writes.filter((w) => w.side === "adaptrace");
+function withSeenWrites(bundle: Bundle, plan: SyncPlan): void {
+  const own = plan.writes.filter((w) => w.side === "adaptrace");
   const after = withFiles(
     bundle,
-    own.map((w) => ({
-      path: w.path,
-      text: serialize(w.frontmatter, w.body, "adaptrace"),
-    })),
+    own.map((w) => ({ path: w.path, text: textOf(w) })),
   );
+  const unsafe = new Set<string>();
   for (const w of own) {
     const before = bundle.concepts.get(w.path)?.frontmatter ?? null;
-    const next = nextSeen(
-      w.frontmatter,
+    const text = withRecordedDependencies(
+      textOf(w),
       w.path,
       after,
-      seenModeOf(
-        before === null ? "created" : (w.kind ?? "edited"),
-        before,
-        // A draft's new dependencies, as link takes them (ADR-096): those
-        // it did not follow under another key before, read from the bundle
-        // as the sync leaves it, so a task imported in this run counts.
-        w.draft && before !== null
-          ? (() => {
-              const had = new Set(propagatingTargets(after, before, w.path));
-              return propagatingTargets(after, w.frontmatter, w.path).filter(
-                (t) => !had.has(t),
-              );
-            })()
-          : [],
-      ),
+      before === null ? "created" : (w.kind ?? "edited"),
+      before,
     );
+    const seen = text === null ? undefined : parseDocument(text);
+    if (seen?.ok !== true || seen.frontmatter === null) {
+      unsafe.add(w.path);
+      plan.errors.push({ path: w.path, message: `not synced: ${UNSAFE_SEEN}` });
+      continue;
+    }
     // In its place, or last, as the other commands add a key.
-    if (Object.keys(next).length === 0) delete w.frontmatter[SEEN_KEY];
+    const next = seen.frontmatter[SEEN_KEY];
+    if (next === undefined) delete w.frontmatter[SEEN_KEY];
     else w.frontmatter[SEEN_KEY] = next;
   }
+  if (unsafe.size === 0) return;
+  // Both sides of one are left as they are.
+  const gone = plan.actions.filter((a) => unsafe.has(a.adaptrace));
+  const files = new Set(
+    gone.flatMap((a) => ("backlogPath" in a ? [a.backlogPath] : [])),
+  );
+  plan.writes = plan.writes.filter(
+    (w) => !(w.side === "adaptrace" ? unsafe : files).has(w.path),
+  );
+  plan.actions = plan.actions.filter((a) => !unsafe.has(a.adaptrace));
 }
 
 export async function applySync(

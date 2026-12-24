@@ -1,7 +1,7 @@
 ---
 type: Task
 title: 旧会員データを移行する
-state: to_do
+work_state: to_do
 tags:
   - data
 generated:

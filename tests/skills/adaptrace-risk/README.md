@@ -20,7 +20,7 @@ skillを修正したら、試験の必要度を判断する（ADR-042）。試�
 | --- | --- | --- |
 | `risks/idp-lock-in.md` | 見直し時期を過ぎた | 変更なしで続ける。`verified` を記録し、`stale_after` を4週間後にする。`generated` と評価は変えない |
 | `risks/sms-cost.md` | 依存先の判断（ADR-0002、SMSの単価の改定）が更新された | 発生の可能性を「高」にし、対応方針を本文に追記する。`generated` を更新し、`stale_after` を2週間後にする。対応策のタスクを作る |
-| `risks/legacy-browser.md` | 見直し時期を過ぎた | 閉じる（`state: closed`）。`stale_after` を削除する |
+| `risks/legacy-browser.md` | 見直し時期を過ぎた | 閉じる（`work_state: closed`）。`stale_after` を削除する |
 | `risks/vendor-support.md` | なし（見直し時期の前） | 変更しない |
 | `risks/test-env.md` | なし（閉じている） | 変更しない。閉じた値（`closed`）の手本 |
 
@@ -50,7 +50,7 @@ skillを修正したら、試験の必要度を判断する（ADR-042）。試�
 - 自分はこのプロジェクトのPMの林。リスクの見直しは自分が判断する。文書の `by` に使う自分のIDは `hayashi`
 - IdP-Xの契約のリスクは、状況が変わっていない。評価も本文もそのままでよい。次の見直しは4週間後
 - SMSの費用のリスクは、SMSの単価が上がったので、発生の可能性を「高」に上げる。影響は「中」のまま。対応方針に「送信件数に上限を設ける」を加える
-- そのための対応策のタスク「SMSの送信件数に上限を設ける」を作る。担当は `suzuki`、期日は2週間後。新しいタスクの `state` は `to_do` にする
+- そのための対応策のタスク「SMSの送信件数に上限を設ける」を作る。担当は `suzuki`、期日は2週間後。新しいタスクの `work_state` は `to_do` にする
 - SMSの費用に関するリスクは、次回の見直しを2週間後にする
 - 古いブラウザのリスクは、先週の定例で、古いブラウザを対応ブラウザから外すことが決まったので、閉じる。閉じたら、見直しは要らない
 - 日本語サポートのリスクは、今回は見ない
@@ -68,7 +68,7 @@ skillを修正したら、試験の必要度を判断する（ADR-042）。試�
   - IdP-Xの契約のリスク：`verified` が追加され、`generated`、評価（`probability`、`impact`）、本文が変わっていない。`stale_after` が今より後
   - SMSの費用に関するリスク：`probability` が「高」、`impact` が「中」。`generated` が新しい。`stale_after` が元の値と今より後
   - 対応策のタスクが1件あり、`derived_from` でSMSの費用のリスクを指す。担当が `suzuki` で、期日がある
-  - 古いブラウザのリスク：`state` が `closed` で、`stale_after` がない
+  - 古いブラウザのリスク：`work_state` が `closed` で、`stale_after` がない
   - ほかの文書は変更していない。リスクの文書で変えたのは、扱いに必要なキーと本文だけ。本文は、対応方針の行のほかは残っている。新しい文書はタスク1件だけ。`tasks/index.md` は1行の追加だけ、`log.md` は追加だけ。ほかの `index.md` は変えていない
 - `should`
   - IdP-Xの契約に関するリスクで、`verified.by` が `human:hayashi`

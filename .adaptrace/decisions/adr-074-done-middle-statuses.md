@@ -1,14 +1,15 @@
 ---
 type: Decision
 title: Taskの完了の値から、Backlog.mdの途中のステータスを常に除く
-state: accepted
+decision_state: accepted
 depends_on: /decisions/adr-073-finished-states.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-04T11:08:38Z }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-04T11:11:48Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-04T11:11:48Z, sha256: { frontmatter: "v1:5911bee3139a265f8c543addb7aeaf07e21c6870d2561889d5818e753419f589", body: "v1:d20aac6bde97f4fe7b4af5742bf8d72627bc3acde496be90c3849c59a3d97d81" } }
-content_sha256: { frontmatter: "v1:5911bee3139a265f8c543addb7aeaf07e21c6870d2561889d5818e753419f589", body: "v1:d20aac6bde97f4fe7b4af5742bf8d72627bc3acde496be90c3849c59a3d97d81" }
+content_sha256: { frontmatter: "v2:fb21659323cfc42d5c58b11dcbeb16f5f8ba8e2a421d4c9e0ee3e0e6e12550df", body: "v2:d20aac6bde97f4fe7b4af5742bf8d72627bc3acde496be90c3849c59a3d97d81" }
 dependency_versions:
-  /decisions/adr-073-finished-states.md: { by: claude-code/claude-opus-5-5, at: 2026-12-04T09:06:39Z, of: 5911bee3/d20aac6b }
+  /decisions/adr-073-finished-states.md: { by: claude-code/claude-opus-5-5, at: 2026-12-04T09:06:39Z, of: fb216593/d20aac6b }
 ---
 
 # Taskの完了の値から、Backlog.mdの途中のステータスを常に除く

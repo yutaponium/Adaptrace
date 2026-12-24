@@ -1,20 +1,21 @@
 ---
 type: Decision
 title: 見直して変更が要らなかったことはverifiedに記録し、下流の文書を古くしない
-state: accepted
+decision_state: accepted
 created: { by: claude-code/opus-5.5, at: 2026-11-25T20:00:00+09:00 }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/opus-5.5, at: 2026-11-25T20:00:00+09:00, migrated: true }
 generated: { by: claude-code/opus-5.5, at: 2026-11-25T20:00:00+09:00 }
 depends_on:
   - /decisions/adr-010-last-updated.md
   - /decisions/adr-012-mcp-server.md
   - /decisions/adr-013-llm-assess.md
 verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00, sha256: { frontmatter: "v1:cbe02318a17a2d6e6f32a4c00e0db70049b0fb658a1c65e14a2e571a4c57993b", body: "v1:35cb9d3f92a6c2b1d42bc53f92d05df53a9f3a9d6a5d4d02f1a50f949e591e1c" } }
-content_sha256: { frontmatter: "v1:cbe02318a17a2d6e6f32a4c00e0db70049b0fb658a1c65e14a2e571a4c57993b", body: "v1:35cb9d3f92a6c2b1d42bc53f92d05df53a9f3a9d6a5d4d02f1a50f949e591e1c" }
+content_sha256: { frontmatter: "v2:739bb0133c27a494693d2989310e9f707998f608fa185aa49db020b9d53b3b47", body: "v2:35cb9d3f92a6c2b1d42bc53f92d05df53a9f3a9d6a5d4d02f1a50f949e591e1c" }
 dependency_versions:
-  /decisions/adr-010-last-updated.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: cbe02318/35cb9d3f }
-  /decisions/adr-012-mcp-server.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: cbe02318/35cb9d3f }
-  /decisions/adr-013-llm-assess.md: { by: claude-code/opus-5.5, at: 2026-10-29T12:00:00+09:00, of: cbe02318/35cb9d3f }
+  /decisions/adr-010-last-updated.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: 739bb013/35cb9d3f }
+  /decisions/adr-012-mcp-server.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: 739bb013/35cb9d3f }
+  /decisions/adr-013-llm-assess.md: { by: claude-code/opus-5.5, at: 2026-10-29T12:00:00+09:00, of: 739bb013/35cb9d3f }
 ---
 
 # 見直して変更が要らなかったことはverifiedに記録し、下流の文書を古くしない

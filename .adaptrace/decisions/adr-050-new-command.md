@@ -1,17 +1,18 @@
 ---
 type: Decision
 title: 新しい文書は、CLIの `new` が `propose_document` と同じ処理で作り、誤りがあれば書き込まない
-state: accepted
+decision_state: accepted
 created: { by: process:git, at: 2026-11-28T23:33:12+09:00 }
-modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:56:06+09:00, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:56:06+09:00, sha256: { frontmatter: "v1:6e25bbd15177521fedcc8701970f8cf4089eab533573d978156d611630f3e0d0", body: "v1:1c59dc27f6f3c573cf1e02d4c4a210274483049ed1ae6db044a3e0d6fecaad0a" } }
 depends_on:
   - /decisions/adr-026-adopt-skill.md
   - /decisions/adr-049-recommended-keys.md
-content_sha256: { frontmatter: "v1:6e25bbd15177521fedcc8701970f8cf4089eab533573d978156d611630f3e0d0", body: "v1:1c59dc27f6f3c573cf1e02d4c4a210274483049ed1ae6db044a3e0d6fecaad0a" }
+content_sha256: { frontmatter: "v2:2fc9003bb0628181c3f3078d91113b2530888104eefc33fc1880bcd8e4685609", body: "v2:1c59dc27f6f3c573cf1e02d4c4a210274483049ed1ae6db044a3e0d6fecaad0a" }
 dependency_versions:
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 6e25bbd1/1c59dc27 }
-  /decisions/adr-049-recommended-keys.md: { by: claude-code/claude-opus-5-5, at: 2026-11-28T21:35:11+09:00, of: 6e25bbd1/1c59dc27 }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 2fc9003b/1c59dc27 }
+  /decisions/adr-049-recommended-keys.md: { by: claude-code/claude-opus-5-5, at: 2026-11-28T21:35:11+09:00, of: 2fc9003b/1c59dc27 }
 ---
 
 # 新しい文書は、CLIの `new` が `propose_document` と同じ処理で作り、誤りがあれば書き込まない

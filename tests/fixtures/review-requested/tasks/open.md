@@ -1,7 +1,7 @@
 ---
 type: Task
 title: Survey the sender
-state: to_do
+work_state: to_do
 owner: human:sato
 # moved by supersede, not reviewed yet
 blocks: /decisions/new.md

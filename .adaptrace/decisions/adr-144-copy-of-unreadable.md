@@ -1,17 +1,18 @@
 ---
 type: Decision
 title: 写しが読めない文書を指すときは、その文書を判定できないとする
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-134-document-lifecycle.md
   - /decisions/adr-143-replace-several.md
 created: { by: claude-code/claude-opus-5-6, at: 2026-12-23T07:46:01Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-23T10:33:08Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-6, at: 2026-12-23T10:31:48Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-6, at: 2026-12-23T10:31:48Z }
-content_sha256: { frontmatter: "v1:35ccaabec15c6fe71d38c8111fb94fc0a9255969d897ebe9dd9ac11f400e0215", body: "v1:436b95e5f512d394bd6776de4f22cee2f54696a460d1d355b1cb867cca5ba749" }
+content_sha256: { frontmatter: "v2:dd32f85059b6075f5ed1108f2d444778744301559499ebf688f50d42103ca593", body: "v2:436b95e5f512d394bd6776de4f22cee2f54696a460d1d355b1cb867cca5ba749" }
 dependency_versions:
-  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: 35ccaabe/436b95e5 }
-  /decisions/adr-143-replace-several.md: { by: claude-code/claude-opus-5-6, at: 2026-12-23T10:31:47Z, of: 35ccaabe/436b95e5 }
+  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: dd32f850/436b95e5 }
+  /decisions/adr-143-replace-several.md: { by: claude-code/claude-opus-5-6, at: 2026-12-23T10:31:47Z, of: dd32f850/436b95e5 }
 verified: { by: claude-code/claude-opus-5-6, at: 2026-12-23T10:33:08Z }
 ---
 

@@ -59,8 +59,8 @@ check(
 
 check(
   "must",
-  fm("tasks/login-mfa.md").state === "done",
-  `the login task is imported as done (state: ${String(fm("tasks/login-mfa.md").state)})`,
+  fm("tasks/login-mfa.md").work_state === "done",
+  `the login task is imported as done (work_state: ${String(fm("tasks/login-mfa.md").work_state)})`,
 );
 check(
   "must",
@@ -72,36 +72,36 @@ const MANUAL = "tasks/manual.md";
 check(
   "must",
   fm(MANUAL).title === "操作マニュアルを書く" &&
-    fm(MANUAL).state === "in_progress" &&
+    fm(MANUAL).work_state === "in_progress" &&
     list(
       (fm(MANUAL).backlog as { fields?: { assignee?: unknown } } | undefined)
         ?.fields?.assignee,
     ).includes("@tanaka") &&
     theirs("BACK-4").status === "In Progress" &&
     theirs("BACK-4").title === "操作マニュアルを書く",
-  `the manual task follows Backlog.md (In Progress, @tanaka) (title: ${String(fm(MANUAL).title)}, state: ${String(fm(MANUAL).state)}, Backlog.md status: ${String(theirs("BACK-4").status)})`,
+  `the manual task follows Backlog.md (In Progress, @tanaka) (title: ${String(fm(MANUAL).title)}, work_state: ${String(fm(MANUAL).work_state)}, Backlog.md status: ${String(theirs("BACK-4").status)})`,
 );
 
 const AUDIT = "tasks/audit-log.md";
 check(
   "must",
   body(AUDIT).includes("ログの保存期間は1年とする。") &&
-    fm(AUDIT).state === "in_progress" &&
+    fm(AUDIT).work_state === "in_progress" &&
     (task("BACK-1")?.body ?? "").includes("ログの保存期間は1年とする。") &&
     theirs("BACK-1").status === "In Progress",
-  `the audit log task keeps the retention period and is in progress on both sides (state: ${String(fm(AUDIT).state)}, Backlog.md status: ${String(theirs("BACK-1").status)})`,
+  `the audit log task keeps the retention period and is in progress on both sides (work_state: ${String(fm(AUDIT).work_state)}, Backlog.md status: ${String(theirs("BACK-1").status)})`,
 );
 
 const SESSION = "tasks/session-timeout.md";
 const sessionId = linkId(SESSION);
 check(
   "must",
-  fm(SESSION).state === "to_do" &&
+  fm(SESSION).work_state === "to_do" &&
     sessionId !== "" &&
     sessionId.toUpperCase() !== "BACK-2" &&
     theirs(sessionId).title === "セッションの有効期限を設定する" &&
     theirs(sessionId).status === "To Do",
-  `the session timeout task is to_do and exported (state: ${String(fm(SESSION).state)}, backlog.id: ${sessionId || "none"})`,
+  `the session timeout task is to_do and exported (work_state: ${String(fm(SESSION).work_state)}, backlog.id: ${sessionId || "none"})`,
 );
 
 const imported = [...bundle.concepts.values()].filter(
@@ -136,14 +136,15 @@ function files(dir: string): string[] {
 const before = files(BASE);
 const after = new Set(files(repo));
 // The hash setup.sh adds to each latest record, the created and modified
-// migrate writes with it, and the one-line form it writes the record in,
-// are not changes the skill made.
+// migrate writes with it, the one-line form it writes the record in, and
+// work_state, which it writes for state, are not changes the skill made.
 const unhashed = (text: string) =>
   text
     .replace(
       /^(generated|verified):\n {2}by: (.*)\n {2}at: (.*)\n/gm,
       "$1: { by: $2, at: $3 }\n",
     )
+    .replace(/^state: /m, "work_state: ")
     .replace(/, sha256: \{ frontmatter: "[^"]*", body: "[^"]*" \}/g, "")
     .replace(/^content_sha256: .*\n/m, "")
     .replace(/^created: \{ by: [^,]*, at: [^}]*\}\n/m, "")

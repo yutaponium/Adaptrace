@@ -1,19 +1,20 @@
 ---
 type: Decision
 title: healthの提案を残すと決めたことを、文書のフロントマターのhealth_keptに記録する
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-034-health-skill.md
   - /decisions/adr-026-adopt-skill.md
   - /decisions/adr-078-frontmatter-by-tools.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-13T17:38:07Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-13T17:50:56Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-13T17:50:56Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T17:50:56Z }
-content_sha256: { frontmatter: "v1:e81f54bbaac748dafa66fba34c07c36f6f450462d9a61206c5fab333d7545c67", body: "v1:b54f505ee092acb2445132ba68f6fd0d94302c4292527ff861f5ec2fcc97e9a5" }
+content_sha256: { frontmatter: "v2:2c01e37b6a8e2c1f5aca3e46cb8c4871597df8c80390e1e3db21a68f1bcfb3f2", body: "v2:b54f505ee092acb2445132ba68f6fd0d94302c4292527ff861f5ec2fcc97e9a5" }
 dependency_versions:
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: e81f54bb/b54f505e }
-  /decisions/adr-034-health-skill.md: { by: claude-code/opus-5.5, at: 2026-11-26T10:19:55+09:00, of: e81f54bb/b54f505e }
-  /decisions/adr-078-frontmatter-by-tools.md: { by: claude-code/claude-opus-5-5, at: 2026-12-07T18:41:55Z, of: e81f54bb/b54f505e }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 2c01e37b/b54f505e }
+  /decisions/adr-034-health-skill.md: { by: claude-code/opus-5.5, at: 2026-11-26T10:19:55+09:00, of: 2c01e37b/b54f505e }
+  /decisions/adr-078-frontmatter-by-tools.md: { by: claude-code/claude-opus-5-5, at: 2026-12-07T18:41:55Z, of: 2c01e37b/b54f505e }
 ---
 
 # healthの提案を残すと決めたことを、文書のフロントマターのhealth_keptに記録する

@@ -1,7 +1,7 @@
 ---
 type: Task
 title: セッションの有効期限を設定する
-state: to_do
+work_state: to_do
 tags:
   - auth
 satisfies: /requirements/req-1-mfa.md

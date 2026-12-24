@@ -1,17 +1,18 @@
 ---
 type: Decision
 title: バンドルや文書の状態による拒否は、終了コード1でメッセージだけを示す
-state: accepted
+decision_state: accepted
 depends_on:
   - /decisions/adr-082-entry-check.md
   - /decisions/adr-084-remedies.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-11T07:54:37Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-11T07:54:37Z }
+modified: { by: adaptrace/3.3.0, at: 2026-12-24T00:49:21Z }
+finalized: { by: claude-code/claude-opus-5-5, at: 2026-12-11T07:54:37Z, migrated: true }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T07:54:37Z }
-content_sha256: { frontmatter: "v1:fd9bcd74e90f00b5a5444d40dc53f1eb8d501f3b63b99582acd2102c06613acd", body: "v1:d6f24bf2423a73440a886fa50675178f05b053928e1c0ba03036e09ef15c0408" }
+content_sha256: { frontmatter: "v2:a452e2dec70e23e9e6ccaa8ca1b486003514485b9f69c168a438d0ed580c0e0f", body: "v2:d6f24bf2423a73440a886fa50675178f05b053928e1c0ba03036e09ef15c0408" }
 dependency_versions:
-  /decisions/adr-082-entry-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, of: fd9bcd74/d6f24bf2 }
-  /decisions/adr-084-remedies.md: { by: claude-code/claude-opus-5-5, at: 2026-12-09T05:07:18Z, of: fd9bcd74/d6f24bf2 }
+  /decisions/adr-082-entry-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, of: a452e2de/d6f24bf2 }
+  /decisions/adr-084-remedies.md: { by: claude-code/claude-opus-5-5, at: 2026-12-09T05:07:18Z, of: a452e2de/d6f24bf2 }
 ---
 
 # バンドルや文書の状態による拒否は、終了コード1でメッセージだけを示す
