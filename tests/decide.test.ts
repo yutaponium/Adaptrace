@@ -331,6 +331,23 @@ test("a change of meaning that leaves the text is told", async () => {
   expect(await changed(dir)).toBe(1);
 });
 
+test("a text a merge brought that was not approved is told", async () => {
+  // Changed in meaning on one branch, then approved as it was on another. The
+  // merge conflicts at the records, and leaves the text of the one with the
+  // approval of the other.
+  const [ours, theirs] = [bundleOf(), bundleOf()];
+  await decide(ours, "approved", ...at(5), "--write");
+  writeFileSync(join(theirs, CR), `${text(theirs)}\nTwice as much.\n`);
+  await does(theirs, "review", CR, "--meaning-changed", ...at(4), "--write");
+  const decisions = /\ndecisions:\n.*(?=\n)/.exec(text(ours))?.[0] ?? "";
+  writeFileSync(
+    join(theirs, CR),
+    text(theirs).replace("\nmodified:", `${decisions}\nmodified:`),
+  );
+  expect((await frontmatter(theirs)).decisions).toHaveLength(1);
+  expect(await changed(theirs)).toBe(1);
+});
+
 test("--expect-sha256 records a decision only on what the preview showed", async () => {
   const dir = bundleOf();
   const { readSha256 } = (await decide(dir, "approved")).json;

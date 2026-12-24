@@ -248,8 +248,9 @@ function lastDecision(lc: Lifecycle, { path, frontmatter: fm }: Concept) {
 // A request that is no longer what was approved (ADR-136): a change of meaning
 // was recorded after it (generated), of the text or not, or a dependency
 // changed, which may write no generated (the frontmatter side of the hash). A
-// body alone that differs is a fix of the wording. One that a merge brought
-// looks the same, but the merge conflicts at modified, where a person sees it.
+// body alone that differs is a fix of the wording, which leaves a verified
+// after generated; without one, a merge brought a text that was not approved.
+// Where a review followed on either branch, the two look the same.
 function checkApproval(lc: Lifecycle, concept: Concept, tell: Tell) {
   const { type } = concept.frontmatter;
   if (type === "Change Request" && decisionsOf(concept.frontmatter) === null) {
@@ -266,12 +267,17 @@ function checkApproval(lc: Lifecycle, concept: Concept, tell: Tell) {
   if (last === undefined) return;
   const states = readDecisionStates(lc.bundle.root);
   if (!states.ok || outcomeOf(last.state, states.value) !== "approved") return;
+  const { generated, verified } = concept.frontmatter;
   const now = ownOf(concept.frontmatter);
   if (now === null) return;
   const links = (of: string) => of.split("/")[0];
+  const reviewed = [verified]
+    .flat()
+    .some((v) => recordTime(v) >= recordTime(generated));
   if (
+    !(recordTime(generated) > recordTime(last)) &&
     links(now) === links(last.content) &&
-    !(recordTime(concept.frontmatter.generated) > recordTime(last))
+    (now === last.content || reviewed || generated === undefined)
   ) {
     return;
   }
