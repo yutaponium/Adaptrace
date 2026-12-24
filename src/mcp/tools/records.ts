@@ -332,7 +332,7 @@ export function registerProposeDecide(
     {
       title: "Propose recording a decision about a change request",
       description:
-        "Record what was decided about a Change Request, as adaptrace decide does: decision_state becomes the value given, and an entry with who recorded it, when, and the content it was decided on is added to decisions, after the earlier ones. That content does not cover the files named in resource and sources: check them with stale first. The same value can be recorded again, when a request changed after its approval is approved anew. A document of type Decision or Approval is not decided with it. Never guess the decision, who agreed, when, or the basis: ask the user, and leave out what is not known. Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
+        "Record what was decided about a Change Request, as adaptrace decide does: decision_state becomes the value given, and an entry with who recorded it, when, and the content it was decided on is added to decisions, after the earlier ones. That content covers neither the value of resource nor the files named in resource and sources: check the files with stale first, and ask for a new decision when resource was changed after an approval. The same value can be recorded again, when a request changed after its approval is approved anew. A document of type Decision or Approval is not decided with it. Never guess the decision, who agreed, when, or the basis: ask the user, and leave out what is not known. Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
       inputSchema: {
         path: z.string(),
         decision_state: z

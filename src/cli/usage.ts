@@ -123,7 +123,9 @@ Commands:
                       an entry is added to decisions, with the content it was decided
                       on, and the earlier ones stay; --agreed-by, --agreed-at and
                       --basis tell the agreement (shows the change; --write applies it).
-                      The files of resource and sources are not covered: see stale first
+                      Neither the value of resource nor the files of resource and
+                      sources are covered: see stale first, and decide again when
+                      resource changed
   mcp [bundle]        Run an MCP server over stdio for AI agents (read and propose only)
 
 Options:

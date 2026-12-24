@@ -612,3 +612,35 @@ test("propose_decide proposes what decide writes, and writes nothing", async () 
   );
   await server.close();
 });
+
+test("entries a YAML writer changed are read, and left as they are", async () => {
+  // Numbers, and the keys in another order.
+  const content = "3bdb5048/e999b1a6";
+  const old = { at: stamp(3).at, content, basis: 7, state: 1, by: "human:a" };
+  const dir = bundleOf({ decision_state: 1, decisions: [old] });
+  expect(await issues(dir, "invalid-decisions", true)).toEqual([]);
+  const { code } = await decide(dir, "approved", ...at(4), "--write");
+  expect(code).toBe(0);
+  expect((await frontmatter(dir)).decisions).toMatchObject([
+    old,
+    { state: "approved" },
+  ]);
+});
+
+test("a refusal of decide tells what the document has instead", async () => {
+  const dir = bundleOf({}, { "t/a.md": { type: "Task", generated: stamp(1) } });
+  const says = async (path: string) =>
+    (
+      await asked([
+        "decide",
+        path,
+        "--decision-state",
+        "approved",
+        ...BY,
+        "--bundle",
+        dir,
+      ])
+    ).err;
+  expect(await says("t/a.md")).toContain("work_state");
+  expect(await says("d/a.md")).toContain("a Change Request only");
+});

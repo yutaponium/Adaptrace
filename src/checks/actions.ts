@@ -16,7 +16,11 @@ import {
   targetsOf,
 } from "../core/lifecycle";
 import { pathTo, resolvePath } from "../core/links";
-import { type DependencyKey, LIFECYCLE_STATUSES } from "../core/schema";
+import {
+  type DependencyKey,
+  LIFECYCLE_STATUSES,
+  stateKeysOf,
+} from "../core/schema";
 import { canonical, recordTime, timeOf } from "../core/stamps";
 import { realDay } from "../core/time";
 import { PROPAGATING_KEYS } from "../core/version";
@@ -410,8 +414,16 @@ const RULES: {
 
   decide(s) {
     if (!isRequest(s.fm)) {
+      // An approval is told by finalizing a record, a draft alone; how far
+      // the work is, by the types that have it.
+      const keys = stateKeysOf(s.fm.type);
       return refuse(s.path, "is not a Change Request", {
-        next: "a decision takes effect when it is finalized, which a later version of Adaptrace adds; of another document, set the work_state",
+        next:
+          keys.includes("decision_state") && s.is.phase === "draft"
+            ? "its decision takes effect when it is finalized, which a later version of Adaptrace adds"
+            : keys.includes("work_state")
+              ? "how far its work is goes in work_state (adaptrace set)"
+              : "decide records what was decided about a Change Request only",
       });
     }
     if (isDraftVersion(s)) return madeFromOthers(s);
