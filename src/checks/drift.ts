@@ -19,6 +19,7 @@ import {
   unmigrated,
   wholeMigrateAdvice,
 } from "./conformance";
+import { agreementIssues } from "./lifecycle-check";
 import { missingRecommended } from "./recommended";
 import { DATE_ONLY_OCCURRED_AT, type Issue, validate } from "./validate";
 
@@ -350,7 +351,9 @@ export function validateAll(
   return [
     ...validate(bundle),
     ...dateIssues(bundle),
-    ...(options.strict ? recommendedIssues(bundle) : []),
+    ...(options.strict
+      ? [...recommendedIssues(bundle), ...agreementIssues(bundle)]
+      : []),
   ].sort(
     // By code point, not locale: the same order on every machine.
     (a, b) =>

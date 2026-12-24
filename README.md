@@ -396,7 +396,7 @@ AdaptraceのCLIは、MCPサーバーとしても動きます。MCPは、AIエー
 - エージェントは、`impact`、`progress`、`stale` で見直す文書を調べます
 - `assess_context` で依存先の変化を受け取り、`propose_update` で更新案を受け取ります。更新案には、その変更で増える問題と減る問題が付きます
 - 見直した文書は、`propose_review` で記録の案を受け取ります
-- 新しい文書は `propose_document`、依存関係の変更は `propose_link`、見直し以外の内容の変更の記録は `propose_stamp`、判断の置き換えは `propose_supersede`、文書の移行は `propose_migrate` で案を受け取ります
+- 新しい文書は `propose_document`、依存関係の変更は `propose_link`、見直し以外の内容の変更の記録は `propose_stamp`、判断の置き換えは `propose_supersede`、変更要求の判断の記録は `propose_decide`、文書の移行は `propose_migrate` で案を受け取ります
 - MCPサーバーは、ファイルに書き込みません。変更を適用するのは、人か、エージェント自身の編集の機能です
 
 登録するコマンドは、どのエージェントでも `adaptrace mcp .adaptrace` です。`.adaptrace` は、プロジェクトのルートから見たバンドルの場所です。cloneして使う場合は、`adaptrace` を `bun <cloneした場所>/src/cli.ts` に置き換えます。

@@ -27,7 +27,7 @@ adaptrace decide <変更要求> --decision-state <値> --by <actor> \
 
 - `--decision-state` と `--by` は必須とする。値は制限しない。承認、却下、保留のどれにも対応しない値では、未決として扱うことを警告する
 - 前の判断と同じ値も受け付ける。変更の後に、もう一度承認を得る場合があるためである
-- `--format json` は、`path`、`decision_state`、`decision`、`diff`、`written` を返す
+- `--format json` は、`path`、`decision_state`、`decision`、`confirm`、`diff`、`newIssues`、`errors`、`written`、`writeError` を返す
 
 ## `show`
 

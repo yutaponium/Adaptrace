@@ -9,6 +9,8 @@ export const FEATURES = [
   "body-file",
   // adaptrace config --set timezone and info --timezone (ADR-118).
   "config",
+  // adaptrace decide (ADR-136).
+  "decide",
   // link --dedupe (ADR-113).
   "dedupe",
   // review and stamp tell readSha256, and take --expect-sha256 (ADR-130).

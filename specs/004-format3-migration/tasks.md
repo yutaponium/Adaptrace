@@ -126,11 +126,11 @@ description: "format: 3 への移行と、共通の判定への切り替えの�
 
 ### 判断の記録（後のPRに含める）
 
-- [ ] T044 [US3] `tests/decide.test.ts` に、却下の後の承認、同じ値の再承認、変更要求でない文書、廃止した変更要求、記録のない変更、書き込む前の表示のテストを書く。段階ごとに、`decide` の可否とコードが `judge` と一致することも確認する（FR-015〜FR-017、SC-005）
-- [ ] T045 [US3] `src/records/decide.ts` に `planDecide` を作る。`judge` を先に呼び、`withCopies` を使う（FR-025）。値は `data-model.md` の「decisions.state」「decisions.by」「decisions.at」「decisions.content」「decisions.agreed_by」「decisions.agreed_at」「decisions.basis」に従う
-- [ ] T046 [US3] `src/cli/commands/decide.ts` を作り、`src/cli.ts`、`src/cli/usage.ts`、`src/features.ts` に登録する（`contracts/cli.md` の `decide`）
-- [ ] T047 [US3] `src/mcp/tools/records.ts` に `propose_decide` を加え、`tests/mcp-records.test.ts` で、CLIと同じ案になり、何も書き込まないことを確認する（`contracts/mcp.md`）
-- [ ] T048 [US3] `tests/model/agree.test.ts` で、モデルの判断の操作を `planDecide` で実行し、結果の段階と見直しの対象をモデルと比べる（R10の4、原則VIII）
+- [X] T044 [US3] `tests/decide.test.ts` に、却下の後の承認、同じ値の再承認、変更要求でない文書、廃止した変更要求、記録のない変更、書き込む前の表示のテストを書く。段階ごとに、`decide` の可否とコードが `judge` と一致することも確認する（FR-015〜FR-017、SC-005）
+- [X] T045 [US3] `src/records/decide.ts` に `planDecide` を作る。`judge` を先に呼び、`withCopies` を使う（FR-025）。値は `data-model.md` の「decisions.state」「decisions.by」「decisions.at」「decisions.content」「decisions.agreed_by」「decisions.agreed_at」「decisions.basis」に従う
+- [X] T046 [US3] `src/cli/commands/decide.ts` を作り、`src/cli.ts`、`src/cli/usage.ts`、`src/features.ts` に登録する（`contracts/cli.md` の `decide`）
+- [X] T047 [US3] `src/mcp/tools/records.ts` に `propose_decide` を加え、`tests/mcp-records.test.ts` で、CLIと同じ案になり、何も書き込まないことを確認する（`contracts/mcp.md`）
+- [X] T048 [US3] `tests/model/agree.test.ts` で、モデルの判断の操作を `planDecide` で実行し、結果の段階と見直しの対象をモデルと比べる（R10の4、原則VIII）
 
 **Checkpoint**: 変更要求の承認と実施を、別々に記録できる
 
@@ -174,7 +174,7 @@ description: "format: 3 への移行と、共通の判定への切り替えの�
 - [X] T062 [US5] `src/checks/lifecycle-check.ts` に、警告の `copy-mismatch`、`legacy-state`、`older-hash-method`、`decision-state-mismatch` を加える（FR-032）
 - [X] T063 [P] [US5] `src/core/spelling.ts` から、`superseded_by` を書き間違いとする警告を外し、`tests/spelling.test.ts` を更新する（FR-034）
 - [X] T064 [US5] `src/records/migrate/index.ts` で、`format: 3` のバンドルにある `v1` の文書だけを移せるようにする。`tests/migrate-format3.test.ts` に、マージで入った場合と、記録のない変更がある `v1` の文書を `migrate <文書> --stamp` で記録してから移す場合のテストを加える（ER-014）
-- [ ] T065 [US5] `src/checks/lifecycle-check.ts` に `changed-after-approval` と、`--strict` の `missing-agreement` を加え、`tests/decide.test.ts` で確認する。条件はR8に従う。T045の後に行い、判断の記録のPRに含める（FR-032、FR-033）
+- [X] T065 [US5] `src/checks/lifecycle-check.ts` に `changed-after-approval` と、`--strict` の `missing-agreement` を加え、`tests/decide.test.ts` で確認する。条件はR8に従う。T045の後に行い、判断の記録のPRに含める（FR-032、FR-033）
 
 **Checkpoint**: 移行の後に生じた誤りも、検証で見つかる
 
@@ -209,8 +209,8 @@ description: "format: 3 への移行と、共通の判定への切り替えの�
 
 **Purpose**: 仕様書の更新と、全体の確認
 
-- [ ] T075 `docs/spec/schema.md` と `docs/spec/schema.en.md` を、`format: 3` のキー、移行、見直しの記録、断るときの出力、各コマンドの説明に合わせる。切り替えのPRに含め、`decide` の節は判断の記録のPRで加える（FR-038）
-- [ ] T076 `CHANGELOG.md` のUnreleasedに、互換性のない変更を書く。T075と同じく、2つのPRに分ける（FR-038）
+- [X] T075 `docs/spec/schema.md` と `docs/spec/schema.en.md` を、`format: 3` のキー、移行、見直しの記録、断るときの出力、各コマンドの説明に合わせる。切り替えのPRに含め、`decide` の節は判断の記録のPRで加える（FR-038）
+- [X] T076 `CHANGELOG.md` のUnreleasedに、互換性のない変更を書く。T075と同じく、2つのPRに分ける（FR-038）
 - [X] T077 `AGENTS.md` の設計原則4の `state`、コマンドの一覧、ディレクトリ構成、用語集、ADRを書き換えない決まりを、ADR-135とADR-136に合わせる。切り替えのPRに含める
 - [X] T078 `src/` を `grep` で調べ、`status`、`finalized`、`snapshot`、文書の型から段階や可否を決める処理が、`src/core/lifecycle.ts`、`src/checks/actions.ts`、`src/records/migrate/` のほかにないことを確認する（ER-018）。切り替えのPRに含める
 - [ ] T079 `specs/004-format3-migration/quickstart.md` の1〜8を実行し、結果を確認する

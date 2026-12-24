@@ -19,7 +19,6 @@ const NOT_YET: readonly Operation[] = [
   "revoke",
   "snapshot-source",
   "move",
-  "decide",
 ];
 
 export interface Shown {

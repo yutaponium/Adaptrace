@@ -118,12 +118,16 @@ Commands:
                       settles its review requests (--because picks them;
                       --keep-requests settles none) and, with --files, records the
                       SHA-256 of its files (shows the change; --write applies it)
+  decide <document>   Record what was decided about a change request with --decision-state:
+                      an entry is added to decisions, with the content it was decided
+                      on, and the earlier ones stay; --agreed-by, --agreed-at and
+                      --basis tell the agreement (shows the change; --write applies it)
   mcp [bundle]        Run an MCP server over stdio for AI agents (read and propose only)
 
 Options:
   --format <format>   validate, impact, assess, extract, stale, health, unrecorded, sync,
-                      migrate, new, supersede, stamp, set, link, review, today, info, log,
-                      config, body, index, show:
+                      migrate, new, supersede, stamp, set, link, review, decide, today, info,
+                      log, config, body, index, show:
                       text | json (default text)
                       graph: mermaid | json (default mermaid)
                       board, estimate, progress: text | markdown | json (default text)
@@ -139,7 +143,7 @@ Options:
                       migrate: write the documents and adaptrace.yml
                       body: write the body to <document>.body
                       index: write the index.md files
-                      stamp, set, link, review, health --keep: write the changes
+                      stamp, set, link, review, decide, health --keep: write the changes
   --add <key=/path>   link: a dependency to add (depends_on, derived_from, satisfies,
                       blocks, changes, and supersedes and amends in a draft to be
                       finalized); can be given more than once
@@ -231,6 +235,12 @@ Options:
                       list: only documents with this work_state
   --decision-state <state>
                       list: only documents with this decision_state
+                      decide: what was decided (approved, rejected, deferred, or a value of
+                      decision_states in adaptrace.yml) (needed)
+  --agreed-by <name>  decide: who decided
+  --agreed-at <when>  decide: when it was decided: a day, or a date and time with a UTC
+                      offset
+  --basis <document>  decide: the document that shows the decision, such as the minutes
   --status <status>   list: only documents with this status (draft | stable | deprecated)
   --columns <keys>    list: comma-separated frontmatter keys ("generated.by" reads a nested
                       key; "updated" is the last update) (default
@@ -258,7 +268,7 @@ Options:
                       (default adaptrace/<version>)
                       assess: by of modified, and of generated or verified (needed with
                       --llm)
-                      stamp, set, link, review: by of the record and of modified
+                      stamp, set, link, review, decide: by of the record and of modified
                       (needed)
                       migrate: by of modified (default adaptrace/<version>); with documents,
                       who checked or reviewed them (needed)
@@ -271,8 +281,8 @@ Options:
                       (not later than --at; default --at)
   --created-by <actor>
                       new: by of created (default --by)
-                      stamp, set, link, review, migrate, health --keep: at of the record
-                      and of modified (default now, in adaptrace.yml's timezone or UTC)
+                      stamp, set, link, review, decide, migrate, health --keep: at of
+                      the record and of modified (default now, in adaptrace.yml's timezone or UTC)
   --timezone <name>   today, log: the IANA name of the time zone, such as Asia/Tokyo, in place of
                       adaptrace.yml's timezone
                       info: the time zone of today when adaptrace.yml has none

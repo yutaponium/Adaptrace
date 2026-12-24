@@ -17,7 +17,7 @@ const root = mkdtempSync(join(tmpdir(), "adaptrace-show-"));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 // No command does them yet: each is told of with its command.
-const LATER = ["finalize", "revoke", "snapshot-source", "move", "decide"];
+const LATER = ["finalize", "revoke", "snapshot-source", "move"];
 
 test.each(Object.keys(STATES) as State[])(
   "a document that is %s, by the command and the tool",

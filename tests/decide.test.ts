@@ -1,0 +1,403 @@
+// decide (ADR-136): the decisions about a change request are added one after
+// the other, each with the content it was made on, and validate tells of a
+// request that changed after its approval.
+import { afterAll, expect, spyOn, test } from "bun:test";
+import {
+  cpSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { judge } from "../src/checks/actions";
+import { failsStrict, validateAll } from "../src/checks/drift";
+import type { Issue } from "../src/checks/issue";
+import { run } from "../src/cli";
+import { loadBundle } from "../src/core/bundle";
+import type { Frontmatter } from "../src/core/frontmatter";
+import { lifecycle } from "../src/core/lifecycle";
+import { ownOf } from "../src/core/version";
+import { asked, putDocs, tools } from "./ask";
+import { hashRecords } from "./hashed";
+import { type Docs, OTHERS, request, STATES, stamp } from "./states";
+
+const root = mkdtempSync(join(tmpdir(), "adaptrace-decide-"));
+afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+const CR = "crs/cr.md";
+let made = 0;
+// A bundle with a change request as proposed, and what `more` gives it.
+function bundleOf(more: Frontmatter = {}, others: Docs = {}): string {
+  const dir = join(root, String(made++));
+  putDocs(dir, {
+    "d/a.md": { type: "Requirement", generated: stamp(1) },
+    "d/b.md": { type: "Requirement", generated: stamp(1) },
+    "m/weekly.md": { type: "Meeting", generated: stamp(1) },
+    [CR]: {
+      ...request,
+      decision_state: "proposed",
+      changes: "/d/a.md",
+      modified: stamp(2),
+      generated: stamp(2),
+      ...more,
+    },
+    ...others,
+  });
+  return dir;
+}
+const text = (dir: string, path = CR) => readFileSync(join(dir, path), "utf8");
+const frontmatter = async (dir: string) =>
+  (await loadBundle(dir)).concepts.get(CR)?.frontmatter ?? {};
+const at = (day: number) => ["--at", stamp(day).at];
+const BY = ["--by", "human:sato"];
+
+const decide = (dir: string, state: string, ...more: string[]) =>
+  asked([
+    ...["decide", CR, "--decision-state", state, ...BY],
+    ...["--bundle", dir, ...more],
+  ]);
+// Another command, which has to succeed.
+async function does(dir: string, ...args: string[]) {
+  const { code, err, json } = await asked([...args, ...BY, "--bundle", dir]);
+  expect([code, err, json?.writeError ?? null]).toEqual([0, "", null]);
+}
+const issues = async (dir: string, code: string, strict = false) =>
+  validateAll(await loadBundle(dir), { strict }).filter(
+    (i: Issue) => i.code === code,
+  );
+const changed = async (dir: string) =>
+  (await issues(dir, "changed-after-approval")).length;
+
+test("an approval after a rejection keeps the rejection", async () => {
+  const dir = bundleOf();
+  const own = ownOf(await frontmatter(dir)) as string;
+  const no = await decide(dir, "rejected", ...at(3), "--write");
+  expect(no.json).toMatchObject({
+    path: CR,
+    decision_state: "rejected",
+    decision: { state: "rejected", ...stamp(3), content: own },
+    confirm: [],
+    written: true,
+  });
+  await decide(
+    dir,
+    "approved",
+    ...["--agreed-by", "A社 田中", "--agreed-at", "2026-01-04"],
+    ...["--basis", "m/weekly.md", ...at(5), "--write"],
+  );
+  const fm = await frontmatter(dir);
+  expect(fm.decision_state).toBe("approved");
+  expect(fm.decisions).toEqual([
+    { state: "rejected", ...stamp(3), content: own },
+    {
+      state: "approved",
+      agreed_by: "A社 田中",
+      agreed_at: "2026-01-04",
+      basis: "/m/weekly.md",
+      ...stamp(5),
+      content: own,
+    },
+  ]);
+  expect(fm.modified).toEqual(stamp(5));
+  // One line each, and no change of the content.
+  expect(text(dir).match(/^ {2}- \{ state: /gm)).toHaveLength(2);
+  expect(fm.generated).toEqual(stamp(2));
+  expect(ownOf(fm)).toBe(own);
+  const found = validateAll(await loadBundle(dir)).filter((i) => i.file === CR);
+  expect(found.map((i) => i.code)).toEqual([]);
+});
+
+test("the same decision can be recorded again", async () => {
+  const dir = bundleOf();
+  await decide(dir, "approved", ...at(3), "--write");
+  const again = await decide(dir, "approved", ...at(4), "--write");
+  expect(again.json.written).toBe(true);
+  expect((await frontmatter(dir)).decisions).toHaveLength(2);
+});
+
+test("work on the request leaves what was decided", async () => {
+  const dir = bundleOf();
+  await decide(dir, "approved", ...at(3), "--write");
+  const { decisions } = await frontmatter(dir);
+  await does(dir, "set", CR, "--set", "work_state=in_progress", "--write");
+  expect(await frontmatter(dir)).toMatchObject({
+    decision_state: "approved",
+    work_state: "in_progress",
+    decisions,
+  });
+  expect(await changed(dir)).toBe(0);
+});
+
+test("nothing is written without --write", async () => {
+  const dir = bundleOf();
+  const before = text(dir);
+  const { code, json } = await decide(dir, "approved");
+  expect([code, json.written, json.errors]).toEqual([0, false, false]);
+  expect(json.diff).toContain("+decision_state: approved");
+  expect(text(dir)).toBe(before);
+  // As text, with the agreement.
+  const log = spyOn(console, "log").mockImplementation(() => {});
+  await run([
+    ...["decide", CR, "--decision-state", "ok", "--agreed-by", "Tanaka"],
+    ...[...BY, "--bundle", dir],
+  ]);
+  const printed = String(log.mock.calls[0]?.[0]);
+  log.mockRestore();
+  expect(printed).toStartWith(`${CR}  ok  (`);
+  expect(printed).toContain("  agreed_by  Tanaka");
+  // A value the project gave no meaning.
+  expect(printed).toContain("so the request stays undecided");
+});
+
+test("a value of the project means what adaptrace.yml says", async () => {
+  const dir = bundleOf();
+  writeFileSync(
+    join(dir, "adaptrace.yml"),
+    "format: 3\ntimezone: UTC\ndecision_states:\n  合意済み: approved\n",
+  );
+  const { json } = await decide(dir, "合意済み", ...at(3), "--write");
+  expect(json.confirm).toEqual([]);
+  await does(dir, "link", CR, "--add", "changes=/d/b.md", "--write");
+  expect(await changed(dir)).toBe(1);
+});
+
+const refused = async (dir: string, ...more: string[]) => {
+  const before = text(dir);
+  const { code, json } = await decide(dir, "approved", "--write", ...more);
+  expect(text(dir)).toBe(before);
+  expect(code).toBe(1);
+  return json.refused[0] as { code: string; message: string; command: string };
+};
+
+test("what cannot be decided on is refused, and nothing is written", async () => {
+  const code = async (dir: string, ...more: string[]) =>
+    (await refused(dir, ...more)).code;
+  expect(await code(bundleOf({ type: "Requirement" }))).toBe(
+    "phase-not-allowed",
+  );
+  const cancelled = await refused(bundleOf({ status: "deprecated" }));
+  expect(cancelled.message).toContain("reopen it first");
+  // What it was decided on would not be known.
+  const edited = bundleOf();
+  writeFileSync(join(edited, CR), `${text(edited)}\nMore.\n`);
+  expect(await code(edited)).toBe("unrecorded-change");
+  const never = bundleOf({ generated: undefined, modified: undefined });
+  const first = await refused(never);
+  expect(first.code).toBe("no-content-record");
+  expect(first.command).toContain(`stamp ${CR}`);
+  expect(await code(bundleOf(), "--basis", "m/none.md")).toBe("not-in-bundle");
+  expect(await code(bundleOf(), ...at(1))).toBe("at-before-record");
+  // One edited by hand, or left by a merge.
+  const last = { state: "rejected", ...stamp(8), content: "a/b" };
+  expect(await code(bundleOf({ decisions: [last] }), ...at(5))).toBe(
+    "at-before-record",
+  );
+  for (const decisions of ["approved", ["approved"], [{ state: "approved" }]])
+    expect(await code(bundleOf({ decisions }))).toBe("unsafe-edit");
+});
+
+test("a wrong command line is a usage error", async () => {
+  const dir = bundleOf();
+  const wrong = [
+    ["--decision-state", " "],
+    ["--decision-state", "null"],
+    ["--decision-state", "approved", "--agreed-by", ""],
+    ["--decision-state", "approved", "--agreed-at", "yesterday"],
+    ["--decision-state", "approved", "--agreed-at", "2026-02-30"],
+    ["--decision-state", "approved", "--agreed-at", "2999-01-01"],
+    ["--decision-state", "approved", "--agreed-at", "2026-01-04T10:00:00"],
+    ["--decision-state", "approved", "--basis", ""],
+    [],
+  ];
+  for (const args of wrong) {
+    const got = await asked(["decide", CR, ...args, ...BY, "--bundle", dir]);
+    expect([args, got.code]).toEqual([args, 2]);
+  }
+  const nobody = ["decide", CR, "--decision-state", "approved"];
+  expect((await asked([...nobody, "--bundle", dir])).code).toBe(2);
+});
+
+test("set names decide, whose command does it", async () => {
+  const dir = bundleOf();
+  const { json } = await asked([
+    ...["set", CR, "--set", "decision_state=approved", ...BY],
+    ...["--bundle", dir],
+  ]);
+  expect(json.refused[0].command).toContain(
+    `adaptrace decide ${CR} --decision-state approved --by`,
+  );
+});
+
+// SC-005: the command says what judge() says, in every state.
+test("decide is refused where the phase does not allow it", async () => {
+  const states: Record<string, Docs> = {
+    ...STATES,
+    request: { "d/t.md": request },
+    "request draft": { "d/t.md": { ...request, status: "draft" } },
+    "request cancelled": { "d/t.md": { ...request, status: "deprecated" } },
+    "request version": { "d/t.md": { ...request, snapshot: {} } },
+  };
+  const verdicts = new Set<string>();
+  for (const [name, docs] of Object.entries(states)) {
+    const dir = join(root, name.replaceAll(" ", "-"));
+    putDocs(
+      dir,
+      Object.fromEntries(
+        Object.entries({ ...OTHERS, ...docs }).map(([p, fm]) => [
+          p,
+          { ...fm, generated: stamp(2) },
+        ]),
+      ),
+    );
+    const said = judge(
+      lifecycle(await loadBundle(dir)),
+      "d/t.md",
+      "decide",
+      undefined,
+    );
+    verdicts.add(said.verdict);
+    const got = await asked([
+      ...["decide", "d/t.md", "--decision-state", "approved", ...BY],
+      ...["--bundle", dir],
+    ]);
+    expect([name, got.json.refused?.[0]?.code]).toEqual([
+      name,
+      said.refusal?.code,
+    ]);
+  }
+  expect([...verdicts].sort()).toEqual(["allowed", "refused"]);
+});
+
+test("a change of meaning or of a dependency after the approval is told", async () => {
+  const approved = async () => {
+    const dir = bundleOf();
+    const on = ["--add", "depends_on=/m/weekly.md", "--reviewed"];
+    await does(dir, "link", CR, ...on, ...at(2), "--write");
+    await decide(dir, "approved", ...at(3), "--write");
+    expect(await changed(dir)).toBe(0);
+    return dir;
+  };
+  const edit = (dir: string) =>
+    writeFileSync(join(dir, CR), `${text(dir)}\nMore.\n`);
+  // A wording fix, recorded as one.
+  const wording = await approved();
+  edit(wording);
+  await does(wording, "review", CR, "--write");
+  expect(await changed(wording)).toBe(0);
+
+  const meaning = await approved();
+  edit(meaning);
+  await does(meaning, "review", CR, "--meaning-changed", "--write");
+  expect(await changed(meaning)).toBe(1);
+
+  for (const change of [
+    ["--add", "changes=/d/b.md"],
+    ["--remove", "depends_on=/m/weekly.md"],
+  ]) {
+    const dir = await approved();
+    await does(dir, "link", CR, ...change, "--write");
+    expect(await changed(dir)).toBe(1);
+    // Approved again as it is now.
+    await decide(dir, "approved", "--write");
+    expect(await changed(dir)).toBe(0);
+  }
+  // A rejection is not of what is there now, nor is one cancelled.
+  await decide(meaning, "rejected", "--write");
+  edit(meaning);
+  await does(meaning, "review", CR, "--meaning-changed", "--write");
+  expect(await changed(meaning)).toBe(0);
+  const cancelled = await approved();
+  await does(cancelled, "link", CR, "--add", "changes=/d/b.md", "--write");
+  await does(cancelled, "set", CR, "--set", "status=deprecated", "--write");
+  expect(await changed(cancelled)).toBe(0);
+});
+
+test("validate --strict asks for the agreement of the last decision", async () => {
+  const dir = bundleOf();
+  await decide(dir, "rejected", ...at(3), "--write");
+  await decide(dir, "approved", ...at(4), "--agreed-by", "Tanaka", "--write");
+  expect(await issues(dir, "missing-agreement")).toEqual([]);
+  const [told, ...rest] = await issues(dir, "missing-agreement", true);
+  expect(rest).toEqual([]);
+  expect(told).toMatchObject({
+    severity: "warning",
+    file: CR,
+    summary: "the last decision has no agreed_at, basis",
+  });
+  expect(told?.line).toBeGreaterThan(1);
+  expect(told !== undefined && failsStrict(told)).toBe(true);
+  await decide(
+    dir,
+    "approved",
+    ...["--agreed-by", "Tanaka", "--agreed-at", "2026-01-04"],
+    ...["--basis", "/m/weekly.md", ...at(5), "--write"],
+  );
+  expect(await issues(dir, "missing-agreement", true)).toEqual([]);
+  // One migrated has no decisions: nothing is asked for.
+  expect(await issues(bundleOf(), "missing-agreement", true)).toEqual([]);
+});
+
+test("a decided request leaves conflicts, and other documents as they were", async () => {
+  const dir = join(root, "conflicts");
+  cpSync("tests/fixtures/conflicts", dir, { recursive: true });
+  await hashRecords(dir);
+  const path = "change-requests/cr-sms.md";
+  await does(dir, "stamp", path, "--write");
+  const open = async () =>
+    (await asked(["conflicts", dir])).json.requests.map(
+      (r: { path: string }) => r.path,
+    );
+  const stale = async () => (await asked(["stale", dir])).json;
+  expect(await open()).toContain(path);
+  const before = await stale();
+  const { code } = await asked([
+    ...["decide", path, "--decision-state", "approved", ...BY],
+    ...["--bundle", dir, "--write"],
+  ]);
+  expect(code).toBe(0);
+  expect(await open()).not.toContain(path);
+  expect(await stale()).toEqual(before);
+});
+
+test("propose_decide proposes what decide writes, and writes nothing", async () => {
+  const [cli, mcp] = [bundleOf(), bundleOf()];
+  const before = text(mcp);
+  await decide(
+    cli,
+    "approved",
+    ...["--agreed-by", "Tanaka", "--agreed-at", "2026-01-04"],
+    ...["--basis", "/m/weekly.md", ...at(5), "--write"],
+  );
+  const server = await tools(mcp);
+  const given = { path: CR, decision_state: "approved", by: "human:sato" };
+  const r = await server.call("propose_decide", {
+    ...given,
+    agreed_by: "Tanaka",
+    agreed_at: "2026-01-04",
+    basis: "/m/weekly.md",
+    at: stamp(5).at,
+  });
+  expect(r.json).toMatchObject({ decision_state: "approved", written: false });
+  expect(r.json.files).toMatchObject([{ path: CR, content: text(cli) }]);
+  expect(text(mcp)).toBe(before);
+
+  const wrong = await server.call("propose_decide", {
+    ...given,
+    agreed_at: "soon",
+  });
+  expect([wrong.isError, wrong.text]).toEqual([
+    true,
+    expect.stringMatching(/^agreed_at must be a day, or/),
+  ]);
+  const late = await server.call("propose_decide", { ...given, at: "soon" });
+  expect(late.isError).toBe(true);
+  const set = await server.call("propose_update", {
+    ...{ path: CR, by: "human:sato", set: { decision_state: "approved" } },
+  });
+  expect(set.json.refused[0].command).toBe(
+    `propose_decide with path: "${CR}", decision_state: "approved" and by`,
+  );
+  await server.close();
+});

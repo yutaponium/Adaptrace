@@ -20,7 +20,9 @@ import {
 } from "../core/lifecycle";
 import { pathTo, resolvePath } from "../core/links";
 import { stateKeysOf } from "../core/schema";
-import { outcomeOf } from "../core/state";
+import { recordTime } from "../core/stamps";
+import { decisionsOf, outcomeOf } from "../core/state";
+import { ownOf } from "../core/version";
 import type { Issue } from "./issue";
 import { migrateBundleCommand } from "./next-command";
 
@@ -87,6 +89,7 @@ export function lifecycleIssues(bundle: Bundle): Issue[] {
     checkReplacements(lc, concept, tell);
     checkCopies(lc, concept, tell);
     checkStates(lc, concept, tell);
+    checkApproval(lc, concept, tell);
     if (baselineHash(concept.frontmatter).kind === "older-method") {
       tell(
         "warning",
@@ -231,4 +234,68 @@ function checkStates(lc: Lifecycle, concept: Concept, tell: Tell) {
       "if the value means that it was approved or rejected, list it in decision_states of adaptrace.yml; if not, correct it by hand",
     );
   }
+}
+
+// The last decision about a change request still worked on, or undefined:
+// decide takes no other, so nothing could be done about it.
+function lastDecision(lc: Lifecycle, { path, frontmatter: fm }: Concept) {
+  if (fm.type !== "Change Request") return undefined;
+  const phase = phaseOf(lc, path);
+  if (!phase.ok || phase.phase === "retired") return undefined;
+  return decisionsOf(fm)?.at(-1);
+}
+
+// A request whose meaning is no longer what was approved (ADR-136): a new
+// generated records that it changed, and the frontmatter side of the hash that
+// a dependency did, which writes none. A wording fix does neither.
+function checkApproval(lc: Lifecycle, concept: Concept, tell: Tell) {
+  const last = lastDecision(lc, concept);
+  if (last === undefined) return;
+  const states = readDecisionStates(lc.bundle.root);
+  if (!states.ok || outcomeOf(last.state, states.value) !== "approved") return;
+  const now = ownOf(concept.frontmatter);
+  if (now === null || typeof last.content !== "string") return;
+  if (now === last.content) return;
+  const side = (of: string) => of.split("/")[0];
+  if (
+    side(now) === side(last.content) &&
+    !(recordTime(concept.frontmatter.generated) > recordTime(last))
+  ) {
+    return;
+  }
+  tell(
+    "warning",
+    "changed-after-approval",
+    "decisions",
+    `its meaning or its dependencies changed after it was approved (${last.at})`,
+    "if it is still approved as it is now, or was decided on again, record that with adaptrace decide",
+  );
+}
+
+// validate --strict: what the last decision does not tell of the agreement
+// (FR-033).
+export function agreementIssues(bundle: Bundle): Issue[] {
+  if (notMigrated(readConfig(bundle.root))) return [];
+  const lc = lifecycle(bundle);
+  return [...bundle.concepts.values()].flatMap((concept) => {
+    const last = lastDecision(lc, concept);
+    if (last === undefined) return [];
+    const lacks = (["agreed_by", "agreed_at", "basis"] as const).filter(
+      (key) => String(last[key] ?? "").trim() === "",
+    );
+    if (lacks.length === 0) return [];
+    const summary = `the last decision has no ${lacks.join(", ")}`;
+    const advice = `record it again with adaptrace decide, with ${lacks.map((k) => `--${k.replace("_", "-")}`).join(", ")}; ask, do not guess`;
+    return [
+      {
+        severity: "warning" as const,
+        code: "missing-agreement",
+        file: concept.path,
+        line: findLine(concept, /^["']?decisions["']?\s*:/),
+        message: `${summary}: ${advice}`,
+        summary,
+        advice,
+      },
+    ];
+  });
 }

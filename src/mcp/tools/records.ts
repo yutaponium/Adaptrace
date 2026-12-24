@@ -12,9 +12,16 @@ import { withFiles } from "../../core/bundle";
 import { bundleTimeZone } from "../../core/config";
 import { editFrontmatter } from "../../core/frontmatter";
 import { findConcept } from "../../core/impact";
+import { wrongTime } from "../../core/stamps";
 import { zonedSeconds } from "../../core/time";
 import { withoutFrontmatter } from "../../llm/llm";
-import { linkChangeToJson, migrateToJson, stampToJson } from "../../output";
+import {
+  decideToJson,
+  linkChangeToJson,
+  migrateToJson,
+  stampToJson,
+} from "../../output";
+import { planDecide } from "../../records/decide";
 import {
   ackedDocuments,
   LINK_KEYS,
@@ -312,6 +319,86 @@ export function registerProposeSupersede(
         return failUsage(`'${newArg}' is not a document`);
       }
       return failed(refuseSupersede(bundle, oldPath));
+    },
+  );
+}
+
+export function registerProposeDecide(
+  server: McpServer,
+  { open }: ToolContext,
+): void {
+  server.registerTool(
+    "propose_decide",
+    {
+      title: "Propose recording a decision about a change request",
+      description:
+        "Record what was decided about a Change Request, as adaptrace decide does: decision_state becomes the value given, and an entry with who recorded it, when, and the content it was decided on is added to decisions, after the earlier ones. The same value can be recorded again, when a request changed after its approval is approved anew. A decision or an approval is not recorded with it. Never guess the decision, who agreed, when, or the basis: ask the user, and leave out what is not known. Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
+      inputSchema: {
+        path: z.string(),
+        decision_state: z
+          .string()
+          .describe(
+            "What was decided: approved, rejected, deferred, or a value of the project (decision_states in adaptrace.yml)",
+          ),
+        by: BY.describe("Who records the decision, such as human:sato"),
+        agreed_by: z.string().optional().describe("Who decided"),
+        agreed_at: z
+          .string()
+          .optional()
+          .describe(
+            "When it was decided: a day (2026-11-30), or a date and time with a UTC offset",
+          ),
+        basis: z
+          .string()
+          .optional()
+          .describe(
+            "The document that shows the decision, such as the minutes, as a bundle path",
+          ),
+        at: z
+          .string()
+          .optional()
+          .describe(
+            "The time of the record, with a UTC offset (default now); when it was decided is agreed_at",
+          ),
+      },
+      annotations: READ_ONLY,
+    },
+    async ({ path, decision_state, by, agreed_by, agreed_at, basis, at }) => {
+      const wrong = at === undefined ? null : wrongTime(at, "at");
+      if (wrong !== null) return failUsage(wrong);
+      const bundle = await open();
+      const found = findConcept(bundle, path);
+      if (found === null) return failUsage(`'${path}' is not a document`);
+      const change = planned(() =>
+        planDecide(
+          bundle,
+          found,
+          readerOf(bundle),
+          { by, at: at ?? zonedSeconds(bundleTimeZone(bundle.root)) },
+          {
+            state: decision_state,
+            agreedBy: agreed_by,
+            agreedAt: agreed_at,
+            basis,
+            given: at !== undefined,
+          },
+        ),
+      );
+      if ("error" in change) return failed(change);
+      const c = checked(bundle, [change]);
+      return json(
+        withProposedFiles(
+          decideToJson({
+            change,
+            diff: c.diffs[0] ?? "",
+            newIssues: c.newIssues,
+            errors: c.errors,
+            written: false,
+            writeError: null,
+          }),
+          c.set,
+        ),
+      );
     },
   );
 }

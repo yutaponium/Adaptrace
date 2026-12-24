@@ -23,9 +23,9 @@ import { type Bundle, loadBundle } from "../core/bundle";
 import { conceptAt } from "../core/graph";
 import type { Order, Unknown } from "../core/impact";
 import { resolvePath } from "../core/links";
-import { DATETIME, DEPENDENCY_KEYS, type FinishedStates } from "../core/schema";
-import { CLOCK_AHEAD_MS } from "../core/stamps";
-import { realDay, zonedSeconds } from "../core/time";
+import { DEPENDENCY_KEYS, type FinishedStates } from "../core/schema";
+import { wrongTime } from "../core/stamps";
+import { zonedSeconds } from "../core/time";
 import { replaceFile } from "../core/write-file";
 import { DEFAULT_JOBS } from "../llm/llm";
 import { untoldLines } from "../output";
@@ -61,6 +61,9 @@ export const OPTIONS = {
   state: { type: "string" },
   "work-state": { type: "string" },
   "decision-state": { type: "string" },
+  "agreed-by": { type: "string" },
+  "agreed-at": { type: "string" },
+  basis: { type: "string" },
   status: { type: "string" },
   columns: { type: "string" },
   sort: { type: "string" },
@@ -159,24 +162,8 @@ export function atOption(
   name = "--at",
 ): string {
   const at = given ?? zonedSeconds(timeZone);
-  if (
-    !DATETIME.test(at) ||
-    !realDay(at) ||
-    // No 24:00 or 60 minutes: written as given, it would read as another time.
-    !/T([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d+)?)?(Z|[+-]([01]\d|2[0-3]):?[0-5]\d)$/.test(
-      at,
-    ) ||
-    Number.isNaN(new Date(at).getTime())
-  ) {
-    throw new UsageError(
-      `${name} must be a date and time with a UTC offset, such as 2026-11-30T10:00:00+09:00`,
-    );
-  }
-  // Not in the future: a typo there would keep documents stale until that
-  // day. A few minutes of clock difference are allowed.
-  if (new Date(at).getTime() > Date.now() + CLOCK_AHEAD_MS) {
-    throw new UsageError(`${name} ${at} is in the future`);
-  }
+  const wrong = wrongTime(at, name);
+  if (wrong !== null) throw new UsageError(wrong);
   return at;
 }
 

@@ -13,6 +13,7 @@ import { type States, statesIn } from "./core/state";
 import { code, escapeMarkdown } from "./core/text";
 import type { AssessContext } from "./llm/assess";
 import type { Assessment } from "./llm/llm";
+import type { DecideChange } from "./records/decide";
 import type { LinkChange } from "./records/link";
 import type { MigratePlan } from "./records/migrate";
 import type { ReviewChange } from "./records/review";
@@ -443,6 +444,26 @@ export function linkChangeToJson(result: LinkChangeResult) {
     newIssues: result.newIssues,
     errors: result.errors,
     writeError: result.writeError,
+  };
+}
+
+// decide's result, for the CLI and the MCP tool alike.
+export interface DecideResult {
+  change: DecideChange;
+  diff: string;
+  newIssues: Issue[];
+  errors: boolean;
+  written: boolean;
+  writeError: string | null;
+}
+
+export function decideToJson({ change, ...result }: DecideResult) {
+  return {
+    path: change.path,
+    decision_state: change.decision.state,
+    decision: change.decision,
+    confirm: change.confirm,
+    ...result,
   };
 }
 

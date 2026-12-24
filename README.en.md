@@ -398,7 +398,7 @@ Once you register it with a coding agent, the agent can read the bundle, find th
 - The agent finds the documents to review with `impact`, `progress` and `stale`
 - It gets what changed upstream from `assess_context`, and a draft update from `propose_update`. Each draft comes with the problems the change would add and remove
 - For a document it reviewed, it gets a draft record from `propose_review`
-- It gets drafts for a new document from `propose_document`, a change of dependencies from `propose_link`, a record of a content change outside a review from `propose_stamp`, replacing a decision from `propose_supersede`, and migrating a document from `propose_migrate`
+- It gets drafts for a new document from `propose_document`, a change of dependencies from `propose_link`, a record of a content change outside a review from `propose_stamp`, replacing a decision from `propose_supersede`, recording a decision about a change request from `propose_decide`, and migrating a document from `propose_migrate`
 - The MCP server writes no files. A person, or the agent's own editing tools, applies the changes
 
 For every agent, the command to register is `adaptrace mcp .adaptrace`. `.adaptrace` is the bundle's location from the project root. If you use a clone, replace `adaptrace` with `bun <your clone>/src/cli.ts`.

@@ -425,7 +425,7 @@ export function planSet(
 // Why the text written is not what was asked, or null: a comment removed,
 // or a key written twice or left (a quoted key is not edited but added,
 // and a YAML reader takes the last one).
-function unsafeResult(
+export function unsafeResult(
   before: string,
   text: string,
   set: Record<string, unknown>,
