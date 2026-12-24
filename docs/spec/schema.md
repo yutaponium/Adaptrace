@@ -843,7 +843,7 @@ decisions:
 | `content` | はい | 判断した時点の `content_sha256` の短縮形。形は `dependency_versions` の `of` と同じ |
 
 - `--decision-state` の値は制限しません。承認、却下、保留のどれも意味しない値では、未決の変更要求として扱うことを `confirm` で示します。値の意味は、`adaptrace.yml` の `decision_states` で決めます
-- `content` は、`resource` のファイルの内容を含みません。ファイルが最後の見直しから変わっていれば、`confirm` で示します。承認の後のファイルの変更は、`changed-after-approval` ではなく `stale` が示します
+- `content` は、`resource` と `sources` のファイルの内容を含みません。ファイルの変更は、判断の前でも後でも `stale` が示します。`decide` と `changed-after-approval` は調べません。内容をファイルに置く変更要求では、判断を記録する前に `stale` を確認し、変わっていれば `review --files` で先に記録してください
 - 次の場合は断ります
   - 変更要求（`Change Request`）でない文書と、廃止した変更要求。廃止した変更要求は、先に再開します
   - 記録のない変更がある文書（`unrecorded-change`）と、内容の記録がない文書（`no-content-record`）。どの内容を判断したかを確定できないためです

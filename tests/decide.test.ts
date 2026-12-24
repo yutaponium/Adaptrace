@@ -348,20 +348,6 @@ test("a text a merge brought that was not approved is told", async () => {
   expect(await changed(theirs)).toBe(1);
 });
 
-test("a file changed since its review is told, and the decision recorded", async () => {
-  const dir = bundleOf({ resource: "./mail.txt" });
-  const mail = join(dir, "crs/mail.txt");
-  writeFileSync(mail, "Add SMS.\n");
-  await does(dir, "review", CR, "--files", "--write");
-  expect((await decide(dir, "approved")).json.confirm).toEqual([]);
-  writeFileSync(mail, "Add SMS and voice.\n");
-  const { code, json } = await decide(dir, "approved", "--write");
-  expect([code, json.written]).toEqual([0, true]);
-  expect(json.confirm).toEqual([
-    expect.stringMatching(/^\.\/mail\.txt \(resource\) is not as it was/),
-  ]);
-});
-
 test("--expect-sha256 records a decision only on what the preview showed", async () => {
   const dir = bundleOf();
   const { readSha256 } = (await decide(dir, "approved")).json;

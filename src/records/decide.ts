@@ -15,7 +15,6 @@ import {
 } from "../core/frontmatter";
 import { findConcept } from "../core/impact";
 import { pathTo } from "../core/links";
-import { fileSha256, localResources } from "../core/resource";
 import { isNullText } from "../core/schema";
 import { type Stamp, withModified, wrongTime } from "../core/stamps";
 import { type Decided, decisionsOf, outcomeOf } from "../core/state";
@@ -177,15 +176,6 @@ export function planDecide(
   if (states.ok && outcomeOf(state, states.value) === "undecided") {
     confirm.push(
       `'${state}' does not mean approved, rejected or deferred, so the request stays undecided; if it does mean one, list it in decision_states of adaptrace.yml`,
-    );
-  }
-  // The decision holds no hash of the file, which stale tells of (ADR-134).
-  const file = localResources(bundle, concept).find(
-    (r) => r.key === "resource" && r.recorded !== null,
-  );
-  if (file !== undefined && fileSha256(file.file) !== file.recorded) {
-    confirm.push(
-      `${file.raw} (resource) is not as it was last reviewed: check that the decision is about the file as it is now, and record the review with adaptrace review --files`,
     );
   }
   return {
