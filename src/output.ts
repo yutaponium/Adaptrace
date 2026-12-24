@@ -276,6 +276,8 @@ export function assessToJson(
         of,
         standing,
       })),
+      // Why a person decides, and no LLM is asked; null when one can judge.
+      askPerson: item.askPerson,
       // True when the target had not changed, by its version and in git,
       // with no review request: nothing to review, so no LLM is asked and
       // nothing is proposed (ADR-101).

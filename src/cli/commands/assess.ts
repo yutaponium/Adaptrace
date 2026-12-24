@@ -71,12 +71,14 @@ export async function runAssess({
       ? JSON.stringify(assessToJson(ctx, assessments), null, 2)
       : formatAssess(ctx, assessments),
   );
-  return assessments?.some(
-    (a) => a.judgment === null || (a.error && a.proposal === null),
-  )
-    ? 1
-    : 0;
+  return assessments?.some(failed) ? 1 : 0;
 }
+
+// Not judged, or judged with a proposal that could not be made. One left to a
+// person did not fail.
+const failed = (a: Assessment) =>
+  a.askPerson === undefined &&
+  (a.judgment === null || Boolean(a.error && a.proposal === null));
 
 export function formatAssess(
   ctx: AssessContext,
@@ -114,6 +116,13 @@ export function formatAssess(
       }
       for (const line of lookLines(item)) lines.push(`  ${line}`);
       for (const r of item.related) lines.push(`  ${relatedLine(r)}`);
+      if (item.askPerson !== null) {
+        lines.push(`  For a person: ${item.askPerson}`);
+      }
+      continue;
+    }
+    if (a.askPerson !== undefined) {
+      lines.push(`${head}  for a person`, `  ${a.askPerson}`);
       continue;
     }
     if (a.judgment === null) {
@@ -155,13 +164,12 @@ export function formatAssess(
   } else {
     // A judged document whose proposal could not be made counts as an
     // error, not under its verdict, so each document is counted once.
-    const failed = (a: Assessment) =>
-      a.judgment === null || Boolean(a.error && a.proposal === null);
     const count = (v: string) =>
       assessments.filter((a) => !failed(a) && a.judgment?.verdict === v).length;
     const errors = assessments.filter(failed).length;
+    const left = assessments.filter((a) => a.askPerson !== undefined).length;
     lines.push(
-      `${count("major")} major, ${count("minor")} minor, ${count("none")} none${errors > 0 ? `, ${plural(errors, "error")}` : ""}. Nothing was written.`,
+      `${count("major")} major, ${count("minor")} minor, ${count("none")} none${left > 0 ? `, ${left} for a person` : ""}${errors > 0 ? `, ${plural(errors, "error")}` : ""}. Nothing was written.`,
     );
   }
   return lines.join("\n");

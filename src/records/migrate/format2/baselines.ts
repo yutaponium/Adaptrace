@@ -4,7 +4,6 @@ import type { Bundle } from "../../../core/bundle";
 import { legacyBaseline } from "../../../core/record-read";
 import { DATETIME } from "../../../core/schema";
 import { type Stamp, withModified } from "../../../core/stamps";
-import * as version from "../../../core/version";
 import {
   SEEN_KEY,
   seenKey,
@@ -144,23 +143,10 @@ export function planCarried(
   for (const concept of bundle.concepts.values()) {
     const seen = seenOf(concept.frontmatter);
     const entry = seen.get(key);
-    // One migrated before a merge brought `path` in has entries of format 3
-    // beside: they stay.
-    const later = version.ownOf(concept.frontmatter);
-    if (
-      later === null
-        ? !entryHolds(entry, old, concept.frontmatter)
-        : entry === undefined ||
-          !version.sameVersion(entry, old) ||
-          entry.of !== later
-    ) {
-      continue;
-    }
+    if (!entryHolds(entry, old, concept.frontmatter)) continue;
     const next = {
-      ...(later === null
-        ? Object.fromEntries(seen)
-        : (concept.frontmatter[SEEN_KEY] as object)),
-      [key]: entryOf(now, later ?? ownOf(concept.frontmatter)),
+      ...Object.fromEntries(seen),
+      [key]: entryOf(now, ownOf(concept.frontmatter)),
     };
     const before = read(concept.path);
     const text = writeSeen(before, next, concept.frontmatter[SEEN_KEY]);

@@ -18,7 +18,7 @@ import { targetsOf } from "../../core/lifecycle";
 import { outcomeOf } from "../../core/state";
 import { SEEN_KEY } from "../../core/version";
 import { asRecorded, V1 } from "./format2/hash";
-import { namedBy, retiredBefore } from "./format2/standing";
+import { isRetired, namedBy } from "./format2/standing";
 import type { Choice, KeyNow, MigrateRefusal } from "./plan";
 
 export interface Settings {
@@ -271,7 +271,6 @@ export function replacementRefusals(
   const recorded = (path: string) =>
     Object.hasOwn(bundle.concepts.get(path)?.frontmatter ?? {}, BASELINE_KEY);
   const named = namedBy(bundle);
-  const retired = retiredBefore(bundle, only);
 
   // A document whose records do not follow the rules is refused for that, with
   // how to record it: --stamp does not take it, and no second way is told here.
@@ -321,7 +320,9 @@ export function replacementRefusals(
     if (!only.has(path)) continue;
     for (const old of targetsOf(bundle, concept, "supersedes")) {
       const target = bundle.concepts.get(old);
-      const gone = retired(old);
+      // By its status alone, format 3 too: the copies of a replacement are
+      // written where that is.
+      const gone = isRetired(bundle, old);
       const without = `remove ${old} from supersedes of ${path} by hand, and leave in its body what it follows, by a link such as [${String(target?.frontmatter.title ?? old)}](/${old})${gone ? `; ${old} stays retired, as one a person cancelled` : ""}${recorded(path) ? `. Once that is recorded, the documents that depend on ${path} are to be reviewed` : ""}`;
       const remove: Choice = recorded(path)
         ? thenRecord(path, without)

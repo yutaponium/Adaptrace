@@ -51,15 +51,10 @@ export function lookLines(item: AssessItem): string[] {
       to === target
         ? `${item.path} names ${target}.`
         : `${item.path} names ${target}, which was replaced: it leads to ${to} now.`;
-    const replaced = item.related.some(
-      (r) => r.relation === "replaces" && r.of === to,
-    );
     const holds = {
       live: `${to} is in effect.`,
-      rejected: `${to} was rejected: nothing it decides holds.`,
-      retired: replaced
-        ? `${to} was replaced, and ${item.path} still amends it.`
-        : `${to} is retired, and nothing takes its place${to === target ? "" : ": what it replaced does not come back"}.`,
+      rejected: `${to} was rejected.`,
+      retired: `${to} is retired: adaptrace show ${to} tells why.`,
     };
     const differs: Partial<Record<Since, string>> = {
       target:
@@ -87,7 +82,7 @@ export function relatedLine(r: Related): string {
   return r.standing === "live"
     ? `${what}, and is in effect.`
     : r.standing === null
-      ? `${what}. Whether it is in effect cannot be told: say so in the reason.`
+      ? `${what}. Whether it is in effect cannot be told.`
       : `${what}, but is not in effect now (${r.standing}).`;
 }
 
@@ -304,6 +299,8 @@ export interface Assessment {
   // asked.
   unchanged?: boolean;
   error?: string;
+  // Set when a person decides, so no LLM was asked (AssessItem.askPerson).
+  askPerson?: string;
   // Why no verified was proposed: the document is older than another
   // dependency too (ADR-072). Not an error; a new body (minor) is in the
   // judgment.
@@ -360,6 +357,14 @@ export async function assess(
           body: null,
         },
         unchanged: true,
+        proposal: null,
+      };
+    }
+    if (item.askPerson !== null) {
+      return {
+        ...base,
+        judgment: null,
+        askPerson: item.askPerson,
         proposal: null,
       };
     }

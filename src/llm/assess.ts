@@ -55,8 +55,33 @@ export interface AssessItem {
   shown: Omit<Shown, "beside">[];
   // What replaced or amends those. The diff of the target shows none of these.
   related: Related[];
+  // Why a person decides about it, and no LLM is asked: a dependency that is
+  // not in effect, or that nothing is told of. Its text does not tell what
+  // holds in its place. Null for one an LLM can judge.
+  askPerson: string | null;
   content: string;
 }
+
+function askPersonOf(
+  path: string,
+  shown: readonly Omit<Shown, "beside">[],
+  beside: readonly Beside[],
+): string | null {
+  const why = new Set([
+    ...shown.flatMap(({ to, standing }) =>
+      standing === "live"
+        ? []
+        : standing === null
+          ? [untold(to)]
+          : [`${to} is ${standing}`],
+    ),
+    ...beside.filter((b) => b.standing === null).map((b) => untold(b.path)),
+  ]);
+  return why.size === 0
+    ? null
+    : `${[...why].join("; ")}: a person decides what that means for ${path}`;
+}
+const untold = (path: string) => `whether ${path} is in effect cannot be told`;
 
 export interface Related extends Beside {
   // Null for one that is not in effect: it does not tell what holds.
@@ -147,6 +172,7 @@ export async function assessContext(
         s.beside.map((b) => [`${b.path}\n${b.relation}\n${b.of}`, b] as const),
       ),
     );
+    const unchanged = since?.length === 0 && !a.requested && diff === "";
     items.push({
       path: a.path,
       // None of its own: it named a document the target replaced.
@@ -156,8 +182,11 @@ export async function assessContext(
       requested: a.requested,
       baseline: before?.baseline ?? null,
       against: a.against,
-      unchanged: since?.length === 0 && !a.requested && diff === "",
+      unchanged,
       change: whole ? diff : null,
+      askPerson: unchanged
+        ? null
+        : askPersonOf(a.path, shown, [...beside.values()]),
       shown: shown.map(({ beside: _, ...s }) => s),
       related: await Promise.all(
         [...beside.values()].map(async (r) => ({

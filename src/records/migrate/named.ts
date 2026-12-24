@@ -45,48 +45,6 @@ export function gathering(bundle: Bundle, read: Read) {
   };
 }
 
-// The entries of the dependents of the documents `named`, reviewed in `after`;
-// those in `keeping` with no change of meaning.
-export function dependentsKept(
-  bundle: Bundle,
-  after: Bundle,
-  read: Read,
-  notes: Skipped[],
-  named: readonly string[],
-  keeping: Set<string>,
-): { path: string; before: string; text: string }[] {
-  const { changes, current, readNow } = gathering(after, read);
-  // A review that keeps the meaning but writes generated beside verified alone
-  // moves the version: the dependents' entries that held the old one get the
-  // new one, and no other (ADR-088).
-  for (const path of keeping) {
-    const old = versionOf(bundle.concepts.get(path)?.frontmatter);
-    const now = versionOf(after.concepts.get(path)?.frontmatter);
-    if (old === null || now === null || sameVersion(old, now)) continue;
-    merge(
-      changes,
-      planCarried(current(), readNow, notes, path, old, now),
-      "dependencies",
-    );
-  }
-  // Those with no version before (ADR-088): their dependents could not
-  // compare with them, and compare from the dates now.
-  const hashed = new Set(
-    named.filter((p) => {
-      const concept = bundle.concepts.get(p);
-      return concept !== undefined && versionOf(concept.frontmatter) === null;
-    }),
-  );
-  if (hashed.size > 0) {
-    merge(
-      changes,
-      planSeen(current(), readNow, notes, hashed, { bundle, paths: keeping }),
-      "dependencies",
-    );
-  }
-  return [...changes.values()];
-}
-
 // The documents a person named, recorded on their word or review.
 export function planNamed(
   bundle: Bundle,
@@ -116,6 +74,15 @@ export function planNamed(
         "migrate --reviewed takes the one document you reviewed, as review does",
       );
     }
+    // Those with no version before (ADR-088): their dependents could
+    // not compare with them, and compare from the dates now.
+    const hashed = new Set(
+      [...new Set(named)].filter(
+        (p) =>
+          bundle.concepts.get(p) !== undefined &&
+          versionOf(bundle.concepts.get(p)?.frontmatter) === null,
+      ),
+    );
     // Reviews that keep the version dependents compare with: those that
     // write no generated (ADR-088).
     const keeping = new Set<string>();
@@ -139,11 +106,30 @@ export function planNamed(
         steps: ["reviewed"],
       });
     }
-    merge(
-      changes,
-      dependentsKept(bundle, current(), readNow, notes, named, keeping),
-      "dependencies",
-    );
+    // A review that keeps the meaning but writes generated beside
+    // verified alone moves the version: the dependents' entries that
+    // held the old one get the new one, and no other (ADR-088).
+    const after = current();
+    for (const path of keeping) {
+      const old = versionOf(bundle.concepts.get(path)?.frontmatter);
+      const now = versionOf(after.concepts.get(path)?.frontmatter);
+      if (old === null || now === null || sameVersion(old, now)) continue;
+      merge(
+        changes,
+        planCarried(after, readNow, notes, path, old, now),
+        "dependencies",
+      );
+    }
+    if (hashed.size > 0) {
+      merge(
+        changes,
+        planSeen(current(), readNow, notes, hashed, {
+          bundle,
+          paths: keeping,
+        }),
+        "dependencies",
+      );
+    }
   } else {
     const vouched = planVouched(current(), named, readNow, stamp);
     merge(changes, vouched.changes, "hash");

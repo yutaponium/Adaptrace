@@ -267,8 +267,8 @@ test("assess tells which document was replaced, from either of the two", async (
   }
   // What replaced it was cancelled since: neither holds.
   putDocs(dir, { ...docs, "d/new.md": { ...replacing(`/${target}`), ...off } });
-  expect((await assessed(dir, target, DESIGN)).prompt).toContain(
-    "d/new.md is retired, and nothing takes its place: what it replaced does not come back.",
+  expect((await assessed(dir, target, DESIGN)).askPerson).toBe(
+    `d/new.md is retired: a person decides what that means for ${DESIGN}`,
   );
 });
 
@@ -295,10 +295,9 @@ test("assess follows no replacement for what only amends the document", async ()
       "d/new.md": replacing(`/${target}`),
       "d/draft.md": { ...record, ...recorded, ...amends },
     });
-    const { shown, prompt } = await assessed(dir, target, "d/draft.md");
+    const { shown, askPerson } = await assessed(dir, target, "d/draft.md");
     expect(shown).toMatchObject([{ to: target, standing: "retired" }]);
-    expect(prompt).toContain(`${target} was replaced, and d/draft.md still`);
-    expect(prompt).toContain(`d/new.md replaces ${target}, and is in effect`);
+    expect(askPerson).toContain(`${target} is retired`);
   }
 });
 
@@ -325,9 +324,28 @@ test("assess tells no standing past a document nothing is told of", async () => 
     "d/new.md": replacing(`/${target}`),
     [DESIGN]: design,
   });
-  const { shown, prompt } = await assessed(dir, target, DESIGN);
+  const { shown, askPerson } = await assessed(dir, target, DESIGN);
   expect(shown).toMatchObject([{ standing: null, since: null }]);
-  expect(prompt).toContain("is in effect cannot be told.");
+  expect(askPerson).toContain("is in effect cannot be told");
+});
+
+test("assess leaves a dependency not in effect to a person, and asks no LLM", async () => {
+  const dir = join(root, "assess-person");
+  putDocs(dir, { [target]: { ...decision, ...off }, [DESIGN]: design });
+  const args = ["assess", target, "--bundle", dir];
+  // The command fails if it is run.
+  const llm = ["--llm", "exit 3", "--by", "human:a"];
+  const { code, json } = await asked([...args, ...llm]);
+  expect(code).toBe(0);
+  const askPerson = `${target} is retired: a person decides what that means for ${DESIGN}`;
+  expect(json.items).toMatchObject([
+    { path: DESIGN, askPerson, judgment: null, proposal: null },
+  ]);
+  const mcp = await tools(dir);
+  const tool = await mcp.call("assess_context", { document: target });
+  await mcp.close();
+  expect(tool.json.items).toMatchObject([{ path: DESIGN, askPerson }]);
+  expect(tool.json.items[0].content).toBeUndefined();
 });
 
 test("assess shows a document as its own replacement of it leaves it", async () => {

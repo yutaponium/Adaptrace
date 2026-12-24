@@ -23,9 +23,8 @@ import {
 import { copied, permitted } from "../permit";
 import { hiddenDependencies } from "../stamp";
 import { planVouched } from "./format1";
-import { versionOf as versionOf2 } from "./format2/hash";
 import { planStamped, RULES as RULES2 } from "./format2/record";
-import { dependentsKept, gathering, leftOver } from "./named";
+import { gathering, leftOver } from "./named";
 import {
   type MigrateOptions,
   type MigratePlan,
@@ -166,25 +165,14 @@ export function planNamed3(
         "migrate --reviewed takes the one document you reviewed, as review does",
       );
     }
+    // One of format 2 gets its record by the rules of that. Where that moves
+    // its version, or gives it the first one, what depends on it is to be
+    // reviewed: nothing told of it is compared across the two formats.
     const rules = older.length > 0 ? RULES2 : RULES;
     const change = planReviewed(rules, bundle, path, read, stamp, options);
     if ("error" in change) return change;
     merge(changes, [{ path, ...change }], "reviewed");
     if (change.kind === "reviewed") kept.add(path);
-    if (older.length > 0) {
-      const after = current();
-      merge(
-        changes,
-        dependentsKept(bundle, after, readNow, notes, named, kept).filter(
-          // Not the entries of format 2 in one of format 3.
-          (c) =>
-            versionOf2(bundle.concepts.get(path)?.frontmatter) !== null ||
-            baselineHash(after.concepts.get(c.path)?.frontmatter, V2).kind !==
-              "hash",
-        ),
-        "dependencies",
-      );
-    }
   } else {
     // Those of format 2 have a hash, but for one their entries give: the
     // migration of the whole bundle takes both.

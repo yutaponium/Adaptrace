@@ -586,12 +586,6 @@ function shownOf(lc: Lifecycle, viewer: string, s: TargetState): Shown {
     const told = standingOf(lc, path, without);
     return told.ok && unread(lc, path) === null ? told.standing : null;
   };
-  const replaces = (path: string, of: string): Beside => ({
-    path,
-    relation: "replaces",
-    of,
-    standing: standingIn(path, except),
-  });
   // What amends one that is not in effect ended with it.
   const amendments = (path: string, above: readonly string[]): Beside[] => {
     const within = [...above, path];
@@ -604,8 +598,6 @@ function shownOf(lc: Lifecycle, viewer: string, s: TargetState): Shown {
       ];
     });
   };
-  // One it amends is not followed to what replaced it, which is told too.
-  const on = (lc.replacers.get(to) ?? []).filter((p) => p !== viewer);
   return {
     target,
     to,
@@ -613,8 +605,12 @@ function shownOf(lc: Lifecycle, viewer: string, s: TargetState): Shown {
     standing: s.state === "unknown" ? null : standingIn(to, except),
     since: s.state === "changed" ? s.since : s.state === "same" ? [] : null,
     beside: [
-      ...through.slice(1).map((p, i) => replaces(p, through[i] ?? target)),
-      ...on.map((p) => replaces(p, to)),
+      ...through.slice(1).map((path, i) => ({
+        path,
+        relation: "replaces" as const,
+        of: through[i] ?? target,
+        standing: standingIn(path, except),
+      })),
       ...amendments(to, except),
     ],
   };

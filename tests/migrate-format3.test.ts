@@ -819,7 +819,7 @@ describe("documents of format 2 that depend on each other, in a bundle of format
     expect(await reviewed(dir)).toEqual(["same"]);
   });
 
-  test("one whose version a review moves stays reviewed against", async () => {
+  test("one whose version a review moves is to be reviewed against", async () => {
     const dir = await merged3();
     put(dir, A, hashed(doc("Requirement", `verified: [${at("03")}]`), A));
     // B was reviewed against A by its verified alone.
@@ -841,7 +841,25 @@ describe("documents of format 2 that depend on each other, in a bundle of format
     if ("error" in review) throw new Error(review.error);
     write(dir, review);
     write(dir, await plan(dir));
-    expect(await reviewed(dir)).toEqual(["same"]);
+    expect(await reviewed(dir)).toEqual(["changed"]);
+  });
+
+  test("one revoked, and not of status deprecated, is not replaced by a merge", async () => {
+    const dir = await merged3();
+    const at1 = 'by: "human:sato", at: "2026-01-01T10:00:00+09:00"';
+    const decision = (lines: string) =>
+      doc("Decision", `generated: ${at("01")}\n${lines}`);
+    const old = decision(
+      `decision_state: accepted\nfinalized: { ${at1}, revoked: { ${at1}, reason: "x" } }`,
+    );
+    put(dir, "d/old.md", baselined(old, "d/old.md", V2));
+    const next = decision("state: accepted\nsupersedes: /d/old.md");
+    put(dir, "d/new.md", hashed(next, "d/new.md"));
+    const p = await plan(dir);
+    expect(p.changes).toEqual([]);
+    expect(p.refused).toMatchObject([
+      { code: "replacement-to-fix", path: "d/new.md" },
+    ]);
   });
 
   test("one retired by what replaced it is told to a person", async () => {
