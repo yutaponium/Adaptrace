@@ -363,7 +363,8 @@ function unrecorded(bundle: Bundle, concept: Concept): Failure | null {
     return {
       ...why("unrecorded-change", path, null),
       error: `${path}: its ${drift.join(" and ")} changed after Adaptrace last wrote or recorded it, without a record; ${
-        drift.includes("frontmatter")
+        // review takes no change of the frontmatter, and writes no date.
+        drift.includes("frontmatter") || !hasContentDate(concept)
           ? "undo that change, or record it with adaptrace stamp"
           : "record that first with adaptrace review or adaptrace stamp"
       }, then finalize it`,

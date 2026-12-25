@@ -832,7 +832,11 @@ test("one without generated is recorded first", async () => {
   const bare = text.replace(/^generated:.*\n/m, "");
   // An edit nobody recorded is told as one all the same.
   await Bun.write(file, bare.replace("The text.", "Another."));
-  await refuses(dir, ["unrecorded-change"]);
+  const { json: edited } = await refuses(dir, ["unrecorded-change"]);
+  // review would write no date, or be refused.
+  expect(edited.refused[0].message).not.toContain("adaptrace review");
+  await runs(`adaptrace stamp ${T} --by <you> --bundle ${dir}`);
+  expect((await finalize(dir, [...ACCEPTED, ...later()])).code).toBe(0);
   await Bun.write(file, bare);
   const { json } = await refuses(dir, ["no-content-record"]);
   await runs(json.refused[0].command);
