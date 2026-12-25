@@ -771,6 +771,23 @@ test("what replaced a target is offered only where link takes it", async () => {
   }
 });
 
+test("a target that two replaced is refused, with both named", async () => {
+  const by = {
+    ...record,
+    supersedes: "/d/a.md",
+    ...fin({ supersedes: "/d/a.md" }),
+  };
+  const dir = await bundleOf({
+    [T]: { ...record, supersedes: "/d/a.md" },
+    "d/a.md": { ...record, ...fin() },
+    "d/b.md": by,
+    "d/c.md": by,
+  });
+  const { json } = await refuses(dir, ["phase-not-allowed"]);
+  expect(json.refused[0].message).toContain("d/b.md and d/c.md");
+  await runs(json.refused[0].command);
+});
+
 test("two that replaced each other do not hang it", async () => {
   const each = (o: string) => ({
     ...record,

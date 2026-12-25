@@ -300,8 +300,10 @@ function mayName(
     (v) => documentAt(s.lc.bundle, v, s.path) === target,
   );
   const fm = s.lc.bundle.concepts.get(target)?.frontmatter;
+  // Several that replaced it come as one text, which is no document.
+  if (named || fm === undefined) return false;
   const is = phaseOf(s.lc, target);
-  if (named || fm === undefined || !is.ok) return false;
+  if (!is.ok) return false;
   // Not refusedTarget(): two that replace each other would not end.
   const rule = key === "amends" ? "amend-target" : "supersede-target";
   return (
