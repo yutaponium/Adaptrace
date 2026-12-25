@@ -533,9 +533,12 @@ test("in any bundle, what is shown to keep a decision settles it", async () => {
       );
       for (const { path, toKeep } of found?.candidates ?? []) {
         const at = JSON.stringify({ docs, of, kind, path, toKeep });
-        // One that amends a rival cannot outlast it: it is made again.
-        const anew = toKeep.problem?.includes("cannot be kept without");
-        if (toKeep.problem !== null && !anew) throw new Error(at);
+        // One that amends a rival cannot outlast it, and that is told.
+        if (toKeep.problem?.includes("cannot be kept without")) {
+          expect(toKeep.commands).toEqual([]);
+          continue;
+        }
+        if (toKeep.problem !== null) throw new Error(at);
         const revoked = new Set(toKeep.revoked);
         // The facts alone, apart from the plan that worked it out.
         const left = await loadBundle(
@@ -560,9 +563,7 @@ test("in any bundle, what is shown to keep a decision settles it", async () => {
           (c) => c.of === of && c.kind === kind,
         );
         if (still) throw new Error(at);
-        if (kind === "replaced-twice") {
-          expect(toKeep.kept).toEqual(anew ? [] : [path]);
-        }
+        if (kind === "replaced-twice") expect(toKeep.kept).toEqual([path]);
         checked++;
       }
     }
@@ -584,19 +585,40 @@ test("a ring made by hand is not told as settled", async () => {
   }
 });
 
-test("one that amended its rival is revoked with it, and made again", async () => {
-  const dir = await bundleOf({
+test("no step is told when they cannot all be run, or settle nothing", async () => {
+  const nothing = {
+    commands: [],
+    kept: [],
+    revoked: [],
+    inEffect: null,
+    effects: null,
+  };
+  const amended = {
     "a.md": { ...BASE, ...fin() },
     "b.md": did({ supersedes: "/a.md" }),
     "c.md": did({ supersedes: "/a.md", amends: "/b.md" }),
-  });
+  };
+  const why = "c.md amended one of the others";
+  const dir = await bundleOf(amended);
   const toKeep = await keeping(dir, "c.md", "a.md");
-  expect(toKeep.revoked).toEqual(["c.md", "b.md"]);
-  expect(toKeep.problem).toContain("made again in a new document");
-  expect(toKeep.commands[2]).toContain("--set supersedes=/a.md");
-  for (const command of toKeep.commands) {
-    await runs(filled(dir, command).replaceAll("decisions/new.md", "new.md"));
-  }
-  expect(await errorsIn(dir)).toEqual([]);
-  expect(await phaseIn(dir, "a.md")).toBe("superseded");
+  expect(toKeep).toMatchObject(nothing);
+  expect(toKeep.problem).toContain(why);
+  // What it had replaced compete again without it: that is not a ring.
+  const more = await bundleOf({
+    "a.md": { ...BASE, ...fin() },
+    "b.md": did({ supersedes: "/a.md" }),
+    "x.md": did({ supersedes: "/a.md" }),
+    "y.md": did({ supersedes: "/a.md" }),
+    "c.md": did({ supersedes: ["/x.md", "/y.md"], amends: "/b.md" }),
+  });
+  expect((await keeping(more, "c.md", "a.md")).problem).toContain(why);
+  // The second revoke would be refused: the first is not told either.
+  const b = read(dir, "b.md");
+  writeFileSync(
+    join(dir, "b.md"),
+    b.replace(/^content_sha256:.*\n( .*\n)*/m, ""),
+  );
+  const refused = await keeping(dir, "c.md", "a.md");
+  expect(refused).toMatchObject(nothing);
+  expect(refused.problem).toContain("content_sha256");
 });

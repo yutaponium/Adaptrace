@@ -36,6 +36,7 @@ export interface Settling {
   effects: Effects | null;
   // Why it cannot be kept as it is: a revoke is refused, it goes with a rival
   // it amended, or they would compete all the same.
+  // Nothing else is told then.
   problem: string | null;
 }
 export interface Candidate {
@@ -145,26 +146,30 @@ function settling(
   const revoked = revokeOrder(lc, gone);
   const steps = revokeSteps(lc, revoked);
   const { after, problem: refused } = revokedIn(bundle, steps);
-  // By hand, one can amend what it competes with as well.
   const lost = keep.find((p) => revoked.includes(p));
-  // Records edited by hand may be in a ring, which no revoke takes apart.
   const still = competingOf(lifecycle(after)).some(
     (c) => c.kind === about.kind && c.of === about.of,
   );
   const problem =
     refused ??
-    (still
-      ? "the decisions compete all the same after this; their records replace each other, so put right by hand what was edited in finalized"
-      : lost !== undefined
-        ? `${lost} amended one of the others, so it cannot be kept without them; it is revoked as well, and made again in a new document`
+    (lost !== undefined
+      ? `${lost} amended one of the others, so it cannot be kept without them; keep another, or revoke them all and make the decision again in a new document`
+      : still
+        ? "the decisions would compete all the same; their records replace each other, so put right by hand what was edited in finalized"
         : null);
-  // A revoke cannot be taken back: none is told that would not settle it.
-  const run = refused === null && still ? [] : steps;
-  const anew =
-    refused === null && !still && lost !== undefined
-      ? again(bundle, lost, revoked)
-      : [];
-  const effects = problem === null ? effectsOf(bundle, after, "") : null;
+  // A revoke cannot be taken back: steps are told only when all of them can be
+  // run, and settle it.
+  if (problem !== null) {
+    return {
+      commands: [],
+      kept: [],
+      revoked: [],
+      inEffect: null,
+      effects: null,
+      problem,
+    };
+  }
+  const effects = effectsOf(bundle, after, "");
   const inForce = (p: string) => {
     const is = phaseOf(lifecycle(after), p);
     return is.ok ? is.phase === "fixed" : null;
@@ -172,17 +177,14 @@ function settling(
   // One at most is kept.
   const [kept] = keep;
   return {
-    commands: [
-      ...run.flatMap(({ path, cancel }) => [
-        ...(cancel ? [cancelCommand(bundle.root, path)] : []),
-        revokeCommand(bundle.root, path),
-      ]),
-      ...anew,
-    ],
-    kept: keep.filter((p) => !revoked.includes(p)),
-    revoked: run.map((step) => step.path),
-    inEffect: problem !== null || kept === undefined ? null : inForce(kept),
-    effects: effects && {
+    commands: steps.flatMap(({ path, cancel }) => [
+      ...(cancel ? [cancelCommand(bundle.root, path)] : []),
+      revokeCommand(bundle.root, path),
+    ]),
+    kept: [...keep],
+    revoked,
+    inEffect: kept === undefined ? null : inForce(kept),
+    effects: {
       ...effects,
       retired: effects.retired.filter((r) => !revoked.includes(r.path)),
     },
