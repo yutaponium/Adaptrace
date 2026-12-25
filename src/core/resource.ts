@@ -251,8 +251,8 @@ export function fixedFile(
   if (!wasFinalized(bundle, concept.path)) return null;
   const { raw, file, sha256 } = resourceRecord(bundle, concept);
   // Adaptrace writes records in a document of the bundle: a change of that
-  // says nothing of what was finalized. finalize takes none; a migrated one
-  // may have it, and stale tells of it.
+  // says nothing of what was finalized. finalize takes none, but a migrated
+  // one may have it.
   return raw === null ||
     file === null ||
     sha256 === null ||
@@ -344,7 +344,12 @@ export function resourceStates(bundle: Bundle): Map<string, ResourceState[]> {
     if (isRetired(bundle, concept.path)) continue;
     // What was finalized does not follow its file: validate tells when that
     // changes (fixed-file-changed), and a review would not settle it.
-    const fixed = fixedFile(bundle, concept)?.file;
+    // Nor would it settle that of one of the bundle, which records change.
+    const own = resourceRecord(bundle, concept);
+    const fixed =
+      wasFinalized(bundle, concept.path) && own.sha256 !== null
+        ? own.file
+        : null;
     const states = resourceStatesOf(bundle, concept, hash).filter(
       (r) => r.file !== fixed,
     );

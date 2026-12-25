@@ -457,7 +457,8 @@ test("a document of the bundle is not told as the file of a finalized one", asyn
   const bundle = await loadBundle(dir);
   const codes = validate(bundle).map((i) => i.code);
   expect(codes).not.toContain("fixed-file-changed");
-  expect(resourceStates(bundle).get(DOC_T)).toHaveLength(1);
+  // No review would settle it.
+  expect(resourceStates(bundle).get(DOC_T)).toBeUndefined();
 });
 
 test("the file of a finalized document is read once in a run", async () => {
