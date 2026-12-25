@@ -6,13 +6,14 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { validate } from "../src/checks/validate";
 import { formatStale } from "../src/cli/commands/stale";
-import { loadBundle } from "../src/core/bundle";
+import { loadBundle, withFiles } from "../src/core/bundle";
 import type { Frontmatter } from "../src/core/frontmatter";
 import { buildGraph } from "../src/core/graph";
 import { lastUpdated } from "../src/core/history";
 import { stale } from "../src/core/impact";
 import {
   fileSha256,
+  hashOnce,
   localResources,
   recordResources,
   resourceStates,
@@ -440,4 +441,41 @@ test("the file of a finalized document is told by validate alone", async () => {
     stale: ["resource-unrecorded"],
     issues: [],
   });
+});
+
+test("a document of the bundle is not told as the file of a finalized one", async () => {
+  const at = "d/n.md";
+  const dir = await bundleOf({
+    [DOC_T]: {
+      ...record,
+      resource: "./n.md",
+      resource_sha256: "0".repeat(64),
+      ...fin(),
+    },
+    [at]: item,
+  });
+  const bundle = await loadBundle(dir);
+  const codes = validate(bundle).map((i) => i.code);
+  expect(codes).not.toContain("fixed-file-changed");
+  expect(resourceStates(bundle).get(DOC_T)).toHaveLength(1);
+});
+
+test("the file of a finalized document is read once in a run", async () => {
+  const dir = await bundleOf(
+    {
+      [DOC_T]: {
+        ...record,
+        resource: "./a.txt",
+        resource_sha256: sha("one\n"),
+        ...fin(),
+      },
+    },
+    { "d/a.txt": "one\n" },
+  );
+  const bundle = await loadBundle(dir);
+  const file = join(dir, "d/a.txt");
+  expect(hashOnce(bundle, file)).toBe(sha("one\n"));
+  await writeFile(file, "two\n");
+  expect(hashOnce(withFiles(bundle, []), file)).toBe(sha("one\n"));
+  expect(hashOnce(await loadBundle(dir), file)).toBe(sha("two\n"));
 });

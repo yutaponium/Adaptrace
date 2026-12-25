@@ -73,6 +73,13 @@ function askPersonOf(
     problems.length > 0
       ? problems
       : [
+          // The text of one of them would pass for what was decided.
+          ...shown.flatMap((s) =>
+            (s.competing ?? []).map(
+              (c) =>
+                `${c.of} ${c.kind === "replaced-twice" ? "is" : "was revoked, and is"} replaced by ${c.candidates.join(" and ")}, which compete, and which one holds is not settled`,
+            ),
+          ),
           ...shown.flatMap(({ to, standing }) =>
             standing === "live"
               ? []
@@ -189,7 +196,7 @@ export async function assessContext(
     const unchanged =
       since?.length === 0 &&
       // It may look at the target through more than one dependency.
-      shown.every((s) => s.since?.length === 0) &&
+      shown.every((s) => s.since?.length === 0 && !s.competing) &&
       !a.requested &&
       diff === "" &&
       problems.length === 0;

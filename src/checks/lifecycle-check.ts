@@ -20,7 +20,7 @@ import {
 } from "../core/lifecycle";
 import { pathTo, resolvePath } from "../core/links";
 import { type Competing, competingOf } from "../core/look";
-import { fileSha256, fixedFile, resourceRecord } from "../core/resource";
+import { fixedFile, hashOnce, resourceRecord } from "../core/resource";
 import { stateKeysOf } from "../core/schema";
 import { recordTime } from "../core/stamps";
 import {
@@ -137,7 +137,7 @@ function tellCompeting(lc: Lifecycle, c: Competing, tell: Tell) {
 function checkFile(lc: Lifecycle, concept: Concept, tell: Tell) {
   const fixed = fixedFile(lc.bundle, concept);
   if (fixed === null) return;
-  const now = fileSha256(fixed.file);
+  const now = hashOnce(lc.bundle, fixed.file);
   if (now === fixed.sha256) return;
   tell(
     "warning",

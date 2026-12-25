@@ -206,7 +206,9 @@ function sinceText(reason: Record<string, unknown>): string {
   const leads =
     typeof reason.to === "string" &&
     bundleRelative(reason.to) !== bundleRelative(dependency)
-      ? `replaced by ${reason.to}`
+      ? reason.provisional === true
+        ? "replaced, by decisions that compete (not settled)"
+        : `replaced by ${reason.to}`
       : "in effect again";
   return `${dependency}: ${since
     .map((s) => (s === "target" ? leads : (SINCE[String(s)] ?? String(s))))

@@ -136,6 +136,13 @@ describe("parseStale", () => {
                 to: "decisions/d.md",
                 since: ["standing"],
               },
+              {
+                kind: "older-than-dependency",
+                dependency: "decisions/d.md",
+                to: "decisions/e.md",
+                since: ["target"],
+                provisional: true,
+              },
               { kind: "resource-changed", resource: "docs/a.pdf" },
             ],
           },
@@ -148,6 +155,7 @@ describe("parseStale", () => {
       "older than /decisions/d.md",
       "decisions/d.md: replaced by decisions/e.md; its meaning changed",
       "decisions/d.md: retired, rejected or in effect again",
+      "decisions/d.md: replaced, by decisions that compete (not settled)",
       "its file docs/a.pdf changed",
     ]);
   });

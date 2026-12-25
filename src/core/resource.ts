@@ -231,6 +231,17 @@ export function resourceRecord(
   };
 }
 
+// The hash of a file, read once for what is checked again and again in one run:
+// a bundle, and what is made of it with withFiles, share their texts.
+const hashesOf = new WeakMap<Bundle["texts"], Map<string, string | null>>();
+export function hashOnce(bundle: Bundle, file: string): string | null {
+  const known = hashesOf.get(bundle.texts) ?? new Map<string, string | null>();
+  hashesOf.set(bundle.texts, known);
+  const hash = known.has(file) ? known.get(file) : fileSha256(file);
+  known.set(file, hash ?? null);
+  return hash ?? null;
+}
+
 // The file that is the content of a document that was finalized, with its
 // SHA-256 then; null without a record of it, which leaves nothing to compare.
 export function fixedFile(
@@ -239,7 +250,13 @@ export function fixedFile(
 ): { raw: string; file: string; sha256: string } | null {
   if (!wasFinalized(bundle, concept.path)) return null;
   const { raw, file, sha256 } = resourceRecord(bundle, concept);
-  return raw === null || file === null || sha256 === null
+  // Adaptrace writes records in a document of the bundle: a change of that
+  // says nothing of what was finalized. finalize takes none; a migrated one
+  // may have it, and stale tells of it.
+  return raw === null ||
+    file === null ||
+    sha256 === null ||
+    documentFile(bundle, file) !== null
     ? null
     : { raw, file, sha256 };
 }

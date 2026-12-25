@@ -570,6 +570,8 @@ export interface Shown {
   // What differs from the last review; empty when nothing does, null when it
   // is not compared, or cannot be told.
   since: Since[] | null;
+  // Decisions that compete about where it leads: `to` is only the first.
+  competing?: Competing[];
   beside: Beside[];
 }
 
@@ -590,6 +592,7 @@ function shownOf(lc: Lifecycle, viewer: string, s: TargetState): Shown {
   const { target, through } = s;
   const to = through.at(-1) ?? target;
   const except = ownActs(lc, viewer);
+  const competing = competingOf(lc).filter((c) => through.includes(c.of));
   const standingIn = (path: string, without: readonly string[]) => {
     const told = standingOf(lc, path, without);
     return told.ok && unread(lc, path) === null ? told.standing : null;
@@ -613,6 +616,7 @@ function shownOf(lc: Lifecycle, viewer: string, s: TargetState): Shown {
     standing: s.state === "unknown" ? null : standingIn(to, except),
     problem: s.state === "unknown" ? s.problem.message : null,
     since: s.state === "changed" ? s.since : s.state === "same" ? [] : null,
+    ...(competing.length === 0 ? {} : { competing }),
     beside: [
       ...through.slice(1).map((path, i) => ({
         path,

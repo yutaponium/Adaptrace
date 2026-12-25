@@ -14,7 +14,7 @@
 - `adaptrace finalize <文書>` を加えた（ADR-138、ADR-151）。書き換えない型の下書きを確定し、`finalized` に、確定を記録した人と日時、合意した人、日付、根拠を書く。`supersedes` と `amends` の効力は、このときに生じる。プレビューで、廃止になる文書、改められる文書、新しく見直しの対象になる文書、引き継いでいない依存関係、競合する案を示す。見直していない文書、記録のない変更がある文書、`resource` のファイルを照合できない文書、`resource` がバンドルの文書を指す文書は断る
 - `new --finalize` を加えた。議事録などを、作成と同時に確定する
 - `adaptrace revoke <文書>` を加えた（ADR-138）。確定を取り消し、理由を `finalized.revoked` に記録する。置き換えた文書は有効に戻る。後に続く変更があれば断り、先に取り消す文書を順に示す
-- 決定の競合を示すようにした（ADR-151）。1つの文書を2つ以上の文書が置き換えた状態と、取り消した文書を別の文書が置き換えた状態を、`validate` が `competing-decisions`（エラー）で示す。`show` は `competing` に、決定ごとの合意の記録と、残すためのコマンドと影響を並べる。`stale`、`impact`、`progress` と、MCPの同じツールの出力にも `competing` を加えた。どれを残すかは示さない
+- 決定の競合を示すようにした（ADR-151）。1つの文書を2つ以上の文書が置き換えた状態と、取り消した文書を別の文書が置き換えた状態を、`validate` が `competing-decisions`（エラー）で示す。`show` は `competing` に、決定ごとの合意の記録と、残すためのコマンドと影響を並べる。`stale`、`impact`、`progress` と、MCPの同じツールの出力にも `competing` を加えた。どれを残すかは示さない。`assess` は、競合に関わる依存元をLLMに判定させず、人が判断する文書として示す
 - `validate` に、確定した文書の `resource` のファイルが変わったか、なくなったことを示す `fixed-file-changed`（警告）を加えた。このファイルは、`stale` と `missing-resource` では示さない
 - 断る理由のコード `not-reviewed`（`ask-person`）と `decision-not-final`、`resource-in-bundle`（`fix-command`）を加えた
 - `validate` に、`invalid-finalized`、`phase-unknown`、`invalid-replacement`、`target-not-finalized`、`finalized-mismatch`（エラー）と、`copy-mismatch`、`legacy-state`、`decision-state-mismatch`、`older-hash-method`（警告）を加えた。`extract` が作る承認済みの決定の下書きは、`decision-state-mismatch` で警告する

@@ -379,3 +379,21 @@ test("an amendment that a revoke brings back is revoked in its turn", async () =
   for (const command of k.toKeep.commands) await runs(command);
   expect(competingFor(lifecycle(await loadBundle(dir)))).toEqual([]);
 });
+
+test("assess leaves what rests on them to a person, with all of them", async () => {
+  const dir = await copyOf("replaced-twice");
+  const args = ["assess", A, "--all", "--bundle", dir];
+  const { json } = await asked(args);
+  const [r] = json.items;
+  expect(r.askPerson).toContain(`${B} and ${C}, which compete`);
+  expect(r.shown[0].competing).toEqual([
+    { kind: "replaced-twice", of: A, candidates: [B, C] },
+  ]);
+  const { text } = await printed(args);
+  expect(text).toContain("Where it leads is not settled");
+  expect(text).not.toContain("it leads to");
+  // No LLM is asked.
+  const llm = await asked([...args, "--llm", "false", "--by", "human:sato"]);
+  expect(JSON.stringify(llm.json)).toContain("which compete");
+  expect(llm.code).toBe(0);
+});

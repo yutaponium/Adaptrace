@@ -81,7 +81,7 @@ function competingText(c: CompetingShown): string[] {
     ...(s.effects === null
       ? []
       : [
-          "    which leaves:",
+          "    once the revokes are done, that leaves:",
           ...[
             ...s.kept.map(
               (p) =>
