@@ -829,7 +829,11 @@ test("one without generated is recorded first", async () => {
   const dir = await bundleOf({ [T]: record });
   const file = join(dir, T);
   const text = await Bun.file(file).text();
-  await Bun.write(file, text.replace(/^generated:.*\n/m, ""));
+  const bare = text.replace(/^generated:.*\n/m, "");
+  // An edit nobody recorded is told as one all the same.
+  await Bun.write(file, bare.replace("The text.", "Another."));
+  await refuses(dir, ["unrecorded-change"]);
+  await Bun.write(file, bare);
   const { json } = await refuses(dir, ["no-content-record"]);
   await runs(json.refused[0].command);
   expect((await finalize(dir, [...ACCEPTED, ...later()])).code).toBe(0);

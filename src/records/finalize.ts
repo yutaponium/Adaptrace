@@ -358,23 +358,24 @@ function withErrors(
 function unrecorded(bundle: Bundle, concept: Concept): Failure | null {
   const { path } = concept;
   const drift = hashDrift(concept);
-  // Without a date, stamp is what writes one, and only while it is a draft.
-  if (drift === null || !hasContentDate(concept)) {
+  // An edit nobody recorded is told first: stamp would hide it.
+  if (drift !== null && drift.length > 0) {
     return {
-      ...why("no-content-record", path, stampCommand(bundle.root, path)),
-      error: `${path} has no record of its content (generated, content_sha256); record it with adaptrace stamp, then finalize it`,
+      ...why("unrecorded-change", path, null),
+      error: `${path}: its ${drift.join(" and ")} changed after Adaptrace last wrote or recorded it, without a record; ${
+        drift.includes("frontmatter")
+          ? "undo that change, or record it with adaptrace stamp"
+          : "record that first with adaptrace review or adaptrace stamp"
+      }, then finalize it`,
     };
   }
-  return drift.length === 0
-    ? null
-    : {
-        ...why("unrecorded-change", path, null),
-        error: `${path}: its ${drift.join(" and ")} changed after Adaptrace last wrote or recorded it, without a record; ${
-          drift.includes("frontmatter")
-            ? "undo that change, or record it with adaptrace stamp"
-            : "record that first with adaptrace review or adaptrace stamp"
-        }, then finalize it`,
-      };
+  // Without a date, stamp is what writes one, and only while it is a draft.
+  return drift === null || !hasContentDate(concept)
+    ? {
+        ...why("no-content-record", path, stampCommand(bundle.root, path)),
+        error: `${path} has no record of its content (generated, content_sha256); record it with adaptrace stamp, then finalize it`,
+      }
+    : null;
 }
 
 // The file of resource is a part of what is finalized, so it is always
