@@ -150,13 +150,14 @@ function settling(
   const still = competingOf(lifecycle(after)).some(
     (c) => c.kind === about.kind && c.of === about.of,
   );
+  // First what no change to the records would help.
   const problem =
-    refused ??
-    (lost !== undefined
+    lost !== undefined
       ? `${lost} amended one of the others, so it cannot be kept without them; keep another, or revoke them all and make the decision again in a new document`
-      : still
-        ? "the decisions would compete all the same; their records replace each other, so put right by hand what was edited in finalized"
-        : null);
+      : (refused ??
+        (still
+          ? "the decisions would compete all the same; their records replace each other, so put right by hand what was edited in finalized"
+          : null));
   // A revoke cannot be taken back: steps are told only when all of them can be
   // run, and settle it.
   if (problem !== null) {

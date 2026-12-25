@@ -612,13 +612,30 @@ test("no step is told when they cannot all be run, or settle nothing", async () 
     "c.md": did({ supersedes: ["/x.md", "/y.md"], amends: "/b.md" }),
   });
   expect((await keeping(more, "c.md", "a.md")).problem).toContain(why);
-  // The second revoke would be refused: the first is not told either.
   const b = read(dir, "b.md");
   writeFileSync(
     join(dir, "b.md"),
     b.replace(/^content_sha256:.*\n( .*\n)*/m, ""),
   );
-  const refused = await keeping(dir, "c.md", "a.md");
+  const { candidates } = (await show(dir, "a.md")).competing[0];
+  const [ofB, ofC] = candidates.map((c: { toKeep: unknown }) => c.toKeep);
+  expect(ofC).toMatchObject(nothing);
+  // Adding the hash would not help to keep it.
+  expect(ofC.problem).toContain(why);
+  expect(ofB.problem).toBeNull();
+  // Where it would help, that is told.
+  const plain = await bundleOf({
+    "a.md": { ...BASE, ...fin() },
+    "b.md": did({ supersedes: "/a.md" }),
+    "c.md": did({ supersedes: "/a.md" }),
+    "d.md": did({ supersedes: "/a.md" }),
+  });
+  const c = read(plain, "c.md");
+  writeFileSync(
+    join(plain, "c.md"),
+    c.replace(/^content_sha256:.*\n( .*\n)*/m, ""),
+  );
+  const refused = await keeping(plain, "d.md", "a.md");
   expect(refused).toMatchObject(nothing);
   expect(refused.problem).toContain("content_sha256");
 });
