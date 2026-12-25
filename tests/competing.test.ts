@@ -717,3 +717,19 @@ test("what a revoked document it amended had replaced is replaced again", async 
   expect(commands.at(-2)).toContain("--set supersedes=/p.md");
   expect(commands.at(-2)).not.toContain("amends=");
 });
+
+test("a ring that the steps open again is told", async () => {
+  const dir = await bundleOf({
+    "z.md": { ...BASE, ...fin() },
+    "x.md": did({ supersedes: ["/z.md", "/y.md"] }),
+    "y.md": did({ supersedes: ["/z.md", "/x.md"] }),
+    "a.md": {
+      ...BASE,
+      ...fin({ revoked: { ...stamp(11), reason: "x" } }),
+    },
+    "c.md": did({ supersedes: ["/a.md", "/x.md"] }),
+  });
+  const [found] = (await show(dir, "a.md")).competing;
+  expect(found.toKeepNone.reopens).toHaveLength(1);
+  expect(found.candidates[0].toKeep.reopens).toEqual(found.toKeepNone.reopens);
+});

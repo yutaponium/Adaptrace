@@ -279,9 +279,14 @@ function again(bundle: Bundle, path: string, none: Settling): Settling {
   return {
     ...none,
     commands: [...none.commands, ...commands],
-    // One that replaces all that is left of them settles it.
-    reopens: none.reopens.filter((c) =>
-      [...replacementsOf(lc, c.candidates).ends].some((p) => !old.has(p)),
+    // One that replaces what each of them leads to settles it. In a ring made
+    // by hand they lead to nothing.
+    reopens: none.reopens.filter(
+      (c) =>
+        !c.candidates.every((p) => {
+          const ends = [...replacementsOf(lc, [p]).ends];
+          return ends.length > 0 && ends.every((end) => old.has(end));
+        }),
     ),
   };
 }
