@@ -877,6 +877,10 @@ test("a resource that names a document of the bundle is refused", async () => {
     "./t.md",
     "/d/item.md",
 
+    "/d/item",
+    "item.md",
+    "d/item.md",
+    "d/../item.md",
     "/log.md",
   ])
     for (const state of ["accepted", "rejected"]) {
@@ -899,6 +903,8 @@ test("a resource that names a document of the bundle is refused", async () => {
     "./b.bin",
     "../../outside.md",
     "/subscriptions/x",
+    "none.md",
+    "/none.md",
     "item",
     "old",
     "Contract",

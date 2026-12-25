@@ -242,8 +242,10 @@ function documentFile(bundle: Bundle, file: string): string | null {
 }
 
 // The document its resource names, also as what is not taken for a file to
-// track: itself, or a path from the root of the bundle. The latter has to be
-// there, as "/subscriptions/..." may be the name of something else.
+// track: itself, or a path without "./". Such a path has to lead to a document
+// that is there, from here or from the root: "/subscriptions/..." may name
+// something else. One without .md is a path only with a leading "/", as
+// "orders" may be a table.
 export function resourceDocument(
   bundle: Bundle,
   concept: Concept,
@@ -252,13 +254,22 @@ export function resourceDocument(
   if (raw === null) return null;
   const local = localPath(bundle, concept, raw);
   if (local !== null) return documentFile(bundle, local);
-  const path = raw.startsWith("/") ? resolvePath(raw, concept.path) : null;
-  if (path === null) return null;
-  const file = join(resolve(bundle.root), path);
-  // One new --finalize makes is not on disk yet.
-  return bundle.concepts.has(path) || existsSync(file)
-    ? documentFile(bundle, file)
-    : null;
+  const root = resolve(bundle.root);
+  for (const from of [concept.path, ""]) {
+    const path = resolvePath(raw, from);
+    if (path === null) continue;
+    for (const p of raw.startsWith("/") ? [path, `${path}.md`] : [path]) {
+      const document = documentFile(bundle, join(root, p));
+      // One new --finalize makes is not on disk yet.
+      if (
+        document !== null &&
+        (bundle.concepts.has(p) || existsSync(join(root, p)))
+      ) {
+        return document;
+      }
+    }
+  }
+  return null;
 }
 
 function markdownIn(root: string, file: string): string | null {
