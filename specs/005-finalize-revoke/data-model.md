@@ -101,7 +101,8 @@ finalized:
 | `toKeep.revoked` | 取り消す決定。取り消す順に並べる |
 | `toKeep.effects` | 実行した後の、ほかの文書への影響（`Effects`）。`problem` があるときは `null` |
 | `toKeep.inEffect` | 残した決定が有効か。残す決定がないか、判定できなければ `null` |
-| `toKeep.problem` | 手順を示せない理由。なければ `null`。手順は、最後まで実行でき、競合が解消するときだけ示す。それ以外のときは `problem` だけを示し、`commands`、`kept`、`revoked` は空にする |
+| `toKeep.reopens` | 取り消すと再び生じる別の競合。`kind`、`of`、`candidates` のリスト。なければ空 |
+| `toKeep.problem` | 手順を示せない理由。なければ `null`。手順は、最後まで実行でき、競合が解消するときだけ示す。それ以外のときは `problem` だけを示し、`commands`、`kept`、`revoked`、`reopens` は空にする |
 | `toKeepNone` | `replaces-revoked` だけ。取り消すだけの場合の手順。形は `toKeep` と同じ |
 
 `replaced-twice` は、候補からの置き換えをどうたどっても同じ1つの文書を通れば、競合に含めない。両立しない決定が残っていないためである。

@@ -639,3 +639,48 @@ test("no step is told when they cannot all be run, or settle nothing", async () 
   expect(refused).toMatchObject(nothing);
   expect(refused.problem).toContain("content_sha256");
 });
+
+test("a decision made again does not replace what it amends", async () => {
+  const dir = await bundleOf({
+    "m.md": { ...BASE, ...fin() },
+    "a.md": did({
+      supersedes: "/m.md",
+      revoked: { ...stamp(11), reason: "x" },
+    }),
+    "c.md": did({ supersedes: "/a.md" }),
+    "d.md": did({ supersedes: "/c.md", amends: "/m.md" }),
+  });
+  const toKeep = await keeping(dir, "d.md", "a.md");
+  expect(toKeep.problem).toBeNull();
+  const made = toKeep.commands.at(-2);
+  expect(made).toContain("--set amends=/m.md");
+  expect(made).not.toContain("supersedes=/m.md");
+  for (const command of toKeep.commands) {
+    await runs(filled(dir, command).replaceAll("decisions/new.md", "new.md"));
+  }
+  expect(await errorsIn(dir)).toEqual([]);
+});
+
+test("a competition that the steps would open again is told", async () => {
+  const dir = await bundleOf({
+    "z.md": { ...BASE, ...fin() },
+    "x.md": did({ supersedes: "/z.md" }),
+    "y.md": did({ supersedes: "/z.md" }),
+    "a.md": { ...BASE, ...fin() },
+    "b.md": did({ supersedes: "/a.md" }),
+    "c.md": did({ supersedes: ["/a.md", "/x.md", "/y.md"] }),
+  });
+  const again = {
+    kind: "replaced-twice",
+    of: "z.md",
+    candidates: ["x.md", "y.md"],
+  };
+  const ofB = await keeping(dir, "b.md", "a.md");
+  expect(ofB).toMatchObject({ problem: null, reopens: [again] });
+  expect((await keeping(dir, "c.md", "a.md")).reopens).toEqual([]);
+  const { text } = await printed(["show", "a.md", "--bundle", dir]);
+  expect(text).toContain("reopens      z.md, about which x.md and y.md");
+  for (const command of ofB.commands) await runs(command);
+  const found = competingFor(lifecycle(await loadBundle(dir)));
+  expect(found.map((c) => c.of)).toEqual(["z.md"]);
+});

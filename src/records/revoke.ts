@@ -154,7 +154,7 @@ export function planRevoke(
 }
 
 // The competitions that what is revoked had settled.
-function competeAgain(was: Lifecycle, is: Lifecycle): Competing[] {
+export function competeAgain(was: Lifecycle, is: Lifecycle): Competing[] {
   return competingOf(is).filter(
     (c) => !competingOf(was).some((w) => w.kind === c.kind && w.of === c.of),
   );

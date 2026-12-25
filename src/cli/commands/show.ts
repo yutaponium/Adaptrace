@@ -90,6 +90,10 @@ function competingText(c: CompetingShown): string[] {
             ),
             ...s.revoked.map((p) => `  ${"revokes".padEnd(12)} ${p}`),
             ...effectLines(s.effects),
+            ...s.reopens.map(
+              (r) =>
+                `  ${"reopens".padEnd(12)} ${r.of}, about which ${r.candidates.join(" and ")} compete again: validate fails until one is chosen`,
+            ),
           ].map((l) => `    ${l}`),
         ]),
   ];

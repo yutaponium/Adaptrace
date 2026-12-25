@@ -19,7 +19,7 @@ import {
 import { pathTo } from "../core/links";
 import { type Competing, competingOf, replacementsOf } from "../core/look";
 import { type Effects, effectsOf } from "./effects";
-import { planRevoke } from "./revoke";
+import { competeAgain, planRevoke } from "./revoke";
 import { planSet } from "./set";
 
 export interface Settling {
@@ -34,6 +34,9 @@ export interface Settling {
   // On the other documents, once the revokes are done. Null when there is a
   // problem.
   effects: Effects | null;
+  // The other competitions that what is revoked had settled, and that are
+  // there again then.
+  reopens: Competing[];
   // Why it cannot be kept as it is: a revoke is refused, it goes with a rival
   // it amended, or they would compete all the same.
   // Nothing else is told then.
@@ -167,6 +170,7 @@ function settling(
       revoked: [],
       inEffect: null,
       effects: null,
+      reopens: [],
       problem,
     };
   }
@@ -189,6 +193,7 @@ function settling(
       ...effects,
       retired: effects.retired.filter((r) => !revoked.includes(r.path)),
     },
+    reopens: competeAgain(lc, lifecycle(after)),
     problem,
   };
 }
@@ -242,6 +247,15 @@ function again(
     const concept = after.concepts.get(p);
     return concept === undefined ? [] : targetsOf(after, concept, key);
   };
+  // What it amends, and what that amends in turn, is to stay in effect: a
+  // document cannot replace what it depends on so.
+  const amended = new Set<string>();
+  const bases = targets(path, "amends");
+  for (let at = bases.pop(); at !== undefined; at = bases.pop()) {
+    if (amended.has(at)) continue;
+    amended.add(at);
+    bases.push(...targets(at, "amends"));
+  }
   const old = new Set<string>();
   const passed = new Set([path]);
   const left = [path];
@@ -249,6 +263,7 @@ function again(
     for (const p of targets(at, "supersedes")) {
       if (passed.has(p)) continue;
       passed.add(p);
+      if (amended.has(p)) continue;
       if (judge(lc, p, "supersede-target").verdict !== "refused") old.add(p);
       else if (lc.facts.get(p)?.revoked) left.push(p);
     }
