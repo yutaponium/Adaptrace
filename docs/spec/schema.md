@@ -296,7 +296,7 @@ gitのコミットの日時は使いません。コミットするまで決ま�
 | `link` | 変えない | 進める | 変えない。見直しの依頼か `verified` を追加する。下書きの文書では進める |
 | `review` | 変えない | 進める | 変えない。`verified` を追加する。`--meaning-changed` では進める |
 | `decide` | 変えない | 進める | 変えない |
-| `finalize` | 変えない | 進める。置き換えるか改める文書では変えない | 変えない |
+| `finalize` | 変えない | 進める。置き換えられるか改められる文書では変えない | 変えない |
 
 `by` は、`--by` やMCPの `by` で渡したactorです。既定は `adaptrace/<バージョン>` です。`stamp` と `migrate` に文書を指定するとき、`set`、`link`、`review`、`decide`、`finalize`、`new --finalize` では、`--by` が必須です。バンドル全体の `migrate` で日時を書く処理は例外で、`process:git` か、文書に書かれた `generated`、`verified`、`review_requested` の `by` を使います（下の「日時の書き方」）。
 

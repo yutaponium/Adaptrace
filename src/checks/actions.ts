@@ -679,7 +679,7 @@ function instead(s: Subject): Next {
 }
 
 const byHand = (s: Subject): Next =>
-  fixByHand(`take out its finalized by hand, as a ${s.fm.type} has none`);
+  fixByHand(`take out its finalized by hand, as ${kindOf(s)} has none`);
 
 // For what is not done to a document that is not finalized.
 const asItIs = (s: Subject): Next =>
@@ -826,7 +826,7 @@ function replaceWith(
   if (s.is.class !== "record") {
     return refuse(
       s.path,
-      `a ${s.fm.type} cannot have ${key}`,
+      `${kindOf(s)} cannot have ${key}`,
       askPerson(
         "take what it changes to a document that is finalized, or edit the other one if it is edited as it is",
       ),
@@ -901,7 +901,7 @@ function versionReplaced(s: Subject, target: string): Judgement | null {
 // Null when it may be replaced or amended.
 function notInForce(s: Subject, what: string): Judgement | null {
   if (s.is.class !== "record") {
-    return refuse(s.path, `a ${s.fm.type} is not ${what}`, asItIs(s));
+    return refuse(s.path, `${kindOf(s)} is not ${what}`, asItIs(s));
   }
   if (s.is.phase === "draft") {
     return refuse(

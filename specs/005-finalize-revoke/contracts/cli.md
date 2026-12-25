@@ -77,7 +77,7 @@ adaptrace new <パス> --type <型> --title <題> --finalize --by <actor> \
 | --- | --- | --- |
 | `not-reviewed` | `ask-person` | 見直していない変化がある文書を確定しようとした |
 | `decision-not-final` | `fix-command` | 承認でも却下でもない値で確定しようとした |
-| `resource-in-bundle` | `fix-command` | `resource` がバンドルの文書を指す文書を確定しようとした |
+| `resource-in-bundle` | `fix-command` | `resource` がバンドルの中のMarkdownファイル（文書、`index.md`、`log.md`）を指す文書を確定しようとした |
 
 ## `supersede`
 

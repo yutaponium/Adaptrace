@@ -181,6 +181,7 @@
 | `unreadable-file` | `resource` のファイルがないか、読めない | 示す |
 | `not-reviewed` | 見直していない変化がある。新設 | 示す。変わった依存先と理由を並べる |
 | `decision-not-final` | 承認でも却下でもない値。新設 | 示す |
+| `resource-in-bundle` | `resource` がバンドルの中のMarkdownファイルを指す（ADR-151の1）。新設 | 示す |
 | `at-before-record`、`future-date` | `--at` の誤り | 示す |
 | `unsafe-edit` | 確定する文書を安全に書き換えられない | 示す |
 | `change-has-errors` | 書き込むと検証のエラーが増える | 示す |
@@ -205,6 +206,7 @@
 | `usage` | `supersedes` か `amends` がある。確定しない型である。`--by` がない。`decision_state` を `--set` でも渡した。`new` の今の使い方の誤り | 示す。下書きを作って `finalize` する手順か、`--finalize` を外す方法を示す |
 | `path-taken`、`change-has-errors`、`invalid-record-given`、`unreadable-file` | `new` の今の条件 | 示す |
 | `decision-not-final` | `finalize` と同じ | 示す |
+| `resource-in-bundle` | `finalize` と同じ | 示す |
 
 ローカルのファイルがない文書でも、`--files` を付けたときの `no-local-file` では断らない。
 
