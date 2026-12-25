@@ -2,7 +2,7 @@
 // did it and why is written in that document, and nothing of its finalized is
 // lost; what it replaced and amended is as it was before with this one write.
 // The copies in the old documents follow, and decide nothing (ADR-134).
-import { entryCheck } from "../checks/conformance";
+import { entryCheck, recordsCheck } from "../checks/conformance";
 import { cancelCommand } from "../checks/next-command";
 import { type Failure, usageError, why } from "../checks/refusal";
 import { type Bundle, withFiles } from "../core/bundle";
@@ -10,6 +10,7 @@ import { FINALIZED_KEY, type Finalized, withRevoked } from "../core/finalized";
 import { parseDocument } from "../core/frontmatter";
 import { dependencyTargets } from "../core/graph";
 import {
+  amendedBy,
   documentAt,
   isAlsoCancelled,
   type Lifecycle,
@@ -38,6 +39,9 @@ export interface RevokeChange extends Written {
   // The documents in use that name it as a dependency.
   named: string[];
   confirm: string[];
+  // The others that replaced or amended the old documents: they decide too
+  // whether each is in effect again.
+  others: string[];
 }
 
 export function planRevoke(
@@ -96,6 +100,9 @@ export function planRevoke(
   const old = [finalized.supersedes, finalized.amends]
     .flatMap((v) => dependencyTargets(v) ?? [])
     .flatMap((v) => documentAt(bundle, v, path) ?? []);
+  // The copies are written there too (ADR-082).
+  const unread = recordsCheck(bundle, [...new Set(old)].sort());
+  if (unread !== null) return unread;
   const effects = effectsOf(bundle, after, path);
   const { copies, confirm } = copiesIn(is, [...new Set(old)].sort(), read);
   return {
@@ -104,6 +111,14 @@ export function planRevoke(
     copies,
     effects,
     named: namedBy(after, is, path),
+    others: [
+      ...new Set(
+        old.flatMap((o) => [
+          ...(was.replacers.get(o) ?? []),
+          ...amendedBy(was, o),
+        ]),
+      ),
+    ].filter((p) => p !== path),
     confirm: [
       ...bothActs(was, is, path),
       ...effects.restored.map(

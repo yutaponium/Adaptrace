@@ -949,6 +949,37 @@ describe("every answer", () => {
         },
         ["n.md"],
       ],
+      // Cancelled, it does not come back with the document.
+      [
+        {
+          [T]: old,
+          "a.md": acts("amends", "/d/t.md", off),
+          "n.md": acts("supersedes", "/d/t.md"),
+        },
+        ["n.md"],
+      ],
+      // Edited by hand: an amendment that was replaced comes back only when
+      // what replaced it is to be revoked as well.
+      [
+        {
+          [T]: old,
+          "a.md": acts("amends", "/d/t.md"),
+          "z.md": {
+            ...record,
+            ...fin({ supersedes: "/a.md", amends: "/d/t.md" }),
+          },
+        },
+        ["z.md", "a.md"],
+      ],
+      [
+        {
+          [T]: old,
+          "a.md": acts("amends", "/d/t.md"),
+          "n.md": acts("supersedes", "/d/t.md"),
+          "z.md": acts("supersedes", "/a.md"),
+        },
+        ["n.md"],
+      ],
     ];
     for (const [docs, order] of cases) {
       const lc = of(docs);

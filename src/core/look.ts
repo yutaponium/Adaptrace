@@ -769,6 +769,20 @@ export function competingOf(lc: Lifecycle): readonly Competing[] {
   competings.set(lc, known);
   return known;
 }
+// Where the replacements of `paths` lead in the end.
+function endsOf(lc: Lifecycle, paths: readonly string[]): Set<string> {
+  const ends = new Set<string>();
+  const seen = new Set<string>();
+  const left = [...paths];
+  for (let at = left.pop(); at !== undefined; at = left.pop()) {
+    if (seen.has(at)) continue;
+    seen.add(at);
+    const by = lc.replacers.get(at) ?? [];
+    if (by.length === 0) ends.add(at);
+    left.push(...by);
+  }
+  return ends;
+}
 function competingIn(lc: Lifecycle): Competing[] {
   return [...lc.replacers]
     .sort(([a], [b]) => (a < b ? -1 : 1))
@@ -780,7 +794,8 @@ function competingIn(lc: Lifecycle): Competing[] {
         ? replacers.filter((r) => !lc.facts.get(r)?.cancelled)
         : [];
       return [
-        ...(replacers.length > 1
+        // One decision that replaced them all settled it.
+        ...(replacers.length > 1 && endsOf(lc, replacers).size !== 1
           ? [{ kind: "replaced-twice" as const, of, candidates: replacers }]
           : []),
         ...(left.length > 0
@@ -806,8 +821,8 @@ export function competingFor(
   for (const [path, states] of viewedAll(lc).states) {
     const is = phaseOf(lc, path);
     if (is.ok && is.phase === "retired") continue;
-    for (const { target } of states)
-      for (const at of followed(lc, target, path))
+    for (const s of states)
+      for (const at of s.through)
         through.set(at, (through.get(at) ?? new Set()).add(path));
   }
   return all

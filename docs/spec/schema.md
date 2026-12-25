@@ -364,7 +364,7 @@ content_sha256: { frontmatter: "v2:3a7f...", body: "v2:9c1e..." }
   - 書き込む前に記録のない変更がある文書（`stale-generated`）は、その変更を記録する機能だけが書けます。`stamp`、`review`、`migrate --reviewed` です。ほかの機能は断ります。記録のない変更を、Adaptraceの書き込みとして隠さないためです
   - 内容を変えない書き込み（`work_state` の `set` など）は、`content_sha256` を変えません
 - `generated`、`verified`、`review_requested` の項目には、`sha256` を書きません。v2.xまでが項目に書いた `sha256` は、`migrate` だけが読みます（下の「バンドルの移行」）。`validate` は、残っていても警告しません。`migrate` も削除しません
-- 記録を書く機能は、記録する日時を同じ決まりで選びます（[ADR-080](../../.adaptrace/decisions/adr-080-record-time.md)）。最新の記録、`modified`、変更要求の判断（`decisions`）のどれよりも後にします。今の日時がそれ以前なら、その1秒後にします。記録、`modified`、`decisions` のどれかに、10分より先の未来の日時がある文書には書きません。その日時を先に手で修正してください。`stamp`、`set`、`link`、`review`、`decide`、`finalize` は断ります。`assess` はその文書の更新案を作らず、`sync` はそのタスクを同期せず、それぞれ理由を示します。確認するのは記録を書く場合だけです。同期済みのタスクなど、書き込みが不要な場合はエラーにしません
+- 記録を書く機能は、記録する日時を同じ決まりで選びます（[ADR-080](../../.adaptrace/decisions/adr-080-record-time.md)）。最新の記録、`modified`、変更要求の判断（`decisions`）のどれよりも後にします。今の日時がそれ以前なら、その1秒後にします。記録、`modified`、`decisions` のどれかに、10分より先の未来の日時がある文書には書きません。その日時を先に手で修正してください。`stamp`、`set`、`link`、`review`、`decide`、`finalize`、`revoke` は断ります。`assess` はその文書の更新案を作らず、`sync` はそのタスクを同期せず、それぞれ理由を示します。確認するのは記録を書く場合だけです。同期済みのタスクなど、書き込みが不要な場合はエラーにしません
 
 ### 依存先の見直しの記録（`dependency_versions`）
 
@@ -600,7 +600,7 @@ if you checked that its content is as its record records, add the hash with adap
 - 比べるのは内容です。日時では比べません。内容が読んだときと同じに戻っていれば、変わっていないとみなします
 - 断るときは、変わったファイルを挙げ、もう一度実行するよう示します。終了コードは1です。何も書いていないので、`--format json` では、いつもの出力に加えて、`refused` にも断った理由（`changed-after-read`、下の「断るときの出力」）を示します
 - ロックは使いません。確認してから書き終えるまでの短い間の変更は防げません
-- この確認は、1回の実行の中だけです。プレビューと書き込みを別に実行するときは、`review`、`stamp`、`decide`、`finalize`、`revoke` の `--expect-sha256` を使います（[ADR-130](../../.adaptrace/decisions/adr-130-record-quick-fix.md)）。`--format json` のプレビューは、記録の計画に使った内容のSHA-256を、出力の一番上の `readSha256` で返します。対象は、記録する文書、その依存関係のキーが指す文書、`decide` と `finalize` の `--basis` の文書、`finalize` では `resource` のファイル、ほかに書き込む文書です。依存先の版は `dependency_versions` に書かれるので、依存先も含めます。ほかに書き込む文書は、`stamp` の初回の記録で版を書く依存元です。書き込むときに、その値を `--expect-sha256` に渡します。どれかの内容が変わっていれば、何も書かずに `changed-after-read` で断ります。依存先がその間に記録し直された場合も断ります。`--body-file` の本文と、`--files` で記録するファイルは対象にしないので、`--expect-sha256` はこの2つと同時に指定できません。使い方の誤り（終了コード2）です
+- この確認は、1回の実行の中だけです。プレビューと書き込みを別に実行するときは、`review`、`stamp`、`decide`、`finalize`、`revoke` の `--expect-sha256` を使います（[ADR-130](../../.adaptrace/decisions/adr-130-record-quick-fix.md)）。`--format json` のプレビューは、記録の計画に使った内容のSHA-256を、出力の一番上の `readSha256` で返します。対象は、記録する文書、その依存関係のキーが指す文書、`decide` と `finalize` の `--basis` の文書、`finalize` では `resource` のファイル、`revoke` では同じ文書を置き換えたか改めた文書、ほかに書き込む文書です。依存先の版は `dependency_versions` に書かれるので、依存先も含めます。ほかに書き込む文書は、`stamp` の初回の記録で版を書く依存元です。書き込むときに、その値を `--expect-sha256` に渡します。どれかの内容が変わっていれば、何も書かずに `changed-after-read` で断ります。依存先がその間に記録し直された場合も断ります。`--body-file` の本文と、`--files` で記録するファイルは対象にしないので、`--expect-sha256` はこの2つと同時に指定できません。使い方の誤り（終了コード2）です
 - 新しい文書だけを作るコマンド（`new`、`extract --write`、`meeting --write`、`init`）は、すでにあるファイルを上書きしないので、この確認を行いません
 
 ### 既存のファイルの置き換え
@@ -957,7 +957,7 @@ finalized: { supersedes: /decisions/adr-004.md, by: human:sato, at: 2026-12-22T1
 
 | 種類（`kind`） | 状態 |
 | --- | --- |
-| `replaced-twice` | 1つの文書を、2つ以上の文書が置き換えている |
+| `replaced-twice` | 1つの文書を、2つ以上の文書が置き換えている。そのすべてが1つの文書に置き換わっていれば、解消済みとみなす |
 | `replaces-revoked` | 取り消した文書を、別の文書が置き換えている。中止した文書は数えない |
 
 - `validate` は、競合の元になる文書に、種類ごとに1件の `competing-decisions` を示します

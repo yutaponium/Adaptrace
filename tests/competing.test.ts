@@ -7,18 +7,22 @@ import { cpSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { validateAll } from "../src/checks/drift";
 import { loadBundle } from "../src/core/bundle";
+import type { Frontmatter } from "../src/core/frontmatter";
+import { lifecycle } from "../src/core/lifecycle";
+import { competingFor } from "../src/core/look";
 import { asked, printed, tools } from "./ask";
 import { hashRecords } from "./hashed";
 import { kit, phaseIn, read, runs } from "./settled";
+import { fin, item, record, stamp } from "./states";
 
-const { root } = kit("competing");
+const { root, bundleOf } = kit("competing");
 const [A, B, C, D, E] = ["a", "b", "c", "d", "e"].map(
   (n) => `decisions/${n}.md`,
 ) as [string, string, string, string, string];
 const R = "requirements/r.md";
 let made = 0;
 async function copyOf(name: string) {
-  const dir = join(root, String(made++));
+  const dir = join(root, `copy-${made++}`);
   cpSync(join("tests/fixtures/competing", name), dir, { recursive: true });
   await hashRecords(dir);
   return dir;
@@ -209,4 +213,66 @@ test("cancelled and replaced: both are told, and neither is wrong", async () => 
   });
   expect(shown.competing).toBeUndefined();
   expect((await show(dir, B)).lifecycle.alsoCancelled).toBeUndefined();
+});
+
+const BASE = { ...record, title: "x" };
+const did = (more: Frontmatter) => ({ ...BASE, ...more, ...fin(more) });
+
+test("one decision that replaced them all settles it", async () => {
+  const docs = {
+    "a.md": { ...BASE, ...fin() },
+    "b.md": did({ supersedes: "/a.md" }),
+    "c.md": did({ supersedes: "/a.md" }),
+    "r.md": { ...item, depends_on: "/a.md" },
+  };
+  const one = await bundleOf({
+    ...docs,
+    "d.md": did({ supersedes: ["/b.md", "/c.md"] }),
+  });
+  expect(competingFor(lifecycle(await loadBundle(one)))).toEqual([]);
+  // Only one of them replaced: two decisions are left.
+  const two = await bundleOf({ ...docs, "d.md": did({ supersedes: "/b.md" }) });
+  expect(competingFor(lifecycle(await loadBundle(two)))).toEqual([
+    {
+      kind: "replaced-twice",
+      of: "a.md",
+      candidates: ["b.md", "c.md"],
+      dependents: ["r.md"],
+    },
+  ]);
+});
+
+test("a draft that amends what was replaced does not rest on what replaced it", async () => {
+  const dir = await bundleOf({
+    "a.md": { ...BASE, ...fin() },
+    "b.md": did({ supersedes: "/a.md" }),
+    "c.md": did({ supersedes: "/b.md" }),
+    "d.md": did({ supersedes: "/b.md" }),
+    "m.md": { ...BASE, amends: "/a.md" },
+  });
+  const [found] = competingFor(lifecycle(await loadBundle(dir)));
+  expect(found).toMatchObject({ of: "b.md", dependents: [] });
+});
+
+test("the same decision made again amends what it amended", async () => {
+  const dir = await bundleOf({
+    "a.md": { ...BASE, ...fin({ revoked: { ...stamp(11), reason: "x" } }) },
+    "c.md": did({ supersedes: "/a.md", amends: "/q.md" }),
+    "q.md": { ...BASE, ...fin() },
+  });
+  const { toKeep } = (await show(dir, "a.md")).competing[0].candidates[0];
+  expect(toKeep.commands[1]).toContain("--set amends=/q.md");
+});
+
+test("one that replaced its rival too cannot be kept by a revoke", async () => {
+  const dir = await bundleOf({
+    "a.md": { ...BASE, ...fin() },
+    "b.md": did({ supersedes: "/a.md" }),
+    "c.md": did({ supersedes: "/a.md" }),
+    "e.md": did({ supersedes: ["/a.md", "/b.md"] }),
+  });
+  const { candidates } = (await show(dir, "a.md")).competing[0];
+  const e = candidates.find((x: { path: string }) => x.path === "e.md");
+  expect(e.toKeep.kept).toEqual([]);
+  expect(e.toKeep.problem).toContain("cannot be kept");
 });

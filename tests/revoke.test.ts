@@ -300,3 +300,35 @@ test("a preview of a thousand documents takes less than 3 seconds", async () => 
   expect(performance.now() - start).toBeLessThan(3000);
   expect(all(dir)).toEqual(before);
 }, 30_000);
+
+test("an old document whose record is broken is told before any write", async () => {
+  const dir = await bundleOf({
+    [T]: acts("supersedes", "/d/old.md"),
+    [OLD]: { ...old, ...copy },
+  });
+  writeFileSync(
+    join(dir, OLD),
+    read(dir, OLD).replace(/^content_sha256:.*\n( .*\n)*/m, ""),
+  );
+  const before = all(dir);
+  const { code, json } = await revoke(dir, [...WHY, "--write"]);
+  expect(code).toBe(1);
+  expect(json.refused[0].path).toBe(OLD);
+  expect(all(dir)).toEqual(before);
+});
+
+test("--expect-sha256 tells that another that replaced the same was revoked", async () => {
+  const dir = await bundleOf({
+    [T]: acts("supersedes", "/d/old.md"),
+    "d/y.md": acts("supersedes", "/d/old.md"),
+    [OLD]: { ...old, ...copy },
+  });
+  const { json: preview } = await revoke(dir);
+  expect(preview.effects.restored).toEqual([]);
+  const y = ["revoke", "d/y.md", ...WHY, ...BY, "--bundle", dir, "--write"];
+  expect((await asked(y)).code).toBe(0);
+  const expected = ["--expect-sha256", preview.readSha256, "--write"];
+  const { code, json } = await revoke(dir, [...WHY, ...expected]);
+  expect([code, json.refused[0].code]).toEqual([1, "changed-after-read"]);
+  expect(await phaseIn(dir, T)).toBe("fixed");
+});

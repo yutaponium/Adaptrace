@@ -52,7 +52,11 @@ export async function runRevoke({
   );
   if ("error" in change) throw failure(change);
   const write = values.write ?? false;
-  const settled = await settle(bundle, change, { write, expected });
+  const settled = await settle(bundle, change, {
+    write,
+    expected,
+    shown: change.others,
+  });
   const result = { change, ...settled.result };
   return printSettled(
     settled,

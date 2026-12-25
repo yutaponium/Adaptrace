@@ -231,20 +231,22 @@ export function refusedTargets(
 export function laterThan(lc: Lifecycle, path: string): string[] {
   const out: string[] = [];
   const passed = new Set([path]);
-  const inForce = (at: string) => {
-    const is = phaseOf(lc, at);
-    return is.ok && is.phase === "fixed";
-  };
+  // In force once those passed are revoked.
+  const wouldAmend = (a: string) =>
+    !passed.has(a) &&
+    !lc.facts.get(a)?.cancelled &&
+    (lc.replacers.get(a) ?? []).every((r) => passed.has(r));
   const visit = (at: string) => {
-    const amenders = lc.facts.get(at)?.cancelled
-      ? []
-      : amendedBy(lc, at).filter((a) => !inForce(at) || inForce(a));
-    for (const later of [...(lc.replacers.get(at) ?? []), ...amenders]) {
-      if (passed.has(later)) continue;
+    const take = (later: string) => {
       passed.add(later);
       visit(later);
       out.push(later);
-    }
+    };
+    for (const by of lc.replacers.get(at) ?? []) if (!passed.has(by)) take(by);
+    if (lc.facts.get(at)?.cancelled) return;
+    // One may be in force only once another is revoked.
+    const next = () => amendedBy(lc, at).find(wouldAmend);
+    for (let a = next(); a !== undefined; a = next()) take(a);
   };
   visit(path);
   return out;

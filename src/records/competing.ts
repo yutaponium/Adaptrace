@@ -97,7 +97,14 @@ function settling(
 ): Settling {
   const lc = lifecycle(bundle);
   const revoked = [...new Set(gone.flatMap((p) => [...laterThan(lc, p), p]))];
-  const { after, problem } = revokedIn(bundle, revoked);
+  const { after, problem: refused } = revokedIn(bundle, revoked);
+  // By hand, one can replace what it competes with as well.
+  const lost = keep.find((p) => revoked.includes(p));
+  const problem =
+    refused ??
+    (lost === undefined
+      ? null
+      : `${lost} replaced or amended one of the others too, so it cannot be kept without them; make the decision again in a new document`);
   const effects = problem === null ? effectsOf(bundle, after, "") : null;
   return {
     commands: revoked.map((p) => revokeCommand(bundle.root, p)),
@@ -131,7 +138,8 @@ function revokedIn(
 }
 
 // The commands that make the decision `path` again, in place of what is in
-// effect of what it and the one revoked before it had replaced.
+// effect of what it and the one revoked before it had replaced, amending what
+// it amended.
 function again(
   bundle: Bundle,
   of: string,
@@ -140,23 +148,25 @@ function again(
 ): string[] {
   const { after } = revokedIn(bundle, revoked);
   const lc = lifecycle(after);
-  const old = [path, of]
-    .flatMap((p) => {
-      const concept = after.concepts.get(p);
-      return concept === undefined
-        ? []
-        : targetsOf(after, concept, "supersedes");
-    })
-    .filter((p) => judge(lc, p, "supersede-target").verdict !== "refused");
+  const named = (paths: string[], key: "supersedes" | "amends") =>
+    paths
+      .flatMap((p) => {
+        const concept = after.concepts.get(p);
+        return concept === undefined ? [] : targetsOf(after, concept, key);
+      })
+      .filter((p) => {
+        const as = key === "supersedes" ? "supersede-target" : "amend-target";
+        return judge(lc, p, as).verdict !== "refused";
+      })
+      .map((p) => `${key}=${pathTo(p)}`);
+  const sets = [...named([path, of], "supersedes"), ...named([path], "amends")];
   const type = String(bundle.concepts.get(path)?.frontmatter.type);
   const decided = type === "Decision" || type === "Approval";
   const root = `--by <you> --bundle ${word(bundle.root)}`;
   return [
     [
       `adaptrace new <path> --type ${word(type)} --title <title>`,
-      ...[...new Set(old)].map(
-        (p) => `--set ${word(`supersedes=${pathTo(p)}`)}`,
-      ),
+      ...[...new Set(sets)].map((s) => `--set ${word(s)}`),
       `--body-file <file> ${root}`,
     ].join(" "),
     `adaptrace finalize <path> ${decided ? "--decision-state <state> " : ""}${root}`,
