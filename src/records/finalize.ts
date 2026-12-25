@@ -25,7 +25,6 @@ import {
   lifecycle,
   phaseOf,
   targetsOf,
-  withCopies,
 } from "../core/lifecycle";
 import { pathTo } from "../core/links";
 import { viewedAll } from "../core/look";
@@ -45,7 +44,7 @@ import {
   wrongAgreement,
 } from "./agreement";
 import { type Effects, effectsOf } from "./effects";
-import { copied, permitted } from "./permit";
+import { copied, copiesIn, permitted, type Written } from "./permit";
 import {
   type NewDocument,
   type NewDocumentInput,
@@ -63,12 +62,6 @@ export interface FinalizeOptions extends AgreementOptions {
   // Made in the same write (new --finalize): validate's errors are told with
   // the document, and its record may be of the same time.
   created?: boolean;
-}
-
-interface Written {
-  path: string;
-  before: string;
-  text: string;
 }
 
 export interface FinalizeChange extends Written {
@@ -216,27 +209,16 @@ export function planFinalize(
       : [
           `finalized will have no ${lacks.join(", ")}, and none can be added after; ask for what is not known, do not guess, and give it with ${lacks.map((k) => `--${k.replace("_", "-")}`).join(", ")}`,
         ];
-  const copies = old.flatMap((at): Written[] => {
-    const was = read(at);
-    const out = withCopies(next, at, was);
-    if (!out.ok) {
-      confirm.push(
-        `${out.message}. What this document does to it is in effect all the same`,
-      );
-    }
-    return out.ok && out.text !== was
-      ? [{ path: at, before: was, text: out.text }]
-      : [];
-  });
+  const inOld = copiesIn(next, old, read);
   return {
     ...main,
     finalized,
     decisionState: state ?? null,
-    copies,
+    copies: inOld.copies,
     effects: effectsOf(bundle, after, path),
     leftOut: leftOutOf(after, concept, supersedes),
     proposals: proposalsFor(bundle, path, old),
-    confirm,
+    confirm: [...confirm, ...inOld.confirm],
   };
 }
 

@@ -274,6 +274,9 @@ adaptrace new decisions/adr-0002-ses --type Decision --title "メールの送信
 # 下書きの判断を確定する。古い判断が無効になり、見直しが必要な文書を示す（--write で書き込む）
 adaptrace finalize decisions/adr-0002-ses.md --decision-state accepted --agreed-by 山田 --by human:sato
 
+# 誤って確定した判断を取り消す。置き換えた古い判断が、有効に戻る（--write で書き込む）
+adaptrace revoke decisions/adr-0002-ses.md --reason "合意の前に確定した" --by human:sato
+
 # 変更要求の判断（承認、却下、保留）を記録する。前の判断も残る（--write で書き込む）
 adaptrace decide change-requests/cr-001-sms.md --decision-state approved --agreed-by 山田 --by human:sato
 

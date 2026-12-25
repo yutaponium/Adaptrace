@@ -112,7 +112,7 @@ finalized: { by: human:sato, at: 2026-11-20T10:00:00+09:00, supersedes: /decisio
 - `supersedes`、`amends`：確定によって置き換えた文書と、改めた文書。効力の正本です。`supersedes` は、1つならパス、複数ならリストで書きます。`amends` は1つのパスです。却下した決定には書きません
 - `migrated: true`：`migrate` が、移行のときに確定済みとみなしたことを示します
 - 書くのは `finalize`、`new --finalize`、`migrate` です（下の「文書の確定」）
-- `revoked`：確定を取り消した記録。取り消すコマンドは、後の版で加わります
+- `revoked`：確定を取り消した記録（`by`、`at`、`reason`）。`revoke` が書きます（下の「確定の取り消し」）
 - 置き換えられた文書には `status: deprecated` と `superseded_by` を、改められた文書には `amended_by` を写します。写しは表示のための値で、判定には使いません。手での編集やマージで正本と違ったときは、`validate` が `copy-mismatch` で示し、その文書を次に書くコマンドがそろえます（[ADR-145](../../.adaptrace/decisions/adr-145-copy-out-of-place.md)）
 
 ## 検証（`adaptrace validate`）
@@ -166,7 +166,8 @@ finalized: { by: human:sato, at: 2026-11-20T10:00:00+09:00, supersedes: /decisio
 | warning | `invalid-sources` | `sources` がマッピングのリストでない。この形は `stale` で追跡されず、根拠の推奨キーにも数えない |
 | warning | `dependency-deadlock` | 文書どうしが互いに待っている（下の「デッドロック」） |
 | warning | `broken-link` | 本文のリンク先が存在しない。OKFでは壊れたリンクが許されるため、警告にする |
-| warning | `missing-resource` | `resource` か `sources[].resource` が指すローカルのファイルが存在しないか、通常のファイルでない（下の「Markdown以外のファイル」） |
+| warning | `missing-resource` | `resource` か `sources[].resource` が指すローカルのファイルが存在しないか、通常のファイルでない（下の「Markdown以外のファイル」）。`fixed-file-changed` で示すファイルは除く |
+| warning | `fixed-file-changed` | 確定した文書の `resource` のファイルが、`resource_sha256` と違うか、ない。後から廃止した文書でも調べる。ファイルを元に戻すと消える。新しい内容は、新しい文書と別のファイルに書く（段階の検査） |
 | warning | `invalid-sha256` | `resource_sha256` か `sources[].sha256` が、16進数64桁の文字列でない |
 | warning | `unlinked-sha256` | SHA-256を記録しているのに、指す値がローカルのファイルとして読めない（`/pm/...` と書いたなど）。追跡されていない |
 | warning | `missing-generated` | `generated.at` も `timestamp` もない。内容の最終更新が分からない（下の「最終更新」）。`verified` だけがある文書と、`generated` に `at` がない文書も含む。`at` の形式が違う文書は、`invalid-datetime` が示す。CLIとMCPの `validate` だけが調べる |
@@ -297,8 +298,9 @@ gitのコミットの日時は使いません。コミットするまで決ま�
 | `review` | 変えない | 進める | 変えない。`verified` を追加する。`--meaning-changed` では進める |
 | `decide` | 変えない | 進める | 変えない |
 | `finalize` | 変えない | 進める。置き換えられるか改められる文書では変えない | 変えない |
+| `revoke` | 変えない | 進める。写しを外す文書では変えない | 変えない |
 
-`by` は、`--by` やMCPの `by` で渡したactorです。既定は `adaptrace/<バージョン>` です。`stamp` と `migrate` に文書を指定するとき、`set`、`link`、`review`、`decide`、`finalize`、`new --finalize` では、`--by` が必須です。バンドル全体の `migrate` で日時を書く処理は例外で、`process:git` か、文書に書かれた `generated`、`verified`、`review_requested` の `by` を使います（下の「日時の書き方」）。
+`by` は、`--by` やMCPの `by` で渡したactorです。既定は `adaptrace/<バージョン>` です。`stamp` と `migrate` に文書を指定するとき、`set`、`link`、`review`、`decide`、`finalize`、`revoke`、`new --finalize` では、`--by` が必須です。バンドル全体の `migrate` で日時を書く処理は例外で、`process:git` か、文書に書かれた `generated`、`verified`、`review_requested` の `by` を使います（下の「日時の書き方」）。
 
 ### 更新漏れの検出
 
@@ -403,6 +405,7 @@ dependency_versions:
   - `version`：その文書の今の版（`by`、`at`、`verified`）
   - `reviewedVersion`：項目の版。項目がなければ `null`。`updated` の `reviewed`（最後に見直した日時）とは別のものです
   - `since`：変わったとみなす理由のリスト。変わっていなければ、空のリスト
+  - `provisional: true`：行き着く文書が、決定の競合のために決まっていない。競合していなければありません
 - 記録のない文書は比べません。`content_sha256` のない依存先、`generated` が使えない依存先、`generated` がなく使える `verified` もない依存先には、版がありません。使える記録とは、空でない `by` と、時刻とUTCオフセットのある `at` を持つものです
 - 書くコマンドは、利用者がしたことの種類で、`dependency_versions` に書く値を決めます。依存元が比べる版は、その書き込みが `generated` を書くかで決まります。表は1か所（`src/core/record-kind.ts`）にあり、どのコマンドもこれに従います
 
@@ -554,7 +557,7 @@ dependency_versions:
 
 書き込むコマンドは、最初に共通の検査を行います（[ADR-082](../../.adaptrace/decisions/adr-082-entry-check.md)）。バンドルがこのバージョンの読めるデータ形式であることと、書き込む文書が規則に合うことを確認します。満たさなければ、何も書き込まずに断ります（終了コード1）。
 
-- 対象は、`stamp`、`set`、`link`、`review`、`decide`、`finalize`、`new`、`extract --write`、`meeting --write`、`sync --write` と、MCPの `propose_*` のツールです。`adaptrace.yml` がないバンドルと、古い形式か新しい形式のバンドルは、書き込まないコマンドも断ります（上の「バンドル」）。`--write` のない `new` は、`adaptrace.yml` を読めないバンドルを断らず、記録だけを調べます。`init` と `migrate` は対象外です。`migrate` は、規則に合わない文書をそろえるコマンドだからです
+- 対象は、`stamp`、`set`、`link`、`review`、`decide`、`finalize`、`revoke`、`new`、`extract --write`、`meeting --write`、`sync --write` と、MCPの `propose_*` のツールです。`adaptrace.yml` がないバンドルと、古い形式か新しい形式のバンドルは、書き込まないコマンドも断ります（上の「バンドル」）。`--write` のない `new` は、`adaptrace.yml` を読めないバンドルを断らず、記録だけを調べます。`init` と `migrate` は対象外です。`migrate` は、規則に合わない文書をそろえるコマンドだからです
 - 最初に、バンドルのルートの `adaptrace.yml` を読みます（上の「バンドルの移行」）。次のときは断ります
   - `adaptrace.yml` がない。古いバージョンの規則に従う文書があるかもしれないためです。`adaptrace migrate` を案内します
   - `adaptrace.yml` を読めない。手で修正するよう案内します
@@ -592,12 +595,12 @@ if you checked that its content is as its record records, add the hash with adap
 
 既存のファイルを書き換えるコマンドは、書き込む直前に、計画したすべてのファイルを読み直します（[ADR-105](../../.adaptrace/decisions/adr-105-write-conflict-check.md)）。計画を作るときに読んだ内容と違うファイルが1つでもあれば、何も書かずに断ります。
 
-- 対象は、`stamp`、`set`、`link`、`review`、`decide`、`finalize`、`migrate`、`sync --write` です。`sync --write` では、Backlog.mdの側のファイルも確認します
+- 対象は、`stamp`、`set`、`link`、`review`、`decide`、`finalize`、`revoke`、`migrate`、`sync --write` です。`sync --write` では、Backlog.mdの側のファイルも確認します
 - 新しく作る予定のファイルは、まだないことを確認します
 - 比べるのは内容です。日時では比べません。内容が読んだときと同じに戻っていれば、変わっていないとみなします
 - 断るときは、変わったファイルを挙げ、もう一度実行するよう示します。終了コードは1です。何も書いていないので、`--format json` では、いつもの出力に加えて、`refused` にも断った理由（`changed-after-read`、下の「断るときの出力」）を示します
 - ロックは使いません。確認してから書き終えるまでの短い間の変更は防げません
-- この確認は、1回の実行の中だけです。プレビューと書き込みを別に実行するときは、`review`、`stamp`、`decide`、`finalize` の `--expect-sha256` を使います（[ADR-130](../../.adaptrace/decisions/adr-130-record-quick-fix.md)）。`--format json` のプレビューは、記録の計画に使った内容のSHA-256を、出力の一番上の `readSha256` で返します。対象は、記録する文書、その依存関係のキーが指す文書、`decide` と `finalize` の `--basis` の文書、`finalize` では `resource` のファイル、ほかに書き込む文書です。依存先の版は `dependency_versions` に書かれるので、依存先も含めます。ほかに書き込む文書は、`stamp` の初回の記録で版を書く依存元です。書き込むときに、その値を `--expect-sha256` に渡します。どれかの内容が変わっていれば、何も書かずに `changed-after-read` で断ります。依存先がその間に記録し直された場合も断ります。`--body-file` の本文と、`--files` で記録するファイルは対象にしないので、`--expect-sha256` はこの2つと同時に指定できません。使い方の誤り（終了コード2）です
+- この確認は、1回の実行の中だけです。プレビューと書き込みを別に実行するときは、`review`、`stamp`、`decide`、`finalize`、`revoke` の `--expect-sha256` を使います（[ADR-130](../../.adaptrace/decisions/adr-130-record-quick-fix.md)）。`--format json` のプレビューは、記録の計画に使った内容のSHA-256を、出力の一番上の `readSha256` で返します。対象は、記録する文書、その依存関係のキーが指す文書、`decide` と `finalize` の `--basis` の文書、`finalize` では `resource` のファイル、ほかに書き込む文書です。依存先の版は `dependency_versions` に書かれるので、依存先も含めます。ほかに書き込む文書は、`stamp` の初回の記録で版を書く依存元です。書き込むときに、その値を `--expect-sha256` に渡します。どれかの内容が変わっていれば、何も書かずに `changed-after-read` で断ります。依存先がその間に記録し直された場合も断ります。`--body-file` の本文と、`--files` で記録するファイルは対象にしないので、`--expect-sha256` はこの2つと同時に指定できません。使い方の誤り（終了コード2）です
 - 新しい文書だけを作るコマンド（`new`、`extract --write`、`meeting --write`、`init`）は、すでにあるファイルを上書きしないので、この確認を行いません
 
 ### 既存のファイルの置き換え
@@ -636,7 +639,7 @@ if you checked that its content is as its record records, add the hash with adap
 - `code` は理由のコード、`action` は対処の種類です。`message` は標準エラー出力と同じ文です
 - `command` は、次に実行するコマンドが決まるときだけ示します。`<you>` などは人が決める値です。決まらなければ `null` です。たとえば `record-without-hash` は、内容が記録のとおりだと人が確かめたか、見直したかで、次のコマンドが変わります（上の「共通の検査」）。そのため `null` です
 - `command` は、そのまま実行できる形で示します。断ったバンドルを `--bundle` で示します。gitの外のバンドルで `migrate` を勧めるときは、`--no-git` を付けます
-- 計画を示してから断るコマンドは、いつもの出力に `refused` を加えます。対象は `stamp`、`set`、`link`、`review`、`decide`、`finalize`、`migrate`、`health --keep`、`new`、`meeting`、`extract`、`sync --write` です。`refused` があるときは、何も書いていません
+- 計画を示してから断るコマンドは、いつもの出力に `refused` を加えます。対象は `stamp`、`set`、`link`、`review`、`decide`、`finalize`、`revoke`、`migrate`、`health --keep`、`new`、`meeting`、`extract`、`sync --write` です。`refused` があるときは、何も書いていません
 - 書き込みの途中でファイルを書けなかったときは、断ったのではないので、`writeError` だけを示します。`refused` は出しません
 - 共通の検査は、複数の文書を一度に断ることがあります。そのときは、文書ごとに1つずつ並べます
 - 1つの `code` には、1つの `action` が決まっています。すべての `code` と `action` の組は、`src/checks/refusal.ts` の `REFUSAL_CODES` にあります。下の表は主なものです
@@ -928,6 +931,45 @@ finalized: { agreed_by: A社 田中, agreed_at: 2026-12-22, basis: /meetings/202
 
 - 作成と同時に確定するには、`new --finalize` を使います（「新しい文書の作成」の節）
 
+### 確定の取り消し（`adaptrace revoke <文書>`）
+
+確定した文書の確定を取り消します（[ADR-138](../../.adaptrace/decisions/adr-138-versions-and-finalize.md)）。文書は廃止（取り消し済み）になり、置き換えた文書は有効に戻ります。取り消した文書は、下書きに戻せません。同じ内容で決め直すときは、新しい文書を作ります。
+
+```bash
+adaptrace revoke decisions/adr-012.md --reason "合意の前に確定した" --by human:sato
+```
+
+```yaml
+finalized: { supersedes: /decisions/adr-004.md, by: human:sato, at: 2026-12-22T16:00:00+09:00, revoked: { by: human:sato, at: 2026-12-23T09:00:00+09:00, reason: 合意の前に確定した } }
+```
+
+- `--reason` は必須です。1行で書きます
+- 固定の文書と、確定した後に中止した文書を取り消せます。記録のない変更がある文書も取り消せます
+- 後に続く変更があれば断ります。この文書を置き換えた文書か、改めている有効な文書がある場合です。先に取り消す文書を、取り消す順に示します
+- 古い文書から写しを外します。書き込みの順序と、写しを書けなかったときの扱いは、`finalize` と同じです
+- 人が中止した文書は、中止に戻ります。有効に戻る文書を中止のままにするときは、取り消した後に `set --set status=deprecated` を実行します。プレビューの `confirm` に、文書ごとのコマンドを示します
+- 既定では示すだけです。`--write` を付けると書き込みます
+- `--format json` は、`path`、`revoked`（書く値）、`effects`、`named`（取り消す文書に依存する文書）、`copies`、`confirm`、`diff`、`newIssues`、`errors`、`readSha256`、`written`、`writeError`、`copiesLeft` を返します。同じ名前のキーの意味は、`finalize` と同じです
+
+### 決定の競合
+
+複数の人が、同じ文書を別々に置き換え、マージすると、決定が競合します。Adaptraceは、どの決定を残すかを決めません（[ADR-151](../../.adaptrace/decisions/adr-151-finalize-checks-and-conflicts.md)）。決定者が選ぶための情報を示します。
+
+| 種類（`kind`） | 状態 |
+| --- | --- |
+| `replaced-twice` | 1つの文書を、2つ以上の文書が置き換えている |
+| `replaces-revoked` | 取り消した文書を、別の文書が置き換えている。中止した文書は数えない |
+
+- `validate` は、競合の元になる文書に、種類ごとに1件の `competing-decisions` を示します
+- 競合は、`revoke` で1つずつ解消できます。候補が増えない書き込みでは、残っている競合を新しいエラーに数えません
+- `show` は、関係するどの文書を指定しても、同じ `competing` を示します。候補はパスの順に並べます
+  - `kind`、`of`（競合の元になる文書）、`candidates`（置き換えた文書）
+  - 候補ごとに、`path`、`title`、`decision_state`、確定の記録の `by`、`at`、`agreed_by`、`agreed_at`、`basis` を示します。記録がなければ `null` です
+  - `toKeep`：その決定を残す手順です。`commands`（順に実行するコマンド）、`kept`（残る決定）、`revoked`（取り消す決定）、`effects`（取り消した後の影響）、`problem`（今は取り消せない理由。なければ `null`）を持ちます。取り消せないときは、`effects` は `null` です
+  - `replaces-revoked` では、`toKeep.commands` は、候補を取り消し、同じ決定を新しい文書で確定する手順です。`toKeepNone` に、取り消すだけの手順を示します
+- `stale`、`impact`、`progress` のJSONは、`competing` のリストを返します。項目は `kind`、`of`、`candidates`、`dependents`（競合している文書を経由する依存元）です。なければ空のリストです。`impact` と `progress` では、範囲に関わる競合だけを示します
+- 競合が解消するまで、依存先は、パスの順で最初の候補と比べます。仮の比較なので、比べた結果に `provisional: true` を加えます。見直しの判定と終了コードは変わりません
+
 ## 影響分析（`adaptrace impact <文書>`）
 
 文書が変わったときに見直す候補を列挙します。
@@ -1004,7 +1046,7 @@ sources:
     sha256: 9b0d…41aa
 ```
 
-- `stale` は、ファイルの今のSHA-256を記録と比べます。違えば `resource-changed`、記録がなければ `resource-unrecorded` として列挙し、今のSHA-256を示します。ファイルがないか、ディレクトリなどの通常のファイルでないか、読めなければ、`resource-missing` として列挙します。日時もgitも使わないので、cloneやCIでも同じ結果になります
+- `stale` は、ファイルの今のSHA-256を記録と比べます。違えば `resource-changed`、記録がなければ `resource-unrecorded` として列挙し、今のSHA-256を示します。ファイルがないか、ディレクトリなどの通常のファイルでないか、読めなければ、`resource-missing` として列挙します。確定した文書の `resource` は、SHA-256の記録があれば列挙しません。`validate` が `fixed-file-changed` で示します。日時もgitも使わないので、cloneやCIでも同じ結果になります
 - 記録は16進数64桁で、小文字で書きます。大文字も読み、大文字と小文字を区別せずに比べます。記録するのは、`stale` が示す値です。テキストのファイルでは、`sha256sum` や PowerShellの `Get-FileHash` の値と違うことがあります
 - テキストのファイルは、改行コードのCRLFをLFとして計算します。テキストかどうかは、先頭の8000バイトにNULがないかで決めます。gitが `core.autocrlf` でテキストとみなすファイルは、ふつうこの規則でもテキストになります。`core.autocrlf` で改行コードが変わっても、同じ値になります。そのため、`sha256sum` などで計算した値と違うことがあります。`stale` が示す値を記録してください
 - ファイルに照らして文書を見直したら、示された値を `resource_sha256` か `sha256` に記録します。あわせて、内容を変えたら `generated` を、変えなかったら `verified` を更新します。記録には `adaptrace review --files` を使います（MCPは `propose_review` の `files`。上の「見直しの記録」）
@@ -1401,7 +1443,7 @@ adaptrace info --format json
 `--format` は `text`（既定）と `json` です。`json` は次の形です。
 
 - `version`：Adaptraceの版
-- `features`：skillが頼る機能の名前の一覧。skillは、必要な名前がなければ作業を中止する。機能を加えるときに名前を加え、機能がある限り名前を外さない。今の名前は `body`（ADR-119）、`body-file`（ADR-111）、`config`（ADR-118）、`decide`（ADR-136）、`dedupe`（ADR-113）、`expect-sha256`（ADR-130）、`finalize`（`new --finalize` を含む。ADR-138）、`index`（ADR-120）、`info`（ADR-115）、`issue-records`（ADR-130）、`log`（ADR-116）、`new-at`（ADR-110）、`new-files`（ADR-122）、`refused-json`（ADR-107）、`show`、`split-state`（`work_state` と `decision_state`。ADR-136）、`sync-statuses`（ADR-122）、`timezone`（ADR-112）、`today`（ADR-114）、`unrecorded`
+- `features`：skillが頼る機能の名前の一覧。skillは、必要な名前がなければ作業を中止する。機能を加えるときに名前を加え、機能がある限り名前を外さない。今の名前は `body`（ADR-119）、`body-file`（ADR-111）、`config`（ADR-118）、`decide`（ADR-136）、`dedupe`（ADR-113）、`expect-sha256`（ADR-130）、`finalize`（`new --finalize` を含む。ADR-138）、`index`（ADR-120）、`info`（ADR-115）、`issue-records`（ADR-130）、`log`（ADR-116）、`new-at`（ADR-110）、`new-files`（ADR-122）、`refused-json`（ADR-107）、`revoke`（ADR-138）、`show`、`split-state`（`work_state` と `decision_state`。ADR-136）、`sync-statuses`（ADR-122）、`timezone`（ADR-112）、`today`（ADR-114）、`unrecorded`
 - `bundle`：`--bundle`（既定 `.adaptrace`）のバンドル
   - `root`、`found`（ディレクトリがあるか）
   - `config`：`adaptrace.yml` の状態。`ok`、`missing`（ない）、`older`（古いデータ形式）、`newer`（新しいデータ形式）、`invalid`（読めない）のどれか
@@ -1616,7 +1658,9 @@ adaptrace show decisions/adr-0002-ses.md
   - `class`：`living`（更新を続ける文書）か `record`（書き換えない文書）
   - `version`：`snapshot` で作った版か
   - `replacedBy`、`amendedBy`：この文書を置き換えた文書と、改めた文書のパス
-- `actions`：操作ごとの可否。操作は `review`、`stamp`、`link-add`、`link-remove`、`set`、`cancel`（中止）、`reopen-draft`（下書きへの再開）、`unset-status`（承認か再開）、`supersede-target`（置き換えの対象）、`amend-target`（改定の対象）、`finalize`（確定）、`decide`（変更要求の判断の記録）です。まだコマンドのない操作は含めません
+  - `alsoCancelled: true`：置き換えられた文書を、人が中止もしている。両方の事実が残り、エラーではありません
+- `competing`：この文書が関わる決定の競合。なければありません（上の「決定の競合」）
+- `actions`：操作ごとの可否。操作は `review`、`stamp`、`link-add`、`link-remove`、`set`、`cancel`（中止）、`reopen-draft`（下書きへの再開）、`unset-status`（承認か再開）、`supersede-target`（置き換えの対象）、`amend-target`（改定の対象）、`finalize`（確定）、`revoke`（確定の取り消し）、`decide`（変更要求の判断の記録）です。まだコマンドのない操作は含めません
   - `verdict`：`allowed`（できる）、`conditional`（`conditions` を満たせばできる）、`refused`（できない）のどれか
   - `conditions`：条件か、人が確認すること
   - `refusal`：断る理由。形は「断るときの出力」の1項目と同じです

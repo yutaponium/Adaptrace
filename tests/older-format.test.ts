@@ -57,6 +57,7 @@ const REFUSED: Record<string, (dir: string) => string[]> = {
     ...["--bundle", d, ...AT],
   ],
   finalize: (d) => [DOC, "--bundle", d, ...AT],
+  revoke: (d) => [DOC, "--reason", "x", "--bundle", d, ...AT],
   supersede: (d) => [DOC, CR, "--bundle", d, ...AT],
   new: (d) => ["tasks/x.md", "--type", "Task", "--title", "x", "--bundle", d],
   index: (d) => [DOC, "--bundle", d],

@@ -136,12 +136,17 @@ Commands:
                       tell the agreement. Refused while the document is in stale, but for
                       its review date (shows what it does to the other documents and the
                       changes; --write applies them)
+  revoke <document>   Take back a finalize done by mistake, with --reason: what the
+                      document replaced and amended is as it was before, and the
+                      record of the finalize stays. Refused while another document
+                      replaces or amends it: revoke that one first (shows what it does
+                      to the other documents and the changes; --write applies them)
   mcp [bundle]        Run an MCP server over stdio for AI agents (read and propose only)
 
 Options:
   --format <format>   validate, impact, assess, extract, stale, health, unrecorded, sync,
                       migrate, new, supersede, stamp, set, link, review, decide, finalize,
-                      today, info,
+                      revoke, today, info,
                       log, config, body, index, show:
                       text | json (default text)
                       graph: mermaid | json (default mermaid)
@@ -158,8 +163,8 @@ Options:
                       migrate: write the documents and adaptrace.yml
                       body: write the body to <document>.body
                       index: write the index.md files
-                      stamp, set, link, review, decide, finalize, health --keep: write
-                      the changes
+                      stamp, set, link, review, decide, finalize, revoke,
+                      health --keep: write the changes
   --add <key=/path>   link: a dependency to add (depends_on, derived_from, satisfies,
                       blocks, changes, and supersedes and amends in a draft to be
                       finalized); can be given more than once
@@ -187,7 +192,7 @@ Options:
   --stamp             migrate: record the change of the named documents (generated), which
                       nobody reviewed
   --expect-sha256 <hex>
-                      review, stamp, decide, finalize: write only if what the record is planned from (the
+                      review, stamp, decide, finalize, revoke: write only if what the record is planned from (the
                       documents, those their dependency keys name, the --basis given,
                       the file of resource for finalize, and the other files written) is as the preview read it, which --format json tells
                       as readSha256; otherwise refuse it (changed-after-read). Not
@@ -232,7 +237,8 @@ Options:
                       (tasks/a.md:redundant-dependency=depends_on:/tasks/c.md); needs
                       --reason and --by; shows the change, --write applies it (ADR-106)
   --unkeep <spec>     health: remove such a record; --by, --write as for --keep
-  --reason <text>     health --keep: why the suggestion is kept
+  --reason <text>     revoke: why the finalize is taken back, in one line (needed)
+                      health --keep: why the suggestion is kept
   --label <word>      log: the label of the line, one word of letters (Creation, Update ...)
   --message <text>    log: the line's text, one line
   --heading <text>    index: the heading of the one new index.md of the run, in place of
@@ -292,7 +298,7 @@ Options:
                       (default adaptrace/<version>)
                       assess: by of modified, and of generated or verified (needed with
                       --llm)
-                      stamp, set, link, review, decide, finalize: by of the record and
+                      stamp, set, link, review, decide, finalize, revoke: by of the record and
                       of modified
                       (needed)
                       migrate: by of modified (default adaptrace/<version>); with documents,
@@ -301,7 +307,7 @@ Options:
                       modified (needed)
   --at <datetime>     new: at of created, modified and generated, with a UTC offset
                       (default now, in adaptrace.yml's timezone or UTC)
-                      stamp, set, link, review, decide, finalize, migrate, health --keep: at of
+                      stamp, set, link, review, decide, finalize, revoke, migrate, health --keep: at of
                       the record and of modified (default now, in adaptrace.yml's timezone or UTC)
   --created-at <datetime>
                       new: at of created, when made before the content was last changed

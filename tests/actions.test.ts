@@ -8,6 +8,7 @@ import {
   type Judgement,
   judge,
   judgeNow,
+  laterThan,
   OPERATIONS,
   type Operation,
 } from "../src/checks/actions";
@@ -730,7 +731,10 @@ describe("every answer", () => {
           expect(j.refusal.path).toBe(T);
           expect(j.refusal.message).toMatch(/^\S+: .+; \S.+$/);
           if (j.refusal.command !== null)
-            expect(j.refusal.command).toMatch(/^adaptrace \S+ d\/t\.md /);
+            // What came later is revoked first, and that is another document.
+            expect(j.refusal.command).toMatch(
+              /^adaptrace (\S+ d\/t\.md|revoke \S+) /,
+            );
         }
     }
     expect([...codes].sort()).toEqual([
@@ -858,6 +862,11 @@ describe("every answer", () => {
                 ? "link-remove"
                 : (command.split(" ")[1] as Operation);
           seen.add(next);
+          const [, , on = T] = command.split(" ");
+          if (on !== T) {
+            expect([at, judge(lc, on, next).verdict]).toEqual([at, "allowed"]);
+            continue;
+          }
           expect([at, ask(lc, next).verdict]).not.toEqual([at, "refused"]);
           const p = phaseOf(lc, T);
           // What was asked in detail may have another reason to be refused.
@@ -872,6 +881,7 @@ describe("every answer", () => {
       "decide",
       "finalize",
       "link-remove",
+      "revoke",
       "unset-status",
     ]);
   });
@@ -908,6 +918,49 @@ describe("every answer", () => {
     }
   });
 
+  test("what came later is told in the order to revoke it", () => {
+    const old = { ...record, ...fin() };
+    const acts = (key: string, to: string, more: Frontmatter = {}) => ({
+      ...record,
+      ...fin({ [key]: to }),
+      ...more,
+    });
+    const cases: [Docs, string[]][] = [
+      [{ [T]: old }, []],
+      [{ [T]: old, "a.md": acts("amends", "/d/t.md") }, ["a.md"]],
+      // Each is in force again once the one before it is revoked.
+      [
+        {
+          [T]: old,
+          "a.md": acts("amends", "/d/t.md"),
+          "b.md": acts("amends", "/a.md"),
+          "n.md": acts("supersedes", "/d/t.md"),
+        },
+        ["n.md", "b.md", "a.md"],
+      ],
+      // Without effect: cancelled, or ended with the one a person cancelled.
+      [{ [T]: old, "a.md": acts("amends", "/d/t.md", off) }, []],
+      [{ [T]: { ...old, ...off }, "a.md": acts("amends", "/d/t.md") }, []],
+      [
+        {
+          [T]: { ...old, ...off },
+          "a.md": acts("amends", "/d/t.md"),
+          "n.md": acts("supersedes", "/d/t.md"),
+        },
+        ["n.md"],
+      ],
+    ];
+    for (const [docs, order] of cases) {
+      const lc = of(docs);
+      expect(laterThan(lc, T)).toEqual(order);
+      const { refusal, verdict } = ask(lc, "revoke");
+      expect(verdict).toBe(order.length === 0 ? "allowed" : "refused");
+      expect(refusal?.command?.split(" ")[2]).toBe(
+        order.length === 1 ? order[0] : undefined,
+      );
+    }
+  });
+
   test("what to do instead fits the state", () => {
     const say = (docs: Docs) =>
       ask(of(docs), "review", { meaningChanged: true }).refusal;
@@ -920,7 +973,7 @@ describe("every answer", () => {
     });
     expect(ask(chain, "stamp").refusal?.message).toContain("replaced it, o.md");
     expect(ask(chain, "revoke").refusal?.message).toContain(
-      "revoke o.md first",
+      "revoke these first, in this order: o.md, n.md",
     );
     // One that was never finalized is not revoked, whatever replaced it.
     const never = of({ ...STATES.superseded, [T]: record });

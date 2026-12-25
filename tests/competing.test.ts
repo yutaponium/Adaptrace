@@ -1,0 +1,212 @@
+// Decisions that compete (ADR-151): two people replaced the same document, or
+// one replaced what the other revoked, and a merge brought it together. All of
+// them are shown with the same items, none is recommended, and what is shown
+// for any of them settles it (SC-007).
+import { expect, test } from "bun:test";
+import { cpSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { validateAll } from "../src/checks/drift";
+import { loadBundle } from "../src/core/bundle";
+import { asked, printed, tools } from "./ask";
+import { hashRecords } from "./hashed";
+import { kit, phaseIn, read, runs } from "./settled";
+
+const { root } = kit("competing");
+const [A, B, C, D, E] = ["a", "b", "c", "d", "e"].map(
+  (n) => `decisions/${n}.md`,
+) as [string, string, string, string, string];
+const R = "requirements/r.md";
+let made = 0;
+async function copyOf(name: string) {
+  const dir = join(root, String(made++));
+  cpSync(join("tests/fixtures/competing", name), dir, { recursive: true });
+  await hashRecords(dir);
+  return dir;
+}
+const errorsIn = async (dir: string) =>
+  validateAll(await loadBundle(dir)).filter((i) => i.severity === "error");
+const show = async (dir: string, path: string) =>
+  (await asked(["show", path, "--bundle", dir])).json;
+// What is left to a person in a command, filled in.
+const filled = (dir: string, command: string) => {
+  writeFileSync(join(dir, "body"), "\nThe same again.\n");
+  return command
+    .replace("<path>", "decisions/new.md")
+    .replace("<title>", "New")
+    .replace("<file>", join(dir, "body"))
+    .replace("<state>", "accepted");
+};
+
+const CASES = [
+  ["replaced-twice", "replaced-twice", A, [B, C]],
+  ["replaced-three-times", "replaced-twice", A, [B, C, D]],
+  ["replaces-revoked", "replaces-revoked", B, [C]],
+  ["replaces-revoked-twice", "replaced-twice", B, [C, D]],
+  ["replaces-revoked-twice", "replaces-revoked", B, [C, D]],
+] as const;
+
+test.each(CASES)(
+  "%s: %s is told once, with all",
+  async (name, kind, of, by) => {
+    const dir = await copyOf(name);
+    const errors = await errorsIn(dir);
+    const kinds = CASES.filter(([n]) => n === name);
+    expect(errors.map((i) => [i.code, i.file])).toEqual(
+      kinds.map(() => ["competing-decisions", of]),
+    );
+    const word = kind === "replaced-twice" ? "more than one" : "was revoked";
+    const own = errors.filter((i) => i.message.includes(word));
+    expect(own).toHaveLength(1);
+    for (const p of by) expect(own[0]?.message).toContain(`/${p}`);
+    // From any of them the same is shown.
+    // biome-ignore lint/suspicious/noExplicitAny: the output of show
+    const shown: any[] = [];
+    for (const p of [of, ...by]) shown.push(await show(dir, p));
+    for (const s of shown) expect(s.competing).toEqual(shown[0].competing);
+    const c = shown[0].competing.find((x: { kind: string }) => x.kind === kind);
+    expect(c.of).toBe(of);
+    expect(c.candidates.map((x: { path: string }) => x.path)).toEqual([...by]);
+    const [first, ...rest] = c.candidates.map((x: object) => Object.keys(x));
+    for (const keys of rest) expect(keys).toEqual(first);
+    expect(JSON.stringify(c)).not.toMatch(/recommend|newer|latest/i);
+  },
+);
+
+test.each(
+  CASES.flatMap(([name, kind, , by]) =>
+    by.map((p) => [name, kind, p] as const),
+  ),
+)("%s, %s: what is shown for %s settles it", async (name, kind, path) => {
+  const dir = await copyOf(name);
+  const of = async () =>
+    ((await show(dir, path)).competing ?? []).find(
+      (x: { kind: string }) => x.kind === kind,
+    );
+  const { toKeep } = (await of()).candidates.find(
+    (x: { path: string }) => x.path === path,
+  );
+  expect(toKeep.problem).toBeNull();
+  for (const command of toKeep.commands) await runs(filled(dir, command));
+  expect(await of()).toBeUndefined();
+  if (kind === "replaces-revoked") {
+    // The decision is made again, in place of the one the revoke brought back.
+    expect(await phaseIn(dir, "decisions/new.md")).toBe("fixed");
+    expect(await phaseIn(dir, A)).toBe("superseded");
+    expect(toKeep.kept).toEqual([]);
+  } else {
+    expect(toKeep.kept).toEqual([path]);
+    expect(await phaseIn(dir, path)).toBe("fixed");
+  }
+  for (const p of toKeep.revoked) expect(await phaseIn(dir, p)).toBe("revoked");
+  const both = name === "replaces-revoked-twice" && kind === "replaced-twice";
+  expect((await errorsIn(dir)).length).toBe(both ? 1 : 0);
+});
+
+test("none of them may be kept, where one was revoked", async () => {
+  const dir = await copyOf("replaces-revoked-twice");
+  const { competing } = await show(dir, B);
+  const { toKeepNone } = competing.find(
+    (x: { kind: string }) => x.kind === "replaces-revoked",
+  );
+  for (const command of toKeepNone.commands) await runs(command);
+  expect(await errorsIn(dir)).toEqual([]);
+  expect(await phaseIn(dir, A)).toBe("fixed");
+});
+
+test("of three, one is revoked at a time", async () => {
+  const dir = await copyOf("replaced-three-times");
+  // An amendment is revoked before what it amends.
+  const { competing } = await show(dir, A);
+  const [keepsB, keepsC] = competing[0].candidates;
+  expect(keepsB.toKeep.revoked).toEqual([E, C, D]);
+  expect(keepsC.toKeep.revoked).toEqual([B, D]);
+  const by = ["--reason", "x", "--by", "human:sato", "--bundle", dir];
+  const { code, json } = await asked(["revoke", D, ...by, "--write"]);
+  expect([code, json.newIssues]).toEqual([0, []]);
+  expect(await errorsIn(dir)).toHaveLength(1);
+});
+
+test("what each decision tells of its agreement is side by side", async () => {
+  const dir = await copyOf("replaced-twice");
+  const [b, c] = (await show(dir, A)).competing[0].candidates;
+  expect(b).toMatchObject({
+    title: "Use a queue",
+    decision_state: "accepted",
+    by: "human:sato",
+    agreed_by: "Team A",
+    agreed_at: "2026-01-03",
+    basis: "/meetings/m.md",
+  });
+  expect(c).toMatchObject({
+    by: "human:suzuki",
+    agreed_by: null,
+    agreed_at: null,
+    basis: null,
+  });
+  // r was reviewed against b, so keeping c alone is a change to it.
+  expect(b.toKeep.effects.toReview).toEqual([]);
+  expect(c.toKeep.effects.toReview).toEqual([{ path: R, dependencies: [A] }]);
+  const text = (await printed(["show", A, "--bundle", dir])).text;
+  expect(text).toContain("for whoever decides to say");
+  expect(text.match(/agreed by {2}/g)).toHaveLength(2);
+  expect(text).toContain("agreed by  not recorded");
+});
+
+test("what rests on them is told that they compete", async () => {
+  const dir = await copyOf("replaced-twice");
+  const competing = [
+    { kind: "replaced-twice", of: A, candidates: [B, C], dependents: [R] },
+  ];
+  const run = async (...args: string[]) => {
+    const [name = "", ...rest] = args;
+    const at = name === "stale" ? [dir] : [...rest, "--bundle", dir];
+    const json = await asked([name, ...at]);
+    const text = await printed([name, ...at]);
+    expect(json.json.competing).toEqual(competing);
+    expect(text.text).toContain("is not settled");
+    expect(text.text).toContain(`${B} and ${C}`);
+    expect(text.text).not.toContain("it leads to");
+    return json;
+  };
+  // Reviewed against the first of them: not stale, and listed all the same.
+  const { json, code } = await run("stale");
+  expect([code, json.stale.map((s: { path: string }) => s.path)]).toEqual([
+    0,
+    [],
+  ]);
+  await run("impact", A);
+  await run("impact", C);
+  await run("progress", A);
+  const server = await tools(dir);
+  for (const [tool, args] of [
+    ["stale", {}],
+    ["impact", { document: A }],
+    ["progress", { request: A }],
+  ] as const) {
+    expect((await server.call(tool, args)).json.competing).toEqual(competing);
+  }
+  const { text } = await server.call("validate");
+  expect(text).toContain(`read_document with path: \\"${A}\\"`);
+  expect(text).not.toContain("adaptrace show");
+  await server.close();
+  // One that changed since tells where it leads as provisional.
+  writeFileSync(
+    join(dir, R),
+    read(dir, R).replace(/^dependency_versions:\n( .*\n)+/m, ""),
+  );
+  const { json: later } = await run("stale");
+  expect(later.stale[0].reasons[0]).toMatchObject({ to: B, provisional: true });
+});
+
+test("cancelled and replaced: both are told, and neither is wrong", async () => {
+  const dir = await copyOf("cancelled-and-replaced");
+  expect(await errorsIn(dir)).toEqual([]);
+  const shown = await show(dir, A);
+  expect(shown.lifecycle).toMatchObject({
+    reason: "superseded",
+    alsoCancelled: true,
+    replacedBy: [B],
+  });
+  expect(shown.competing).toBeUndefined();
+  expect((await show(dir, B)).lifecycle.alsoCancelled).toBeUndefined();
+});

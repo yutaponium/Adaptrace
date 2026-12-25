@@ -99,18 +99,18 @@ description: "確定と取り消しのタスク"
 
 ### Tests for User Story 3
 
-- [ ] T023 [US3] `tests/actions.test.ts` に、改められている文書の取り消しを断るテストと、先に取り消す文書を順に並べるテストを書く。中止した改定と、廃止になった改定は数えない（FR-014、ER-007、R12）
-- [ ] T024 [US3] `tests/revoke.test.ts` に、US3の受け入れシナリオ1〜6、`research.md` の `revoke` の断る条件、書き込みの中断のテストを書く。記録のない変更がある文書も取り消せることを含める（FR-012〜FR-016、SC-003、SC-006）
-- [ ] T025 [US3] `tests/revoke.test.ts` に、確定してすぐ取り消すと、ほかの文書の段階と見直しの対象が元に戻るテストを加える。取り消した文書に直接依存する文書は除く（SC-005）
+- [X] T023 [US3] `tests/actions.test.ts` に、改められている文書の取り消しを断るテストと、先に取り消す文書を順に並べるテストを書く。中止した改定と、廃止になった改定は数えない（FR-014、ER-007、R12）
+- [X] T024 [US3] `tests/revoke.test.ts` に、US3の受け入れシナリオ1〜6、`research.md` の `revoke` の断る条件、書き込みの中断のテストを書く。記録のない変更がある文書も取り消せることを含める（FR-012〜FR-016、SC-003、SC-006）
+- [X] T025 [US3] `tests/revoke.test.ts` に、確定してすぐ取り消すと、ほかの文書の段階と見直しの対象が元に戻るテストを加える。取り消した文書に直接依存する文書は除く（SC-005）
 
 ### Implementation for User Story 3
 
-- [ ] T026 [US3] `src/checks/actions.ts` の `RULES.revoke` に、効力のある文書で改められていれば断る決まりを加え、先に取り消す文書を求める `laterThan` を作る。1つだけなら `command` に `revoke` を示し、2つ以上なら順に示す（R1、R12）
-- [ ] T027 [US3] `src/records/revoke.ts` に `planRevoke` を作る。値は `確定の記録.revoked` に従う。写しを外す差分、`影響.named`、有効に戻る文書ごとの中止のコマンドを加える。中止と置き換えの両方を受けたと判定できる文書では、両方を示す（FR-012〜FR-016、FR-020、FR-022d、R11）
-- [ ] T028 [US3] `src/cli/commands/revoke.ts` を作り、`src/cli.ts`、`src/cli/usage.ts`、`src/features.ts` に登録する。出力は `contracts/cli.md` に従う。`tests/cli.test.ts` と `tests/info.test.ts` の一覧も更新する（FR-017〜FR-019、FR-030）
-- [ ] T029 [US3] `src/records/show.ts` の `NOT_YET` から `revoke` を外し、`src/checks/actions.ts` に残る「後の版で加わる」という案内を実行できるコマンドに変える。`tests/show.test.ts` で確認する（FR-027、FR-029）
-- [ ] T030 [US3] `tests/model/commands.test.ts` に `revoke` を加え、可否、その後の段階、見直しの対象をモデルと比べる（SC-001）
-- [ ] T031 [US3] `tests/finalize-usecases.test.ts` を作り、`docs/spec/lifecycle.md` のユースケース15〜21を、実際のコマンドで最後まで実行する（SC-002）
+- [X] T026 [US3] `src/checks/actions.ts` の `RULES.revoke` に、効力のある文書で改められていれば断る決まりを加え、先に取り消す文書を求める `laterThan` を作る。1つだけなら `command` に `revoke` を示し、2つ以上なら順に示す（R1、R12）
+- [X] T027 [US3] `src/records/revoke.ts` に `planRevoke` を作る。値は `確定の記録.revoked` に従う。写しを外す差分、`影響.named`、有効に戻る文書ごとの中止のコマンドを加える。中止と置き換えの両方を受けたと判定できる文書では、両方を示す（FR-012〜FR-016、FR-020、FR-022d、R11）
+- [X] T028 [US3] `src/cli/commands/revoke.ts` を作り、`src/cli.ts`、`src/cli/usage.ts`、`src/features.ts` に登録する。出力は `contracts/cli.md` に従う。`tests/cli.test.ts` と `tests/info.test.ts` の一覧も更新する（FR-017〜FR-019、FR-030）
+- [X] T029 [US3] `src/records/show.ts` の `NOT_YET` から `revoke` を外し、`src/checks/actions.ts` に残る「後の版で加わる」という案内を実行できるコマンドに変える。`tests/show.test.ts` で確認する（FR-027、FR-029）
+- [X] T030 [US3] `tests/model/commands.test.ts` に `revoke` を加え、可否、その後の段階、見直しの対象をモデルと比べる（SC-001）
+- [X] T031 [US3] `tests/finalize-usecases.test.ts` を作り、`docs/spec/lifecycle.md` のユースケース15〜21を、実際のコマンドで最後まで実行する（SC-002）
 
 **Checkpoint**: 確定、置き換え、取り消しがそろう
 
@@ -138,20 +138,20 @@ description: "確定と取り消しのタスク"
 
 ### Tests for User Story 5
 
-- [ ] T035 [P] [US5] `tests/fixtures/competing/` に、2つの文書が置き換えている例、取り消した文書を置き換えている例、3つの文書が置き換えている例、取り消した文書を2つの文書が置き換えている例、中止と置き換えが重なった例のバンドルを作る
-- [ ] T036 [US5] `tests/competing.test.ts` に、競合のテストを書く。検証のエラーが種類ごとに1件で、関係する文書がすべて示されること、`show` で候補が同じ項目で並び、推奨がないこと、依存元の出力に候補が示されること、どの候補を選んでも、示されたコマンドだけでエラーが消えることを確認する。3つの決定が競合する例では、1つずつ取り消せることも確認する（FR-022〜FR-022d、SC-007）
-- [ ] T037 [P] [US5] `tests/resource.test.ts` に、固定した文書と廃止した文書のファイルが変わった場合となくなった場合のテストを書く。`fixed-file-changed` だけが示され、`stale` と `missing-resource` に重ねて出ないこと、`resource_sha256` がない文書では今の指摘が残ることを確認する（FR-023、R13）
+- [X] T035 [P] [US5] `tests/fixtures/competing/` に、2つの文書が置き換えている例、取り消した文書を置き換えている例、3つの文書が置き換えている例、取り消した文書を2つの文書が置き換えている例、中止と置き換えが重なった例のバンドルを作る
+- [X] T036 [US5] `tests/competing.test.ts` に、競合のテストを書く。検証のエラーが種類ごとに1件で、関係する文書がすべて示されること、`show` で候補が同じ項目で並び、推奨がないこと、依存元の出力に候補が示されること、どの候補を選んでも、示されたコマンドだけでエラーが消えることを確認する。3つの決定が競合する例では、1つずつ取り消せることも確認する（FR-022〜FR-022d、SC-007）
+- [X] T037 [P] [US5] `tests/resource.test.ts` に、固定した文書と廃止した文書のファイルが変わった場合となくなった場合のテストを書く。`fixed-file-changed` だけが示され、`stale` と `missing-resource` に重ねて出ないこと、`resource_sha256` がない文書では今の指摘が残ることを確認する（FR-023、R13）
 - [X] T038 [US5] `tests/lifecycle-check.test.ts` に、`--strict` の合意の記録のテストを書く。決定、承認、合意文書だけを警告し、`migrated: true`、取り消したもの、議事録を警告しないことを確認する（FR-024）
 
 ### Implementation for User Story 5
 
 - [X] T039 [US5] `src/checks/lifecycle-check.ts` の `missing-agreement` を、確定した決定、承認、合意文書に広げる。確定のPRに含める（FR-024）
-- [ ] T040 [US5] `src/core/look.ts` に `competingOf` を作る。値は `競合.kind`、`競合.of`、`競合.candidates` に従う。仮の行き先を決める今の計算は変えない（FR-022、ER-018a、R10）
-- [ ] T041 [US5] `src/checks/lifecycle-check.ts` に `competing-decisions` のエラーを加える。競合の元になる文書に種類ごとに1件示し、`adaptrace show` を案内する。`src/records/propose.ts` の `proposeFiles` は、候補が増えていない競合を新しいエラーに数えない（FR-022、FR-022a、R10）
-- [ ] T042 [US5] `src/core/resource.ts` の `resourceStates` から、固定した文書の `resource_sha256` のある `resource` を除く。`src/checks/lifecycle-check.ts` に `fixed-file-changed` を加え、`src/checks/validate.ts` の `missing-resource` と重ねない（FR-023、R13）
-- [ ] T043 [US5] `src/records/show.ts` に `competing` と `alsoCancelled` を加える。候補ごとの項目は `競合.title`、`競合.decision_state`、`競合.by`、`競合.at`、`競合.agreed_by`、`競合.agreed_at`、`競合.basis`、`競合.toKeep.commands`、`競合.toKeep.kept`、`競合.toKeep.revoked`、`競合.toKeep.effects` に従う。結果は `planRevoke` と `effectsOf` で求める（FR-022b、FR-022d）
-- [ ] T044 [US5] `src/cli/commands/show.ts` に、競合のテキストの表示を加える。候補を同じ順の項目で並べ、どれを残すかは決定者が選ぶと書く（FR-022a、FR-022b）
-- [ ] T045 [US5] `src/output.ts`、`src/analysis/progress.ts`、`src/cli/commands/` の `stale`、`impact`、`progress` と、`src/mcp/tools/` の同じ3つのツールに `competing` を加える。仮の行き先を、決まった行き先として示さない。見直しの判定と終了コードは変えない（FR-022c）
+- [X] T040 [US5] `src/core/look.ts` に `competingOf` を作る。値は `競合.kind`、`競合.of`、`競合.candidates` に従う。仮の行き先を決める今の計算は変えない（FR-022、ER-018a、R10）
+- [X] T041 [US5] `src/checks/lifecycle-check.ts` に `competing-decisions` のエラーを加える。競合の元になる文書に種類ごとに1件示し、`adaptrace show` を案内する。`src/records/propose.ts` の `proposeFiles` は、候補が増えていない競合を新しいエラーに数えない（FR-022、FR-022a、R10）
+- [X] T042 [US5] `src/core/resource.ts` の `resourceStates` から、固定した文書の `resource_sha256` のある `resource` を除く。`src/checks/lifecycle-check.ts` に `fixed-file-changed` を加え、`src/checks/validate.ts` の `missing-resource` と重ねない（FR-023、R13）
+- [X] T043 [US5] `src/records/show.ts` に `competing` と `alsoCancelled` を加える。候補ごとの項目は `競合.title`、`競合.decision_state`、`競合.by`、`競合.at`、`競合.agreed_by`、`競合.agreed_at`、`競合.basis`、`競合.toKeep.commands`、`競合.toKeep.kept`、`競合.toKeep.revoked`、`競合.toKeep.effects` に従う。結果は `planRevoke` と `effectsOf` で求める（FR-022b、FR-022d）
+- [X] T044 [US5] `src/cli/commands/show.ts` に、競合のテキストの表示を加える。候補を同じ順の項目で並べ、どれを残すかは決定者が選ぶと書く（FR-022a、FR-022b）
+- [X] T045 [US5] `src/output.ts`、`src/analysis/progress.ts`、`src/cli/commands/` の `stale`、`impact`、`progress` と、`src/mcp/tools/` の同じ3つのツールに `competing` を加える。仮の行き先を、決まった行き先として示さない。見直しの判定と終了コードは変えない（FR-022c）
 
 **Checkpoint**: 競合と破損が分かり、示されたコマンドで解消できる
 
@@ -186,7 +186,7 @@ description: "確定と取り消しのタスク"
 
 - [ ] T055 `docs/spec/schema.md` と `docs/spec/schema.en.md` に、確定の記録、`validate` の表、断るときの出力、概念とコマンドの対応表、`features`、`--expect-sha256` の対象を書く。対応表の行に合わせて `tests/concepts.test.ts` も更新する。実装の各PRで、そのPRの範囲を書く（FR-033）
 - [ ] T056 `CHANGELOG.md` のUnreleasedに、新しいコマンド、`propose_supersede` の廃止、`stale` に示さなくなる指摘などを書く。実装の各PRで、そのPRの範囲を書く（FR-033）
-- [ ] T057 `tests/finalize.test.ts` と `tests/revoke.test.ts` に、1000件の文書のバンドルでプレビューが3秒以内に終わるテストを加える。`revoke` は取り消しのPRで加える（SC-008）
+- [X] T057 `tests/finalize.test.ts` と `tests/revoke.test.ts` に、1000件の文書のバンドルでプレビューが3秒以内に終わるテストを加える。`revoke` は取り消しのPRで加える（SC-008）
 - [X] T058 このリポジトリの `.adaptrace/decisions/` のADR-150を、メンテナーの承認を得てから `finalize` で確定する。`bun run validate:self` が、エラー0件、警告0件になることを確認する（FR-034、SC-009）
 - [ ] T059 [P] `docs/spec/lifecycle.en.md` を作り、`docs/spec/lifecycle.md` の確定と取り消しの節を、実装に合わせて更新する。互いにリンクする（FR-033）
 - [ ] T060 [P] `docs/guide/project-management.md`、`docs/guide/adoption.md`、`docs/guide/agents.md`、`README.md` と、それぞれの英語版、`AGENTS.md` を更新する。競合は「2人が別々に変更し、その結果を合わせたとき」と書く（FR-029、FR-033）

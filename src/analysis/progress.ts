@@ -12,7 +12,12 @@ import {
   withReplaced,
 } from "../core/impact";
 import { isDraft, isRetired, lifecycle } from "../core/lifecycle";
-import { untoldReason, viewedAll } from "../core/look";
+import {
+  type CompetingFor,
+  competingFor,
+  untoldReason,
+  viewedAll,
+} from "../core/look";
 import { DATETIME, writtenNullKeys } from "../core/schema";
 
 export type ProgressStatus = "reviewed" | "to-review" | "waiting";
@@ -90,6 +95,8 @@ export interface ProgressReport {
   items: ProgressItem[];
   // To review because it cannot be told whether they were reviewed, with why.
   unknown: Unknown[];
+  // Decisions that compete about where these lead (look.ts).
+  competing: CompetingFor[];
   // Reached but not listed, because they are retired.
   deprecated: string[];
   counts: Record<ProgressStatus, number>;
@@ -310,6 +317,10 @@ export function progress(
     })(),
     items,
     unknown,
+    competing: competingFor(
+      lc,
+      new Set([request, ...items.map((i) => i.path)]),
+    ),
     deprecated: [...reached].filter((p) => isRetired(bundle, p)).sort(),
     counts,
     drafts,

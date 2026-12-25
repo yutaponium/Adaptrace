@@ -1,4 +1,6 @@
 import { findConcept } from "../../core/impact";
+import { effectLines } from "../../output";
+import type { CompetingShown, Settling } from "../../records/competing";
 import { type Shown, showDocument } from "../../records/show";
 import {
   type Command,
@@ -39,7 +41,11 @@ export function formatShow(shown: Shown): string {
     );
     for (const p of is.replacedBy) lines.push(`  replaced by  ${p}`);
     for (const p of is.amendedBy) lines.push(`  amended by   ${p}`);
+    if (is.alsoCancelled) {
+      lines.push("  cancelled    by a person too: both hold");
+    }
   }
+  for (const c of shown.competing ?? []) lines.push("", ...competingText(c));
   lines.push("", "Dependencies");
   for (const e of shown.outgoing) lines.push(`  ${e.kind} ${e.to}`);
   if (shown.outgoing.length === 0) lines.push("  none");
@@ -53,6 +59,52 @@ export function formatShow(shown: Shown): string {
     if (a.refusal !== undefined) lines.push(`    ${a.refusal.message}`);
   }
   return [...lines, "", shown.content.trimEnd()].join("\n");
+}
+
+// Each decision with the same items in the same order.
+function competingText(c: CompetingShown): string[] {
+  const none = "not recorded";
+  const settling = (what: string, s: Settling) => [
+    `    ${what}, run in this order:`,
+    ...s.commands.map((command) => `      ${command}`),
+    ...(s.problem === null ? [] : [`      refused now: ${s.problem}`]),
+    ...(s.effects === null
+      ? []
+      : [
+          "    which leaves:",
+          ...[
+            ...s.kept.map((p) => `  ${"keeps".padEnd(12)} ${p}`),
+            ...s.revoked.map((p) => `  ${"revokes".padEnd(12)} ${p}`),
+            ...effectLines(s.effects),
+          ].map((l) => `    ${l}`),
+        ]),
+  ];
+  return [
+    "Competing decisions",
+    c.kind === "replaced-twice"
+      ? `  ${c.of} is replaced by more than one document.`
+      : `  ${c.of} was revoked, and is replaced all the same.`,
+    "  Which one holds is for whoever decides to say; they are listed by path.",
+    ...c.candidates.flatMap((d) => [
+      "",
+      `  ${d.path}`,
+      `    title      ${d.title ?? none}`,
+      `    decision   ${d.decision_state ?? none}`,
+      `    recorded   ${d.by ?? none}, ${d.at ?? none}`,
+      `    agreed by  ${d.agreed_by ?? none}`,
+      `    agreed at  ${d.agreed_at ?? none}`,
+      `    basis      ${d.basis ?? none}`,
+      ...settling(
+        c.kind === "replaced-twice"
+          ? "to keep it"
+          : "to decide the same in a new document",
+        d.toKeep,
+      ),
+    ]),
+    ...(c.toKeepNone === undefined
+      ? []
+      : ["", "  None of them", ...settling("to keep none", c.toKeepNone)]),
+  ];
 }
 
 export const showCommand: Command = {

@@ -276,6 +276,9 @@ adaptrace new decisions/adr-0002-ses --type Decision --title "Send mail with SES
 # Finalize the draft. The old decision is no longer in effect; shows the documents to review (--write writes it)
 adaptrace finalize decisions/adr-0002-ses.md --decision-state accepted --agreed-by yamada --by human:sato
 
+# Take back a decision finalized by mistake. The old decision is in effect again (--write writes it)
+adaptrace revoke decisions/adr-0002-ses.md --reason "Finalized before the agreement" --by human:sato
+
 # Record what was decided about a change request (approved, rejected, deferred); earlier decisions stay (--write writes it)
 adaptrace decide change-requests/cr-001-sms.md --decision-state approved --agreed-by yamada --by human:sato
 

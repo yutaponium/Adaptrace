@@ -49,6 +49,14 @@ export function dedupeCommand(
   return `adaptrace link ${word(path)} --dedupe ${word(`${key}=/${target}`)} --by <you> --bundle ${word(root)}`;
 }
 
+// What ends a document, and what takes a finalize back.
+export function cancelCommand(root: string, path: string): string {
+  return `adaptrace set ${word(path)} --set status=deprecated --by <you> --bundle ${word(root)}`;
+}
+export function revokeCommand(root: string, path: string): string {
+  return `adaptrace revoke ${word(path)} --reason <why> --by <you> --bundle ${word(root)}`;
+}
+
 export function stampCommand(root: string, path: string): string {
   return `adaptrace stamp ${word(path)} --by <you> --bundle ${word(root)}`;
 }

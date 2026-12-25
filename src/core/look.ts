@@ -517,6 +517,9 @@ export interface Against {
   version: Version | null;
   reviewed: Version | null;
   since: Since[];
+  // Decisions compete about where it leads (competingOf): `to` is only what
+  // it is compared with until that is settled.
+  provisional?: true;
 }
 export function againstOf(
   lc: Lifecycle,
@@ -542,6 +545,9 @@ export function againstOf(
             ...(entry.verified === true ? { verified: true as const } : {}),
           },
     since: s.state === "changed" ? s.since : [],
+    ...(competingOf(lc).some((c) => s.through.includes(c.of))
+      ? { provisional: true as const }
+      : {}),
   };
 }
 
@@ -746,4 +752,72 @@ export function needsReview(
       after: f.after.filter((at) => isFirst(at, f.path)).sort(),
     }))
     .sort((a, b) => (a.path < b.path ? -1 : 1));
+}
+
+// Two or more decisions about one document that cannot all hold: a merge
+// brings them together. Which one holds is for whoever decides to say
+// (ADR-151), so the candidates are by path, and none comes first.
+export interface Competing {
+  // Replaced by two or more, or replaced after it was revoked.
+  kind: "replaced-twice" | "replaces-revoked";
+  of: string;
+  candidates: string[];
+}
+const competings = new WeakMap<Lifecycle, readonly Competing[]>();
+export function competingOf(lc: Lifecycle): readonly Competing[] {
+  const known = competings.get(lc) ?? competingIn(lc);
+  competings.set(lc, known);
+  return known;
+}
+function competingIn(lc: Lifecycle): Competing[] {
+  return [...lc.replacers]
+    .sort(([a], [b]) => (a < b ? -1 : 1))
+    .flatMap(([of, by]): Competing[] => {
+      const replacers = [...by].sort();
+      // One a person cancelled leaves nothing in effect beside what the
+      // revoke brought back.
+      const left = lc.facts.get(of)?.revoked
+        ? replacers.filter((r) => !lc.facts.get(r)?.cancelled)
+        : [];
+      return [
+        ...(replacers.length > 1
+          ? [{ kind: "replaced-twice" as const, of, candidates: replacers }]
+          : []),
+        ...(left.length > 0
+          ? [{ kind: "replaces-revoked" as const, of, candidates: left }]
+          : []),
+      ];
+    });
+}
+
+export interface CompetingFor extends Competing {
+  // The documents in use whose dependency leads through it: where to is not
+  // settled, whatever the one it is compared with now.
+  dependents: string[];
+}
+// `among` leaves those that have nothing to do with these documents out.
+export function competingFor(
+  lc: Lifecycle,
+  among?: ReadonlySet<string>,
+): CompetingFor[] {
+  const all = competingOf(lc);
+  if (all.length === 0) return [];
+  const through = new Map<string, Set<string>>();
+  for (const [path, states] of viewedAll(lc).states) {
+    const is = phaseOf(lc, path);
+    if (is.ok && is.phase === "retired") continue;
+    for (const { target } of states)
+      for (const at of followed(lc, target, path))
+        through.set(at, (through.get(at) ?? new Set()).add(path));
+  }
+  return all
+    .map((c) => ({
+      ...c,
+      dependents: [...(through.get(c.of) ?? [])].sort(),
+    }))
+    .filter(
+      (c) =>
+        among === undefined ||
+        [c.of, ...c.candidates, ...c.dependents].some((p) => among.has(p)),
+    );
 }

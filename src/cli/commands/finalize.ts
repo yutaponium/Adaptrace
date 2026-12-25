@@ -1,31 +1,28 @@
-import { withRefused } from "../../checks/refusal";
 import { bundleTimeZone } from "../../core/config";
 import { findConcept } from "../../core/impact";
 import { resolvePath } from "../../core/links";
 import { resourceRecord } from "../../core/resource";
 import {
-  copiesLeft,
   effectLines,
+  type FinalizeResult,
   finalizeToJson,
-  pushWriteTail,
+  settledTail,
   writeState,
 } from "../../output";
 import { type FinalizeChange, planFinalize } from "../../records/finalize";
-import { proposeFiles } from "../../records/propose";
 import {
   atOption,
   type Command,
   type Context,
   expectedSha256,
-  expectRefusal,
   failure,
   openBundle,
   pickFormat,
+  printSettled,
   readerFor,
-  readSha256,
   requiredBy,
+  settle,
   UsageError,
-  writeChanges,
 } from "../shared";
 
 export async function runFinalize({
@@ -59,59 +56,24 @@ export async function runFinalize({
     },
   );
   if ("error" in change) throw failure(change);
-  // The document itself first: what it does is in effect with that write, and
-  // the copies decide nothing (ADR-134).
-  const files = [change, ...change.copies];
-  const proposed = proposeFiles(bundle, files);
-  const errors = proposed.newIssues.some((i) => i.severity === "error");
   const write = values.write ?? false;
   const basis = resolvePath(change.finalized.basis ?? "", path);
-  const shown = [
-    ...(basis === null ? [] : [basis]),
-    ...change.copies.map((c) => c.path),
-  ];
   const { file } = resourceRecord(bundle, concept);
-  const planRead = readSha256(
-    bundle,
-    [path],
-    shown,
-    file === null ? [] : [file],
+  const settled = await settle(bundle, change, {
+    write,
+    expected,
+    shown: basis === null ? [] : [basis],
+    files: file === null ? [] : [file],
+  });
+  const result = { change, ...settled.result };
+  return printSettled(
+    settled,
+    format === "json" ? finalizeToJson(result) : formatFinalize(result, write),
   );
-  const notExpected =
-    write && !errors
-      ? expectRefusal(planRead, expected, [path, ...shown])
-      : null;
-  const outcome =
-    notExpected === null
-      ? await writeChanges(bundle, files, write, errors, "the change")
-      : {
-          written: [],
-          writeError: notExpected.message,
-          refused: notExpected.refusals,
-        };
-  const { written, writeError, refused } = outcome;
-  const result = {
-    change,
-    diffs: proposed.proposals.map((p) => p.diff),
-    newIssues: proposed.newIssues,
-    errors,
-    written,
-    writeError,
-    readSha256: planRead,
-  };
-  console.log(
-    format === "json"
-      ? JSON.stringify(withRefused(finalizeToJson(result), refused), null, 2)
-      : formatFinalize(result, write),
-  );
-  return errors || writeError !== null ? 1 : 0;
 }
 
-function formatFinalize(
-  result: Parameters<typeof finalizeToJson>[0],
-  write: boolean,
-): string {
-  const { change, diffs, written, writeError, errors, newIssues } = result;
+function formatFinalize(result: FinalizeResult, write: boolean): string {
+  const { change, written, errors } = result;
   const { finalized, path } = change;
   const done = written.includes(path);
   const state =
@@ -126,20 +88,7 @@ function formatFinalize(
     }
   }
   lines.push(...effectLines(change.effects), ...notesOf(change), "");
-  if (!done) {
-    for (const diff of diffs) {
-      lines.push(...diff.split("\n").map((l) => `    ${l}`), "");
-    }
-  }
-  const left = copiesLeft(change, written);
-  pushWriteTail(lines, newIssues, left.length > 0 ? null : writeError);
-  if (left.length > 0) {
-    // Not to be run again: it is finalized.
-    lines.push(
-      `${path} is finalized, and what it does is in effect. Only the copies in ${left.join(", ")} were not written (${writeError}): the next command that writes each puts them right`,
-    );
-  }
-  return lines.join("\n").trimEnd();
+  return [...lines, ...settledTail(result, "finalized")].join("\n").trimEnd();
 }
 
 function notesOf(change: FinalizeChange): string[] {

@@ -6,6 +6,7 @@ import { posix } from "node:path";
 import type { Frontmatter } from "../core/frontmatter";
 import { dependencyTargets, type Edge } from "../core/graph";
 import {
+  amendedBy,
   destinationOf,
   documentAt,
   documentNamed,
@@ -24,7 +25,7 @@ import {
 import { canonical, recordTime, timeOf } from "../core/stamps";
 import { realDay } from "../core/time";
 import { PROPAGATING_KEYS } from "../core/version";
-import { word } from "./next-command";
+import { revokeCommand, word } from "./next-command";
 import { type Refusal, type RefusalCode, refusal } from "./refusal";
 import { refusedKey } from "./set-keys";
 
@@ -222,6 +223,33 @@ export function refusedTargets(
     ),
   );
 }
+
+// What is to be revoked before `path`, in that order: what replaced it, and
+// what amends it, each after what came later still. An amendment that is not
+// in force, and would not be once those before it are revoked, is no reason to
+// wait (ADR-138, ADR-143).
+export function laterThan(lc: Lifecycle, path: string): string[] {
+  const out: string[] = [];
+  const passed = new Set([path]);
+  const inForce = (at: string) => {
+    const is = phaseOf(lc, at);
+    return is.ok && is.phase === "fixed";
+  };
+  const visit = (at: string) => {
+    const amenders = lc.facts.get(at)?.cancelled
+      ? []
+      : amendedBy(lc, at).filter((a) => !inForce(at) || inForce(a));
+    for (const later of [...(lc.replacers.get(at) ?? []), ...amenders]) {
+      if (passed.has(later)) continue;
+      passed.add(later);
+      visit(later);
+      out.push(later);
+    }
+  };
+  visit(path);
+  return out;
+}
+
 function refusedTarget(
   s: Subject,
   key: "supersedes" | "amends",
@@ -526,11 +554,16 @@ const RULES: {
     if (s.is.class === "living") {
       return refuse(s.path, `${kindOf(s)} is not revoked`, byHand(s));
     }
-    if (s.is.phase === "fixed" || s.is.reason === "cancelled") return allowed();
-    if (s.is.reason === "superseded") {
-      return refuse(s.path, `is ${told(s.is)} and cannot be revoked`, {
-        next: `revoke ${replacedBy(s)} first`,
-      });
+    const replaced = s.is.reason === "superseded";
+    if (replaced || s.is.phase === "fixed" || s.is.reason === "cancelled") {
+      const later = laterThan(s.lc, s.path);
+      return later.length === 0
+        ? allowed()
+        : refuse(
+            s.path,
+            `is ${replaced ? told(s.is) : "amended by another document"} and cannot be revoked`,
+            revokeFirst(s, later),
+          );
     }
     if (s.is.reason === "revoked") {
       return refuse(s.path, `is ${told(s.is)} already`, NO_CHANGE);
@@ -622,6 +655,15 @@ const told = (is: PhaseOf): string =>
 function command(s: Subject, verb: string, rest: string): string {
   return `adaptrace ${verb} ${word(s.path)} ${rest}${rest === "" ? "" : " "}--by <you> --bundle ${word(s.lc.bundle.root)}`;
 }
+const revokeFirst = (s: Subject, later: readonly string[]): Next => {
+  const [only, ...rest] = later;
+  return only !== undefined && rest.length === 0
+    ? {
+        next: `revoke ${only} first`,
+        command: revokeCommand(s.lc.bundle.root, only),
+      }
+    : { next: `revoke these first, in this order: ${later.join(", ")}` };
+};
 const unsetStatus = (s: Subject): Next => ({
   next: "take its status out",
   command: command(s, "set", "--unset status"),

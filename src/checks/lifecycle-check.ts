@@ -19,7 +19,8 @@ import {
   phaseOf,
 } from "../core/lifecycle";
 import { pathTo, resolvePath } from "../core/links";
-import { resourceRecord } from "../core/resource";
+import { type Competing, competingOf } from "../core/look";
+import { fileSha256, fixedFile, resourceRecord } from "../core/resource";
 import { stateKeysOf } from "../core/schema";
 import { recordTime } from "../core/stamps";
 import {
@@ -31,7 +32,7 @@ import {
 import { ownOf } from "../core/version";
 import { judge } from "./actions";
 import type { Issue } from "./issue";
-import { migrateBundleCommand } from "./next-command";
+import { migrateBundleCommand, word } from "./next-command";
 
 type Tell = (
   severity: Issue["severity"],
@@ -61,6 +62,7 @@ export function lifecycleIssues(bundle: Bundle): Issue[] {
           },
         ];
   }
+  const competing = Map.groupBy(competingOf(lc), (c) => c.of);
   for (const concept of bundle.concepts.values()) {
     const tell: Tell = (severity, code, key, summary, advice) =>
       issues.push({
@@ -93,10 +95,14 @@ export function lifecycleIssues(bundle: Bundle): Issue[] {
         "fix it by hand",
       );
     }
+    for (const c of competing.get(concept.path) ?? []) {
+      tellCompeting(lc, c, tell);
+    }
     checkReplacements(lc, concept, tell);
     checkCopies(lc, concept, tell);
     checkStates(lc, concept, tell);
     checkApproval(lc, concept, tell);
+    checkFile(lc, concept, tell);
     if (baselineHash(concept.frontmatter).kind === "older-method") {
       tell(
         "warning",
@@ -108,6 +114,38 @@ export function lifecycleIssues(bundle: Bundle): Issue[] {
     }
   }
   return issues;
+}
+
+export const COMPETING_CODE = "competing-decisions";
+
+// All of them are told, and none as the right one (FR-022a).
+function tellCompeting(lc: Lifecycle, c: Competing, tell: Tell) {
+  const by = c.candidates.map(pathTo).join(", ");
+  tell(
+    "error",
+    COMPETING_CODE,
+    "finalized",
+    c.kind === "replaced-twice"
+      ? `it is replaced by more than one document: ${by}`
+      : `its finalize was revoked, and it is replaced all the same: ${by}`,
+    `these decisions compete, and which one holds is for whoever decides to say; to compare them and see what to run for each: adaptrace show ${word(c.of)} --bundle ${word(lc.bundle.root)}`,
+  );
+}
+
+// The file that was finalized with the document (ADR-134). Not for a review,
+// so stale does not list it.
+function checkFile(lc: Lifecycle, concept: Concept, tell: Tell) {
+  const fixed = fixedFile(lc.bundle, concept);
+  if (fixed === null) return;
+  const now = fileSha256(fixed.file);
+  if (now === fixed.sha256) return;
+  tell(
+    "warning",
+    "fixed-file-changed",
+    "resource",
+    `resource names '${fixed.raw}', which ${now === null ? "does not exist or cannot be read" : "is not as it was"}, and this document is finalized with it`,
+    "put the file back as it was; a new content goes in a new document, with a file of its own",
+  );
 }
 
 const KEYS = ["supersedes", "amends"] as const;

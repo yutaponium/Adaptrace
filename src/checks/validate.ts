@@ -10,6 +10,7 @@ import { isRetired, lifecycle } from "../core/lifecycle";
 import { forEachProseLine } from "../core/links";
 import { readEntry } from "../core/look";
 import {
+  fixedFile,
   isReadableFile,
   isSourceList,
   localResources,
@@ -382,8 +383,10 @@ function checkResources(bundle: Bundle, concept: Concept, issues: Issue[]) {
           : `${r.key === "resource_sha256" ? "resource_sha256" : "a sha256 in sources"} is not 64 hex digits`,
     });
   }
+  const fixed = fixedFile(bundle, concept)?.file;
   for (const r of localResources(bundle, concept)) {
-    if (isReadableFile(r.file)) continue;
+    // fixed-file-changed tells of that one.
+    if (r.file === fixed || isReadableFile(r.file)) continue;
     issues.push({
       severity: "warning",
       code: "missing-resource",

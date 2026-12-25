@@ -98,7 +98,9 @@ finalized:
 | `toKeep.commands` | この決定を残すために、順に実行するコマンド |
 | `toKeep.kept` | 残る決定。`replaces-revoked` では空のリスト |
 | `toKeep.revoked` | 取り消す決定。取り消す順に並べる |
-| `toKeep.effects` | 実行した後の、ほかの文書への影響（`Effects`） |
+| `toKeep.effects` | 実行した後の、ほかの文書への影響（`Effects`）。取り消せないときは `null` |
+| `toKeep.problem` | 今は取り消せない理由。なければ `null` |
+| `toKeepNone` | `replaces-revoked` だけ。取り消すだけの場合の手順。形は `toKeep` と同じ |
 
 競合は、`kind` と `of` の組ごとに1件とする。1つの文書に2種類の競合があれば、2件になる。
 

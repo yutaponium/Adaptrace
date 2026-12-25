@@ -57,7 +57,7 @@ adaptrace new <パス> --type <型> --title <題> --finalize --by <actor> \
 
 - JSONに `competing` を加える。1件は `kind`、`of`、`candidates` と、それに依存する文書 `dependents` を持つ。なければ空のリストとする
 - 見直しの対象の判定と、終了コードは変えない
-- 依存先の行き先が競合している項目では、テキストの出力に、行き先が仮であることを示す
+- 依存先の行き先が競合している項目では、JSONに `provisional: true` を加え、テキストの出力にも、行き先が仮であることを示す
 
 ## `validate`
 

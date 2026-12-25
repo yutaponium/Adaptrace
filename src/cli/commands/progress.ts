@@ -3,7 +3,7 @@ import { progress } from "../../analysis/progress";
 import { lastUpdated } from "../../core/history";
 import { findConcept } from "../../core/impact";
 import { code } from "../../core/text";
-import { docLink, plural, progressToJson } from "../../output";
+import { competingLines, docLink, plural, progressToJson } from "../../output";
 import {
   type Command,
   type Context,
@@ -50,6 +50,7 @@ export function formatProgress(
 ): string {
   const c = (t: string) => (markdown ? code(t) : t);
   const { counts, items } = report;
+  const competing = competingLines(report.competing, c);
   const lines = [
     markdown
       ? `# Review progress: ${c(report.request)}`
@@ -66,6 +67,11 @@ export function formatProgress(
       ? "The request's date is unknown, so the documents it starts from are not compared with it."
       : `The documents it starts from count as updated when they are not older than ${report.baseline.raw} (${report.baseline.source}).`,
     "",
+    // As a list in Markdown, for the lines to stay apart.
+    ...(markdown
+      ? competing.flatMap((l, i) => (i === 0 ? [l, ""] : [`- ${l.trim()}`]))
+      : competing),
+    ...(competing.length === 0 ? [] : [""]),
   );
   if (items.length === 0) {
     lines.push(

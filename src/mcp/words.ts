@@ -15,6 +15,7 @@ const HINTS: [RegExp, string][] = [
   [/adaptrace supersede\b/g, "propose_supersede"],
   [/adaptrace set\b/g, "propose_update"],
   [/adaptrace new\b/g, "propose_document"],
+  [/adaptrace show\b/g, "read_document"],
   [/adaptrace list\b/g, "list_documents"],
   [
     /adaptrace (validate|health|stale|impact|progress|graph|board|coverage|conflicts)\b/g,
@@ -43,6 +44,10 @@ const quoted = (w: string) => JSON.stringify(unquote(w));
 // The commands next-command.ts writes for a document, as the tool to
 // call. The tools work in the server's bundle: --bundle goes.
 const COMMANDS: [string, (...words: string[]) => string][] = [
+  [
+    `adaptrace show ${W} --bundle ${W}`,
+    (path) => `read_document with path: ${quoted(path)}`,
+  ],
   [
     `adaptrace migrate ${W} --reviewed --by <you> --bundle ${W}`,
     (path) =>
@@ -145,6 +150,7 @@ export function inTools(message: string): string {
 // record's reason, a file's content or diff) is left as it is.
 const TEXT_KEYS = new Set([
   "message",
+  "problem",
   "summary",
   "advice",
   "error",
@@ -171,7 +177,7 @@ const DOCUMENT_KEYS = new Set([
 export function forTools(value: unknown, key = ""): unknown {
   if (DOCUMENT_KEYS.has(key)) return value;
   if (typeof value === "string") {
-    if (key === "command" && value.startsWith("adaptrace ")) {
+    if (/^commands?$/.test(key) && value.startsWith("adaptrace ")) {
       return toolCommand(value);
     }
     return TEXT_KEYS.has(key) ? inTools(value) : value;

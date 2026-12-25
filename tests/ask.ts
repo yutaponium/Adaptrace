@@ -18,6 +18,11 @@ export interface Answer {
   err: string;
 }
 export async function asked(args: string[]): Promise<Answer> {
+  const { code, text, err } = await printed([...args, "--format", "json"]);
+  return { code, json: text === "" ? null : JSON.parse(text), err };
+}
+// The same with what it prints as it is.
+export async function printed(args: string[]) {
   const out: string[] = [];
   const err: string[] = [];
   const log = spyOn(console, "log").mockImplementation(
@@ -27,13 +32,8 @@ export async function asked(args: string[]): Promise<Answer> {
     (t) => void err.push(String(t)),
   );
   try {
-    const code = await run([...args, "--format", "json"]);
-    const text = out.join("\n");
-    return {
-      code,
-      json: text === "" ? null : JSON.parse(text),
-      err: err.join("\n"),
-    };
+    const code = await run(args);
+    return { code, text: out.join("\n"), err: err.join("\n") };
   } finally {
     log.mockRestore();
     error.mockRestore();

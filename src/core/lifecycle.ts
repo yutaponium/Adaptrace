@@ -438,6 +438,11 @@ function toldPhase(bundle: Bundle, path: string): PhaseOf | null {
 export function isRetired(bundle: Bundle, path: string): boolean {
   return toldPhase(bundle, path)?.phase === "retired";
 }
+// Whether its content was made fixed, and stays so though it is retired.
+export function wasFinalized(bundle: Bundle, path: string): boolean {
+  const facts = lifecycle(bundle).facts.get(path);
+  return facts?.record === true && facts.finalized;
+}
 export function isDraft(bundle: Bundle, path: string): boolean {
   return toldPhase(bundle, path)?.phase === "draft";
 }
@@ -547,6 +552,16 @@ export function destinationOf(
 // The documents whose amendment of `path` is in effect, by path.
 export function amendedBy(lc: Lifecycle, path: string): readonly string[] {
   return lc.amenders.get(path) ?? [];
+}
+
+// Whether a person cancelled a document that is replaced as well: a merge, or
+// an edit by hand, brings the two together (ADR-143). With superseded_by there
+// too it cannot be told, as the status may be the copy.
+export function isAlsoCancelled(lc: Lifecycle, path: string): boolean {
+  return (
+    lc.facts.get(path)?.cancelled === true &&
+    (lc.replacers.get(path) ?? []).length > 0
+  );
 }
 
 // The copies a document should have, for a reader who opens it alone:
