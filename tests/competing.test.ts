@@ -567,3 +567,14 @@ test("in any bundle, what is shown to keep a decision settles it", async () => {
   }
   expect(checked).toBeGreaterThan(50);
 }, 60_000);
+
+test("a ring made by hand is not told as settled", async () => {
+  const dir = await bundleOf({
+    "a.md": { ...BASE, ...fin() },
+    "b.md": did({ supersedes: ["/a.md", "/c.md"] }),
+    "c.md": did({ supersedes: ["/a.md", "/b.md"] }),
+  });
+  for (const { toKeep } of (await show(dir, "a.md")).competing[0].candidates) {
+    expect(toKeep.problem).toContain("replace each other");
+  }
+});

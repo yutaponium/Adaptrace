@@ -73,7 +73,7 @@ export function competingShown(bundle: Bundle, path: string): CompetingShown[] {
     })
     .filter((c) => c.of === path || c.candidates.includes(path))
     .map((c) => {
-      const none = settling(bundle, c.candidates, []);
+      const none = settling(bundle, c, c.candidates, []);
       const twice = c.kind === "replaced-twice";
       return {
         kind: c.kind,
@@ -83,6 +83,7 @@ export function competingShown(bundle: Bundle, path: string): CompetingShown[] {
           toKeep: twice
             ? settling(
                 bundle,
+                c,
                 // With what is reached around it gone, but for what leads to
                 // it, every replacement goes through it: it is settled.
                 [...replacementsOf(lc, c.direct, p).all]
@@ -134,6 +135,7 @@ function told(bundle: Bundle, path: string): Omit<Candidate, "toKeep"> {
 // Revokes `gone`, each after what came later.
 function settling(
   bundle: Bundle,
+  about: Pick<Competing, "kind" | "of">,
   gone: readonly string[],
   keep: readonly string[],
 ): Settling {
@@ -143,11 +145,17 @@ function settling(
   const { after, problem: refused } = revokedIn(bundle, steps);
   // By hand, one can amend what it competes with as well.
   const lost = keep.find((p) => revoked.includes(p));
+  // Records edited by hand may be in a ring, which no revoke takes apart.
+  const still = competingOf(lifecycle(after)).some(
+    (c) => c.kind === about.kind && c.of === about.of,
+  );
   const problem =
     refused ??
-    (lost === undefined
-      ? null
-      : `${lost} amended one of the others, so it cannot be kept without them; make the decision again in a new document`);
+    (lost !== undefined
+      ? `${lost} amended one of the others, so it cannot be kept without them; make the decision again in a new document`
+      : still
+        ? "the decisions compete all the same after this; their records replace each other, so put right by hand what was edited in finalized"
+        : null);
   const effects = problem === null ? effectsOf(bundle, after, "") : null;
   const inForce = (p: string) => {
     const is = phaseOf(lifecycle(after), p);
