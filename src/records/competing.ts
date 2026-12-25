@@ -28,12 +28,14 @@ export interface Settling {
   kept: string[];
   revoked: string[];
   // Whether what is kept is in effect then: one that was cancelled, or that
-  // another replaced since, is not. Null when none is kept, it is refused,
-  // or it cannot be told.
+  // another replaced since, is not. Null when none is kept, there is
+  // a problem, or it cannot be told.
   inEffect: boolean | null;
-  // On the other documents, once the revokes are done. Null when one of them
-  // is refused, with why in problem.
+  // On the other documents, once the revokes are done. Null when there is a
+  // problem.
   effects: Effects | null;
+  // Why it cannot be kept as it is: a revoke is refused, it goes with a rival
+  // it amended, or they would compete all the same.
   problem: string | null;
 }
 export interface Candidate {
@@ -151,13 +153,17 @@ function settling(
   );
   const problem =
     refused ??
-    (lost !== undefined
-      ? `${lost} amended one of the others, so it cannot be kept without them; make the decision again in a new document`
-      : still
-        ? "the decisions compete all the same after this; their records replace each other, so put right by hand what was edited in finalized"
+    (still
+      ? "the decisions compete all the same after this; their records replace each other, so put right by hand what was edited in finalized"
+      : lost !== undefined
+        ? `${lost} amended one of the others, so it cannot be kept without them; it is revoked as well, and made again in a new document`
         : null);
   // A revoke cannot be taken back: none is told that would not settle it.
-  const run = refused === null && problem !== null ? [] : steps;
+  const run = refused === null && still ? [] : steps;
+  const anew =
+    refused === null && !still && lost !== undefined
+      ? again(bundle, lost, revoked)
+      : [];
   const effects = problem === null ? effectsOf(bundle, after, "") : null;
   const inForce = (p: string) => {
     const is = phaseOf(lifecycle(after), p);
@@ -166,10 +172,13 @@ function settling(
   // One at most is kept.
   const [kept] = keep;
   return {
-    commands: run.flatMap(({ path, cancel }) => [
-      ...(cancel ? [cancelCommand(bundle.root, path)] : []),
-      revokeCommand(bundle.root, path),
-    ]),
+    commands: [
+      ...run.flatMap(({ path, cancel }) => [
+        ...(cancel ? [cancelCommand(bundle.root, path)] : []),
+        revokeCommand(bundle.root, path),
+      ]),
+      ...anew,
+    ],
     kept: keep.filter((p) => !revoked.includes(p)),
     revoked: run.map((step) => step.path),
     inEffect: problem !== null || kept === undefined ? null : inForce(kept),

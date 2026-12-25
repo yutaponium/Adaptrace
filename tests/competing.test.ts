@@ -533,9 +533,9 @@ test("in any bundle, what is shown to keep a decision settles it", async () => {
       );
       for (const { path, toKeep } of found?.candidates ?? []) {
         const at = JSON.stringify({ docs, of, kind, path, toKeep });
-        // One that amends a rival cannot outlast it, and that is told.
-        if (toKeep.problem?.includes("cannot be kept without")) continue;
-        if (toKeep.problem !== null) throw new Error(at);
+        // One that amends a rival cannot outlast it: it is made again.
+        const anew = toKeep.problem?.includes("cannot be kept without");
+        if (toKeep.problem !== null && !anew) throw new Error(at);
         const revoked = new Set(toKeep.revoked);
         // The facts alone, apart from the plan that worked it out.
         const left = await loadBundle(
@@ -560,7 +560,9 @@ test("in any bundle, what is shown to keep a decision settles it", async () => {
           (c) => c.of === of && c.kind === kind,
         );
         if (still) throw new Error(at);
-        if (kind === "replaced-twice") expect(toKeep.kept).toEqual([path]);
+        if (kind === "replaced-twice") {
+          expect(toKeep.kept).toEqual(anew ? [] : [path]);
+        }
         checked++;
       }
     }
@@ -580,4 +582,21 @@ test("a ring made by hand is not told as settled", async () => {
     expect(toKeep.problem).toContain("replace each other");
     expect([toKeep.commands, toKeep.revoked]).toEqual([[], []]);
   }
+});
+
+test("one that amended its rival is revoked with it, and made again", async () => {
+  const dir = await bundleOf({
+    "a.md": { ...BASE, ...fin() },
+    "b.md": did({ supersedes: "/a.md" }),
+    "c.md": did({ supersedes: "/a.md", amends: "/b.md" }),
+  });
+  const toKeep = await keeping(dir, "c.md", "a.md");
+  expect(toKeep.revoked).toEqual(["c.md", "b.md"]);
+  expect(toKeep.problem).toContain("made again in a new document");
+  expect(toKeep.commands[2]).toContain("--set supersedes=/a.md");
+  for (const command of toKeep.commands) {
+    await runs(filled(dir, command).replaceAll("decisions/new.md", "new.md"));
+  }
+  expect(await errorsIn(dir)).toEqual([]);
+  expect(await phaseIn(dir, "a.md")).toBe("superseded");
 });

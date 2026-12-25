@@ -75,9 +75,9 @@ const standing = (d: Candidate): string => {
 function competingText(c: CompetingShown): string[] {
   const none = "not recorded";
   const settling = (what: string, s: Settling, now = "") => [
-    `    ${what}, run in this order:`,
+    `    ${what}, ${s.commands.length === 0 ? "there is nothing to run" : "run in this order"}:`,
     ...s.commands.map((command) => `      ${command}`),
-    ...(s.problem === null ? [] : [`      refused now: ${s.problem}`]),
+    ...(s.problem === null ? [] : [`      note: ${s.problem}`]),
     ...(s.effects === null
       ? []
       : [
