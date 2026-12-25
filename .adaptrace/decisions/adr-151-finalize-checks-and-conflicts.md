@@ -8,14 +8,14 @@ depends_on:
   - /decisions/adr-138-versions-and-finalize.md
   - /decisions/adr-146-one-hash-of-resource.md
 created: { by: claude-code/claude-opus-5-6, at: 2026-12-25T14:29:19Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-25T14:38:59Z }
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T14:38:59Z }
-content_sha256: { frontmatter: "v2:3fd93bc149e8342b124f8325c56523075a19a175d8a75ac2bee83181aa445501", body: "v2:7013255efb889e849680228471952df4559236feb253a5871f90cb34d7e0ca07" }
+modified: { by: claude-code/claude-opus-5-6, at: 2026-12-25T15:14:19Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T15:14:19Z }
+content_sha256: { frontmatter: "v2:3fd93bc149e8342b124f8325c56523075a19a175d8a75ac2bee83181aa445501", body: "v2:f847f1f2ce3b43a27bb800b71108f3d4a257281744d035e9894dea34424d1a70" }
 dependency_versions:
-  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: 3fd93bc1/7013255e }
-  /decisions/adr-136-records-and-analysis.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:05Z, of: 3fd93bc1/7013255e }
-  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: 3fd93bc1/7013255e }
-  /decisions/adr-146-one-hash-of-resource.md: { by: claude-code/claude-opus-5-6, at: 2026-12-23T11:18:27Z, of: 3fd93bc1/7013255e }
+  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: 3fd93bc1/f847f1f2 }
+  /decisions/adr-136-records-and-analysis.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:05Z, of: 3fd93bc1/f847f1f2 }
+  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: 3fd93bc1/f847f1f2 }
+  /decisions/adr-146-one-hash-of-resource.md: { by: claude-code/claude-opus-5-6, at: 2026-12-23T11:18:27Z, of: 3fd93bc1/f847f1f2 }
 ---
 
 # ADR-151: 確定の検査と、決定の競合の扱いを決める
@@ -50,7 +50,7 @@ dependency_versions:
 
 `stale` に見直しの対象として出ている文書は、`not-reviewed` で断り、先に `review` で記録するよう案内する。見直し時期を過ぎただけ（`expired`）の文書は断らない。`resource` のファイルは、1に従う。型と、判断の結果にかかわらず同じとする。
 
-版の下書きにもこの決まりを当てるかは、版の確定を作るときに決める。
+版の下書きにもこの決まりを適用するかは、版の確定を作るときに決める。
 
 ### 3. 決定の競合は、Adaptraceが決めない
 
@@ -81,7 +81,7 @@ dependency_versions:
 ## 検討した代替案
 
 - `resource` のファイルを読めないとき、`decide` と同じく `confirm` で示して確定する：照合していない内容が固定になるので採らない。ファイルを読める人が確定すればよい
-- 見直していない文書は、警告だけにして確定する：確定した後は本文を直せず、見直しの結果を反映できないので採らない
+- 見直していない文書は、警告だけにして確定する：確定した後は本文を修正できず、見直しの結果を反映できないので採らない
 - 新しい日時の決定を、優先する決定として示す：後に記録した決定が、後に合意した決定とは限らない
 - 競合を解消する専用のコマンドを作る：`revoke` で足りる。例外の状態なので、操作を増やさない
 - `status: draft` のある文書の確定を断る：確認できることがなく、手順が1つ増えるだけである

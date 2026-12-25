@@ -290,7 +290,7 @@ adaptrace review tasks/sender.md --by human:sato
 adaptrace set tasks/sender.md --set work_state=done --by human:sato
 
 # 見直し以外で、手で本文を修正したことを記録する（--write で書き込む）
-adaptrace stamp decisions/adr-0002-ses.md --by human:sato
+adaptrace stamp requirements/security-mfa.md --by human:sato
 
 # 議事録から、決定事項・タスク・リスクの下書きを作る（--write で新しいファイルだけを作る）
 adaptrace extract meetings/2026-10-01-kickoff.md --llm "claude -p"
@@ -383,10 +383,10 @@ adaptrace today
 adaptrace config --set timezone=Asia/Tokyo
 
 # 既存の文書の本文を、隣の .body ファイルに書き出す
-adaptrace body decisions/adr-0002-ses.md --write
+adaptrace body requirements/security-mfa.md --write
 
 # 修正した .body ファイルを渡し、本文と記録を1回で書く。review でも使える（--write で書き込む）
-adaptrace stamp decisions/adr-0002-ses.md --body-file .adaptrace/decisions/adr-0002-ses.md.body --by human:sato
+adaptrace stamp requirements/security-mfa.md --body-file .adaptrace/requirements/security-mfa.md.body --by human:sato
 
 # 新しい文書を作り、resource で指すファイルのSHA-256を記録する。パスは文書からの相対パスで書く（--write で作成する）
 adaptrace new baselines/schedule --type "Schedule Baseline" --title "スケジュールのベースライン" --set resource=../../pm/schedule.mpp --files

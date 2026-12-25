@@ -292,7 +292,7 @@ adaptrace review tasks/sender.md --by human:sato
 adaptrace set tasks/sender.md --set work_state=done --by human:sato
 
 # Record that you edited the body by hand, other than in a review (--write writes it)
-adaptrace stamp decisions/adr-0002-ses.md --by human:sato
+adaptrace stamp requirements/security-mfa.md --by human:sato
 
 # Draft decisions, tasks and risks from meeting minutes (--write creates the new files only)
 adaptrace extract meetings/2026-10-01-kickoff.md --llm "claude -p"
@@ -385,10 +385,10 @@ adaptrace today
 adaptrace config --set timezone=Asia/Tokyo
 
 # Write the body of an existing document to a .body file beside it
-adaptrace body decisions/adr-0002-ses.md --write
+adaptrace body requirements/security-mfa.md --write
 
 # Pass the edited .body file, and write the body and the record at once; review takes it too (--write writes it)
-adaptrace stamp decisions/adr-0002-ses.md --body-file .adaptrace/decisions/adr-0002-ses.md.body --by human:sato
+adaptrace stamp requirements/security-mfa.md --body-file .adaptrace/requirements/security-mfa.md.body --by human:sato
 
 # Create a new document and record the SHA-256 of the file its resource names; the path is relative to the document (--write creates it)
 adaptrace new baselines/schedule --type "Schedule Baseline" --title "Schedule baseline" --set resource=../../pm/schedule.mpp --files

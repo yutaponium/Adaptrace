@@ -708,3 +708,88 @@ test("a preview of one among 1000 documents is planned within 3 seconds", async 
   expect(plan.effects.toReview.length).toBeGreaterThan(3);
   expect(took).toBeLessThan(3000);
 });
+
+test("a file that sources names too is as it was recorded there", async () => {
+  const sha256 = "0".repeat(64);
+  const dir = await bundleOf(
+    {
+      [T]: {
+        ...record,
+        resource: "./a.txt",
+        sources: [{ title: "a", resource: "./a.txt", sha256 }],
+      },
+    },
+    { "d/a.txt": "one\n" },
+  );
+  expect(await toReview(dir)).toEqual([T]);
+  await refuses(dir, ["unrecorded-change"]);
+  await runs(
+    `adaptrace review ${T} --files --meaning-changed --by <you> --bundle ${dir}`,
+  );
+  expect((await finalize(dir, [...ACCEPTED, ...later()])).code).toBe(0);
+});
+
+test("a dependency between two that are replaced is not left out", async () => {
+  const dir = await bundleOf({
+    [T]: { ...record, supersedes: ["/d/a.md", "/d/b.md"] },
+    "d/a.md": {
+      ...record,
+      ...fin(),
+      depends_on: ["/d/b.md", "/d/item.md"],
+    },
+    "d/b.md": { ...record, ...fin() },
+    "d/item.md": item,
+  });
+  const { json } = await finalize(dir);
+  expect(json.leftOut).toEqual([
+    { path: "d/a.md", key: "depends_on", dependency: "d/item.md" },
+  ]);
+});
+
+test("what replaced a target is offered only where link takes it", async () => {
+  const replaced = { ...record, supersedes: "/d/a.md" };
+  const by = { ...replaced, ...fin({ supersedes: "/d/a.md" }) };
+  const cases: [Frontmatter, string[], boolean][] = [
+    [by, ["/d/a.md"], true],
+    [by, ["/d/a.md", "/d/b.md"], false],
+    [{ ...by, ...off }, ["/d/a.md"], false],
+  ];
+  for (const [b, supersedes, offered] of cases) {
+    const dir = await bundleOf({
+      [T]: { ...record, supersedes },
+      "d/a.md": { ...record, ...fin() },
+      "d/b.md": b,
+    });
+    const { json } = await refuses(dir, [
+      offered ? "phase-ask-person" : "phase-not-allowed",
+    ]);
+    const { message, command } = json.refused[0];
+    expect(message.includes("--add")).toBe(offered);
+    await runs(
+      command ?? /adaptrace link .*? --bundle [^\s;]+/.exec(message)?.[0] ?? "",
+    );
+  }
+});
+
+test("two that replaced each other do not hang it", async () => {
+  const each = (o: string) => ({
+    ...record,
+    supersedes: o,
+    ...fin({ supersedes: o }),
+  });
+  const dir = await bundleOf({
+    [T]: { ...record, supersedes: "/d/a.md" },
+    "d/a.md": each("/d/b.md"),
+    "d/b.md": each("/d/a.md"),
+  });
+  const { code, json } = await finalize(dir);
+  expect(code).not.toBe(0);
+  expect(json.refused.length).toBeGreaterThan(0);
+});
+
+test("a document with no type is told so", async () => {
+  const dir = await bundleOf({ [T]: { type: undefined } });
+  const { json, err } = await finalize(dir);
+  expect(json.refused[0].code).not.toBe("usage");
+  expect(err).not.toContain("undefined");
+});

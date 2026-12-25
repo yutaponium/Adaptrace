@@ -93,11 +93,12 @@ export function planFinalize(
 ): FinalizeChange | Failure {
   // What the command line alone tells comes first (ADR-095).
   const type = bundle.concepts.get(path)?.frontmatter.type;
+  const typed = typeof type === "string";
   const state = options.state?.trim();
   if (state !== undefined && (state === "" || isNullText(state))) {
     return usageError("--decision-state must not be empty");
   }
-  if (DECIDED_TYPES.includes(type) !== (state !== undefined)) {
+  if (typed && DECIDED_TYPES.includes(type) !== (state !== undefined)) {
     return usageError(
       state === undefined
         ? `to finalize a ${type}, give --decision-state: what was decided, such as accepted or rejected`
@@ -128,7 +129,7 @@ export function planFinalize(
   const fm = parsed.frontmatter;
   const outcome = state === undefined ? "approved" : outcomeIn(bundle, state);
   if (state !== undefined && outcome !== "approved" && outcome !== "rejected") {
-    return notFinal(bundle, path, state, outcome === "deferred");
+    return notFinal(bundle, path, state, outcome, options.created === true);
   }
   const rejected = outcome === "rejected";
   const agreement = agreementOf(bundle, path, options, "document");
@@ -253,6 +254,11 @@ export function newFinalized(
       "with --finalize, give decision_state with --decision-state, not with --set",
     );
   }
+  if (Object.hasOwn(given, "status") && given.status !== "draft") {
+    return usageError(
+      "new --finalize does not take status: finalize is what makes the document fixed",
+    );
+  }
   const drafted = newDocument(bundle, { ...input, files: "any" });
   if ("error" in drafted) return drafted;
   const { path, content } = drafted.proposal;
@@ -297,8 +303,20 @@ function notFinal(
   bundle: Bundle,
   path: string,
   state: string,
-  deferred: boolean,
+  outcome: string,
+  created: boolean,
 ): Failure {
+  const deferred = outcome === "deferred";
+  if (created) {
+    // There is no document yet for a command to change.
+    const draft = `to make it as a draft, leave out --finalize and give --set ${word(`decision_state=${state}`)}`;
+    return {
+      ...why("decision-not-final", path, null),
+      error: deferred
+        ? `${path}: '${state}' means that it is not decided yet; ${draft}`
+        : `${path}: '${state}' does not mean approved or rejected; give a value that does, or list this one in decision_states of adaptrace.yml if it means one; ${draft}`,
+    };
+  }
   const command = `adaptrace set ${word(path)} --set ${word(`decision_state=${state}`)} --by <you> --bundle ${word(bundle.root)}`;
   return {
     ...why("decision-not-final", path, deferred ? command : null),
@@ -360,8 +378,12 @@ function unrecorded(bundle: Bundle, concept: Concept): Failure | null {
 // compared (ADR-151): one without a hash gets one with the finalize.
 function unreadFile(bundle: Bundle, concept: Concept): Failure | null {
   const { path } = concept;
-  const { raw, file, sha256 } = resourceRecord(bundle, concept);
+  const { raw, file } = resourceRecord(bundle, concept);
   if (file === null) return null;
+  // One that sources names too may have its hash there alone.
+  const sha256 =
+    localResources(bundle, concept).find((r) => r.file === file)?.recorded ??
+    null;
   const now = fileSha256(file);
   if (now === null) {
     return {
@@ -465,8 +487,8 @@ function leftOutOf(
       targetsOf(after, from, key)
         .filter((t) => {
           const to = leads(t);
-          // One on what is replaced with it leads here.
-          return to !== path && !has.has(to);
+          // One on what is replaced with it is retired by it too.
+          return to !== path && !supersedes.includes(to) && !has.has(to);
         })
         .map((dependency) => ({ path: old, key, dependency })),
     );

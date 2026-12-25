@@ -261,15 +261,15 @@ function refusedTarget(
   if (!rejected && is.class === "record" && ended) {
     const by = is.reason === "superseded" ? replacedBy(target) : null;
     // Several: which one holds is not decided yet.
-    const one = by !== null && s.lc.bundle.concepts.has(by) ? by : null;
+    const one = by !== null && by !== s.path && mayName(s, key, by) ? by : null;
     return refuse(
       s.path,
       `cannot ${VERBS[key]} ${at}, which is ${by === null ? state : `replaced by ${by}`}`,
-      one === null || one === s.path
+      one === null
         ? out
-        : {
-            next: `if it is to ${VERBS[key]} ${one} instead, review it against that and name it with ${command(s, "link", `--remove ${word(`${key}=${pathTo(at)}`)} --add ${word(`${key}=${pathTo(one)}`)}`)}; if not, take it out of ${key}, or cancel this one`,
-          },
+        : askPerson(
+            `if it is to ${VERBS[key]} ${one} instead, review it against that and name it with ${command(s, "link", `--remove ${word(`${key}=${pathTo(at)}`)} --add ${word(`${key}=${pathTo(one)}`)}`)}; if not, take it out of ${key}, or cancel this one`,
+          ),
     );
   }
   const no = rejected
@@ -288,6 +288,26 @@ function refusedTarget(
     };
   }
   return key === "supersedes" ? versionReplaced(s, at) : null;
+}
+// Whether `target` may take the place of one that is out of effect: not when
+// it is named already, which link refuses as well.
+function mayName(
+  s: Subject,
+  key: "supersedes" | "amends",
+  target: string,
+): boolean {
+  const named = (dependencyTargets(s.fm[key]) ?? []).some(
+    (v) => documentAt(s.lc.bundle, v, s.path) === target,
+  );
+  const fm = s.lc.bundle.concepts.get(target)?.frontmatter;
+  const is = phaseOf(s.lc, target);
+  if (named || fm === undefined || !is.ok) return false;
+  // Not refusedTarget(): two that replace each other would not end.
+  const rule = key === "amends" ? "amend-target" : "supersede-target";
+  return (
+    RULES[rule]({ lc: s.lc, path: target, fm, is }).verdict === "allowed" &&
+    (key === "amends" || versionReplaced(s, target) === null)
+  );
 }
 const VERBS = { supersedes: "replace", amends: "amend" } as const;
 
@@ -464,7 +484,7 @@ const RULES: {
 
   finalize(s) {
     if (s.is.class === "living") {
-      const why = `a ${s.fm.type} is not finalized, but edited as it is`;
+      const why = `${kindOf(s)} is not finalized, but edited as it is`;
       return has(s.fm.finalized)
         ? refuse(s.path, why, byHand(s))
         : s.is.phase === "draft"
@@ -492,7 +512,7 @@ const RULES: {
           });
     }
     if (s.is.class === "living") {
-      return refuse(s.path, `a ${s.fm.type} is not revoked`, byHand(s));
+      return refuse(s.path, `${kindOf(s)} is not revoked`, byHand(s));
     }
     if (s.is.phase === "fixed" || s.is.reason === "cancelled") return allowed();
     if (s.is.reason === "superseded") {
@@ -559,6 +579,8 @@ const RULES: {
   },
 };
 
+const kindOf = (s: Subject): string =>
+  typeof s.fm.type === "string" ? `a ${s.fm.type}` : "a document with no type";
 const has = (v: unknown) => v !== undefined && v !== null;
 const isChange = (key: string) => key === "supersedes" || key === "amends";
 const isRequest = (fm: Frontmatter) => fm.type === "Change Request";

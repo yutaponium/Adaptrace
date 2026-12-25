@@ -1,4 +1,4 @@
-import { afterEach, expect, mock, spyOn, test } from "bun:test";
+import { afterAll, afterEach, expect, mock, spyOn, test } from "bun:test";
 import {
   cp,
   mkdir,
@@ -820,6 +820,15 @@ const made = (dir: string, type: string, more: string[] = []) =>
     ...["new", "x/a", "--bundle", dir, "--type", type, "--title", "決定"],
     ...["--at", "2026-11-28T10:00:00+09:00", ...more],
   ]);
+const copies: string[] = [];
+async function kept(): Promise<string> {
+  const dir = await copy();
+  copies.push(dir);
+  return dir;
+}
+afterAll(async () => {
+  for (const d of copies) await rm(d, { recursive: true, force: true });
+});
 const FINAL = ["--finalize", "--by", "human:sato"];
 
 test("new --finalize makes what new and then finalize make", async () => {
@@ -830,7 +839,7 @@ test("new --finalize makes what new and then finalize make", async () => {
     ["Evidence", ["resource=./a.txt"], []],
   ];
   for (const [type, set, more] of cases) {
-    const [one, two] = [await copy(), await copy()];
+    const [one, two] = [await kept(), await kept()];
     for (const dir of [one, two]) {
       await mkdir(join(dir, "x"));
       await writeFile(join(dir, "x/a.txt"), "one\n");
@@ -862,7 +871,7 @@ test("new --finalize makes what new and then finalize make", async () => {
 });
 
 test("new --finalize refuses what is to be a draft first, and says how", async () => {
-  const dir = await copy();
+  const dir = await kept();
   const accepted = ["--decision-state", "accepted"];
   const cases: [string, string[], string][] = [
     ["Decision", [...accepted, "--set", `supersedes=${CALL}`], "supersedes"],
@@ -872,6 +881,7 @@ test("new --finalize refuses what is to be a draft first, and says how", async (
     ["Decision", [], "--decision-state"],
     ["Meeting", accepted, "--decision-state"],
     ["Meeting", ["--set", "snapshot=x"], "snapshot"],
+    ["Meeting", ["--set", "status=deprecated"], "does not take status"],
   ];
   for (const [type, more, message] of cases) {
     const { code, json } = await made(dir, type, [...FINAL, ...more]);
@@ -881,7 +891,14 @@ test("new --finalize refuses what is to be a draft first, and says how", async (
   const waits = await made(dir, "Decision", [
     ...[...FINAL, "--decision-state", "deferred", "--write"],
   ]);
-  expect(waits.json.refused[0].code).toBe("decision-not-final");
+  expect(waits.json.refused[0]).toMatchObject({
+    code: "decision-not-final",
+    // There is no document for one to change.
+    command: null,
+  });
+  expect(waits.json.refused[0].message).toContain(
+    "leave out --finalize and give --set decision_state=deferred",
+  );
   const none = await made(dir, "Evidence", [
     ...[...FINAL, "--set", "resource=./none.txt", "--write"],
   ]);
