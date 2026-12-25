@@ -17,7 +17,7 @@ import {
   targetsOf,
 } from "../core/lifecycle";
 import { pathTo } from "../core/links";
-import { type Competing, competingOf } from "../core/look";
+import { type Competing, competingOf, endsOf } from "../core/look";
 import { type Effects, effectsOf } from "./effects";
 import { planRevoke } from "./revoke";
 import { planSet } from "./set";
@@ -60,7 +60,18 @@ export interface CompetingShown extends Omit<Competing, "candidates"> {
 
 // Of the document that competes and of the one it is about alike.
 export function competingShown(bundle: Bundle, path: string): CompetingShown[] {
-  return competingOf(lifecycle(bundle))
+  const lc = lifecycle(bundle);
+  return competingOf(lc)
+    .map((c) => {
+      if (c.kind === "replaced-twice") return c;
+      // What replaced one of them since is the decision in effect: a person may
+      // want that one.
+      const ends = [...endsOf(lc, c.candidates)].filter(
+        (p) => !lc.facts.get(p)?.cancelled,
+      );
+      const candidates = [...new Set([...c.candidates, ...ends])].sort();
+      return { ...c, candidates };
+    })
     .filter((c) => c.of === path || c.candidates.includes(path))
     .map((c) => {
       const none = settling(bundle, c.candidates, []);
@@ -82,7 +93,10 @@ export function competingShown(bundle: Bundle, path: string): CompetingShown[] {
                 ...none,
                 commands: [
                   ...none.commands,
-                  ...again(bundle, c.of, p, none.revoked),
+                  // What it is to replace is not known until they can be.
+                  ...(none.problem === null
+                    ? again(bundle, p, none.revoked)
+                    : []),
                 ],
               },
         })),
@@ -189,36 +203,44 @@ function revokedIn(
 }
 
 // The commands that make the decision `path` again, in place of what is in
-// effect of what it and the one revoked before it had replaced, amending what
-// it amended.
+// effect of what it had replaced, and what those that are revoked had before
+// it, amending what it amended.
 function again(
   bundle: Bundle,
-  of: string,
   path: string,
   revoked: readonly string[],
 ): string[] {
   const steps = revokeSteps(lifecycle(bundle), revoked);
   const { after } = revokedIn(bundle, steps);
   const lc = lifecycle(after);
-  const named = (paths: string[], key: "supersedes" | "amends") =>
-    paths
-      .flatMap((p) => {
-        const concept = after.concepts.get(p);
-        return concept === undefined ? [] : targetsOf(after, concept, key);
-      })
-      .filter((p) => {
-        const as = key === "supersedes" ? "supersede-target" : "amend-target";
-        return judge(lc, p, as).verdict !== "refused";
-      })
-      .map((p) => `${key}=${pathTo(p)}`);
-  const sets = [...named([path, of], "supersedes"), ...named([path], "amends")];
+  const targets = (p: string, key: "supersedes" | "amends") => {
+    const concept = after.concepts.get(p);
+    return concept === undefined ? [] : targetsOf(after, concept, key);
+  };
+  const old = new Set<string>();
+  const passed = new Set([path]);
+  const left = [path];
+  for (let at = left.pop(); at !== undefined; at = left.pop()) {
+    for (const p of targets(at, "supersedes")) {
+      if (passed.has(p)) continue;
+      passed.add(p);
+      if (judge(lc, p, "supersede-target").verdict !== "refused") old.add(p);
+      else if (lc.facts.get(p)?.revoked) left.push(p);
+    }
+  }
+  const sets = [
+    ...[...old].sort().map((p) => `supersedes=${pathTo(p)}`),
+    ...targets(path, "amends")
+      .filter((p) => judge(lc, p, "amend-target").verdict !== "refused")
+      .map((p) => `amends=${pathTo(p)}`),
+  ];
   const type = String(bundle.concepts.get(path)?.frontmatter.type);
   const decided = type === "Decision" || type === "Approval";
   const root = `--by <you> --bundle ${word(bundle.root)}`;
   return [
     [
       `adaptrace new <path> --type ${word(type)} --title <title>`,
-      ...[...new Set(sets)].map((s) => `--set ${word(s)}`),
+      ...sets.map((s) => `--set ${word(s)}`),
       `--body-file <file> ${root}`,
     ].join(" "),
     `adaptrace finalize <path> ${decided ? "--decision-state <state> " : ""}${root}`,

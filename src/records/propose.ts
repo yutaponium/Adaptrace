@@ -79,7 +79,16 @@ export function proposeFiles(
     (i) =>
       !nowKeys.has(key(i)) && (i.code !== COMPETING_CODE || grown.has(i.file)),
   );
-  const resolvedIssues = now.filter((i) => !afterKeys.has(key(i)));
+  // With a candidate less, the same competition is told in other words.
+  const kindOf = (i: Issue) => `${i.file}|${i.message.split(":")[0]}`;
+  const left = new Set(
+    after.filter((i) => i.code === COMPETING_CODE).map(kindOf),
+  );
+  const resolvedIssues = now.filter(
+    (i) =>
+      !afterKeys.has(key(i)) &&
+      (i.code !== COMPETING_CODE || !left.has(kindOf(i))),
+  );
   return {
     proposals: files.map((f) => ({
       path: f.path,

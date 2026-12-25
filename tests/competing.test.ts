@@ -10,6 +10,8 @@ import { loadBundle } from "../src/core/bundle";
 import type { Frontmatter } from "../src/core/frontmatter";
 import { lifecycle } from "../src/core/lifecycle";
 import { competingFor } from "../src/core/look";
+import { proposeFiles } from "../src/records/propose";
+import { planRevoke } from "../src/records/revoke";
 import { asked, printed, tools } from "./ask";
 import { hashRecords } from "./hashed";
 import { kit, phaseIn, read, runs } from "./settled";
@@ -396,4 +398,56 @@ test("assess leaves what rests on them to a person, with all of them", async () 
   const llm = await asked([...args, "--llm", "false", "--by", "human:sato"]);
   expect(JSON.stringify(llm.json)).toContain("which compete");
   expect(llm.code).toBe(0);
+});
+
+test("what replaced a candidate since can be made again as well", async () => {
+  const docs = {
+    "p.md": { ...BASE, ...fin() },
+    "a.md": { ...BASE, ...fin({ revoked: { ...stamp(11), reason: "x" } }) },
+    "c.md": did({ supersedes: ["/a.md", "/p.md"] }),
+    "d.md": did({ supersedes: "/c.md" }),
+  };
+  const dir = await bundleOf(docs);
+  const { competing } = await show(dir, "d.md");
+  expect(competing).toEqual((await show(dir, "a.md")).competing);
+  const d = competing[0].candidates[1];
+  expect([d.path, d.phase]).toEqual(["d.md", "fixed"]);
+  expect(d.toKeep.commands[2]).toContain("--set supersedes=/p.md");
+  for (const command of d.toKeep.commands) {
+    await runs(filled(dir, command).replaceAll("decisions/new.md", "new.md"));
+  }
+  expect(await errorsIn(dir)).toEqual([]);
+  expect(await phaseIn(dir, "p.md")).toBe("superseded");
+});
+
+test("no new decision is told while what it is to replace is not known", async () => {
+  const dir = await bundleOf({
+    "a.md": { ...BASE, ...fin({ revoked: { ...stamp(11), reason: "x" } }) },
+    "p.md": { ...BASE, ...fin() },
+    "c.md": did({ supersedes: ["/a.md", "/p.md"] }),
+  });
+  const c = read(dir, "c.md");
+  writeFileSync(
+    join(dir, "c.md"),
+    c.replace(/^content_sha256:.*\n( .*\n)*/m, ""),
+  );
+  const { toKeep } = (await show(dir, "a.md")).competing[0].candidates[0];
+  expect(toKeep.problem).toContain("content_sha256");
+  expect(toKeep.commands.join("\n")).not.toContain("adaptrace new");
+});
+
+test("one candidate less is not told as resolved", async () => {
+  const dir = await copyOf("replaced-three-times");
+  const bundle = await loadBundle(dir);
+  const write = async (path: string) => {
+    const change = planRevoke(bundle, path, (p) => read(dir, p), stamp(20), {
+      reason: "x",
+      given: true,
+    });
+    if ("error" in change) throw new Error(change.error);
+    return proposeFiles(bundle, [change, ...change.copies]);
+  };
+  const proposed = await write(D);
+  const codes = proposed.resolvedIssues.map((i) => i.code);
+  expect(codes).not.toContain("competing-decisions");
 });

@@ -779,7 +779,7 @@ export function competingOf(lc: Lifecycle): readonly Competing[] {
   return known;
 }
 // Where the replacements of `paths` lead in the end.
-function endsOf(lc: Lifecycle, paths: readonly string[]): Set<string> {
+export function endsOf(lc: Lifecycle, paths: readonly string[]): Set<string> {
   const ends = new Set<string>();
   const seen = new Set<string>();
   const left = [...paths];
