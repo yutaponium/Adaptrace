@@ -158,6 +158,8 @@ export interface NewDocument {
   proposal: Proposal;
   frontmatter: Record<string, unknown>;
   missingRecommended: Issue[];
+  // What a person is to know before the write: with a finalize alone.
+  confirm?: string[];
 }
 
 // A new concept document, for propose_document (MCP) and new (CLI): its

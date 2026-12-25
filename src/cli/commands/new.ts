@@ -1,13 +1,18 @@
 import { readFile, rmdir, unlink } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import pkg from "../../../package.json";
-import { type Refusal, refusal, withRefused } from "../../checks/refusal";
+import {
+  type Failure,
+  type Refusal,
+  refusal,
+  withRefused,
+} from "../../checks/refusal";
 import type { Issue } from "../../checks/validate";
 import { changedMessage, createNew } from "../../checks/write-check";
 import { bundleTimeZone } from "../../core/config";
 import { timeOf } from "../../core/stamps";
 import { newFinalized } from "../../records/finalize";
-import type { Proposal } from "../../records/propose";
+import type { NewDocument, Proposal } from "../../records/propose";
 import { conceptPath, newDocument } from "../../records/propose";
 import {
   atOption,
@@ -111,7 +116,7 @@ export async function runNew({
     preview: values.write !== true,
     files: values.files === true,
   };
-  const drafted = finalize
+  const drafted: NewDocument | Failure = finalize
     ? newFinalized(bundle, input, {
         state: values["decision-state"],
         agreedBy: values["agreed-by"],
@@ -185,6 +190,7 @@ export async function runNew({
   const result = {
     ...proposal,
     missingRecommended: drafted.missingRecommended,
+    ...(drafted.confirm === undefined ? {} : { confirm: drafted.confirm }),
     writeError,
   };
   console.log(
@@ -197,6 +203,8 @@ export async function runNew({
 
 export interface NewResult extends Proposal {
   missingRecommended: Issue[];
+  // With --finalize alone.
+  confirm?: string[];
   writeError: string | null;
 }
 
@@ -229,6 +237,9 @@ export function formatNew(
       "Recommended keys missing",
       ...result.missingRecommended.map(issue),
     );
+  }
+  if (result.confirm !== undefined && result.confirm.length > 0) {
+    lines.push("", "Confirm", ...result.confirm.map((what) => `  ${what}`));
   }
   const elsewhere = result.newIssues.filter((i) => i.file !== result.path);
   if (elsewhere.length > 0) {

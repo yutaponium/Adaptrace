@@ -252,15 +252,13 @@ export function resourceDocument(
   if (raw === null) return null;
   const local = localPath(bundle, concept, raw);
   if (local !== null) return documentFile(bundle, local);
-  const path = resolvePath(raw, concept.path);
-  if (path === null || path === "") return null;
-  return (
-    [path, `${path}.md`].find(
-      (p) =>
-        documentFile(bundle, join(resolve(bundle.root), p)) !== null &&
-        existsSync(join(bundle.root, p)),
-    ) ?? null
-  );
+  const path = raw.startsWith("/") ? resolvePath(raw, concept.path) : null;
+  if (path === null) return null;
+  const file = join(resolve(bundle.root), path);
+  // One new --finalize makes is not on disk yet.
+  return bundle.concepts.has(path) || existsSync(file)
+    ? documentFile(bundle, file)
+    : null;
 }
 
 function markdownIn(root: string, file: string): string | null {

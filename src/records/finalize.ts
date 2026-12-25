@@ -242,6 +242,7 @@ export function planFinalize(
 
 export interface NewFinalized extends NewDocument {
   finalized: Finalized;
+  confirm: string[];
 }
 
 // new --finalize: a document made and finalized in one write, as new and then
@@ -297,6 +298,7 @@ export function newFinalized(
         change.decisionState === null || !i.message.includes("decision_state"),
     ),
     finalized: change.finalized,
+    confirm: change.confirm,
   };
 }
 

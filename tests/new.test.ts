@@ -903,13 +903,19 @@ test("new --finalize refuses what is to be a draft first, and says how", async (
     ...[...FINAL, "--set", "resource=./none.txt", "--write"],
   ]);
   expect(none.json.refused[0].code).toBe("unreadable-file");
-  const inside = await made(dir, "Evidence", [
-    ...[...FINAL, "--set", "resource=../log.md", "--write"],
-  ]);
-  expect(inside.json.refused[0]).toMatchObject({
-    code: "resource-in-bundle",
-    command: null,
-  });
+  for (const inside of ["../log.md", "./a.md", "/x/a.md"]) {
+    const { json } = await made(dir, "Evidence", [
+      ...[...FINAL, "--set", `resource=${inside}`, "--write"],
+    ]);
+    expect(json.refused[0]).toMatchObject({
+      code: "resource-in-bundle",
+      command: null,
+    });
+  }
+  // What cannot be added after is told in the preview.
+  const lacks = await made(dir, "Decision", [...FINAL, ...accepted]);
+  expect(lacks.json.confirm[0]).toContain("--agreed-by, --agreed-at, --basis");
+  expect((await made(dir, "Meeting", FINAL)).json.confirm).toEqual([]);
   expect(await stat(join(dir, "x")).catch(() => null)).toBeNull();
   // Who records it is not guessed.
   const nobody = await made(dir, "Meeting", ["--finalize"]);
