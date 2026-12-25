@@ -7,6 +7,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -886,4 +887,25 @@ test("a resource that names a document of the bundle is refused", async () => {
 
   for (const resource of ["./a.txt", "./b.bin", "../../outside.md"])
     expect((await finalize(await names(resource))).code).toBe(0);
+});
+
+test("a link that leads to a document of the bundle is seen through", async () => {
+  const old = { "d/old.md": { ...record, ...fin() } };
+  // The bundle through a link, with the file by its real path.
+  const real = await bundleOf({ [T]: record, ...old });
+  const linked = await bundleOf({
+    [T]: { ...record, resource: `file://${real}/d/old.md` },
+    ...old,
+  });
+  writeFileSync(join(real, T), read(linked));
+  const link = join(root, "link");
+  symlinkSync(real, link);
+  await refuses(link, ["resource-in-bundle"]);
+  // A link outside that leads back in, whatever its name.
+  const dir = await bundleOf({
+    [T]: { ...record, resource: "../../back.txt" },
+    ...old,
+  });
+  symlinkSync(join(dir, "d/old.md"), join(root, "back.txt"));
+  await refuses(dir, ["resource-in-bundle"]);
 });

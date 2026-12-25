@@ -12,6 +12,7 @@ import {
   constants,
   openSync,
   readSync,
+  realpathSync,
   statSync,
 } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
@@ -228,10 +229,24 @@ export function resourceRecord(
 // one changes with no change of its content, and `resource` names none
 // (ADR-151). Text and binary files, and Markdown outside, are all right.
 export function documentFile(bundle: Bundle, file: string): string | null {
-  const path = relative(resolve(bundle.root), file).replaceAll(sep, "/");
+  const root = resolve(bundle.root);
+  // As written, and where links lead: either one is the document.
+  return markdownIn(root, file) ?? markdownIn(realOf(root), realOf(file));
+}
+
+function markdownIn(root: string, file: string): string | null {
+  const path = relative(root, file).replaceAll(sep, "/");
   return path.startsWith("../") || isAbsolute(path) || !/\.md$/i.test(path)
     ? null
     : path;
+}
+
+function realOf(path: string): string {
+  try {
+    return realpathSync(path);
+  } catch {
+    return path;
+  }
 }
 
 export interface ResourceState extends LocalResource {
