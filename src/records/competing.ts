@@ -79,7 +79,16 @@ export function competingShown(bundle: Bundle, path: string): CompetingShown[] {
     })
     .filter((c) => c.of === path || c.candidates.includes(path))
     .map((c) => {
-      const none = settling(bundle, c, c.candidates, []);
+      // The cancelled ones are no candidates of replaces-revoked, but two of
+      // them left would compete with each other (replaced-twice).
+      const cancelled = (lc.replacers.get(c.of) ?? []).filter(
+        (p) => !c.candidates.includes(p),
+      );
+      const gone = [
+        ...c.candidates,
+        ...(cancelled.length > 1 ? cancelled : []),
+      ];
+      const none = settling(bundle, c, gone.sort(), []);
       const twice = c.kind === "replaced-twice";
       return {
         kind: c.kind,
@@ -152,7 +161,7 @@ function settling(
       ? `${lost} amended one of the others, so it cannot be kept without them; keep another, or revoke them all and make the decision again in a new document`
       : (refused ??
         (still !== undefined
-          ? still.kind !== about.kind
+          ? about.kind === "replaced-twice" && still.kind !== about.kind
             ? `${about.of} was revoked as well, so nothing that replaced it can be kept as it is; take the steps told for that (replaces-revoked), which make the decision again`
             : "the decisions would compete all the same; their records replace each other, so put right by hand what was edited in finalized"
           : null));

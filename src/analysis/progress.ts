@@ -47,7 +47,7 @@ export interface ProgressItem {
   // to a draft: it cannot be reviewed until the draft is approved or
   // deprecated.
   waitsForDraft: boolean;
-  // A dependency of it leads through decisions that compete: where to, and so
+  // A dependency of it toward the change leads through decisions that compete: where to, and so
   // what it waits for, is not settled. Absent when none does.
   provisional?: true;
 }
@@ -299,8 +299,15 @@ export function progress(
     lc,
     new Set([request, ...items.map((i) => i.path)]),
   );
-  const unsettled = new Set(competing.flatMap((c) => c.dependents));
-  for (const i of items) if (unsettled.has(i.path)) i.provisional = true;
+  // Only through its dependencies toward the change, as `changed`.
+  const unsettled = new Set(competing.map((c) => c.of));
+  for (const i of items) {
+    const toward = rests.get(i.path)?.targets;
+    const leads = (states.get(i.path) ?? []).some(
+      (t) => toward?.has(t.target) && t.through.some((p) => unsettled.has(p)),
+    );
+    if (leads) i.provisional = true;
+  }
   const counts: Record<ProgressStatus, number> = {
     reviewed: 0,
     "to-review": 0,

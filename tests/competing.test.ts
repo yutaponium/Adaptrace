@@ -772,3 +772,38 @@ test("progress marks what rests on decisions that compete", async () => {
   const { text } = await printed(at);
   expect(text).toContain("where that leads is not settled");
 });
+
+test("cancelled ones that would be left to compete are revoked as well", async () => {
+  const dir = await bundleOf({
+    "a.md": { ...BASE, ...fin({ revoked: { ...stamp(11), reason: "x" } }) },
+    "b.md": did({ supersedes: "/a.md" }),
+    "c.md": { ...did({ supersedes: "/a.md" }), ...off },
+    "d.md": { ...did({ supersedes: "/a.md" }), ...off },
+  });
+  const { competing } = await show(dir, "a.md");
+  const found = competing.find(
+    (c: { kind: string }) => c.kind === "replaces-revoked",
+  );
+  expect(found.candidates.map((c: { path: string }) => c.path)).toEqual([
+    "b.md",
+  ]);
+  expect(found.candidates[0].toKeep.problem).toBeNull();
+  expect(found.toKeepNone.problem).toBeNull();
+  for (const command of found.toKeepNone.commands) await runs(command);
+  expect(await errorsIn(dir)).toEqual([]);
+});
+
+test("progress does not mark what competes apart from the change", async () => {
+  const dir = await bundleOf({
+    "cr.md": { type: "Change Request", title: "cr" },
+    "a.md": { ...BASE, ...fin() },
+    "b.md": did({ supersedes: "/a.md" }),
+    "c.md": did({ supersedes: "/a.md" }),
+    "s.md": { type: "Task", title: "s", derived_from: "/cr.md" },
+    "t.md": { type: "Task", title: "t", depends_on: ["/s.md", "/a.md"] },
+  });
+  const at = ["progress", "cr.md", "--bundle", dir];
+  const { items } = (await asked(at)).json;
+  expect(items.map((i: { path: string }) => i.path)).toEqual(["s.md", "t.md"]);
+  expect(items.some((i: { provisional?: true }) => i.provisional)).toBe(false);
+});

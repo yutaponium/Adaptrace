@@ -970,7 +970,7 @@ finalized: { supersedes: /decisions/adr-004.md, by: human:sato, at: 2026-12-22T1
   - 候補を後から置き換えた有効な文書も、`candidates` に加えます。ある決定を残すときは、その決定に置き換わった文書を取り消しません
   - `replaces-revoked` では、`toKeep.commands` は、候補を取り消し、同じ決定を新しい文書で確定する手順です。`toKeepNone` に、取り消すだけの手順を示します
 - `stale`、`impact`、`progress` のJSONは、`competing` のリストを返します。項目は `kind`、`of`、`candidates`、`dependents`（競合している文書を経由する依存元）です。なければ空のリストです。`impact` と `progress` では、範囲に関わる競合だけを示します
-- 競合が解消するまで、依存先は、パスの順で最初の候補と比べます。仮の比較なので、比べた結果に `provisional: true` を加えます。`progress` では、そのような依存先のある項目に加えます。見直しの判定と終了コードは変わりません
+- 競合が解消するまで、依存先は、パスの順で最初の候補と比べます。仮の比較なので、比べた結果に `provisional: true` を加えます。`progress` では、変更要求に向かう依存先が競合している項目に加えます。見直しの判定と終了コードは変わりません
 
 ## 影響分析（`adaptrace impact <文書>`）
 
