@@ -102,7 +102,12 @@ export function planRevoke(
     .flatMap((v) => dependencyTargets(v) ?? [])
     .flatMap((v) => documentAt(bundle, v, path) ?? []);
   const effects = effectsOf(bundle, after, path);
-  const all = copiesIn(is, [...new Set(old)].sort(), read);
+  const all = copiesIn(
+    is,
+    [...new Set(old)].sort(),
+    read,
+    "What this document did to it is taken back all the same",
+  );
   // Nothing is written where the records are broken (ADR-082), which is no
   // reason to keep in effect what was finalized by mistake.
   const broken = all.copies.flatMap(({ path: at }) => {

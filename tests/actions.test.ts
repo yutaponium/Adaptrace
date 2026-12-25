@@ -11,6 +11,7 @@ import {
   laterThan,
   OPERATIONS,
   type Operation,
+  revokeSteps,
 } from "../src/checks/actions";
 import type { Frontmatter } from "../src/core/frontmatter";
 import { type Lifecycle, lifecycleOf, phaseOf } from "../src/core/lifecycle";
@@ -916,6 +917,19 @@ describe("every answer", () => {
           expect(message).not.toContain("adaptrace supersede");
         }
     }
+  });
+
+  test("one that ended is cancelled before it is revoked", () => {
+    const old = { ...record, ...fin() };
+    const n = { ...record, ...fin({ supersedes: "/d/t.md", amends: "/x.md" }) };
+    const y = { ...record, ...fin({ supersedes: "/x.md" }) };
+    const lc = of({ [T]: old, "x.md": old, "n.md": n, "y.md": y });
+    expect(revokeSteps(lc, laterThan(lc, T))).toEqual([
+      { path: "n.md", cancel: true },
+    ]);
+    const { refusal } = ask(lc, "revoke");
+    expect(refusal?.message).toContain("cancel n.md first");
+    expect(refusal?.command).toContain("adaptrace set n.md --set status=");
   });
 
   test("what came later is told in the order to revoke it", () => {

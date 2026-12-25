@@ -209,7 +209,12 @@ export function planFinalize(
       : [
           `finalized will have no ${lacks.join(", ")}, and none can be added after; ask for what is not known, do not guess, and give it with ${lacks.map((k) => `--${k.replace("_", "-")}`).join(", ")}`,
         ];
-  const inOld = copiesIn(next, old, read);
+  const inOld = copiesIn(
+    next,
+    old,
+    read,
+    "What this document does to it is in effect all the same",
+  );
   return {
     ...main,
     finalized,

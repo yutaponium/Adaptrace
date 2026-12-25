@@ -939,7 +939,7 @@ finalized: { supersedes: /decisions/adr-004.md, by: human:sato, at: 2026-12-22T1
 
 - `--reason` is required, in one line
 - A fixed document, and one cancelled after it was finalized, can be revoked, even when changed without a record
-- It refuses a document with a later change on it: one that was replaced, or that a document in effect amends. The documents to revoke first are told, in the order to do it
+- It refuses a document with a later change on it: one that was replaced, or that a document in effect amends. The documents to revoke first are told, in the order to do it. One that is retired with the document it amends is to be cancelled before it is revoked, and that is told too
 - The old documents lose their copies. The order of the writes, and what a copy that cannot be written means, are as for `finalize`. Where the records of an old document are broken, its copies are left and `confirm` tells of it; the revoke is not refused
 - A document a person cancelled is cancelled again. To keep one that is in effect again cancelled, run `set --set status=deprecated` after the revoke. `confirm` in the preview has the command for each
 - It only shows the changes by default. `--write` applies them
@@ -958,8 +958,8 @@ When people replace the same document apart from each other and a merge brings i
 - They can be settled with one `revoke` at a time: a write that adds no candidate does not count those left as a new error
 - `show` has the same `competing` for any of the documents. The candidates are by path
   - `kind`, `of` (the document they are about) and `candidates` (those that replaced it)
-  - Each candidate has `path`, `title`, `decision_state`, and `by`, `at`, `agreed_by`, `agreed_at` and `basis` of its finalize; `null` for what is not recorded
-  - `toKeep`: how to keep that decision: `commands` (to run in this order), `kept`, `revoked`, `effects` (once the revokes are done) and `problem` (why it cannot be revoked now, or `null`). `effects` is `null` when it cannot
+  - Each candidate has `path`, `title`, `decision_state`, how it stands now (`phase`, `reason`, `replacedBy`), and `by`, `at`, `agreed_by`, `agreed_at` and `basis` of its finalize; `null` for what is not recorded
+  - `toKeep`: how to keep that decision: `commands` (to run in this order), `kept`, `revoked`, `inEffect` (whether the one kept is in effect then: `false` when it was cancelled or another replaced it since, `null` when none is kept), `effects` (once the revokes are done) and `problem` (why it cannot be revoked now, or `null`). `effects` is `null` when it cannot
   - Of `replaces-revoked`, `toKeep.commands` revokes the candidates and finalizes the same decision in a new document. `toKeepNone` only revokes them
 - The JSON of `stale`, `impact` and `progress` has the list `competing`: `kind`, `of`, `candidates` and `dependents` (the documents whose dependencies lead through it). It is empty when there are none. `impact` and `progress` have only those that touch what they report
 - Until it is settled, a dependency is compared with the first candidate by path. As that is not settled, the comparison has `provisional: true`. What is to review and the exit code do not change

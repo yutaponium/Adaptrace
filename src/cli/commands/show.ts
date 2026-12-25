@@ -1,6 +1,10 @@
 import { findConcept } from "../../core/impact";
 import { effectLines } from "../../output";
-import type { CompetingShown, Settling } from "../../records/competing";
+import type {
+  Candidate,
+  CompetingShown,
+  Settling,
+} from "../../records/competing";
 import { type Shown, showDocument } from "../../records/show";
 import {
   type Command,
@@ -61,10 +65,16 @@ export function formatShow(shown: Shown): string {
   return [...lines, "", shown.content.trimEnd()].join("\n");
 }
 
+const standing = (d: Candidate): string => {
+  if (d.phase !== "retired") return d.phase ?? "unknown";
+  const by = d.replacedBy.join(" and ");
+  return `${d.phase}: ${d.reason}${by === "" ? "" : ` by ${by}`}`;
+};
+
 // Each decision with the same items in the same order.
 function competingText(c: CompetingShown): string[] {
   const none = "not recorded";
-  const settling = (what: string, s: Settling) => [
+  const settling = (what: string, s: Settling, now = "") => [
     `    ${what}, run in this order:`,
     ...s.commands.map((command) => `      ${command}`),
     ...(s.problem === null ? [] : [`      refused now: ${s.problem}`]),
@@ -73,7 +83,10 @@ function competingText(c: CompetingShown): string[] {
       : [
           "    which leaves:",
           ...[
-            ...s.kept.map((p) => `  ${"keeps".padEnd(12)} ${p}`),
+            ...s.kept.map(
+              (p) =>
+                `  ${"keeps".padEnd(12)} ${p}${s.inEffect ? "" : `, which is not in effect (${now})`}`,
+            ),
             ...s.revoked.map((p) => `  ${"revokes".padEnd(12)} ${p}`),
             ...effectLines(s.effects),
           ].map((l) => `    ${l}`),
@@ -88,6 +101,7 @@ function competingText(c: CompetingShown): string[] {
     ...c.candidates.flatMap((d) => [
       "",
       `  ${d.path}`,
+      `    now        ${standing(d)}`,
       `    title      ${d.title ?? none}`,
       `    decision   ${d.decision_state ?? none}`,
       `    recorded   ${d.by ?? none}, ${d.at ?? none}`,
@@ -99,6 +113,7 @@ function competingText(c: CompetingShown): string[] {
           ? "to keep it"
           : "to decide the same in a new document",
         d.toKeep,
+        standing(d),
       ),
     ]),
     ...(c.toKeepNone === undefined

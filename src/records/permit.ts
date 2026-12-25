@@ -50,15 +50,15 @@ export function copiesIn(
   lc: Lifecycle,
   paths: readonly string[],
   read: (path: string) => string,
+  // What holds though a copy cannot be written.
+  holds: string,
 ): { copies: Written[]; confirm: string[] } {
   const confirm: string[] = [];
   const copies = paths.flatMap((path): Written[] => {
     const before = read(path);
     const out = withCopies(lc, path, before);
     if (!out.ok) {
-      confirm.push(
-        `${out.message}. What this document does to it is in effect all the same`,
-      );
+      confirm.push(`${out.message}. ${holds}`);
     }
     return out.ok && out.text !== before
       ? [{ path, before, text: out.text }]

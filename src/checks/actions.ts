@@ -25,7 +25,7 @@ import {
 import { canonical, recordTime, timeOf } from "../core/stamps";
 import { realDay } from "../core/time";
 import { PROPAGATING_KEYS } from "../core/version";
-import { revokeCommand, word } from "./next-command";
+import { cancelCommand, revokeCommand, word } from "./next-command";
 import { type Refusal, type RefusalCode, refusal } from "./refusal";
 import { refusedKey } from "./set-keys";
 
@@ -250,6 +250,39 @@ export function laterThan(lc: Lifecycle, path: string): string[] {
   };
   visit(path);
   return out;
+}
+
+export interface RevokeStep {
+  path: string;
+  // It is retired with the document it amends by then, which is not revoked:
+  // it is cancelled first, so that it does not come back with that one.
+  cancel: boolean;
+}
+// How to revoke `paths`, in this order.
+export function revokeSteps(
+  lc: Lifecycle,
+  paths: readonly string[],
+): RevokeStep[] {
+  const gone = new Set<string>();
+  const ended = (path: string) => {
+    if (lc.facts.get(path)?.cancelled) return false;
+    const passed = new Set([path]);
+    let at = lc.facts.get(path)?.amends ?? null;
+    while (at !== null && !passed.has(at)) {
+      passed.add(at);
+      const f = lc.facts.get(at);
+      const by = lc.replacers.get(at) ?? [];
+      if (f?.revoked || f?.cancelled || gone.has(at)) return true;
+      if (by.some((r) => !gone.has(r))) return true;
+      at = f?.amends ?? null;
+    }
+    return false;
+  };
+  return paths.map((path) => {
+    const step = { path, cancel: ended(path) };
+    gone.add(path);
+    return step;
+  });
 }
 
 function refusedTarget(
@@ -658,13 +691,26 @@ function command(s: Subject, verb: string, rest: string): string {
   return `adaptrace ${verb} ${word(s.path)} ${rest}${rest === "" ? "" : " "}--by <you> --bundle ${word(s.lc.bundle.root)}`;
 }
 const revokeFirst = (s: Subject, later: readonly string[]): Next => {
-  const [only, ...rest] = later;
-  return only !== undefined && rest.length === 0
-    ? {
-        next: `revoke ${only} first`,
-        command: revokeCommand(s.lc.bundle.root, only),
-      }
-    : { next: `revoke these first, in this order: ${later.join(", ")}` };
+  const steps = revokeSteps(s.lc, later);
+  const { root } = s.lc.bundle;
+  const [only, ...rest] = steps;
+  if (only !== undefined && rest.length === 0) {
+    return only.cancel
+      ? {
+          next: `cancel ${only.path} first, which is retired with the document it amends, and then revoke it`,
+          command: cancelCommand(root, only.path),
+        }
+      : {
+          next: `revoke ${only.path} first`,
+          command: revokeCommand(root, only.path),
+        };
+  }
+  const told = steps.map((step) =>
+    step.cancel
+      ? `${step.path} (cancel it before that: it is retired with the document it amends)`
+      : step.path,
+  );
+  return { next: `revoke these first, in this order: ${told.join(", ")}` };
 };
 const unsetStatus = (s: Subject): Next => ({
   next: "take its status out",

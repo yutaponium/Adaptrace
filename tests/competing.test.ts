@@ -13,7 +13,7 @@ import { competingFor } from "../src/core/look";
 import { asked, printed, tools } from "./ask";
 import { hashRecords } from "./hashed";
 import { kit, phaseIn, read, runs } from "./settled";
-import { fin, item, record, stamp } from "./states";
+import { fin, item, off, record, stamp } from "./states";
 
 const { root, bundleOf } = kit("competing");
 const [A, B, C, D, E] = ["a", "b", "c", "d", "e"].map(
@@ -281,4 +281,44 @@ test("one that replaced its rival too cannot be kept by a revoke", async () => {
   const e = candidates.find((x: { path: string }) => x.path === "e.md");
   expect(e.toKeep.kept).toEqual([]);
   expect(e.toKeep.problem).toContain("cannot be kept");
+});
+
+test("one retired with what it amends is cancelled before it is revoked", async () => {
+  const dir = await bundleOf({
+    "t.md": { ...BASE, ...fin() },
+    "x.md": { ...BASE, ...fin() },
+    "n.md": did({ supersedes: "/t.md", amends: "/x.md" }),
+    "c.md": did({ supersedes: "/t.md" }),
+    "y.md": did({ supersedes: "/x.md" }),
+  });
+  const { candidates } = (await show(dir, "t.md")).competing[0];
+  const [c, n] = candidates;
+  expect([c.path, c.toKeep.problem, c.toKeep.inEffect]).toEqual([
+    "c.md",
+    null,
+    true,
+  ]);
+  expect([n.reason, n.toKeep.inEffect]).toEqual(["ended", false]);
+  for (const command of c.toKeep.commands) await runs(command);
+  expect(competingFor(lifecycle(await loadBundle(dir)))).toEqual([]);
+  expect(await phaseIn(dir, "n.md")).toBe("revoked");
+});
+
+test("a candidate that is not in effect is told so", async () => {
+  const dir = await bundleOf({
+    "o.md": { ...BASE, ...fin() },
+    "b.md": { ...did({ supersedes: "/o.md" }), ...off },
+    "c.md": did({ supersedes: "/o.md" }),
+    "d.md": did({ supersedes: "/c.md" }),
+  });
+  const { candidates } = (await show(dir, "o.md")).competing[0];
+  expect(candidates).toMatchObject([
+    { phase: "retired", reason: "cancelled", toKeep: { inEffect: false } },
+    { reason: "superseded", replacedBy: ["d.md"], toKeep: { inEffect: false } },
+  ]);
+  const { text } = await printed(["show", "o.md", "--bundle", dir]);
+  expect(text).toContain("b.md, which is not in effect (retired: cancelled)");
+  expect(text).toContain(
+    "c.md, which is not in effect (retired: superseded by d.md)",
+  );
 });
