@@ -108,7 +108,7 @@ The project was formerly named "Accordant". It was renamed before publication be
 An ADR (architecture decision record) is a format for recording design decisions.
 Types are not fixed: each project can add its own, following OKF's approach.
 
-Progress (`in_progress` and so on) is written in `state`.
+The progress of work (`in_progress` and so on) is written in `work_state`, and the state of a decision (`accepted` and so on) in `decision_state`.
 `status` is used only for the OKF lifecycle (`draft` / `stable` / `deprecated`).
 The last update is recorded in OKF 0.2's `generated: { by, at }`. `generated` moves forward only when the content changes, such as the body, the title or the dependencies.
 The date and time a document was created, and the date and time anything in it last changed, are recorded in `created` and `modified`.
@@ -124,7 +124,8 @@ Dependencies are written as keys in a document's frontmatter. In the table, "the
 | `derived_from` | This document was derived from the target document | When the target document changes, review this document |
 | `satisfies` | This document satisfies the target document (a requirement, for example) | When the target document changes, review this document |
 | `blocks` | The target document cannot proceed until this document is done | When this document is late, the target document is affected |
-| `supersedes` | This document replaces the target document | The target document is no longer valid |
+| `supersedes` | This document replaces the target document | Once this document is finalized, the target document is no longer valid |
+| `amends` | This document amends part of the target document | Once this document is finalized, the target document is read together with it |
 | `changes` | This change request changes the target document | Not passed on (once approved, the target document gets the request in `derived_from`) |
 
 
@@ -160,7 +161,7 @@ This is an example of `tasks/task-042-mfa-login.md` in the bundle. The task sati
 ---
 type: Task
 title: Add multi-factor authentication to the login screen
-state: in_progress
+work_state: in_progress
 owner: tanaka
 due: 2026-12-15
 created: { by: human:tanaka, at: 2026-10-20T10:00:00+09:00 }
@@ -252,7 +253,7 @@ adaptrace validate
 
 How to bring in existing requirements and design documents is in [the adoption guide](docs/guide/adoption.en.md).
 
-For a bundle made with v2.x or earlier, run `adaptrace migrate --write` once. It brings the documents to the data format of this version and creates the settings file `adaptrace.yml`. For a folder not managed with git, add `--no-git`. Until then, the commands that write documents refuse to write to the bundle.
+Bring a bundle made with an earlier version to the data format of the current version with `adaptrace migrate` before you use it. Until then, most commands only point you to the migration. The steps are in [Migrate a bundle made with an earlier version](docs/guide/adoption.en.md#migrate-a-bundle-made-with-an-earlier-version).
 
 ### Main commands
 
@@ -267,10 +268,16 @@ adaptrace impact requirements/security-mfa.md --order review
 adaptrace assess requirements/security-mfa.md --llm "claude -p" --by human:sato
 
 # Create a new document; shows missing recommended keys and dependencies that do not exist (--write creates it)
-adaptrace new tasks/confirm-csv --type Task --title "Confirm the CSV export format" --set state=to_do --set owner=sato
+adaptrace new tasks/confirm-csv --type Task --title "Confirm the CSV export format" --set work_state=to_do --set owner=sato
 
-# Replace a decision: move the documents that pointed at the old one to the new one, and list them for review (--write writes the changes)
-adaptrace supersede decisions/adr-0001-sendgrid.md decisions/adr-0002-ses.md --by human:sato
+# Draft a decision that replaces another. It takes effect when it is finalized, which a later version adds (--write creates it)
+adaptrace new decisions/adr-0002-ses --type Decision --title "Send mail with SES" --set supersedes=/decisions/adr-0001-sendgrid.md --by human:sato
+
+# Record what was decided about a change request (approved, rejected, deferred); earlier decisions stay (--write writes it)
+adaptrace decide change-requests/cr-001-sms.md --decision-state approved --agreed-by yamada --by human:sato
+
+# Show one document: its content, dependencies, phase, and what may be done to it
+adaptrace show decisions/adr-0002-ses.md
 
 # Change dependencies: the document a dependency is added to gets a review request (--write writes it)
 adaptrace link tasks/sender.md --add depends_on=/decisions/adr-0002-ses.md --by human:sato
@@ -279,7 +286,7 @@ adaptrace link tasks/sender.md --add depends_on=/decisions/adr-0002-ses.md --by 
 adaptrace review tasks/sender.md --by human:sato
 
 # Change frontmatter keys; dependency keys are changed with link (--write writes it)
-adaptrace set tasks/sender.md --set state=done --by human:sato
+adaptrace set tasks/sender.md --set work_state=done --by human:sato
 
 # Record that you edited the body by hand, other than in a review (--write writes it)
 adaptrace stamp decisions/adr-0002-ses.md --by human:sato
@@ -312,9 +319,9 @@ adaptrace coverage --milestone milestones/release.md
 adaptrace meeting change-requests/cr-001-sms.md change-requests/cr-002-email.md
 
 # A table of risks (saved as CSV, it opens in Excel and the like)
-adaptrace list --type Risk --columns state,probability,impact,owner --format markdown
+adaptrace list --type Risk --columns work_state,probability,impact,owner --format markdown
 
-# Bring the bundle to the data format of this version (dates and hashes, and adaptrace.yml; --write writes)
+# Bring the bundle to the data format of this version (--write writes)
 adaptrace migrate
 
 # Record that a person keeps one of the health suggestions (--write writes it)
@@ -398,7 +405,7 @@ Once you register it with a coding agent, the agent can read the bundle, find th
 - The agent finds the documents to review with `impact`, `progress` and `stale`
 - It gets what changed upstream from `assess_context`, and a draft update from `propose_update`. Each draft comes with the problems the change would add and remove
 - For a document it reviewed, it gets a draft record from `propose_review`
-- It gets drafts for a new document from `propose_document`, a change of dependencies from `propose_link`, a record of a content change outside a review from `propose_stamp`, replacing a decision from `propose_supersede`, recording a decision about a change request from `propose_decide`, and migrating a document from `propose_migrate`
+- It gets drafts for a new document from `propose_document`, a change of dependencies from `propose_link`, a record of a content change outside a review from `propose_stamp`, recording a decision about a change request from `propose_decide`, and migrating a document from `propose_migrate`
 - The MCP server writes no files. A person, or the agent's own editing tools, applies the changes
 
 For every agent, the command to register is `adaptrace mcp .adaptrace`. `.adaptrace` is the bundle's location from the project root. If you use a clone, replace `adaptrace` with `bun <your clone>/src/cli.ts`.
@@ -483,7 +490,7 @@ Write the same JSON as for Antigravity in the project's `.cursor/mcp.json` (or `
 
 ## Adding the skills
 
-Adaptrace has twelve skills that teach an AI agent the steps of a task. The skills follow the open [Agent Skills](https://agentskills.io/) format.
+Adaptrace has thirteen skills that teach an AI agent the steps of a task. The skills follow the open [Agent Skills](https://agentskills.io/) format.
 
 > **The skills are tested only with Claude Code.** How they work with other agents has not been checked. The skills also contain instructions that assume Claude Code features (such as a tool that asks questions with choices). The skills are written in Japanese; English reference translations are in [docs/skills/](docs/skills/).
 
@@ -539,10 +546,11 @@ Every skill works in a conversation with you. It changes files only after you ap
 | Before a regular meeting, sum up the status and draft an agenda | `adaptrace-weekly` ([skills/adaptrace-weekly/](skills/adaptrace-weekly/SKILL.md)) | [adaptrace-weekly.en.md](docs/skills/adaptrace-weekly.en.md) |
 | Create documents from meeting minutes, and record what was decided in existing ones | `adaptrace-minutes` ([skills/adaptrace-minutes/](skills/adaptrace-minutes/SKILL.md)) | [adaptrace-minutes.en.md](docs/skills/adaptrace-minutes.en.md) |
 | Record an exchange with a customer, such as an email or a phone call, while it is fresh, and link the work and decisions that came from it to the record | `adaptrace-record` ([skills/adaptrace-record/](skills/adaptrace-record/SKILL.md)) | [adaptrace-record.en.md](docs/skills/adaptrace-record.en.md) |
-| Replace a decision with a new one, and settle the documents that depended on the old one | `adaptrace-supersede` ([skills/adaptrace-supersede/](skills/adaptrace-supersede/SKILL.md)) | [adaptrace-supersede.en.md](docs/skills/adaptrace-supersede.en.md) |
+| Draft a new decision that replaces another, and decide what to do once it is finalized | `adaptrace-supersede` ([skills/adaptrace-supersede/](skills/adaptrace-supersede/SKILL.md)) | [adaptrace-supersede.en.md](docs/skills/adaptrace-supersede.en.md) |
 | Before a milestone, show the work and requirements left and the change requests that touch it, and decide how to handle them | `adaptrace-milestone` ([skills/adaptrace-milestone/](skills/adaptrace-milestone/SKILL.md)) | [adaptrace-milestone.en.md](docs/skills/adaptrace-milestone.en.md) |
 | Review the risks past their review date one at a time, and record the assessment, mitigation tasks and the next review date | `adaptrace-risk` ([skills/adaptrace-risk/](skills/adaptrace-risk/SKILL.md)) | [adaptrace-risk.en.md](docs/skills/adaptrace-risk.en.md) |
 | Sync with Backlog.md, deciding with the user how to handle conflicts and other problems task by task before writing | `adaptrace-sync` ([skills/adaptrace-sync/](skills/adaptrace-sync/SKILL.md)) | [adaptrace-sync.en.md](docs/skills/adaptrace-sync.en.md) |
+| Bring a bundle made with an earlier version to the data format of the current version, asking about what a person decides one by one before writing | `adaptrace-migrate` ([skills/adaptrace-migrate/](skills/adaptrace-migrate/SKILL.md)) | [adaptrace-migrate.en.md](docs/skills/adaptrace-migrate.en.md) |
 | Check the health of the dependencies, and tidy dependencies on deprecated documents, redundant dependencies, orphans, deadlocks and more | `adaptrace-health` ([skills/adaptrace-health/](skills/adaptrace-health/SKILL.md)) | [adaptrace-health.en.md](docs/skills/adaptrace-health.en.md) |
 
 ## VS Code extension (preview)

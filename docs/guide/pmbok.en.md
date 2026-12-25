@@ -8,7 +8,7 @@ In a project that follows PMBOK, an approved change request means you must updat
 If you track by hand which documents need an update, it is easy to miss some.
 This guide shows how to manage PMBOK documents with Adaptrace, and how to list every document to review for each change request without missing any.
 
-- This guide covers the development version after Adaptrace v0.7. It uses features that v0.7 does not have: `impact --order review`, `progress`, `list`, `conflicts`, `meeting`, `changes`, and detecting file updates with `resource`. The exact rules for keys and commands are in [the schema specification](../spec/schema.en.md)
+- It covers the versions that use the v4.0 data format (`format: 3`). [Migrate](adoption.en.md#migrate-a-bundle-made-with-an-earlier-version) a bundle made with an earlier version first. The exact rules for keys and commands are in [the schema specification](../spec/schema.en.md)
 - The package is not published yet. In this guide, read `adaptrace` as `bun src/cli.ts` in a cloned repository
 - The document names follow the "PMBOK Guide, Sixth Edition", which lists the inputs and outputs of each process
 - The example is the same MFA rollout project as in [Using Adaptrace for project management](project-management.en.md). It covers the moment when the customer sends a change request: "We also want to receive the code by SMS"
@@ -261,14 +261,14 @@ To turn the change log into a table, use `list`. The `--format markdown` output 
 If you save the `--format csv` output to a file, you can open it in a spreadsheet such as Excel. Example: `adaptrace list --type "Change Request" --format csv > change-log.csv`
 
 ```bash
-adaptrace list --type "Change Request" --columns state,requested_by,received_at --sort received_at --format markdown
+adaptrace list --type "Change Request" --columns decision_state,work_state,requested_by,received_at --sort received_at --format markdown
 ```
 
 ```markdown
 ---
 type: Change Request
 title: Also receive the code by SMS
-state: submitted
+decision_state: submitted
 requested_by: Customer A Corp.
 received_at: 2026-11-18T10:00:00+09:00
 generated: { by: human:sato, at: 2026-11-18T10:00:00+09:00 }
@@ -279,9 +279,14 @@ generated: { by: human:sato, at: 2026-11-18T10:00:00+09:00 }
 
 In `received_at`, write the date and time the change request was received.
 Later, `progress` uses it to decide whether the starting documents were updated for this change request.
-Do not change `received_at` later. Once a starting document points to this change request with `derived_from`, do not change the change request's body or title either. Otherwise its content changes, and the starting document needs a review again. Changing only `state` does not move `generated` (ADR-063). If you create a change request by copying an old one, rewrite `received_at`.
+Do not change `received_at` later. Once a starting document points to this change request with `derived_from`, do not change the change request's body or title either. Otherwise its content changes, and the starting document needs a review again. Recording a decision or the progress does not move `generated` (ADR-063). If you create a change request by copying an old one, rewrite `received_at`.
 
-The project decides the values of `state`. For example: `submitted`, `approved`, `rejected`, `deferred`, `implemented` and `closed`.
+The status of a change request is written in two keys. The project decides the values.
+
+- `decision_state`: the state of the decision. For example: `submitted`, `approved`, `rejected` and `deferred`
+- `work_state`: how far the change is carried out. For example: `in_progress`, `implemented` and `closed`
+
+If you use other values for approved, rejected or deferred, write what they mean in `decision_states` of `adaptrace.yml` ([the schema specification](../spec/schema.en.md)).
 
 If you use Claude Code, you can use the skill `adaptrace-change-request`. A skill is a file that teaches Claude Code the steps of a task. Give this skill the request e-mail or text, and you can go through the steps in this section in a conversation. It creates the change request document, and shows the impact range and overlapping change requests. You get the skill the same way as in [the guide to adopting Adaptrace in an existing repository](adoption.en.md#have-claude-code-help-you-bring-in-files). If you installed the plugin, you already have all the skills. If you copy the folder, replace `adaptrace-adopt` in the command with `adaptrace-change-request`.
 
@@ -341,7 +346,7 @@ role: Client's point of contact
 
 - The material for a meeting with the customer does not include the details of the internal discussion (affected documents, overlaps, baselines, and the names of the documents each person owns)
 - With `--llm "claude -p"`, it also creates the points the discussion needs to decide, and a draft invitation
-- With `--write`, it creates a `Meeting` draft in `meetings/`. Give the day the meeting is planned for and the meeting's name, as in `--date 2026-12-02 --name a-corp-b-weekly --title "Customer A, B division weekly"`. A tentative day and name are fine. To change them, create a new draft and replace the old one with `supersede`. After the meeting, give the minutes to `extract` to draft a `Decision` for the direction
+- With `--write`, it creates a `Meeting` draft in `meetings/`. Give the day the meeting is planned for and the meeting's name, as in `--date 2026-12-02 --name a-corp-b-weekly --title "Customer A, B division weekly"`. A tentative day and name are fine. To change them, create a new draft, and cancel the old one with `adaptrace set <document> --set status=deprecated --by human:<name> --write`. After the meeting, give the minutes to `extract` to draft a `Decision` for the direction
 - Adaptrace does not schedule meetings or send invitations. It does not store contact details in the bundle either
 
 ### List the affected documents
@@ -377,9 +382,18 @@ Starts from `requirements/mfa.md` and reaches 16 more documents. 17 documents in
 
 ## 4. Once approved, update from upstream
 
-Once the change request is approved, set it to `state: approved` and update the starting documents. Change `state` with `adaptrace set <change request> --set state=approved --by human:sato --write`. Do not write the frontmatter by hand.
+Once the change request is approved, record the decision with `decide`, and update the starting documents. Do not write the frontmatter by hand.
 
-If you use Claude Code, the skill `adaptrace-change-decision` records the decision to approve, reject or defer. It changes `state` and writes the date, who decided and the reason in the body of the change request. It also shows the undecided change requests that overlapped and the next steps. It can record the decisions on several change requests together. This skill is available from v1.1.0. You get the skill the same way as in [the guide to adopting Adaptrace in an existing repository](adoption.en.md#have-claude-code-help-you-bring-in-files). If you installed the plugin, you already have all the skills. If you copy the folder, replace `adaptrace-adopt` in the command with `adaptrace-change-decision`.
+```bash
+adaptrace decide change-requests/cr-002-sms.md --decision-state approved \
+  --agreed-by yamada --agreed-at 2026-11-19 --basis /meetings/2026-11-19-ccb.md --by human:sato --write
+```
+
+- The state of the decision (`decision_state`) changes, and an entry with who decided, the date and the document that shows it is added to the history (`decisions`). If it was rejected before, that decision stays
+- `--agreed-by`, `--agreed-at` and `--basis` can be left out. `validate --strict` warns about those left out with `missing-agreement`
+- If the meaning of the change request or what it changes (`changes`) is changed after the approval, `validate` warns with `changed-after-approval`. Get it approved again, and record that with `decide`
+
+If you use Claude Code, the skill `adaptrace-change-decision` records the decision to approve, reject or defer. It records the decision with `decide`, and writes the date, who decided and the reason in the body of the change request. It also shows the undecided change requests that overlapped and the next steps. It can record the decisions on several change requests together. This skill is available from v1.1.0. You get the skill the same way as in [the guide to adopting Adaptrace in an existing repository](adoption.en.md#have-claude-code-help-you-bring-in-files). If you installed the plugin, you already have all the skills. If you copy the folder, replace `adaptrace-adopt` in the command with `adaptrace-change-decision`.
 
 In each starting document, add the change request to `derived_from`. Do not write it by hand; add it with `adaptrace link <document> --add derived_from=/change-requests/cr-002-sms.md --by human:sato --write`. `link` also writes a review request (`review_requested`) about the change request.
 After you update the body of the starting document, record it with `adaptrace review <document> --because /change-requests/cr-002-sms.md --meaning-changed --by human:sato --write`. It settles the request and sets `generated` to the current date and time. If the starting document needs no update, add `--reviewed` to `link`. It writes no request, and records `verified`.
@@ -478,7 +492,7 @@ Documents that went out of date because a document outside the impact range was 
 adaptrace stale
 ```
 
-When the checks are done, set the change request to `state: implemented` with `adaptrace set change-requests/cr-002-sms.md --set state=implemented --by human:sato --write`. Do not change `generated` or `received_at`. The starting documents point to the change request with `derived_from`, so if the change request's `generated` gets newer, `stale` shows the starting documents as out of date. When `set` changes only `state`, it does not change `generated`; it sets only `modified` to the current date and time (ADR-063). So does a draft from the MCP tool `propose_update` that changes only `state`. Record the date and time the change was completed in `log.md`.
+When the checks are done, set the change request to `work_state: implemented` with `adaptrace set change-requests/cr-002-sms.md --set work_state=implemented --by human:sato --write`. `decision_state` stays approved. Do not change `generated` or `received_at`. The starting documents point to the change request with `derived_from`, so if the change request's `generated` gets newer, `stale` shows the starting documents as out of date. When `set` changes only `work_state`, it does not change `generated`; it sets only `modified` to the current date and time (ADR-063). So does a draft from the MCP tool `propose_update` that changes only `work_state`. Record the date and time the change was completed in `log.md`.
 Put the document changes into a git commit and review them in a PR. The git history records when, who and which documents were changed.
 
 ## What the current features cannot do

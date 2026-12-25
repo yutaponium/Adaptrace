@@ -107,7 +107,7 @@ Adaptraceは、判断と変更を、プロジェクトや契約の単位で管�
 ADRは、設計上の意思決定を記録する文書の形式です。
 型は固定ではなく、プロジェクトごとに追加できます。これはOKFの方針に従ったものです。
 
-進み具合（`in_progress` など）は `state` で表します。
+作業の進み具合（`in_progress` など）は `work_state`、判断の状況（`accepted` など）は `decision_state` で表します。
 `status` は、OKFのライフサイクル（`draft` / `stable` / `deprecated`）にだけ使います。
 最終更新は、OKF 0.2の `generated: { by, at }` で記録します。`generated` を進めるのは、本文、題、依存関係などの内容を変えたときだけです。
 作成した日時と、最後に何かを変えた日時は、`created` と `modified` で記録します。
@@ -123,7 +123,8 @@ ADRは、設計上の意思決定を記録する文書の形式です。
 | `derived_from` | この文書は依存先の文書から導かれた | 依存先の文書が変わったら、この文書を見直す |
 | `satisfies` | この文書は依存先の文書（要件など）を満たす | 依存先の文書が変わったら、この文書を見直す |
 | `blocks` | この文書が終わらないと依存先の文書が進めない | この文書が遅れたら、依存先の文書に影響する |
-| `supersedes` | この文書は依存先の文書を置き換える | 依存先の文書は無効になる |
+| `supersedes` | この文書は依存先の文書を置き換える | この文書を確定すると、依存先の文書は無効になる |
+| `amends` | この文書は依存先の文書の一部を改める | この文書を確定すると、依存先の文書は、改めた文書と合わせて読む |
 | `changes` | この変更要求は依存先の文書を変える | 伝えない（承認したら、依存先の文書に `derived_from` で変更要求を追加する） |
 
 値は、文書のパスのリストです。パスは `/` で始めます（`/requirements/security-mfa.md`）。これをバンドル絶対パスと呼びます。
@@ -158,7 +159,7 @@ tasks/a.md：blocks: /tasks/b.md       → BはAを待つ
 ---
 type: Task
 title: ログイン画面に多要素認証を追加する
-state: in_progress
+work_state: in_progress
 owner: tanaka
 due: 2026-12-15
 created: { by: human:tanaka, at: 2026-10-20T10:00:00+09:00 }
@@ -250,7 +251,7 @@ adaptrace validate
 
 既存の要件定義書や設計の文書を取り込む手順は、[既存のリポジトリに導入するガイド](docs/guide/adoption.md) にあります。
 
-v2.x以前のバージョンで作ったバンドルには、一度だけ `adaptrace migrate --write` を実行してください。文書をこのバージョンのデータ形式にそろえ、設定のファイル `adaptrace.yml` を作ります。それまでは、文書を書き込むコマンドが、バンドルへの書き込みを断ります。gitで管理していないフォルダでは、`--no-git` を付けます。
+前の版で作ったバンドルは、`adaptrace migrate` で、今の版のデータ形式に移行してから使います。それまでは、ほとんどのコマンドが、移行を案内して終わります。手順は、[前の版で作ったバンドルを移行する](docs/guide/adoption.md#前の版で作ったバンドルを移行する) にあります。
 
 ### 主なコマンド
 
@@ -265,10 +266,16 @@ adaptrace impact requirements/security-mfa.md --order review
 adaptrace assess requirements/security-mfa.md --llm "claude -p" --by human:sato
 
 # 新しい文書を作る。書き忘れた推奨キーや存在しない依存先を示す（--write で作成する）
-adaptrace new tasks/confirm-csv --type Task --title "CSVの出力の仕様を確認する" --set state=to_do --set owner=sato
+adaptrace new tasks/confirm-csv --type Task --title "CSVの出力の仕様を確認する" --set work_state=to_do --set owner=sato
 
-# 判断を置き換える。古い判断を指していた文書を新しい判断に付け替え、見直しの対象を示す（--write で書き込む）
-adaptrace supersede decisions/adr-0001-sendgrid.md decisions/adr-0002-ses.md --by human:sato
+# 判断を置き換える新しい判断を、下書きとして作る。置き換えの効力は、確定したときに生じる。確定するコマンドは後の版で加わる（--write で作成する）
+adaptrace new decisions/adr-0002-ses --type Decision --title "メールの送信にSESを使う" --set supersedes=/decisions/adr-0001-sendgrid.md --by human:sato
+
+# 変更要求の判断（承認、却下、保留）を記録する。前の判断も残る（--write で書き込む）
+adaptrace decide change-requests/cr-001-sms.md --decision-state approved --agreed-by 山田 --by human:sato
+
+# 1つの文書の内容、依存関係、段階、できる操作を示す
+adaptrace show decisions/adr-0002-ses.md
 
 # 依存関係を変える。依存先を追加した文書には、見直しの依頼を書く（--write で書き込む）
 adaptrace link tasks/sender.md --add depends_on=/decisions/adr-0002-ses.md --by human:sato
@@ -277,7 +284,7 @@ adaptrace link tasks/sender.md --add depends_on=/decisions/adr-0002-ses.md --by 
 adaptrace review tasks/sender.md --by human:sato
 
 # フロントマターのキーを変える。依存関係のキーは link で変える（--write で書き込む）
-adaptrace set tasks/sender.md --set state=done --by human:sato
+adaptrace set tasks/sender.md --set work_state=done --by human:sato
 
 # 見直し以外で、手で本文を修正したことを記録する（--write で書き込む）
 adaptrace stamp decisions/adr-0002-ses.md --by human:sato
@@ -310,9 +317,9 @@ adaptrace coverage --milestone milestones/release.md
 adaptrace meeting change-requests/cr-001-sms.md change-requests/cr-002-email.md
 
 # リスクの一覧を表にする（CSVで保存すると、Excelなどで開ける）
-adaptrace list --type Risk --columns state,probability,impact,owner --format markdown
+adaptrace list --type Risk --columns work_state,probability,impact,owner --format markdown
 
-# バンドルを、このバージョンのデータ形式にそろえる（日時とハッシュの追加、adaptrace.ymlの作成。--writeで書き込む）
+# バンドルを、このバージョンのデータ形式にそろえる（--writeで書き込む）
 adaptrace migrate
 
 # 依存関係を整理する提案のうち、残すと決めたものを記録する（--write で書き込む）
@@ -396,7 +403,7 @@ AdaptraceのCLIは、MCPサーバーとしても動きます。MCPは、AIエー
 - エージェントは、`impact`、`progress`、`stale` で見直す文書を調べます
 - `assess_context` で依存先の変化を受け取り、`propose_update` で更新案を受け取ります。更新案には、その変更で増える問題と減る問題が付きます
 - 見直した文書は、`propose_review` で記録の案を受け取ります
-- 新しい文書は `propose_document`、依存関係の変更は `propose_link`、見直し以外の内容の変更の記録は `propose_stamp`、判断の置き換えは `propose_supersede`、変更要求の判断の記録は `propose_decide`、文書の移行は `propose_migrate` で案を受け取ります
+- 新しい文書は `propose_document`、依存関係の変更は `propose_link`、見直し以外の内容の変更の記録は `propose_stamp`、変更要求の判断の記録は `propose_decide`、文書の移行は `propose_migrate` で案を受け取ります
 - MCPサーバーは、ファイルに書き込みません。変更を適用するのは、人か、エージェント自身の編集の機能です
 
 登録するコマンドは、どのエージェントでも `adaptrace mcp .adaptrace` です。`.adaptrace` は、プロジェクトのルートから見たバンドルの場所です。cloneして使う場合は、`adaptrace` を `bun <cloneした場所>/src/cli.ts` に置き換えます。
@@ -481,7 +488,7 @@ copilot mcp add adaptrace -- adaptrace mcp .adaptrace
 
 ## skillの追加
 
-Adaptraceには、作業の手順をAIエージェントに教えるskillが12あります。skillは、オープンな標準「[Agent Skills](https://agentskills.io/)」の形式です。
+Adaptraceには、作業の手順をAIエージェントに教えるskillが13あります。skillは、オープンな標準「[Agent Skills](https://agentskills.io/)」の形式です。
 
 > **skillの試験は、Claude Codeでだけ実行しています。** ほかのエージェントでの動作は、確認していません。skillには、Claude Codeの機能を前提にした指示も含まれます（選択肢で尋ねるツールなど）。
 
@@ -537,10 +544,11 @@ cp -r ~/tools/adaptrace/skills/adaptrace-* .agents/skills/
 | 定例の会議の前に状況をまとめ、議題の案を作る | `adaptrace-weekly`（[skills/adaptrace-weekly/](skills/adaptrace-weekly/SKILL.md)） | [adaptrace-weekly.en.md](docs/skills/adaptrace-weekly.en.md) |
 | 会議の議事録から文書を作り、決まったことを既存の文書に記録する | `adaptrace-minutes`（[skills/adaptrace-minutes/](skills/adaptrace-minutes/SKILL.md)） | [adaptrace-minutes.en.md](docs/skills/adaptrace-minutes.en.md) |
 | 顧客とのメールや電話などのやり取りを、その場で記録し、そこで決まった作業や判断を記録につなぐ | `adaptrace-record`（[skills/adaptrace-record/](skills/adaptrace-record/SKILL.md)） | [adaptrace-record.en.md](docs/skills/adaptrace-record.en.md) |
-| 判断を新しい判断に置き換え、古い判断に依存していた文書を整理する | `adaptrace-supersede`（[skills/adaptrace-supersede/](skills/adaptrace-supersede/SKILL.md)） | [adaptrace-supersede.en.md](docs/skills/adaptrace-supersede.en.md) |
+| 判断を置き換える新しい判断を下書きとして作り、確定した後に行うことを決める | `adaptrace-supersede`（[skills/adaptrace-supersede/](skills/adaptrace-supersede/SKILL.md)） | [adaptrace-supersede.en.md](docs/skills/adaptrace-supersede.en.md) |
 | マイルストーンの前に、残っている作業と要件、関わる変更要求を示し、扱いを決める | `adaptrace-milestone`（[skills/adaptrace-milestone/](skills/adaptrace-milestone/SKILL.md)） | [adaptrace-milestone.en.md](docs/skills/adaptrace-milestone.en.md) |
 | 見直し時期を過ぎたリスクを1件ずつ見直し、評価、対応策のタスク、次の見直し日を記録する | `adaptrace-risk`（[skills/adaptrace-risk/](skills/adaptrace-risk/SKILL.md)） | [adaptrace-risk.en.md](docs/skills/adaptrace-risk.en.md) |
 | Backlog.mdと同期する。衝突などの扱いを、タスクごとに利用者と決めてから書き込む | `adaptrace-sync`（[skills/adaptrace-sync/](skills/adaptrace-sync/SKILL.md)） | [adaptrace-sync.en.md](docs/skills/adaptrace-sync.en.md) |
+| 前の版で作ったバンドルを、今の版のデータ形式に移行する。人が決めることを1件ずつ尋ねてから書き込む | `adaptrace-migrate`（[skills/adaptrace-migrate/](skills/adaptrace-migrate/SKILL.md)） | [adaptrace-migrate.en.md](docs/skills/adaptrace-migrate.en.md) |
 | 依存関係のヘルスチェックを行い、廃止した文書への依存、冗長な依存、孤立した文書、デッドロックなどを整理する | `adaptrace-health`（[skills/adaptrace-health/](skills/adaptrace-health/SKILL.md)） | [adaptrace-health.en.md](docs/skills/adaptrace-health.en.md) |
 
 ## VS Codeの拡張機能（試作）

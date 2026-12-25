@@ -4,7 +4,7 @@
 
 日々のタスク管理は [Backlog.md](https://github.com/MrLesk/Backlog.md) のカンバンで行い、要件や判断とのつながりはAdaptraceで管理する。このような分担のやり方を、インストールから順に説明します。
 
-- 対象は、Adaptrace v0.7の後の開発版と、Backlog.md v1.57.4です。見直しの記録に、v0.7にない `verified` の扱いを使います。変換の正確な決まりは、[スキーマの仕様](../spec/schema.md#backlogmdとの変換adaptrace-sync-bundle) にあります
+- 対象は、v4.0のデータ形式（`format: 3`）を使うAdaptraceと、Backlog.md v1.57.4です。前の版で作ったバンドルは、先に[移行](adoption.md#前の版で作ったバンドルを移行する)してください。変換の正確な決まりは、[スキーマの仕様](../spec/schema.md#backlogmdとの変換adaptrace-sync-bundle) にあります
 - パッケージは未公開です。この文書の `adaptrace` は、cloneしたリポジトリでの `bun src/cli.ts` と読み替えてください
 - 例のプロジェクトは、[プロジェクトマネジメントでの使い方](project-management.md) と同じMFAの導入です
 
@@ -82,20 +82,20 @@ my-project/
     └── tasks/
 ```
 
-## 3. `state` の値をBacklog.mdのステータスにそろえる
+## 3. `work_state` の値をBacklog.mdのステータスにそろえる
 
-Adaptraceの `state` と、Backlog.mdの `status` が対応します。
-Backlog.mdのステータスを小文字にし、空白を `_` にした値が、Adaptraceの `state` です。
+Adaptraceの `work_state` と、Backlog.mdの `status` が対応します。
+Backlog.mdのステータスを小文字にし、空白を `_` にした値が、Adaptraceの `work_state` です。
 
-| Backlog.mdの `status` | Adaptraceの `state` |
+| Backlog.mdの `status` | Adaptraceの `work_state` |
 | --- | --- |
 | `To Do` | `to_do` |
 | `In Progress` | `in_progress` |
 | `Done` | `done` |
 
 ステータスの一覧は、`backlog/config.yml` の `statuses` で決まります。
-ステータスを追加した場合は、Adaptraceの `state` もそれに合わせます。
-一覧にない `state` のタスクは書き出さず、問題として表示します。
+ステータスを追加した場合は、Adaptraceの `work_state` もそれに合わせます。
+一覧にない `work_state` のタスクは書き出さず、問題として表示します。
 
 ## 4. AdaptraceのタスクをBacklog.mdに書き出す
 
@@ -105,7 +105,7 @@ Adaptraceには、すでに次の2つのタスクがあるとします。
 ---
 type: Task
 title: MFA の E2E テストを書く
-state: to_do
+work_state: to_do
 owner: suzuki
 tags: [auth, test]
 generated: { by: human:tanaka, at: 2026-10-10T10:00:00+09:00 }
@@ -116,7 +116,7 @@ depends_on: /tasks/mfa-login.md
 # MFA の E2E テストを書く
 ```
 
-もう1つは `tasks/mfa-login.md`（ログイン画面にMFAを追加する、`state: in_progress`）です。
+もう1つは `tasks/mfa-login.md`（ログイン画面にMFAを追加する、`work_state: in_progress`）です。
 
 まず、`--write` を付けずに実行して、何が起きるかを確認します。この段階では、どのファイルも変更しません。
 
@@ -155,7 +155,7 @@ updated_date: '2026-11-25T04:58:44Z'
 # MFA の E2E テストを書く
 ```
 
-- `state` は `status` に、`tags` は `labels` になります
+- `work_state` は `status` に、`tags` は `labels` になります
 - `depends_on` のうち、タスクへのもの（`/tasks/mfa-login.md`）だけが `dependencies` になります。要件への `satisfies` は渡りません
 - `owner` や `due` も渡りません。Backlog.mdの担当者（`assignee`）とは別の項目として扱います
 
@@ -214,7 +214,7 @@ Adaptraceには `tasks/task-3.md` ができます。
 ---
 type: Task
 title: リカバリーコードの発行画面を作る
-state: to_do
+work_state: to_do
 tags:
   - auth
 depends_on:
@@ -260,7 +260,7 @@ In Progress (1)
 
 ![TASK-2が Done の列に移ったBacklog.mdのカンバン](images/backlog-md/03-done.png)
 
-`sync` を実行すると、Adaptraceの `state` が `done` になります。
+`sync` を実行すると、Adaptraceの `work_state` が `done` になります。
 
 ```text
 update Adaptrace       tasks/mfa-login.md <-> tasks/task-2 - ログイン画面に-MFA-を追加する.md (TASK-2)  [state, fields]
@@ -339,10 +339,10 @@ adaptrace board --format markdown
 ## つまずきやすい点
 
 - **`sync --write` は、決まった人が実行します。** 複数の人が別々のブランチで書き出すと、新しいタスクに同じIDが振られることがあります。PMなど、1人が実行してください
-- **題か本文を取り込むと、`generated` が更新されます。** Backlog.mdから取り込んだタスクは、`generated.by` が `adaptrace/<バージョン>` のような値に、`generated.at` が取り込んだ日時になります。内容が変わるので、そのタスクに `depends_on` している後続のタスクが、`stale` に「依存先より古い」と表示されます。後続のタスクを見直して変更が要らなければ、`adaptrace review <後続のタスク> --ack <取り込んだタスク> --by human:<名前> --write` で記録すると、表示が消えます。`generated` は変えずに、`verified` を書きます。後続のタスクに内容のハッシュ（`content_sha256`）がなければ、内容が記録のとおりであることを確認してから、先に `adaptrace migrate <文書> --by human:<ID> --write` で追加します。v2.x以前のバンドルでは、先にバンドル全体の `adaptrace migrate --write` を実行します。進み具合（`status`）やラベルだけの変更では、`generated` は変わらず、`modified` だけが変わります（ADR-063）
+- **題か本文を取り込むと、`generated` が更新されます。** Backlog.mdから取り込んだタスクは、`generated.by` が `adaptrace/<バージョン>` のような値に、`generated.at` が取り込んだ日時になります。内容が変わるので、そのタスクに `depends_on` している後続のタスクが、`stale` に「依存先より古い」と表示されます。後続のタスクを見直して変更が要らなければ、`adaptrace review <後続のタスク> --ack <取り込んだタスク> --by human:<名前> --write` で記録すると、表示が消えます。`generated` は変えずに、`verified` を書きます。後続のタスクに内容のハッシュ（`content_sha256`）がなければ、内容が記録のとおりであることを確認してから、先に `adaptrace migrate <文書> --by human:<ID> --write` で追加します。進み具合（`status`）やラベルだけの変更では、`generated` は変わらず、`modified` だけが変わります（ADR-063）
 - **依存関係だけを取り込むと、`generated` は変わりません。** `adaptrace link` で依存関係を変えたときと同じ扱いです（ADR-096）。依存先が増えたタスクには、見直しの依頼（`review_requested`）が付き、そのタスクが `stale` に表示されます。新しい依存先に照らしてタスクを見直し、`adaptrace review <タスク> --by human:<名前> --write` で記録すると、表示が消えます。依存先を外しただけなら、依頼は付かず、`modified` だけが変わります。下書き（`status: draft`）のタスクは例外で、依存関係だけでも `generated` が更新されます
 - **削除は伝わりません。** Backlog.mdでタスクのファイルを削除すると、`sync` は `MISSING in Backlog.md` と知らせます。Adaptrace側の文書は削除しません。不要になったら、Adaptraceの文書も手で削除するか、`adaptrace set <文書> --set status=deprecated --by human:<名前> --write` で `status: deprecated` にします
 - **下書きとアーカイブは変換しません。** 対象は `backlog/tasks/` と `backlog/completed/` のタスクです。`backlog/drafts/` と `backlog/archive/` のタスクは変換しません。ただし、そのIDは新しいタスクに使いません
 - **アーカイブしたタスクは、`ARCHIVED in Backlog.md` と表示されます。** Adaptrace側の文書は変えません。問題ではないので、終了コードは0のままです。Adaptraceの文書は、経緯としてそのまま残せます
 - **IDの接頭辞は、英字・数字・`.`・`_`・`-` だけにします。** `backlog/config.yml` の `task_prefix` がこの条件に合わないと、新しいタスクを書き出しません
-- **`status` に進み具合を書かないでください。** Adaptraceの `status` は、ライフサイクル（`draft`、`stable`、`deprecated`）だけに使います。Backlog.mdの `status` に当たるのは、Adaptraceの `state` です
+- **`status` に進み具合を書かないでください。** Adaptraceの `status` は、ライフサイクル（`draft`、`stable`、`deprecated`）だけに使います。Backlog.mdの `status` に当たるのは、Adaptraceの `work_state` です

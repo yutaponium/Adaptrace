@@ -87,7 +87,7 @@ docs/            STATUS.md、仕様（spec/。v4.0の状態遷移は lifecycle.m
 editors/vscode/  VS Codeの拡張機能（ADR-125）。CLIの出力を表示するだけで、判定はCLIに置く
 examples/        コピーして使うバンドルのテンプレート（pmbok/）
 specs/           機能ごとの仕様（Spec Kitの spec.md、plan.md、tasks.md。ADR-129）
-skills/          利用者に配布するClaude Codeのskill（adaptrace-adopt/、adaptrace-change-request/、adaptrace-change-decision/、adaptrace-review/、adaptrace-weekly/、adaptrace-minutes/、adaptrace-record/、adaptrace-supersede/、adaptrace-health/、adaptrace-milestone/、adaptrace-risk/、adaptrace-sync/）
+skills/          利用者に配布するClaude Codeのskill（adaptrace-adopt/、adaptrace-change-request/、adaptrace-change-decision/、adaptrace-review/、adaptrace-weekly/、adaptrace-minutes/、adaptrace-record/、adaptrace-supersede/、adaptrace-health/、adaptrace-milestone/、adaptrace-risk/、adaptrace-sync/、adaptrace-migrate/）
 src/             CLI とコア。層に分け、同じ層か下の層だけを読み込む（ADR-132。下から順に書く）
   core/          1. 基盤：バンドルの読み込み、フロントマター、スキーマ、依存グラフ、ハッシュ、時刻、設定、影響分析
   checks/        2. 検査：validate、drift、書き込む前の確認（conformance）、断る理由（refusal）
@@ -114,7 +114,7 @@ tests/           テスト。fixtures/ に検証用の OKF バンドル、skills
 ## 文書の書き方と用語
 
 日本語で書くドキュメントに適用する。対象は `README.md`、`docs/`、このファイル、`.adaptrace/` に新しく書く文書、IssueとPRの日本語の本文。
-日本語版が正で、英語版（`README.en.md` など）は日本語版に合わせる（ADR-003）。英語版（`*.en.md`）がある日本語のドキュメントを変更するPRでは、英語版も同じPRで更新する。skill（`skills/<skill>/SKILL.md`）を変更するPRでは、参考訳（`docs/skills/<skill>.en.md`）も同じPRで更新する。skillの共通の部分（SKILL.mdと参考訳の共通の節、`skills/<skill>/reference.md`）は、`scripts/skills-shared/` の元のファイルを変更し、`bun scripts/skills-shared.ts` で12のskillに書く。写しを直接変更しない（ADR-117、ADR-124）。`reference.md` を変更するPRでは、参考訳（`docs/skills/reference.en.md`）も同じPRで更新する。レビューでは、これに反する新しい記述を指摘する。
+日本語版が正で、英語版（`README.en.md` など）は日本語版に合わせる（ADR-003）。英語版（`*.en.md`）がある日本語のドキュメントを変更するPRでは、英語版も同じPRで更新する。skill（`skills/<skill>/SKILL.md`）を変更するPRでは、参考訳（`docs/skills/<skill>.en.md`）も同じPRで更新する。skillの共通の部分（SKILL.mdと参考訳の共通の節、`skills/<skill>/reference.md`）は、`scripts/skills-shared/` の元のファイルを変更し、`bun scripts/skills-shared.ts` ですべてのskillに書く。写しを直接変更しない（ADR-117、ADR-124）。`reference.md` を変更するPRでは、参考訳（`docs/skills/reference.en.md`）も同じPRで更新する。レビューでは、これに反する新しい記述を指摘する。
 
 ### 書き方
 

@@ -11,7 +11,7 @@ Claude Code、Codex、AntigravityなどのAIエージェントに、Adaptraceの
 2. hook：エージェントがファイルを書いた直後に検証し、問題があればエージェントに修正させる
 3. コミットとCI：コミットとPRで検証し、問題のある文書を取り込まない
 
-どの層でも、`adaptrace validate --strict` を使います。`--strict` を付けると、通常の検証に加えて、型ごとの推奨キーがないことも警告します。警告が1件でもあれば、終了コードは1です（[スキーマの仕様](../spec/schema.md#検証adaptrace-validate)）。`status: draft` の文書と、廃止した文書（`status: deprecated`）の推奨キーは調べません。次の警告では、終了コードは変わりません。記録である `log.md` の `broken-link`、時刻が分からないことがある `occurred_at` の不足と、日付だけの `occurred_at`、新しいバージョンが書いた `content_sha256` についての `unknown-hash-method` です。内容のハッシュ（`content_sha256`）のない文書と、知らない方式の `content_sha256` を持つ文書（`missing-content-hash`）では、終了コードが1になります。内容が記録のとおりなら `adaptrace migrate <文書>... --by human:<ID> --write` で、そうでなければ見直してから `--reviewed` で記録してください。v2.x以前のバンドルでは、最初に一度だけ `adaptrace migrate --write` を実行すると、gitで確認できる文書と、前のバージョンが記録にハッシュを書いていた文書に、まとめて追加できます（ADR-085、ADR-086）。追加できなかった文書は、`migrate` が一覧にします。人が確認して、`migrate <文書> --by <actor> --write` か `migrate <文書> --reviewed --by <actor> --write` で記録します。
+どの層でも、`adaptrace validate --strict` を使います。`--strict` を付けると、通常の検証に加えて、型ごとの推奨キーがないことも警告します。警告が1件でもあれば、終了コードは1です（[スキーマの仕様](../spec/schema.md#検証adaptrace-validate)）。`status: draft` の文書と、廃止した文書（`status: deprecated`）の推奨キーは調べません。次の警告では、終了コードは変わりません。記録である `log.md` の `broken-link`、時刻が分からないことがある `occurred_at` の不足と、日付だけの `occurred_at`、新しいバージョンが書いた `content_sha256` についての `unknown-hash-method` です。内容のハッシュ（`content_sha256`）のない文書と、知らない方式の `content_sha256` を持つ文書（`missing-content-hash`）では、終了コードが1になります。内容が記録のとおりなら `adaptrace migrate <文書>... --by human:<ID> --write` で、そうでなければ見直してから `--reviewed` で記録してください。前の版で作ったバンドルは、先に[移行](adoption.md#前の版で作ったバンドルを移行する)してください。移行するまで、`validate` は検証せずに終わります。
 
 - `validate --strict` は、v2.0.0から使えます
 - このガイドでは、バンドルをリポジトリのルートの `.adaptrace/` に置き、`adaptrace` コマンドをインストールしてあるものとします。インストールの方法は、[既存のリポジトリに導入するガイド](adoption.md#1-adaptraceを使えるようにする) にあります
@@ -28,10 +28,12 @@ Claude Code、Codex、AntigravityなどのAIエージェントに、Adaptraceの
 - 要件、判断、タスク、リスクなどの文書は `.adaptrace/` にある（Adaptraceのバンドル）
 - 新しい文書は、ファイルを直接書かずに作る。MCPの `propose_document` が使えれば、それを使う。使えなければ `adaptrace new <パス> --type <型> --title <タイトル> --set key=value` で内容を確認し、`--write` を付けて作る。本文は、バンドルのディレクトリに文書のパスと `.md.body` を付けたファイル（例：`.adaptrace/tasks/x.md.body`）に書き、`--body-file` で渡す。`new` は、文書を書いた後にそのファイルを削除する
 - 既存の文書は、MCPの `propose_update` で更新案を作る。適用は人が決める。フロントマターは手で書かない
-- 依存関係を変更するときは、MCPの `propose_link` を使う。見直した文書は `propose_review` で記録し、見直しの依頼も同じ書き込みで済ませる。見直しで本文の意味を変えたときは、`meaningChanged: true` を付ける。見直しでない本文の変更を記録するときは、`propose_stamp` を使う。使えなければ、`adaptrace set`、`adaptrace link`、`adaptrace review`、`adaptrace stamp` で変更内容を確認し、利用者の承認を得てから `--by` と `--write` を付けて実行する。`review` で本文の意味を変えたときは、`--meaning-changed` を付ける
+- 依存関係を変更するときは、MCPの `propose_link` を使う。見直した文書は `propose_review` で記録し、見直しの依頼も同じ書き込みで済ませる。見直しで本文の意味を変えたときは、`meaningChanged: true` を付ける。見直しでない本文の変更を記録するときは、`propose_stamp` を使う。変更要求の承認、却下、保留は、`propose_decide` で記録する。使えなければ、`adaptrace set`、`adaptrace link`、`adaptrace review`、`adaptrace stamp`、`adaptrace decide` で変更内容を確認し、利用者の承認を得てから `--by` と `--write` を付けて実行する。`review` で本文の意味を変えたときは、`--meaning-changed` を付ける
 - 既存の文書の本文も、ファイルを直接書き換えずに変える。新しい本文の全体を、文書のパスに `.body` を付けたファイル（例：`.adaptrace/tasks/x.md.body`）に書き、`adaptrace review` か `adaptrace stamp` に `--body-file` で渡す。`--write` を付けずに実行すると、本文の差分と記録を確認できる。利用者の承認を得てから `--write` を付けて実行すると、本文と記録を1回で書き、`.body` を削除する
 - `.adaptrace/` のファイルを直接書いたり編集したりしたら、`adaptrace validate .adaptrace --strict` を実行し、出た問題を修正する
 - 推奨キーの値（担当者、日時、参加者など）が分からなければ、推測で書かずに利用者に確認する。値がないと利用者が言ったら、そのキーに `null` と書く（例：`owner: null`）
+- 作業の進み具合は `work_state`、判断の状況は `decision_state` に書く。`state` は使わない
+- 確定した文書（承認済みの判断、議事録など）の本文は変えない。判断を変えるときは、`supersedes` を書いた新しい判断を作る。できる操作は `adaptrace show <文書>` で確認する
 - 要件と判断には、根拠を書く。バンドルの文書（ヒアリングの記録など）は `derived_from`、RFPや提案書などの資料は `sources` で指す。根拠がないと利用者が言ったら、`derived_from: null` と書く
 ```
 
@@ -81,7 +83,7 @@ exit 2
 - `adaptrace` が見つからないとき、`--strict` のない古い版のとき、実行中に失敗したときは、バンドルの問題ではないので、エージェントには伝えません。終了コード1で、利用者に知らせます。検証の結果は、最後の行の集計（`0 errors, 1 warning in 6 files` など）で見分けます
 - Windowsの区切り文字（`\`）で書かれたパスも対象にします
 - シェルのコマンド（`Bash`）も対象にすると、エージェントが `cat > .adaptrace/...` のように書いた場合も検証できます。`.adaptrace/` を読むだけのコマンドでも検証が実行されますが、問題がなければ何も伝えません
-- コマンドに `.adaptrace/` という文字列がない書き込みは、検証しません。`cd .adaptrace` してから書いた場合や、`adaptrace new --write` などです。`adaptrace new` と `supersede` は、エラーになる文書を書き込みません。そのほかは、コミットとCIで検出します
+- コマンドに `.adaptrace/` という文字列がない書き込みは、検証しません。`cd .adaptrace` してから書いた場合や、`adaptrace new --write` などです。`adaptrace new` は、エラーになる文書を書き込みません。そのほかは、コミットとCIで検出します
 - `jq` がなければ、終了コード1で利用者に知らせます
 - 問題には、以前からある問題も含まれます。そのため、自分が書いた文書だけを修正し、ほかは利用者に伝えるよう指示します。推奨キーの警告を `status: draft` で消さないようにも指示します。`status: draft` の文書は、推奨キーを調べないためです
 
@@ -252,4 +254,4 @@ jobs:
       - run: adaptrace validate .adaptrace --strict
 ```
 
-`--strict` では、内容（本文、`title`、依存関係のキー、`sources`）を変更したのに `generated` を更新していない文書（`stale-generated`）も、失敗になります。内容のハッシュ（`content_sha256`）のない文書は、更新漏れを調べられないので、`missing-content-hash` で失敗します。内容が記録のとおりなら `adaptrace migrate <文書>... --by human:<ID> --write` で、そうでなければ見直してから `--reviewed` で記録してください。v2.x以前のバンドルでは、最初に一度だけ `adaptrace migrate --write` を実行すると、gitで確認できる文書と、前のバージョンが記録にハッシュを書いていた文書に、まとめて追加できます（ADR-085、ADR-086）。v2.xまでは、gitの履歴で調べていたので、履歴をすべて取得する必要がありました（`fetch-depth: 0`）。v3.0.0からは、`validate` に履歴は要りません。
+`--strict` では、内容（本文、`title`、依存関係のキー、`sources`）を変更したのに `generated` を更新していない文書（`stale-generated`）も、失敗になります。内容のハッシュ（`content_sha256`）のない文書は、更新漏れを調べられないので、`missing-content-hash` で失敗します。内容が記録のとおりなら `adaptrace migrate <文書>... --by human:<ID> --write` で、そうでなければ見直してから `--reviewed` で記録してください。v2.xまでは、gitの履歴で調べていたので、履歴をすべて取得する必要がありました（`fetch-depth: 0`）。v3.0.0からは、`validate` に履歴は要りません。
