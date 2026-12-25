@@ -684,3 +684,36 @@ test("a competition that the steps would open again is told", async () => {
   const found = competingFor(lifecycle(await loadBundle(dir)));
   expect(found.map((c) => c.of)).toEqual(["z.md"]);
 });
+
+test("what the decision made again settles is not told to open again", async () => {
+  const gone = { revoked: { ...stamp(11), reason: "x" } };
+  const dir = await bundleOf({
+    "z.md": { ...BASE, ...fin() },
+    "x.md": did({ supersedes: "/z.md" }),
+    "y.md": did({ supersedes: "/z.md" }),
+    "a.md": { ...BASE, ...fin(gone) },
+    "c.md": did({ supersedes: ["/a.md", "/x.md", "/y.md"] }),
+  });
+  const [found] = (await show(dir, "a.md")).competing;
+  expect(found.toKeepNone.reopens).toHaveLength(1);
+  const { toKeep } = found.candidates[0];
+  expect(toKeep.reopens).toEqual([]);
+  for (const command of toKeep.commands) {
+    await runs(filled(dir, command).replaceAll("decisions/new.md", "new.md"));
+  }
+  expect(await errorsIn(dir)).toEqual([]);
+});
+
+test("what a revoked document it amended had replaced is replaced again", async () => {
+  const gone = { revoked: { ...stamp(11), reason: "x" } };
+  const dir = await bundleOf({
+    "p.md": { ...BASE, ...fin() },
+    "m.md": did({ supersedes: "/p.md", ...gone }),
+    "a.md": did({ supersedes: "/m.md", ...gone }),
+    "c.md": did({ supersedes: "/a.md" }),
+    "d.md": did({ supersedes: "/c.md", amends: "/m.md" }),
+  });
+  const { commands } = await keeping(dir, "d.md", "a.md");
+  expect(commands.at(-2)).toContain("--set supersedes=/p.md");
+  expect(commands.at(-2)).not.toContain("amends=");
+});

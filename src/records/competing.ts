@@ -99,16 +99,10 @@ export function competingShown(bundle: Bundle, path: string): CompetingShown[] {
               )
             : // What was revoked stays so, and nothing can replace it: the
               // decision is made again, in place of what is in effect.
-              {
-                ...none,
-                commands: [
-                  ...none.commands,
-                  // What it is to replace is not known until they can be.
-                  ...(none.problem === null
-                    ? again(bundle, p, none.revoked)
-                    : []),
-                ],
-              },
+              // What it is to replace is not known until they can be.
+              none.problem !== null
+              ? none
+              : again(bundle, p, none),
         })),
         ...(twice ? {} : { toKeepNone: none }),
       };
@@ -232,15 +226,11 @@ function revokedIn(
   return { after, problem: null };
 }
 
-// The commands that make the decision `path` again, in place of what is in
+// `none`, and then the decision `path` made again, in place of what is in
 // effect of what it had replaced, and what those that are revoked had before
 // it, amending what it amended.
-function again(
-  bundle: Bundle,
-  path: string,
-  revoked: readonly string[],
-): string[] {
-  const steps = revokeSteps(lifecycle(bundle), revoked);
+function again(bundle: Bundle, path: string, none: Settling): Settling {
+  const steps = revokeSteps(lifecycle(bundle), none.revoked);
   const { after } = revokedIn(bundle, steps);
   const lc = lifecycle(after);
   const targets = (p: string, key: "supersedes" | "amends") => {
@@ -249,8 +239,11 @@ function again(
   };
   // What it amends, and what that amends in turn, is to stay in effect: a
   // document cannot replace what it depends on so.
+  const amends = targets(path, "amends").filter(
+    (p) => judge(lc, p, "amend-target").verdict !== "refused",
+  );
   const amended = new Set<string>();
-  const bases = targets(path, "amends");
+  const bases = [...amends];
   for (let at = bases.pop(); at !== undefined; at = bases.pop()) {
     if (amended.has(at)) continue;
     amended.add(at);
@@ -270,14 +263,12 @@ function again(
   }
   const sets = [
     ...[...old].sort().map((p) => `supersedes=${pathTo(p)}`),
-    ...targets(path, "amends")
-      .filter((p) => judge(lc, p, "amend-target").verdict !== "refused")
-      .map((p) => `amends=${pathTo(p)}`),
+    ...amends.map((p) => `amends=${pathTo(p)}`),
   ];
   const type = String(bundle.concepts.get(path)?.frontmatter.type);
   const decided = type === "Decision" || type === "Approval";
   const root = `--by <you> --bundle ${word(bundle.root)}`;
-  return [
+  const commands = [
     [
       `adaptrace new <path> --type ${word(type)} --title <title>`,
       ...sets.map((s) => `--set ${word(s)}`),
@@ -285,4 +276,12 @@ function again(
     ].join(" "),
     `adaptrace finalize <path> ${decided ? "--decision-state <state> " : ""}${root}`,
   ];
+  return {
+    ...none,
+    commands: [...none.commands, ...commands],
+    // One that replaces all that is left of them settles it.
+    reopens: none.reopens.filter((c) =>
+      [...replacementsOf(lc, c.candidates).ends].some((p) => !old.has(p)),
+    ),
+  };
 }
