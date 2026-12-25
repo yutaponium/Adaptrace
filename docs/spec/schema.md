@@ -957,7 +957,7 @@ finalized: { supersedes: /decisions/adr-004.md, by: human:sato, at: 2026-12-22T1
 
 | 種類（`kind`） | 状態 |
 | --- | --- |
-| `replaced-twice` | 1つの文書を、2つ以上の文書が置き換えている。そのすべてが1つの文書に置き換わっていれば、解消済みとみなす |
+| `replaced-twice` | 1つの文書を、2つ以上の文書が置き換えている。候補からの置き換えをどうたどっても同じ1つの文書を通れば、解消済みとみなす |
 | `replaces-revoked` | 取り消した文書を、別の文書が置き換えている。中止した文書は数えない |
 
 - `validate` は、競合の元になる文書に、種類ごとに1件の `competing-decisions` を示します
@@ -966,7 +966,8 @@ finalized: { supersedes: /decisions/adr-004.md, by: human:sato, at: 2026-12-22T1
   - `kind`、`of`（競合の元になる文書）、`candidates`（置き換えた文書）
   - 候補ごとに、`path`、`title`、`decision_state`、今の段階（`phase`、`reason`、`replacedBy`）、確定の記録の `by`、`at`、`agreed_by`、`agreed_at`、`basis` を示します。記録がなければ `null` です
   - `toKeep`：その決定を残す手順です。`commands`（順に実行するコマンド）、`kept`（残る決定）、`revoked`（取り消す決定）、`inEffect`（残した決定が有効か。中止したか、後の決定に置き換わっていれば `false`。残す決定がないか、判定できなければ `null`）、`effects`（取り消した後の影響）、`problem`（今は取り消せない理由。なければ `null`）を持ちます。取り消せないときは、`effects` は `null` です
-  - `replaces-revoked` では、候補を後から置き換えた有効な文書も、`candidates` に加えます。`toKeep.commands` は、候補を取り消し、同じ決定を新しい文書で確定する手順です。`toKeepNone` に、取り消すだけの手順を示します
+  - 候補を後から置き換えた有効な文書も、`candidates` に加えます。ある決定を残すときは、その決定に置き換わった文書を取り消しません
+  - `replaces-revoked` では、`toKeep.commands` は、候補を取り消し、同じ決定を新しい文書で確定する手順です。`toKeepNone` に、取り消すだけの手順を示します
 - `stale`、`impact`、`progress` のJSONは、`competing` のリストを返します。項目は `kind`、`of`、`candidates`、`dependents`（競合している文書を経由する依存元）です。なければ空のリストです。`impact` と `progress` では、範囲に関わる競合だけを示します
 - 競合が解消するまで、依存先は、パスの順で最初の候補と比べます。仮の比較なので、比べた結果に `provisional: true` を加えます。見直しの判定と終了コードは変わりません
 

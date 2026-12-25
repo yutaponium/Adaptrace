@@ -951,7 +951,7 @@ When people replace the same document apart from each other and a merge brings i
 
 | Kind (`kind`) | What it is |
 | --- | --- |
-| `replaced-twice` | Two or more documents replaced one. Once one document replaced them all, it is settled |
+| `replaced-twice` | Two or more documents replaced one. It is settled once the replacements all go through one document, however they are followed |
 | `replaces-revoked` | Another document replaced one that was revoked. One cancelled since does not count |
 
 - `validate` tells one `competing-decisions` for each kind, on the document they are about
@@ -960,7 +960,8 @@ When people replace the same document apart from each other and a merge brings i
   - `kind`, `of` (the document they are about) and `candidates` (those that replaced it)
   - Each candidate has `path`, `title`, `decision_state`, how it stands now (`phase`, `reason`, `replacedBy`), and `by`, `at`, `agreed_by`, `agreed_at` and `basis` of its finalize; `null` for what is not recorded
   - `toKeep`: how to keep that decision: `commands` (to run in this order), `kept`, `revoked`, `inEffect` (whether the one kept is in effect then: `false` when it was cancelled or another replaced it since, `null` when none is kept, or it cannot be told), `effects` (once the revokes are done) and `problem` (why it cannot be revoked now, or `null`). `effects` is `null` when it cannot
-  - Of `replaces-revoked`, `candidates` also has the document in effect that replaced one of them since. `toKeep.commands` revokes the candidates and finalizes the same decision in a new document. `toKeepNone` only revokes them
+  - `candidates` also has the document in effect that replaced one of them since. To keep a decision, what it replaced is not revoked
+  - Of `replaces-revoked`, `toKeep.commands` revokes the candidates and finalizes the same decision in a new document. `toKeepNone` only revokes them
 - The JSON of `stale`, `impact` and `progress` has the list `competing`: `kind`, `of`, `candidates` and `dependents` (the documents whose dependencies lead through it). It is empty when there are none. `impact` and `progress` have only those that touch what they report
 - Until it is settled, a dependency is compared with the first candidate by path. As that is not settled, the comparison has `provisional: true`. What is to review and the exit code do not change
 

@@ -17,7 +17,7 @@ import {
   targetsOf,
 } from "../core/lifecycle";
 import { pathTo } from "../core/links";
-import { type Competing, competingOf, endsOf } from "../core/look";
+import { type Competing, competingOf, replacementsOf } from "../core/look";
 import { type Effects, effectsOf } from "./effects";
 import { planRevoke } from "./revoke";
 import { planSet } from "./set";
@@ -63,14 +63,13 @@ export function competingShown(bundle: Bundle, path: string): CompetingShown[] {
   const lc = lifecycle(bundle);
   return competingOf(lc)
     .map((c) => {
-      if (c.kind === "replaced-twice") return c;
       // What replaced one of them since is the decision in effect: a person may
       // want that one.
-      const ends = [...endsOf(lc, c.candidates)].filter(
+      const ends = [...replacementsOf(lc, c.candidates).ends].filter(
         (p) => !lc.facts.get(p)?.cancelled,
       );
-      const candidates = [...new Set([...c.candidates, ...ends])].sort();
-      return { ...c, candidates };
+      const all = [...new Set([...c.candidates, ...ends])].sort();
+      return { ...c, direct: c.candidates, candidates: all };
     })
     .filter((c) => c.of === path || c.candidates.includes(path))
     .map((c) => {
@@ -84,7 +83,11 @@ export function competingShown(bundle: Bundle, path: string): CompetingShown[] {
           toKeep: twice
             ? settling(
                 bundle,
-                c.candidates.filter((o) => o !== p),
+                // With what is reached around it gone, but for what leads to
+                // it, every replacement goes through it: it is settled.
+                [...replacementsOf(lc, c.direct, p).all]
+                  .filter((o) => !replacementsOf(lc, [o]).all.has(p))
+                  .sort(),
                 [p],
               )
             : // What was revoked stays so, and nothing can replace it: the
@@ -138,13 +141,13 @@ function settling(
   const revoked = revokeOrder(lc, gone);
   const steps = revokeSteps(lc, revoked);
   const { after, problem: refused } = revokedIn(bundle, steps);
-  // By hand, one can replace what it competes with as well.
+  // By hand, one can amend what it competes with as well.
   const lost = keep.find((p) => revoked.includes(p));
   const problem =
     refused ??
     (lost === undefined
       ? null
-      : `${lost} replaced or amended one of the others too, so it cannot be kept without them; make the decision again in a new document`);
+      : `${lost} amended one of the others, so it cannot be kept without them; make the decision again in a new document`);
   const effects = problem === null ? effectsOf(bundle, after, "") : null;
   const inForce = (p: string) => {
     const is = phaseOf(lifecycle(after), p);

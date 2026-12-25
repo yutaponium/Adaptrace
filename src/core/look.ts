@@ -772,25 +772,39 @@ export function competingOf(lc: Lifecycle): readonly Competing[] {
   const known =
     competings.get(lc) ??
     competingIn(lc).filter(
-      // One decision that replaced them all settled it.
-      (c) => c.kind !== "replaced-twice" || endsOf(lc, c.candidates).size !== 1,
+      (c) => c.kind !== "replaced-twice" || !isSettled(lc, c.candidates),
     );
   competings.set(lc, known);
   return known;
 }
-// Where the replacements of `paths` lead in the end.
-export function endsOf(lc: Lifecycle, paths: readonly string[]): Set<string> {
+// The documents replacements lead to from `paths`, themselves included, and
+// those of them nothing replaced, without going through `except`.
+export function replacementsOf(
+  lc: Lifecycle,
+  paths: readonly string[],
+  except?: string,
+): { all: Set<string>; ends: Set<string> } {
+  const all = new Set<string>();
   const ends = new Set<string>();
-  const seen = new Set<string>();
   const left = [...paths];
   for (let at = left.pop(); at !== undefined; at = left.pop()) {
-    if (seen.has(at)) continue;
-    seen.add(at);
+    if (all.has(at) || at === except) continue;
+    all.add(at);
     const by = lc.replacers.get(at) ?? [];
     if (by.length === 0) ends.add(at);
     left.push(...by);
   }
-  return ends;
+  return { all, ends };
+}
+// Whether one decision settled what these competed about: however the
+// replacements are followed, they go through it. What came of it later is
+// another matter.
+function isSettled(lc: Lifecycle, candidates: readonly string[]): boolean {
+  const { all, ends } = replacementsOf(lc, candidates);
+  return (
+    ends.size > 0 &&
+    [...all].some((at) => replacementsOf(lc, candidates, at).ends.size === 0)
+  );
 }
 // Those that are settled as well, which compete again once what settled them
 // is revoked.

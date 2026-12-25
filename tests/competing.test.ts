@@ -10,12 +10,13 @@ import { loadBundle } from "../src/core/bundle";
 import type { Frontmatter } from "../src/core/frontmatter";
 import { lifecycle } from "../src/core/lifecycle";
 import { competingFor } from "../src/core/look";
+import { competingShown } from "../src/records/competing";
 import { proposeFiles } from "../src/records/propose";
 import { planRevoke } from "../src/records/revoke";
 import { asked, printed, tools } from "./ask";
 import { hashRecords } from "./hashed";
 import { kit, phaseIn, read, runs } from "./settled";
-import { fin, item, off, record, stamp } from "./states";
+import { type Docs, fin, item, off, record, stamp } from "./states";
 
 const { root, bundleOf } = kit("competing");
 const [A, B, C, D, E] = ["a", "b", "c", "d", "e"].map(
@@ -272,17 +273,55 @@ test("the same decision made again amends what it amended", async () => {
   expect(toKeep.commands[1]).toContain("--set amends=/q.md");
 });
 
-test("one that replaced its rival too cannot be kept by a revoke", async () => {
-  const dir = await bundleOf({
+const keeping = async (dir: string, path: string, of: string) => {
+  const { competing } = await show(dir, path);
+  const c = competing.find((x: { of: string }) => x.of === of);
+  return c.candidates.find((x: { path: string }) => x.path === path).toKeep;
+};
+
+test("to keep one, what it replaced is not revoked", async () => {
+  // One that replaced its rival as well.
+  const rival = await bundleOf({
     "a.md": { ...BASE, ...fin() },
     "b.md": did({ supersedes: "/a.md" }),
     "c.md": did({ supersedes: "/a.md" }),
     "e.md": did({ supersedes: ["/a.md", "/b.md"] }),
   });
-  const { candidates } = (await show(dir, "a.md")).competing[0];
-  const e = candidates.find((x: { path: string }) => x.path === "e.md");
-  expect(e.toKeep.kept).toEqual([]);
-  expect(e.toKeep.problem).toContain("cannot be kept");
+  // One that settled two, before a third came in.
+  const third = await bundleOf({
+    "a.md": { ...BASE, ...fin() },
+    "b.md": did({ supersedes: "/a.md" }),
+    "c.md": did({ supersedes: "/a.md" }),
+    "d.md": did({ supersedes: "/a.md" }),
+    "e.md": did({ supersedes: ["/b.md", "/c.md"] }),
+  });
+  for (const [dir, gone] of [
+    [rival, "c.md"],
+    [third, "d.md"],
+  ] as const) {
+    const toKeep = await keeping(dir, "e.md", "a.md");
+    expect(toKeep).toMatchObject({
+      problem: null,
+      kept: ["e.md"],
+      revoked: [gone],
+      inEffect: true,
+    });
+    for (const command of toKeep.commands) await runs(command);
+    expect(competingFor(lifecycle(await loadBundle(dir)))).toEqual([]);
+  }
+});
+
+test("what is settled stays so when the one that settled it is replaced twice", async () => {
+  const dir = await bundleOf({
+    "a.md": { ...BASE, ...fin() },
+    "b.md": did({ supersedes: "/a.md" }),
+    "c.md": did({ supersedes: "/a.md" }),
+    "d.md": did({ supersedes: ["/b.md", "/c.md"] }),
+    "e.md": did({ supersedes: "/d.md" }),
+    "f.md": did({ supersedes: "/d.md" }),
+  });
+  const found = competingFor(lifecycle(await loadBundle(dir)));
+  expect(found.map((c) => c.of)).toEqual(["d.md"]);
 });
 
 test("one retired with what it amends is cancelled before it is revoked", async () => {
@@ -317,6 +356,8 @@ test("a candidate that is not in effect is told so", async () => {
   expect(candidates).toMatchObject([
     { phase: "retired", reason: "cancelled", toKeep: { inEffect: false } },
     { reason: "superseded", replacedBy: ["d.md"], toKeep: { inEffect: false } },
+    // Keeping what replaced c leaves c alone.
+    { phase: "fixed", toKeep: { revoked: ["b.md"], inEffect: true } },
   ]);
   const { text } = await printed(["show", "o.md", "--bundle", dir]);
   expect(text).toContain("b.md, which is not in effect (retired: cancelled)");
@@ -450,4 +491,79 @@ test("one candidate less is not told as resolved", async () => {
   const proposed = await write(D);
   const codes = proposed.resolvedIssues.map((i) => i.code);
   expect(codes).not.toContain("competing-decisions");
+});
+
+// Whatever was merged, what is shown settles it (SC-007). The documents name
+// only earlier ones, as the commands leave them; a merge brings any of it
+// together.
+test("in any bundle, what is shown to keep a decision settles it", async () => {
+  let seed = 7;
+  const random = (n: number) => {
+    seed = (seed * 48271) % 2147483647;
+    return seed % n;
+  };
+  let checked = 0;
+  for (let round = 0; round < 60; round++) {
+    const docs: Docs = {};
+    const names = Array.from({ length: 4 + random(4) }, (_, i) => `n${i}.md`);
+    for (const [i, name] of names.entries()) {
+      const pick = () => `/n${random(i)}.md`;
+      const amends = i > 0 && random(5) === 0 ? pick() : undefined;
+      const supersedes = [
+        ...new Set(
+          i === 0 ? [] : [pick(), ...(random(3) === 0 ? [pick()] : [])],
+        ),
+      ].filter((p) => p !== amends);
+      docs[name] = {
+        ...did({
+          ...(supersedes.length === 0 ? {} : { supersedes }),
+          ...(amends === undefined ? {} : { amends }),
+          ...(random(6) === 0
+            ? { revoked: { ...stamp(11), reason: "x" } }
+            : {}),
+        }),
+        ...(random(8) === 0 ? off : {}),
+      };
+    }
+    const bundle = await loadBundle(await bundleOf(docs));
+    const lc = lifecycle(bundle);
+    for (const { of, kind } of competingFor(lc)) {
+      const found = competingShown(bundle, of).find(
+        (c) => c.kind === kind && c.of === of,
+      );
+      for (const { path, toKeep } of found?.candidates ?? []) {
+        const at = JSON.stringify({ docs, of, kind, path, toKeep });
+        // One that amends a rival cannot outlast it, and that is told.
+        if (toKeep.problem?.includes("cannot be kept without")) continue;
+        if (toKeep.problem !== null) throw new Error(at);
+        const revoked = new Set(toKeep.revoked);
+        // The facts alone, apart from the plan that worked it out.
+        const left = await loadBundle(
+          await bundleOf(
+            Object.fromEntries(
+              Object.entries(docs).map(([p, fm]) => [
+                p,
+                revoked.has(p)
+                  ? {
+                      ...fm,
+                      finalized: {
+                        ...(fm.finalized as Frontmatter),
+                        revoked: { ...stamp(12), reason: "y" },
+                      },
+                    }
+                  : fm,
+              ]),
+            ),
+          ),
+        );
+        const still = competingFor(lifecycle(left)).some(
+          (c) => c.of === of && c.kind === kind,
+        );
+        if (still) throw new Error(at);
+        if (kind === "replaced-twice") expect(toKeep.kept).toEqual([path]);
+        checked++;
+      }
+    }
+  }
+  expect(checked).toBeGreaterThan(50);
 });
