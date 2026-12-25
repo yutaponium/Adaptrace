@@ -971,6 +971,14 @@ describe("every answer", () => {
         },
         ["z.md", "a.md"],
       ],
+      // In a ring, neither waits for the other.
+      [
+        {
+          [T]: { ...record, ...fin({ supersedes: "/a.md" }) },
+          "a.md": acts("amends", "/d/t.md"),
+        },
+        [],
+      ],
       [
         {
           [T]: old,

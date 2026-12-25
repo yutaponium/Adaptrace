@@ -231,11 +231,11 @@ export function refusedTargets(
 export function laterThan(lc: Lifecycle, path: string): string[] {
   const out: string[] = [];
   const passed = new Set([path]);
-  // In force once those passed are revoked.
+  // In force once those told so far are revoked.
   const wouldAmend = (a: string) =>
     !passed.has(a) &&
     !lc.facts.get(a)?.cancelled &&
-    (lc.replacers.get(a) ?? []).every((r) => passed.has(r));
+    (lc.replacers.get(a) ?? []).every((r) => out.includes(r));
   const visit = (at: string) => {
     const take = (later: string) => {
       passed.add(later);

@@ -230,6 +230,9 @@ test("one decision that replaced them all settles it", async () => {
     "d.md": did({ supersedes: ["/b.md", "/c.md"] }),
   });
   expect(competingFor(lifecycle(await loadBundle(one)))).toEqual([]);
+  // What settled it can be revoked, and they compete again.
+  await runs(`adaptrace revoke d.md --reason x --by <you> --bundle ${one}`);
+  expect(competingFor(lifecycle(await loadBundle(one)))).toHaveLength(1);
   // Only one of them replaced: two decisions are left.
   const two = await bundleOf({ ...docs, "d.md": did({ supersedes: "/b.md" }) });
   expect(competingFor(lifecycle(await loadBundle(two)))).toEqual([

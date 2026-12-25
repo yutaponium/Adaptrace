@@ -5,7 +5,7 @@ import { type Bundle, SKIPPED_DIRS, withFiles } from "../core/bundle";
 import { unifiedDiff } from "../core/diff";
 import { parseDocument, serializeDocument } from "../core/frontmatter";
 import { lifecycle } from "../core/lifecycle";
-import { competingOf } from "../core/look";
+import { competingIn, competingOf } from "../core/look";
 import { fileSha256, localResources, recordResources } from "../core/resource";
 import {
   isNullText,
@@ -50,7 +50,8 @@ const key = (i: Issue) => `${i.severity}|${i.code}|${i.file}|${i.message}`;
 // candidate more. One candidate less gives the error another text, and is a
 // step to settle it.
 function competingMore(before: Bundle, after: Bundle): Set<string> {
-  const had = competingOf(lifecycle(before));
+  // One that a decision had settled is not new when that is revoked.
+  const had = competingIn(lifecycle(before));
   return new Set(
     competingOf(lifecycle(after))
       .filter((c) => {

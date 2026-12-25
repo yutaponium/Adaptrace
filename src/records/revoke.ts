@@ -100,11 +100,24 @@ export function planRevoke(
   const old = [finalized.supersedes, finalized.amends]
     .flatMap((v) => dependencyTargets(v) ?? [])
     .flatMap((v) => documentAt(bundle, v, path) ?? []);
-  // The copies are written there too (ADR-082).
-  const unread = recordsCheck(bundle, [...new Set(old)].sort());
-  if (unread !== null) return unread;
   const effects = effectsOf(bundle, after, path);
-  const { copies, confirm } = copiesIn(is, [...new Set(old)].sort(), read);
+  const all = copiesIn(is, [...new Set(old)].sort(), read);
+  // Nothing is written where the records are broken (ADR-082), which is no
+  // reason to keep in effect what was finalized by mistake.
+  const broken = all.copies.flatMap(({ path: at }) => {
+    const failed = recordsCheck(bundle, [at]);
+    return failed === null ? [] : [{ path: at, message: failed.error }];
+  });
+  const copies = all.copies.filter(
+    (c) => !broken.some((r) => r.path === c.path),
+  );
+  const confirm = [
+    ...all.confirm,
+    ...broken.map(
+      (r) =>
+        `The copies in ${r.path} are left as they are, which decides nothing: ${r.message}`,
+    ),
+  ];
   return {
     ...main,
     revoked,

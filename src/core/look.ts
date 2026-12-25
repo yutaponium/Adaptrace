@@ -765,7 +765,12 @@ export interface Competing {
 }
 const competings = new WeakMap<Lifecycle, readonly Competing[]>();
 export function competingOf(lc: Lifecycle): readonly Competing[] {
-  const known = competings.get(lc) ?? competingIn(lc);
+  const known =
+    competings.get(lc) ??
+    competingIn(lc).filter(
+      // One decision that replaced them all settled it.
+      (c) => c.kind !== "replaced-twice" || endsOf(lc, c.candidates).size !== 1,
+    );
   competings.set(lc, known);
   return known;
 }
@@ -783,7 +788,9 @@ function endsOf(lc: Lifecycle, paths: readonly string[]): Set<string> {
   }
   return ends;
 }
-function competingIn(lc: Lifecycle): Competing[] {
+// Those that are settled as well, which compete again once what settled them
+// is revoked.
+export function competingIn(lc: Lifecycle): Competing[] {
   return [...lc.replacers]
     .sort(([a], [b]) => (a < b ? -1 : 1))
     .flatMap(([of, by]): Competing[] => {
@@ -794,8 +801,7 @@ function competingIn(lc: Lifecycle): Competing[] {
         ? replacers.filter((r) => !lc.facts.get(r)?.cancelled)
         : [];
       return [
-        // One decision that replaced them all settled it.
-        ...(replacers.length > 1 && endsOf(lc, replacers).size !== 1
+        ...(replacers.length > 1
           ? [{ kind: "replaced-twice" as const, of, candidates: replacers }]
           : []),
         ...(left.length > 0

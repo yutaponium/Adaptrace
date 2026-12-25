@@ -940,7 +940,7 @@ finalized: { supersedes: /decisions/adr-004.md, by: human:sato, at: 2026-12-22T1
 - `--reason` is required, in one line
 - A fixed document, and one cancelled after it was finalized, can be revoked, even when changed without a record
 - It refuses a document with a later change on it: one that was replaced, or that a document in effect amends. The documents to revoke first are told, in the order to do it
-- The old documents lose their copies. The order of the writes, and what a copy that cannot be written means, are as for `finalize`
+- The old documents lose their copies. The order of the writes, and what a copy that cannot be written means, are as for `finalize`. Where the records of an old document are broken, its copies are left and `confirm` tells of it; the revoke is not refused
 - A document a person cancelled is cancelled again. To keep one that is in effect again cancelled, run `set --set status=deprecated` after the revoke. `confirm` in the preview has the command for each
 - It only shows the changes by default. `--write` applies them
 - `--format json` returns `path`, `revoked` (what is written), `effects`, `named` (the documents that depend on the one revoked), `copies`, `confirm`, `diff`, `newIssues`, `errors`, `readSha256`, `written`, `writeError` and `copiesLeft`. A key `finalize` has too means the same

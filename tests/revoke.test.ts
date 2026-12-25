@@ -301,7 +301,7 @@ test("a preview of a thousand documents takes less than 3 seconds", async () => 
   expect(all(dir)).toEqual(before);
 }, 30_000);
 
-test("an old document whose record is broken is told before any write", async () => {
+test("an old document whose record is broken is told, and left as it is", async () => {
   const dir = await bundleOf({
     [T]: acts("supersedes", "/d/old.md"),
     [OLD]: { ...old, ...copy },
@@ -310,11 +310,12 @@ test("an old document whose record is broken is told before any write", async ()
     join(dir, OLD),
     read(dir, OLD).replace(/^content_sha256:.*\n( .*\n)*/m, ""),
   );
-  const before = all(dir);
+  const before = read(dir, OLD);
   const { code, json } = await revoke(dir, [...WHY, "--write"]);
-  expect(code).toBe(1);
-  expect(json.refused[0].path).toBe(OLD);
-  expect(all(dir)).toEqual(before);
+  expect([code, json.written, json.copies]).toEqual([0, true, []]);
+  expect(json.confirm.join("\n")).toContain(`The copies in ${OLD} are left`);
+  expect(read(dir, OLD)).toBe(before);
+  expect(await phaseIn(dir, OLD)).toBe("fixed");
 });
 
 test("--expect-sha256 tells that another that replaced the same was revoked", async () => {
