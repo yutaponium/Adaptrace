@@ -322,3 +322,20 @@ test("a candidate that is not in effect is told so", async () => {
     "c.md, which is not in effect (retired: superseded by d.md)",
   );
 });
+
+test("a candidate whose phase cannot be told is not told to be out of effect", async () => {
+  const dir = await bundleOf({
+    "t.md": { ...BASE, ...fin() },
+    "x.md": { ...BASE, ...fin() },
+    "b.md": did({ supersedes: "/t.md", amends: "/x.md" }),
+    "c.md": did({ supersedes: "/t.md" }),
+  });
+  writeFileSync(join(dir, "x.md"), "---\n: [\n---\n");
+  const [b] = (await show(dir, "t.md")).competing[0].candidates;
+  expect(b).toMatchObject({
+    phase: null,
+    toKeep: { kept: ["b.md"], problem: null, inEffect: null },
+  });
+  const { text } = await printed(["show", "t.md", "--bundle", dir]);
+  expect(text).toContain("b.md, and whether it is in effect cannot be told");
+});

@@ -85,7 +85,7 @@ function competingText(c: CompetingShown): string[] {
           ...[
             ...s.kept.map(
               (p) =>
-                `  ${"keeps".padEnd(12)} ${p}${s.inEffect ? "" : `, which is not in effect (${now})`}`,
+                `  ${"keeps".padEnd(12)} ${p}${s.inEffect ? "" : s.inEffect === null ? ", and whether it is in effect cannot be told (validate tells why)" : `, which is not in effect (${now})`}`,
             ),
             ...s.revoked.map((p) => `  ${"revokes".padEnd(12)} ${p}`),
             ...effectLines(s.effects),

@@ -28,7 +28,8 @@ export interface Settling {
   kept: string[];
   revoked: string[];
   // Whether what is kept is in effect then: one that was cancelled, or that
-  // another replaced since, is not. Null when none is kept, or it is refused.
+  // another replaced since, is not. Null when none is kept, it is refused,
+  // or it cannot be told.
   inEffect: boolean | null;
   // On the other documents, once the revokes are done. Null when one of them
   // is refused, with why in problem.
@@ -133,8 +134,10 @@ function settling(
   const effects = problem === null ? effectsOf(bundle, after, "") : null;
   const inForce = (p: string) => {
     const is = phaseOf(lifecycle(after), p);
-    return is.ok && is.phase === "fixed";
+    return is.ok ? is.phase === "fixed" : null;
   };
+  // One at most is kept.
+  const [kept] = keep;
   return {
     commands: steps.flatMap(({ path, cancel }) => [
       ...(cancel ? [cancelCommand(bundle.root, path)] : []),
@@ -142,8 +145,7 @@ function settling(
     ]),
     kept: keep.filter((p) => !revoked.includes(p)),
     revoked,
-    inEffect:
-      problem !== null || keep.length === 0 ? null : keep.every(inForce),
+    inEffect: problem !== null || kept === undefined ? null : inForce(kept),
     effects: effects && {
       ...effects,
       retired: effects.retired.filter((r) => !revoked.includes(r.path)),

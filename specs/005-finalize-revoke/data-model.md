@@ -100,7 +100,7 @@ finalized:
 | `toKeep.kept` | 残る決定。`replaces-revoked` では空のリスト |
 | `toKeep.revoked` | 取り消す決定。取り消す順に並べる |
 | `toKeep.effects` | 実行した後の、ほかの文書への影響（`Effects`）。取り消せないときは `null` |
-| `toKeep.inEffect` | 残した決定が有効か。残す決定がなければ `null` |
+| `toKeep.inEffect` | 残した決定が有効か。残す決定がないか、判定できなければ `null` |
 | `toKeep.problem` | 今は取り消せない理由。なければ `null` |
 | `toKeepNone` | `replaces-revoked` だけ。取り消すだけの場合の手順。形は `toKeep` と同じ |
 
