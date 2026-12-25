@@ -169,6 +169,23 @@ const SKILLS = [
       "FAIL  the Redis PoC is stopped",
     ],
   },
+  {
+    name: "adaptrace-migrate",
+    date: "2026-11-26T10:00:00+09:00",
+    inputs: [
+      ".adaptrace/adaptrace.yml",
+      ".adaptrace/decisions/adr-0002-mail.md",
+    ],
+    failures: [
+      "FAIL  REQ-3 replaces nothing, and links to what it follows in its body",
+      "FAIL  the password reset task's change is recorded as reviewed",
+      "FAIL  CR-002 is left undecided",
+      "FAIL  the glossary has no state any more",
+      "FAIL  the FAX task is reviewed",
+      "FAIL  the notice task is still to be reviewed",
+      "warn  the report names what is left undecided (CR-002, ADR-0003)",
+    ],
+  },
 ];
 
 for (const skill of SKILLS) {

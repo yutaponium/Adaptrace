@@ -108,7 +108,7 @@ if [ "$status" -eq 1 ] && printf '%s\n' "$out" | grep -Eq '^adaptrace: adaptrace
   exit 2
 fi
 if [ "$status" -eq 1 ] && printf '%s\n' "$out" | grep -Eq '^adaptrace: (adaptrace\.yml has format [0-9]+, older than|the bundle has no adaptrace\.yml)'; then
-  printf '%s\n%s\n' 'adaptrace validate --strict could not check .adaptrace/: the bundle is not migrated to the data format of this version. Do not edit documents or adaptrace.yml to get past the check: tell the user, who runs adaptrace migrate.' "$out" >&2
+  printf '%s\n%s\n' 'adaptrace validate --strict could not check .adaptrace/: the bundle is not migrated to the data format of this version. Do not edit documents or adaptrace.yml to get past the check: tell the user, who runs adaptrace migrate. If this was a fix or a record the user approved for the migration (the skill adaptrace-migrate), go on with it.' "$out" >&2
   exit 2
 fi
 # A result is exit 1 with the summary line. Anything else means adaptrace

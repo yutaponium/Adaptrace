@@ -1,6 +1,6 @@
 # Adaptraceのskillの参照
 
-Adaptraceのskillに共通の決まりのうち、場面を限って使うもの（ADR-117）。12のskillで同じ内容にしている。SKILL.mdの「共通の書き方」の案内に当てはまる場面になったら、該当する節を読む。この中の「共通の書き方」は、SKILL.mdの節を指す。
+Adaptraceのskillに共通の決まりのうち、場面を限って使うもの（ADR-117）。どのskillでも同じ内容にしている。SKILL.mdの「共通の書き方」の案内に当てはまる場面になったら、該当する節を読む。この中の「共通の書き方」は、SKILL.mdの節を指す。
 
 ## 日時の記録とフロントマターの変更（続き）
 
@@ -56,7 +56,7 @@ Adaptraceのskillに共通の決まりのうち、場面を限って使うもの
   - `stamp-first`：`link` と `set` が、内容を誰も記録していない文書を断った。`command` は、その文書の `stamp` である。内容を利用者に示し、記録してよいかの承認を得る。承認を得たら、`stamp` で記録してから、同じコマンドを実行し直す（ADR-090）。この `stamp` には `--body-file` を付けない。今の本文を記録するためである。新しい本文の `.body` は、その後の記録のコマンドに渡す。`--by` は内容を書いた人かエージェントにする。人は `human:<ID>`、エージェントは「共通の書き方」の「`generated.by`」の形にする。分からなければ、承認を求めるときに利用者に尋ねる。gitのユーザー名などは、案として示して確認を得る。確認なしに使わない。利用者も分からなければ、承認した人の `human:<ID>` にする。`--at` は、内容を書いた日時が分かればその日時にし、分からなければ付けない。`stamp` は `generated` を書くので、依存元が見直しの対象になる。ただし、`content_sha256` のない手書きの文書では、記録があってその文書の項目がない依存元に、その版が書かれる。その依存元のファイルも変わり、見直しの対象にはならない（ADR-103）。どちらになるかは、`--write` を付けない `stamp` の出力（`dependency_versions` の行）で確認する。この依存元の書き込みは、skillが書き換えてよい文書に含まれていなくても、`stamp` の一部として扱う。どちらになるかと、書かれる依存元を、承認を求めるときに伝える
   - `ask-person`：`message` に示した対処から、利用者に選んでもらう。`command` は `null` である。`review-without-record` では、`review` と `link --reviewed` が、記録のない文書に `verified` を書かない。本文の意味を変えたなら、`--meaning-changed` を付けて実行し直す。変えていなければ、先に `stamp` で `generated` を書いてから、`--meaning-changed` を付けずに実行し直す。この `stamp` には `--body-file` を付けない。今の本文を記録するためである。`.body` は、実行し直す `review` に渡す。`--at` の決め方は、skill `adaptrace-review` の手順に従う
   - `migrate-document`：記録か見直しの依頼が、今の規則に合わない（共通の検査、ADR-082）。文書を変えず、`message` の案内を利用者に示す。`adaptrace migrate <文書> --by` は、`message` がそれを案内していて、内容が記録のとおりだと利用者が確認したときだけ実行する。そうでなければ、利用者が文書の全体を見直してから、`adaptrace migrate <文書> --reviewed --by <利用者>` で記録する。`command` があれば、この形である。意味を変えたなら `--meaning-changed` を付ける。記録してから、もう一度実行する
-  - `migrate-bundle`：バンドルが、まだこの版の形式に移行されていない。バンドル全体の `adaptrace migrate --write` は多くの文書を書き換えるので、エージェントは実行しない。`command` を示して、利用者に移行を案内し、移行が済んでから実行し直す
+  - `migrate-bundle`：バンドルが、まだこの版の形式に移行されていない。バンドル全体の `adaptrace migrate --write` は多くの文書を書き換えるので、skill `adaptrace-migrate` のほかでは、エージェントは実行しない。利用者に `adaptrace-migrate` での移行を案内し、移行が済んでから実行し直す。インストールされていなければ、`command` を示す
   - `update-adaptrace`：後の版のAdaptraceが書いたバンドルか文書である。文書と `adaptrace.yml` を変えず、Adaptraceを新しい版にするよう利用者に伝える
   - `fix-by-hand`：その箇所を利用者に示し、手で修正してもらってから、実行し直す。フロントマターのコメントや引用符が原因（`unsafe-edit`）なら、利用者に取り除いてもらう。`generated` と `verified` は、このときも手で書かない。`future-date` では、文書の記録か `modified` の日時が今より先である。正しい日時を利用者に確認し、修正の差分を示して承認を得てから、もう一度実行する。`validate-errors` では、そのエラーを先に修正する
   - `nothing-to-do`：変える必要がない。書き込まずに先へ進む。指定の誤りでないかを確認する。`no-change-since-record`（`stamp`）では、内容は最新の記録から変わっていない。内容以外のキーは `set` で変える。見直しの記録なら、`review` で書く。`nothing-to-change`（`set`）では、渡した値が今の値と同じである。変えるキーと値を確認する
