@@ -194,12 +194,12 @@ description: "format: 3 への移行と、共通の判定への切り替えの�
 
 ### skillとガイドのPRに含める
 
-- [ ] T069 [US6] `skills/adaptrace-migrate/SKILL.md` と `docs/skills/adaptrace-migrate.en.md` を書く。前提の確認、プレビューの説明、項目ごとの対話、承認を得た手での修正、移行の後の検証を手順にする。計算と判定は書かない（FR-036）
-- [ ] T070 [US6] `tests/skills/adaptrace-migrate/` に、模擬のリポジトリ、期待する結果、`check.ts`、`README.md` を作る
-- [ ] T071 [US6] `scripts/skills-shared/` の `common.md`、`common.en.md`、`reference.md` と `docs/skills/reference.en.md` を更新し、`scripts/skills-shared.ts` の対象に `adaptrace-migrate` を加えて実行する
+- [X] T069 [US6] `skills/adaptrace-migrate/SKILL.md` と `docs/skills/adaptrace-migrate.en.md` を書く。前提の確認、プレビューの説明、項目ごとの対話、承認を得た手での修正、移行の後の検証を手順にする。計算と判定は書かない（FR-036）
+- [X] T070 [US6] `tests/skills/adaptrace-migrate/` に、模擬のリポジトリ、期待する結果、`check.ts`、`README.md` を作る
+- [X] T071 [US6] `scripts/skills-shared/` の `common.md`、`common.en.md`、`reference.md` と `docs/skills/reference.en.md` を更新し、`scripts/skills-shared.ts` の対象に `adaptrace-migrate` を加えて実行する
 - [X] T072 [US6] `skills/` の既存の12のskillと `docs/skills/` の参考訳から、`state` と、断るようになったコマンドの案内をなくす。`adaptrace-change-decision` は `decide` を使う。手順が変わるskillの `tests/skills/` の期待値も更新する（FR-037）
-- [ ] T073 [P] [US6] `docs/guide/` の5つのガイドと英語版、`README.md` と `README.en.md`、`examples/pmbok/README.md` を更新する。`docs/guide/adoption.md` に、v3.xからの移行の手順を書く
-- [ ] T074 [US6] skillの試験の対象と回数の案（R11）をメンテナーに示し、確認を得てから `bun tests/skills/run.ts` で実行する。結果は、PRの本文と `tests/skills/adaptrace-migrate/README.md` に書く
+- [X] T073 [P] [US6] `docs/guide/` の5つのガイドと英語版、`README.md` と `README.en.md`、`examples/pmbok/README.md` を更新する。`docs/guide/adoption.md` に、v3.xからの移行の手順を書く
+- [X] T074 [US6] skillの試験の対象と回数の案（R11）をメンテナーに示し、確認を得てから `bun tests/skills/run.ts` で実行する。結果は、PRの本文と `tests/skills/adaptrace-migrate/README.md` に書く
 
 **Checkpoint**: 利用者が、skillで移行を最後まで進められる
 
@@ -213,8 +213,8 @@ description: "format: 3 への移行と、共通の判定への切り替えの�
 - [X] T076 `CHANGELOG.md` のUnreleasedに、互換性のない変更を書く。T075と同じく、2つのPRに分ける（FR-038）
 - [X] T077 `AGENTS.md` の設計原則4の `state`、コマンドの一覧、ディレクトリ構成、用語集、ADRを書き換えない決まりを、ADR-135とADR-136に合わせる。切り替えのPRに含める
 - [X] T078 `src/` を `grep` で調べ、`status`、`finalized`、`snapshot`、文書の型から段階や可否を決める処理が、`src/core/lifecycle.ts`、`src/checks/actions.ts`、`src/records/migrate/` のほかにないことを確認する（ER-018）。切り替えのPRに含める
-- [ ] T079 `specs/004-format3-migration/quickstart.md` の1〜8を実行し、結果を確認する
-- [ ] T080 `docs/STATUS.md` で、機能2の状況と未確定事項を更新する
+- [X] T079 `specs/004-format3-migration/quickstart.md` の1〜8を実行し、結果を確認する
+- [X] T080 `docs/STATUS.md` で、機能2の状況と未確定事項を更新する
 
 ---
 

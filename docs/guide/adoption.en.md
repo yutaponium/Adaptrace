@@ -9,7 +9,7 @@ It assumes that documents such as requirements, design decisions and tasks are s
 
 The key is not to move everything at once. Start small, with the documents where you struggle to follow the impact of changes.
 
-- This guide covers Adaptrace v3.3.0. The exact rules for keys and commands are in [the schema specification](../spec/schema.en.md)
+- This guide covers the versions that use the v4.0 data format (`format: 3`). [Migrate](#migrate-a-bundle-made-with-an-earlier-version) a bundle made with an earlier version first. The exact rules for keys and commands are in [the schema specification](../spec/schema.en.md)
 - In this guide, `adaptrace` is the command installed with `bun add -g` in step 1. If you use a clone instead, read it as `bun src/cli.ts` run in your clone of the Adaptrace repository
 - The "target repository" is the repository of the project that starts using Adaptrace. This guide calls it `my-project`
 
@@ -118,7 +118,7 @@ adaptrace init --title "Member Site"
 `adaptrace.yml` can also hold the time zone the times are written in. `init` writes the time zone of your computer.
 
 ```yaml
-format: 2
+format: 3
 timezone: Asia/Tokyo
 ```
 
@@ -157,12 +157,12 @@ generated: { by: human:sato, at: 2026-11-10T10:00:00+09:00 }
 - If one file contains several requirements, split them into one file each. Dependencies are added per document, so splitting lets you follow the impact in finer detail
 - `type` is required. Write `Requirement`, `Decision`, `Task`, `Risk` and so on
 - In `generated`, write who wrote the content and the date and time of its last update. For a document you only moved without changing its content, use the author and date of the last commit that changed the original file (`git log -1 --format='%an %aI' -- <original path>`). If you use the date you brought it in, you can no longer tell which documents are newer
-- In `created`, write who created the document and when. In `modified`, write who last changed anything in it and when. For a document you only moved, you may give both the same value as `generated`. After moving the files, in a bundle made with v2.x or earlier, commit them to git and run `adaptrace migrate --write` to write them all at once in the documents that lack them (ADR-063, ADR-082)
+- In `created`, write who created the document and when. In `modified`, write who last changed anything in it and when. For a document you only moved, you may give both the same value as `generated`. In a bundle made with v2.x or earlier, [the migration](#migrate-a-bundle-made-with-an-earlier-version) writes them all at once in the documents that lack them (ADR-063, ADR-082)
 - Add a time zone to dates and times, such as `+09:00`
 - Leave one line at the original location that points to the new location. Then people following links from other documents will not get lost
 
 If you have existing ADRs, move them to `decisions/` and set `type: Decision`.
-If an ADR was replaced, list the old one under `supersedes` in the newer document.
+If an ADR was replaced, list the old one under `supersedes` in the newer document. The replacement takes effect when the newer one is finalized ([Replacing a decision](project-management.en.md#replacing-a-decision)).
 
 ### Place a stand-in document that points to the original file
 
@@ -256,7 +256,7 @@ With dependencies, when a document changes, `impact` can list the documents to r
 ---
 type: Task
 title: Add MFA to the login screen
-state: to_do
+work_state: to_do
 owner: tanaka
 generated: { by: human:tanaka, at: 2026-11-25T10:00:00+09:00 }
 satisfies: /requirements/mfa.md
@@ -368,7 +368,7 @@ After adoption, use Adaptrace in these situations.
 | When you check how far the review for a change request has gone | `progress` | [5. Check that nothing is missed](pmbok.en.md#5-check-that-nothing-is-missed) in the PMBOK guide |
 | Before a regular meeting | `stale`, `board`, `list` | [Regular status checks](project-management.en.md#regular-status-checks) in the project management guide |
 
-Documents written by hand or moved in have no content hash (`content_sha256`), and as they are, `validate --strict` fails with `missing-content-hash`, and the commands that write documents refuse them as documents that do not follow the rules (ADR-082). In a bundle made with v2.x or earlier, commit it to git first and run `adaptrace migrate --write` once: it adds the hashes to the documents git can check, and to those whose records hold a hash an earlier version wrote (ADR-085, ADR-086). After that, name the documents left, and those written by hand after the migration. For a document you have checked is as its record says, add the hash with `adaptrace migrate <document>... --by human:<ID> --write`. For one you cannot check, review it, then record it with `adaptrace migrate <document> --reviewed --by human:<ID> --write`.
+Documents written by hand or moved in have no content hash (`content_sha256`), and as they are, `validate --strict` fails with `missing-content-hash`, and the commands that write documents refuse them as documents that do not follow the rules (ADR-082). For a bundle made with an earlier version, [the migration](#migrate-a-bundle-made-with-an-earlier-version) adds the hashes together. Name the documents left, and those written by hand after the migration. For a document you have checked is as its record says, add the hash with `adaptrace migrate <document>... --by human:<ID> --write`. For one you cannot check, review it, then record it with `adaptrace migrate <document> --reviewed --by human:<ID> --write`.
 
 When you update a document, record the change with a command. Change only the body by hand; do not write the frontmatter by hand (ADR-078). Run without `--write`, each command only shows the change.
 
@@ -376,14 +376,68 @@ When you update a document, record the change with a command. Change only the bo
 - If a review changed the meaning of the body, record it with `adaptrace review <document> --meaning-changed --by human:sato --write`. Record a change to the body that is not a review with `adaptrace stamp <document> --by human:sato --write`. Both write `generated`
 - If you reviewed it and no change was needed, record it with `adaptrace review <document> --by human:sato --write`. It leaves `generated` as it is and writes `verified`. The same goes for a fix to the wording only. Documents that depend on it do not become review targets. The same write settles its review requests (`review_requested`) (ADR-077)
 - When you record the review of a document older than a dependency, name the dependency you reviewed it against with `--ack <dependency>`. Without it, `review` refuses
-- Change keys such as `state` and `owner` with `adaptrace set <document> --set state=done --by human:sato --write`. A change to only `state` or `owner` does not change `generated`. A change to `title` or `sources` writes `generated`. Change dependency keys with `adaptrace link`
+- Change keys such as `work_state` and `owner` with `adaptrace set <document> --set work_state=done --by human:sato --write`. Record the decision on a change request with `adaptrace decide`. A change to only `work_state` or `owner` does not change `generated`. A change to `title` or `sources` writes `generated`. Change dependency keys with `adaptrace link`
 - Every one of these commands sets `modified` to the current date and time
+
+## Migrate a bundle made with an earlier version
+
+Bring a bundle made with v3.x or earlier to the data format of the current version (`format: 3`) before you use it. Until then, most commands only tell you that a migration is needed.
+
+The migration changes only the frontmatter. The bodies do not change, and the documents to be reviewed are the same before and after.
+
+- `state` is split into the progress of work (`work_state`) and the state of a decision (`decision_state`)
+- Decisions already approved or rejected, minutes and the like are recorded as finalized documents (`finalized`). The body of a finalized document cannot be changed later
+- The content hashes and the review records are written in their new form
+
+If you use Claude Code, the skill `adaptrace-migrate` takes you through these steps in a conversation. It asks about what a person decides one by one, and writes after you approve. You get the skill the same way as in ["Have Claude Code help you bring in files"](#have-claude-code-help-you-bring-in-files).
+
+1. **Update everyone's environment, and CI, to the new version.** An earlier version of Adaptrace cannot read the new format
+2. Commit the bundle to git. With changes not committed, the migration is refused. For a folder not managed with git, make a copy of all of it, and add `--no-git` to `migrate` on the whole bundle from here on
+3. Look at what changes. Nothing is written at this point
+
+   ```bash
+   adaptrace migrate
+   ```
+
+4. If documents are listed under "Not migrated", deal with them one by one. For each document you see the reason, the ways to deal with it, and the command to run next. When all are dealt with, commit, and go back to 3. A decision shown with "it becomes a draft" under "For a person to confirm" cannot be finalized after the migration. If it was already approved or rejected, write `accepted` or `rejected` in its `state` before you write the migration, and commit. For a document shown with `it has no generated`, record who wrote it and when with `adaptrace migrate <document> --stamp --by human:<ID> --at <when it was written> --write`. If that is refused because of a later record, review the whole document, and record it with `--reviewed` in place of `--stamp` and `--at`
+5. Write it
+
+   ```bash
+   adaptrace migrate --write
+   ```
+
+6. **Keep the list under "For a person to confirm".** It is not shown again after the migration
+7. Check the result with `adaptrace validate`, and commit
+
+A bundle made with v2.x or earlier is migrated in two runs. The first `migrate --write` brings it to `format: 2`, and adds dates and hashes from the history of git. Check and record the documents under "Still not following the rules" and "Left as they are", commit, and go on from 3 again.
+
+### When the migration is refused
+
+| Reason | What to do |
+| --- | --- |
+| A change without a record | If it was reviewed, record it with `adaptrace migrate <document> --reviewed --by human:<ID> --write` (add `--meaning-changed` if its meaning changed); if not, with `adaptrace migrate <document> --stamp --by human:<ID> --write` |
+| A decision that was to be replaced is still in effect | If it is no longer in effect, write `status: deprecated` in it. If it is, remove `supersedes` from the new decision |
+| A document that is kept up to date, such as a requirement or a task, has `supersedes` | Remove `supersedes`, and leave in the body a link to what it follows |
+| No content hash | If the content is as recorded, add it with `adaptrace migrate <document> --by human:<ID> --write` |
+
+Before the migration, `set` and `link` cannot be used. Fix `supersedes` and `status` by hand. Record a document whose content you changed with the command you are shown.
+
+### What to confirm after the migration
+
+| Item shown | What to do |
+| --- | --- |
+| A change request whose decision is not known | If you know whether it was approved or rejected, record it with `adaptrace decide <change request> --decision-state approved --by human:<ID> --write`. Until then it counts as undecided, even if the work is done |
+| A `state` with no key to move to | Remove it with `adaptrace set <document> --unset state --by human:<ID> --write`. To keep it as the progress of a Task, a Risk and the like, add `--set work_state=<value>`. In a type that has no state, move it to a key of your own |
+| A decision that could not be finalized | It becomes a draft. If it is still under discussion, leave it so |
+| A dependency on a retired document | Check that the document still holds as it is, and record it with `adaptrace review <document> --by human:<ID> --write` |
+
+A merge can bring in documents of the earlier format later. For those `validate` shows with `older-hash-method`, run `adaptrace migrate` again. For those it shows with `legacy-state`, move the value to the new key, for example with `adaptrace set <document> --unset state --set work_state=<value>`.
 
 ## Common pitfalls
 
 - **Every `.md` file in the bundle needs frontmatter.** Except for `index.md` and `log.md`, a Markdown file without `type` is a `validate` error. Keep notes and explanatory `README.md` files outside the bundle
 - **Write a time zone in dates and times.** `2026-11-25` and `2026-11-25 10:00` are treated as "no date and time" and cannot be compared. Write them like `2026-11-25T10:00:00+09:00`
-- **Do not write progress in `status`.** `status` is used only for the lifecycle (`draft`, `stable`, `deprecated`). Write progress in `state`
+- **Do not write progress in `status`.** `status` is used only for the lifecycle (`draft`, `stable`, `deprecated`). Write the progress of work in `work_state`, and the state of a decision in `decision_state`
 - **Check your formatter settings.** If the repository uses a Markdown formatter or linter, check whether it rewrites frontmatter. If it does, exclude `.adaptrace/` from it
 - **Write `generated` in every document.** Since v0.9.0, the last update is decided only by `generated.at`, and git commit dates are not used. Documents without `generated` cannot be compared, so `adaptrace validate` warns about them. A bundle that relied on git dates can be migrated once with `adaptrace migrate --write`
 - **Migrate documents without `created` and `modified` once.** They are recommended keys, so if they are missing, `validate --strict` and the plugin's hook warn about them. In a bundle made with v2.x or earlier, the first `adaptrace migrate --write` writes the date of the commit that added the document in `created`, and in `modified` the value of `generated`, or of the newest `verified` or review request entry if that is later. After the migration, no command looks at git. For a document still without `created` whose `generated` is missing or cannot be read, review it and record it with `adaptrace migrate <document> --reviewed --by human:<ID> --write`, which writes `created` too (ADR-085)

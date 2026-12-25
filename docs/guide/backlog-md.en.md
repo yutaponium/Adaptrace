@@ -6,7 +6,7 @@
 
 Developers handle day-to-day task management on the [Backlog.md](https://github.com/MrLesk/Backlog.md) kanban board, and the links to requirements and decisions are managed in Adaptrace. This guide explains how to split the work this way, step by step from installation.
 
-- This guide covers the development version after Adaptrace v0.7, and Backlog.md v1.57.4. Review records use `verified`, which v0.7 does not handle. The exact conversion rules are in [the schema specification](../spec/schema.en.md#conversion-with-backlogmd-adaptrace-sync-bundle)
+- This guide covers the versions of Adaptrace that use the v4.0 data format (`format: 3`), and Backlog.md v1.57.4. [Migrate](adoption.en.md#migrate-a-bundle-made-with-an-earlier-version) a bundle made with an earlier version first. The exact conversion rules are in [the schema specification](../spec/schema.en.md#conversion-with-backlogmd-adaptrace-sync-bundle)
 - The package is not published yet. In this guide, read `adaptrace` as `bun src/cli.ts` run in your clone of the repository
 - The example project is the same MFA rollout as in [Using Adaptrace for project management](project-management.en.md)
 
@@ -84,20 +84,20 @@ my-project/
     └── tasks/
 ```
 
-## 3. Match `state` values to Backlog.md statuses
+## 3. Match `work_state` values to Backlog.md statuses
 
-Adaptrace's `state` corresponds to Backlog.md's `status`.
-Adaptrace's `state` is the Backlog.md status in lowercase, with spaces replaced by `_`.
+Adaptrace's `work_state` corresponds to Backlog.md's `status`.
+Adaptrace's `work_state` is the Backlog.md status in lowercase, with spaces replaced by `_`.
 
-| Backlog.md `status` | Adaptrace `state` |
+| Backlog.md `status` | Adaptrace `work_state` |
 | --- | --- |
 | `To Do` | `to_do` |
 | `In Progress` | `in_progress` |
 | `Done` | `done` |
 
 The list of statuses is set by `statuses` in `backlog/config.yml`.
-If you add a status, match Adaptrace's `state` to it.
-Tasks with a `state` not in the list are not exported, and are shown as problems.
+If you add a status, match Adaptrace's `work_state` to it.
+Tasks with a `work_state` not in the list are not exported, and are shown as problems.
 
 ## 4. Export Adaptrace tasks to Backlog.md
 
@@ -107,7 +107,7 @@ Suppose Adaptrace already has the following two tasks.
 ---
 type: Task
 title: Write E2E tests for MFA
-state: to_do
+work_state: to_do
 owner: suzuki
 tags: [auth, test]
 generated: { by: human:tanaka, at: 2026-10-10T10:00:00+09:00 }
@@ -118,7 +118,7 @@ depends_on: /tasks/mfa-login.md
 # Write E2E tests for MFA
 ```
 
-The other is `tasks/mfa-login.md` (Add MFA to the login screen, `state: in_progress`).
+The other is `tasks/mfa-login.md` (Add MFA to the login screen, `work_state: in_progress`).
 
 First, run it without `--write` to see what would happen. At this stage, no file is changed.
 
@@ -157,7 +157,7 @@ updated_date: '2026-11-25T04:58:44Z'
 # Write E2E tests for MFA
 ```
 
-- `state` becomes `status`, and `tags` becomes `labels`
+- `work_state` becomes `status`, and `tags` becomes `labels`
 - Of the `depends_on` entries, only those pointing to tasks (`/tasks/mfa-login.md`) become `dependencies`. `satisfies`, which points to a requirement, is not passed
 - `owner` and `due` are not passed either. They are treated as separate from the Backlog.md owner field (`assignee`)
 
@@ -216,7 +216,7 @@ Adaptrace now has `tasks/task-3.md`.
 ---
 type: Task
 title: Build the recovery code issuance screen
-state: to_do
+work_state: to_do
 tags:
   - auth
 depends_on:
@@ -262,7 +262,7 @@ Suppose a developer moves TASK-2 to `Done`.
 
 ![The Backlog.md kanban board, with TASK-2 moved to the Done column](images/backlog-md/en/03-done.png)
 
-When you run `sync`, Adaptrace's `state` becomes `done`.
+When you run `sync`, Adaptrace's `work_state` becomes `done`.
 
 ```text
 update Adaptrace       tasks/mfa-login.md <-> tasks/task-2 - Add-MFA-to-the-login-screen.md (TASK-2)  [state, fields]
@@ -341,10 +341,10 @@ Commit the files that `sync` changed, in both `.adaptrace/` and `backlog/`.
 ## Common pitfalls
 
 - **One designated person runs `sync --write`.** If several people export on separate branches, new tasks can get the same ID. Have one person, such as the PM, run it
-- **Bringing in a title or body updates `generated`.** For a task brought in from Backlog.md, `generated.by` becomes a value like `adaptrace/<version>`, and `generated.at` becomes the time it was brought in. Because its content changed, later tasks that have `depends_on` pointing to that task are shown by `stale` as "older than what they depend on". If you review those later tasks and they need no change, record it with `adaptrace review <later task> --ack <task brought in> --by human:<name> --write`, and they are no longer shown. It leaves `generated` as it is and writes `verified`. If the later task has no content hash (`content_sha256`), check that its content is as recorded, then add it first with `adaptrace migrate <document> --by human:<ID> --write`. In a bundle made with v2.x or earlier, run `adaptrace migrate --write` on the whole bundle first. A change to only the progress (`status`) or the labels does not change `generated`; only `modified` changes (ADR-063)
+- **Bringing in a title or body updates `generated`.** For a task brought in from Backlog.md, `generated.by` becomes a value like `adaptrace/<version>`, and `generated.at` becomes the time it was brought in. Because its content changed, later tasks that have `depends_on` pointing to that task are shown by `stale` as "older than what they depend on". If you review those later tasks and they need no change, record it with `adaptrace review <later task> --ack <task brought in> --by human:<name> --write`, and they are no longer shown. It leaves `generated` as it is and writes `verified`. If the later task has no content hash (`content_sha256`), check that its content is as recorded, then add it first with `adaptrace migrate <document> --by human:<ID> --write`. A change to only the progress (`status`) or the labels does not change `generated`; only `modified` changes (ADR-063)
 - **Bringing in only dependencies does not change `generated`.** It is handled as a change made with `adaptrace link` (ADR-096). A task that gets a new dependency gets a review request (`review_requested`), and that task is shown by `stale`. Review the task against the new dependency and record it with `adaptrace review <task> --by human:<name> --write`, and it is no longer shown. When dependencies were only removed, no request is added, and only `modified` changes. Drafts (`status: draft`) are the exception: bringing in only dependencies updates their `generated` too
 - **Deletions are not passed on.** If you delete a task file in Backlog.md, `sync` reports `MISSING in Backlog.md`. It does not delete the Adaptrace document. When it is no longer needed, delete the Adaptrace document by hand too, or set `status: deprecated` with `adaptrace set <document> --set status=deprecated --by human:<name> --write`
 - **Drafts and archives are not converted.** Tasks in `backlog/tasks/` and `backlog/completed/` are converted. Tasks in `backlog/drafts/` and `backlog/archive/` are not. However, their IDs are not reused for new tasks
 - **Archived tasks are shown as `ARCHIVED in Backlog.md`.** The Adaptrace document is not changed. It is not a problem, so the exit code stays 0. You can keep the Adaptrace document as a record
 - **Use only letters, digits, `.`, `_` and `-` in the ID prefix.** If `task_prefix` in `backlog/config.yml` does not meet this rule, new tasks are not exported
-- **Do not write progress in `status`.** Adaptrace's `status` is used only for the lifecycle (`draft`, `stable`, `deprecated`). What corresponds to Backlog.md's `status` is Adaptrace's `state`
+- **Do not write progress in `status`.** Adaptrace's `status` is used only for the lifecycle (`draft`, `stable`, `deprecated`). What corresponds to Backlog.md's `status` is Adaptrace's `work_state`

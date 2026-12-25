@@ -6,7 +6,7 @@ PMBOKに沿ったプロジェクトでは、変更要求が承認されると、
 どの文書まで更新が必要かを手作業で追うと、もれが起きやすくなります。
 このガイドでは、PMBOKの文書をAdaptraceで管理し、変更要求のたびに見直す文書をもれなく洗い出す方法を説明します。
 
-- 対象は、Adaptrace v0.7の後の開発版です。v0.7にない `impact --order review`、`progress`、`list`、`conflicts`、`meeting`、`changes`、`resource` によるファイルの更新の検出を使います。キーとコマンドの正確な決まりは、[スキーマの仕様](../spec/schema.md) にあります
+- 対象は、v4.0のデータ形式（`format: 3`）を使う版です。前の版で作ったバンドルは、先に[移行](adoption.md#前の版で作ったバンドルを移行する)してください。キーとコマンドの正確な決まりは、[スキーマの仕様](../spec/schema.md) にあります
 - パッケージは未公開です。この文書の `adaptrace` は、cloneしたリポジトリでの `bun src/cli.ts` と読み替えてください
 - 文書の名前は、プロセスごとの入力と出力を一覧にしている「PMBOKガイド第6版」に合わせています
 - 例は、[プロジェクトマネジメントでの使い方](project-management.md) と同じMFAの導入プロジェクトです。顧客から「SMSでもコードを受け取れるようにしてほしい」という変更要求が来た場面を扱います
@@ -259,14 +259,14 @@ error   risks/schedule-delay.md:6  cycle: risks/schedule-delay.md depends_on sch
 `--format csv` の出力をファイルに保存すると、Excelなどの表計算ソフトで開けます。例：`adaptrace list --type "Change Request" --format csv > change-log.csv`
 
 ```bash
-adaptrace list --type "Change Request" --columns state,requested_by,received_at --sort received_at --format markdown
+adaptrace list --type "Change Request" --columns decision_state,work_state,requested_by,received_at --sort received_at --format markdown
 ```
 
 ```markdown
 ---
 type: Change Request
 title: SMS でもコードを受け取れるようにする
-state: submitted
+decision_state: submitted
 requested_by: 顧客 A 社
 received_at: 2026-11-18T10:00:00+09:00
 generated: { by: human:sato, at: 2026-11-18T10:00:00+09:00 }
@@ -277,9 +277,14 @@ generated: { by: human:sato, at: 2026-11-18T10:00:00+09:00 }
 
 `received_at` には、変更要求を受け付けた日時を書きます。
 後で `progress` が、起点の文書をこの変更要求に合わせて更新したかを判断するのに使います。
-`received_at` は、後から変えません。起点の文書が `derived_from` でこの変更要求を指した後は、変更要求の本文や題も変えないでください。内容が変わり、起点の文書が見直しの対象になるためです。`state` だけを変えても、`generated` は進みません（ADR-063）。古い変更要求をコピーして作るときは、`received_at` を書き直してください。
+`received_at` は、後から変えません。起点の文書が `derived_from` でこの変更要求を指した後は、変更要求の本文や題も変えないでください。内容が変わり、起点の文書が見直しの対象になるためです。判断や進み具合を記録しても、`generated` は進みません（ADR-063）。古い変更要求をコピーして作るときは、`received_at` を書き直してください。
 
-`state` の値は、プロジェクトで決めます。たとえば `submitted`（受付）、`approved`（承認）、`rejected`（却下）、`deferred`（保留）、`implemented`（反映済み）、`closed`（完了）です。
+変更要求の状況は、2つのキーに分けて書きます。値は、プロジェクトで決めます。
+
+- `decision_state`：判断の状況。たとえば `submitted`（受付）、`approved`（承認）、`rejected`（却下）、`deferred`（保留）
+- `work_state`：反映の進み具合。たとえば `in_progress`（反映中）、`implemented`（反映済み）、`closed`（完了）
+
+承認、却下、保留に別の値を使うときは、その意味を `adaptrace.yml` の `decision_states` に書きます（[スキーマの仕様](../spec/schema.md)）。
 
 Claude Codeを使っている場合は、skill `adaptrace-change-request` を使えます。skillは、Claude Codeに作業の手順を教えるファイルです。このskillに依頼のメールや文面を渡すと、この節の手順を対話しながら進められます。変更要求の文書を作り、影響範囲と重なる変更要求を示します。skillの入手方法は、[既存のリポジトリに導入するガイド](adoption.md#claude-codeに取り込みを手伝ってもらう) と同じです。プラグインでインストールした場合は、すべてのskillがそろっています。フォルダをコピーする場合は、コマンドの `adaptrace-adopt` を `adaptrace-change-request` に置き換えてください。
 
@@ -339,7 +344,7 @@ role: 発注者の窓口
 
 - 顧客との会議の材料には、社内の検討の詳細（影響を受ける文書、重なり、ベースライン、担当する文書の名前）を含めません
 - `--llm "claude -p"` を付けると、協議で決めるべき点と、招集の文案も作ります
-- `--write` を付けると、`Meeting` の下書きを `meetings/` に作ります。会議の予定日と会議体の名前を、`--date 2026-12-02 --name a-corp-b-weekly --title "顧客A様B部会定例"` のように指定します。日付と名前は仮でかまいません。変えるときは、新しい下書きを作って `supersede` で置き換えます。会議の後は、議事録を `extract` に渡して、方針の `Decision` を下書きします
+- `--write` を付けると、`Meeting` の下書きを `meetings/` に作ります。会議の予定日と会議体の名前を、`--date 2026-12-02 --name a-corp-b-weekly --title "顧客A様B部会定例"` のように指定します。日付と名前は仮でかまいません。変えるときは、新しい下書きを作り、古い下書きを `adaptrace set <文書> --set status=deprecated --by human:<名前> --write` で中止します。会議の後は、議事録を `extract` に渡して、方針の `Decision` を下書きします
 - 日程調整と招待の送信は、Adaptraceでは行いません。連絡先もバンドルに書きません
 
 ### 影響を受ける文書を洗い出す
@@ -375,9 +380,18 @@ Starts from `requirements/mfa.md` and reaches 16 more documents. 17 documents in
 
 ## 4. 承認されたら、上流から順に更新する
 
-承認されたら、変更要求を `state: approved` にし、起点の文書を更新します。`state` は、`adaptrace set <変更要求> --set state=approved --by human:sato --write` で変えます。フロントマターは手で書きません。
+承認されたら、`decide` で判断を記録し、起点の文書を更新します。フロントマターは手で書きません。
 
-Claude Codeを使っている場合は、skill `adaptrace-change-decision` で、承認、却下、保留の判断を記録できます。`state` を変え、変更要求の本文に、判断した日、判断した人、理由を書きます。重なっていた未決の変更要求と、次の手順も示します。複数の変更要求の判断を、まとめて記録することもできます。このskillは、v1.1.0から使えます。skillの入手方法は、[既存のリポジトリに導入するガイド](adoption.md#claude-codeに取り込みを手伝ってもらう) と同じです。プラグインでインストールした場合は、すべてのskillがそろっています。フォルダをコピーする場合は、コマンドの `adaptrace-adopt` を `adaptrace-change-decision` に置き換えてください。
+```bash
+adaptrace decide change-requests/cr-002-sms.md --decision-state approved \
+  --agreed-by 山田 --agreed-at 2026-11-19 --basis /meetings/2026-11-19-ccb.md --by human:sato --write
+```
+
+- 判断の状況（`decision_state`）が変わり、判断した人、日付、根拠の文書が、履歴（`decisions`）に1件追加されます。却下した後に承認した場合も、前の判断は残ります
+- `--agreed-by`、`--agreed-at`、`--basis` は省略できます。`validate --strict` は、省略した項目を `missing-agreement` で警告します
+- 承認した後に、変更要求の意味や対象（`changes`）を変えると、`validate` が `changed-after-approval` で警告します。もう一度承認を得て、`decide` で記録してください
+
+Claude Codeを使っている場合は、skill `adaptrace-change-decision` で、承認、却下、保留の判断を記録できます。`decide` で判断を記録し、変更要求の本文に、判断した日、判断した人、理由を書きます。重なっていた未決の変更要求と、次の手順も示します。複数の変更要求の判断を、まとめて記録することもできます。このskillは、v1.1.0から使えます。skillの入手方法は、[既存のリポジトリに導入するガイド](adoption.md#claude-codeに取り込みを手伝ってもらう) と同じです。プラグインでインストールした場合は、すべてのskillがそろっています。フォルダをコピーする場合は、コマンドの `adaptrace-adopt` を `adaptrace-change-decision` に置き換えてください。
 
 起点の文書には、`derived_from` で変更要求を追加します。手で書かずに、`adaptrace link <文書> --add derived_from=/change-requests/cr-002-sms.md --by human:sato --write` で追加します。`link` は、変更要求についての見直しの依頼（`review_requested`）も書きます。
 起点の本文を更新したら、`adaptrace review <文書> --because /change-requests/cr-002-sms.md --meaning-changed --by human:sato --write` で記録します。依頼を済ませ、`generated` を今の日時にします。起点の更新が要らないときは、`link` に `--reviewed` を付けます。依頼を書かずに、`verified` を記録します。
@@ -476,7 +490,7 @@ adaptrace progress change-requests/cr-002-sms.md
 adaptrace stale
 ```
 
-確認が終わったら、`adaptrace set change-requests/cr-002-sms.md --set state=implemented --by human:sato --write` で、変更要求を `state: implemented` にします。`generated` と `received_at` は変えないでください。起点の文書は `derived_from` で変更要求を指しているので、変更要求の `generated` を新しくすると、`stale` が起点を古いと示します。`set` は、`state` だけを変えるときは `generated` を変えず、`modified` だけを今の日時にします（ADR-063）。MCPのツール `propose_update` で `state` だけを変える案も同じです。反映を終えた日時は、`log.md` に記録します。
+確認が終わったら、`adaptrace set change-requests/cr-002-sms.md --set work_state=implemented --by human:sato --write` で、変更要求を `work_state: implemented` にします。`decision_state` は、承認のまま残ります。`generated` と `received_at` は変えないでください。起点の文書は `derived_from` で変更要求を指しているので、変更要求の `generated` を新しくすると、`stale` が起点を古いと示します。`set` は、`work_state` だけを変えるときは `generated` を変えず、`modified` だけを今の日時にします（ADR-063）。MCPのツール `propose_update` で `work_state` だけを変える案も同じです。反映を終えた日時は、`log.md` に記録します。
 文書の変更はgitのコミットにまとめ、PRでレビューします。いつ、誰が、どの文書を変えたかが、gitの履歴に残ります。
 
 ## 今の機能でできないこと

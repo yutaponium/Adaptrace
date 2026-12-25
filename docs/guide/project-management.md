@@ -5,7 +5,7 @@
 AdaptraceをPMの仕事で使うときの、便利な使い方をまとめたガイドです。
 1つのプロジェクトを例に、次の場面を順に説明します。変更要求の影響の見積もり、定例の点検、意思決定の置き換え、AIエージェントへの依頼などです。
 
-- 対象は、v0.7の後の開発版です。v0.7にない `progress` と、`verified` による見直しの記録を使います。キーとコマンドの正確な決まりは、[スキーマの仕様](../spec/schema.md) にあります
+- 対象は、v4.0のデータ形式（`format: 3`）を使う版です。前の版で作ったバンドルは、先に[移行](adoption.md#前の版で作ったバンドルを移行する)してください。キーとコマンドの正確な決まりは、[スキーマの仕様](../spec/schema.md) にあります
 - パッケージは未公開です。この文書の `adaptrace` は、cloneしたリポジトリでの `bun src/cli.ts` と読み替えてください
 - バンドル（`.adaptrace/`）は、Adaptraceの文書をまとめて置くフォルダです。`adaptrace init` で作れます。既存のファイルは上書きしません
 
@@ -34,7 +34,7 @@ AdaptraceをPMの仕事で使うときの、便利な使い方をまとめたガ
 ---
 type: Task
 title: ログイン画面に MFA を追加する
-state: in_progress
+work_state: in_progress
 owner: tanaka
 due: 2026-12-15
 generated: { by: human:tanaka, at: 2026-10-10T10:00:00+09:00 }
@@ -68,7 +68,7 @@ blocks: /milestones/release.md
 | Task | `depends_on` | Decision、Acceptance、Task | 前提にする判断、基準、先行タスク |
 | Task | `blocks` | Milestone、Task | このタスクが終わらないと進まないもの |
 | Risk | `depends_on` | Decision | その判断から生じるリスク |
-| Decision | `supersedes` | Decision | 古い判断を置き換える |
+| Decision | `supersedes` | Decision | 古い判断を置き換える（確定したときに効力が生じる） |
 
 **Milestoneは、`blocks` で受けるのがおすすめです。**
 Milestoneからタスクへ `depends_on` を張ると、タスクを更新するたびに、`stale` がMilestoneを「古い」と表示します。これが点検の邪魔になります。
@@ -81,7 +81,7 @@ Milestoneからタスクへ `depends_on` を張ると、タスクを更新する
 
 顧客から「SMSでもコードを受け取れるようにしてほしい」と言われたとします。Adaptraceが一番役に立つ場面です。
 
-この例の文書は、`generated` を手で書いています。手で書いた文書や、移行した文書には、内容のハッシュ（`content_sha256`）がありません。そのままでは、`validate --strict` が `missing-content-hash` で失敗します。文書を書き込むコマンドも、規則に合わない文書として断ります（ADR-082）。v2.x以前のバージョンで作ったバンドルでは、先にgitにコミットしてから、一度だけ `adaptrace migrate --write` を実行してください。gitで確認できる文書と、前のバージョンが記録にハッシュを書いていた文書に、まとめてハッシュを追加します（ADR-085、ADR-086）。その後に残った文書と、移行した後に手で書いた文書は、文書を指定します。内容が記録のとおりであることを確認した文書は、`adaptrace migrate <文書>... --by human:<ID> --write` でハッシュを追加します。確認できない文書は、見直してから `adaptrace migrate <文書> --reviewed --by human:<ID> --write` で記録します。
+この例の文書は、`generated` を手で書いています。手で書いた文書や、移行した文書には、内容のハッシュ（`content_sha256`）がありません。そのままでは、`validate --strict` が `missing-content-hash` で失敗します。文書を書き込むコマンドも、規則に合わない文書として断ります（ADR-082）。前の版で作ったバンドルは、[移行](adoption.md#前の版で作ったバンドルを移行する)のときに、まとめてハッシュを追加します。残った文書と、移行した後に手で書いた文書は、文書を指定します。内容が記録のとおりであることを確認した文書は、`adaptrace migrate <文書>... --by human:<ID> --write` でハッシュを追加します。確認できない文書は、見直してから `adaptrace migrate <文書> --reviewed --by human:<ID> --write` で記録します。
 
 ### 1. 変更要求を登録する
 
@@ -91,14 +91,14 @@ Milestoneからタスクへ `depends_on` を張ると、タスクを更新する
 ---
 type: Change Request
 title: SMS でもコードを受け取れるようにする
-state: proposed
+decision_state: proposed
 requested_by: 顧客 A 社
 received_at: 2026-10-28T10:00:00+09:00
 generated: { by: human:sato, at: 2026-10-28T10:00:00+09:00 }
 ---
 ```
 
-`received_at` は、変更要求を受け付けた日時です。後で `state` を変えても、この値は変えません。`progress` で見直しの進み具合を確認するときに使います。
+`received_at` は、変更要求を受け付けた日時です。後で判断を記録しても、この値は変えません。`progress` で見直しの進み具合を確認するときに使います。
 
 ### 2. 受け入れる前に、波及する範囲を確認する
 
@@ -132,13 +132,20 @@ Indirect (2)
 adaptrace estimate requirements/mfa.md --request change-requests/cr-001-sms.md --format markdown
 ```
 
-- 変更が届く文書の一覧を示します。あわせて、次のものも示します。Taskの `state` ごとの数、作り直しになる終わったTask、関わる人（`owner`）、期日に響くMilestoneです
+- 変更が届く文書の一覧を示します。あわせて、次のものも示します。Taskの `work_state` ごとの数、作り直しになる終わったTask、関わる人（`owner`）、期日に響くMilestoneです
 - `--llm "claude -p"` を付けると、文書ごとの規模（`small` / `medium` / `large`）と工数（人時）の目安が付き、合計も出ます。LLM（文章を生成するAI）による目安なので、見積もりの下書きとして使います。数字は担当者と確認してください
 - `--format markdown` の出力は、そのまま変更要求の文書やIssueに貼れます
 
 ### 3. 受け入れたら、要件を更新する
 
-`adaptrace set change-requests/cr-001-sms.md --set state=accepted --by human:sato --write` で、変更要求を `state: accepted` にします。既存の文書のフロントマターは、手で書かずにコマンドで変えます。
+変更要求を受け入れると決めたら、`decide` で記録します。判断の状況（`decision_state`）が変わり、判断した人、日付、根拠が、履歴（`decisions`）に残ります。既存の文書のフロントマターは、手で書かずにコマンドで変えます。
+
+```bash
+adaptrace decide change-requests/cr-001-sms.md --decision-state accepted \
+  --agreed-by 山田 --agreed-at 2026-10-28 --by human:sato --write
+```
+
+`--agreed-by`、`--agreed-at`、`--basis`（議事録など、根拠の文書）は省略できます。
 次に、要件の `derived_from` に変更要求を追加します。`adaptrace link requirements/mfa.md --add derived_from=/change-requests/cr-001-sms.md --by human:sato --write` で追加します。`link` は、変更要求についての見直しの依頼（`review_requested`）も書きます。
 要件の本文を更新したら、`adaptrace review requirements/mfa.md --because /change-requests/cr-001-sms.md --meaning-changed --by human:sato --write` で記録します。依頼を済ませ、`generated` を今の日時にします。Adaptraceのコマンドは、書き込んだときの内容のハッシュを `content_sha256` に書きます。ハッシュは、内容から計算する短い値です。`generated` を手で書き換えても `content_sha256` は変わらないので、`validate` が警告し続けます。
 
@@ -212,7 +219,7 @@ PMBOKのスコープ記述書、WBS、ベースラインなどを、変更要求
 ```bash
 adaptrace validate   # 壊れた依存先、循環、デッドロック
 adaptrace stale      # 依存先より古い文書、見直しの期限を過ぎた文書
-adaptrace board      # タスクの state ごとの一覧と、待っているタスク
+adaptrace board      # タスクの進み具合ごとの一覧と、待っているタスク
 ```
 
 `board` は、終わっていないタスクを待っているタスクに、`waiting for` を付けます。
@@ -253,7 +260,7 @@ Claude Codeを使っている場合は、skill `adaptrace-milestone` で、判�
 ```yaml
 type: Risk
 title: IdP-X へのロックイン
-state: open
+work_state: open
 stale_after: 2026-10-26T00:00:00+09:00
 depends_on: /decisions/auth-provider.md
 ```
@@ -271,36 +278,29 @@ Claude Codeを使っている場合は、skill `adaptrace-risk` で、見直し�
 
 ## 意思決定を置き換える
 
-判断を覆すときは、古いDecisionを書き換えずに、新しいDecisionを作ります。たとえば、認証基盤をIdP-XからIdP-Yに切り替える場合です。
-
-```yaml
-type: Decision
-title: 認証基盤を IdP-Y に切り替える
-```
-
-新しいDecisionができたら、`supersede` で古いDecisionと置き換えます。新しいDecisionに `supersedes` を書き、古いDecisionに `status: deprecated` を付けます。古いDecisionの経緯は残り、`impact` と `stale` の一覧からは外れます。古いDecisionを指していた文書も、新しいDecisionに付け替えます。
+判断を覆すときは、古いDecisionを書き換えずに、新しいDecisionを作ります。たとえば、認証基盤をIdP-XからIdP-Yに切り替える場合です。新しいDecisionの `supersedes` に、置き換えるDecisionを書きます。
 
 ```bash
-adaptrace supersede decisions/auth-provider.md decisions/auth-provider-y.md --by human:sato
+adaptrace new decisions/auth-provider-y --type Decision --title "認証基盤を IdP-Y に切り替える" \
+  --set decision_state=accepted --set derived_from=/requirements/mfa.md \
+  --set supersedes=/decisions/auth-provider.md --by human:sato --write
 ```
 
-- 新しいDecisionに `supersedes` を書き、古いDecisionが満たしていた要件などを引き継ぎます
-- 古いDecisionに `status: deprecated` を付けます
-- 古いDecisionを指していた文書を、新しいDecisionに付け替えます。付け替えた文書は「To review」に示します。新しいDecisionの完了を待つことになった作業は「Waiting for」に示します
+**置き換えの効力は、新しいDecisionを確定したときに生じます。** 確定とは、書き換えない文書の内容を固定することです。確定するコマンド（`finalize`）は、後の版で加わります。この版では、次のようになります。
 
-最初は変更の一覧を表示するだけです。内容を確認してから、`--write` を付けて書き込みます。
+- 新しいDecisionは、下書きとして扱います。`validate` は、`decision_state` が承認なのに下書きであることを、`decision-state-mismatch` で警告します。確定できるようになるまで、そのまま残してください
+- 古いDecisionは、有効なままです。`status: deprecated` を手で書いて代わりにしないでください
+- これまでの `supersede` コマンドは、いつも断り、代わりに行うことを示します
 
-付け替えた文書は、古いDecisionを前提に書かれています。内容を見直し、新しいDecisionに合わせて修正します。見直したら、`adaptrace review <文書> --by human:<名前> --write` で記録し、見直しの依頼を済ませます。本文の意味を変えたときは、`--meaning-changed` を付けます。要らなくなった作業（たとえば、IdP-Xの契約の手続き）は、`adaptrace set <文書> --set status=deprecated --by human:<名前> --write` で `status: deprecated` にして中止します。
+古いDecisionに依存する文書は、付け替えなくて構いません。確定した後は、新しいDecisionへの依存として扱い、`stale` が見直しの対象として示します。
 
-判断の一部を変えるだけなら、置き換えずに、古いDecisionを更新して、本文に経緯を書いてください。
+確定したDecisionの本文は、変えられません。判断を変えるときは、新しいDecisionを作ります。まだ下書きのDecisionは、本文を修正できます。
 
 Claude Codeを使っている場合は、skill `adaptrace-supersede` で、判断の置き換えを対話しながら進められます。skillは、Claude Codeに作業の手順を教えるファイルです。
 
-- 新しいDecisionを作り、`supersede` で古いDecisionと置き換えます。古いDecisionの本文は変えません
-- 変更の一覧を、「このタスクは、新しいDecisionを前提にします」のような文で示します
+- `supersedes` を書いた新しいDecisionを、下書きとして作ります。古いDecisionと、それに依存する文書は変えません
 - 新しいDecisionが、古いDecisionの満たしていた要件を満たしているかを、参考の判断として示します
-- 付け替える文書ごとに、見直すか、そのままにするか、中止するか、古いDecisionとのつながりを外すかを、書き込む前にあなたと決めます。中止した作業には `status: deprecated` を付けます
-- 見直しが要る文書を示します。見直しは、skill `adaptrace-review` で進められます
+- 依存する文書ごとに、確定した後に行うことをあなたと決め、報告にまとめます
 
 skillの入手方法は、[既存のリポジトリに導入するガイド](adoption.md#claude-codeに取り込みを手伝ってもらう) と同じです。プラグインでインストールした場合は、すべてのskillがそろっています。フォルダをコピーする場合は、コマンドの `adaptrace-adopt` を `adaptrace-supersede` に置き換えてください。
 
@@ -329,7 +329,7 @@ adaptrace health
 
 | 候補 | 内容 | 主な扱い |
 | --- | --- | --- |
-| `deprecated-target` | 廃止した文書を指している | 置き換えた文書に付け替える |
+| `deprecated-target` | 置き換え先のない、廃止した文書を指している | 別の文書に付け替えるか、外す |
 | `redundant-dependency` | 同じキーの別の経路でも同じ文書に届く依存や、2回書いた依存 | 外す。直接の関係を明示したいときは残す |
 | `orphan` | 廃止していない文書との依存関係がない | 依存関係を張るか、不要なら廃止する |
 
@@ -405,7 +405,7 @@ adaptrace extract meetings/2026-10-01-kickoff.md --llm "claude -p"           # �
 adaptrace extract meetings/2026-10-01-kickoff.md --llm "claude -p" --write   # 新しいファイルを作る
 ```
 
-- 下書きは、すべて `status: draft` で、`derived_from` で議事録を指します。内容を確認したら、`adaptrace set <文書> --unset status --by human:<名前> --write` で `status` を削除するか、`--set status=stable` で `stable` にします
+- 下書きは、すべて `status: draft` で、`derived_from` で議事録を指します。内容を確認したら、TaskやRequirementなどは、`adaptrace set <文書> --unset status --by human:<名前> --write` で `status` を削除するか、`--set status=stable` で `stable` にします。Decisionは、確定するまで下書きのまま残します。確定するコマンド（`finalize`）は、後の版で加わります
 - 既存の文書の一覧もLLMに渡します。そのため、すでにある要件や判断は作り直さず、`depends_on` や `satisfies` でつなぎます
 - `--write` を付けても、既存のファイルは変更しません。新しいファイルを作るだけです
 - 担当者や期日が議事録に書いてあれば、`owner` や `due` に入ります
@@ -417,7 +417,7 @@ Claude Codeを使っている場合は、skill `adaptrace-minutes` で、議事�
 
 - 議事録がバンドルの外にあれば、まずMeetingの文書にします。メールアドレスなどの連絡先は写しません
 - Meetingの文書には、会議の日時（`occurred_at`）と出席者（`participants`）を書きます。時刻やタイムゾーンが議事録から分からなければ、あなたに確認します
-- 新しい文書を作るだけでなく、既存の文書の更新も提案します。たとえば、終わったタスクの `state` や、置き換えた判断です。判断を置き換えるときは、`supersede` を使います。中止した作業には `status: deprecated` を付けます
+- 新しい文書を作るだけでなく、既存の文書の更新も提案します。たとえば、終わったタスクの `work_state` です。判断を置き換えるときは、`supersedes` を書いた新しい判断を下書きとして作ります。古い判断は変えません。中止した作業には `status: deprecated` を付けます
 - 顧客からの要望のように、要件を変える内容は、要件を書き換えず、変更要求として受け付けるよう案内します
 - `--llm` のコマンドは要りません。どのファイルを書くかは、差分を見て、あなたが決めます
 
@@ -432,7 +432,7 @@ adaptrace sync            # 何が変わるかを表示するだけ
 adaptrace sync --write    # 実際に書き込む
 ```
 
-- `type: Task` の文書と、Backlog.mdのタスクを双方向に変換します。`state` と、Backlog.mdの `status` が対応します
+- `type: Task` の文書と、Backlog.mdのタスクを双方向に変換します。`work_state` と、Backlog.mdの `status` が対応します
 - `depends_on` のうち、要件や判断へのものは、Adaptrace側にだけ残ります。Backlog.md側はタスク間の依存だけになるので、カンバンが散らかりません
 - 両側で同じタスクが変わったときは、上書きせずに衝突として知らせます。`--resolve adaptrace` か `--resolve backlog` で、どちらかにそろえます。タスクごとに `--resolve tasks/design.md=backlog` のように指定することもできます
 
@@ -480,12 +480,12 @@ v2.0.0からは、Claude CodeでAdaptraceのプラグインを使うと、MCPサ
 - 最終更新は、フロントマターの `generated.at` だけで決まります。gitのコミットの日時は使わないので、いつコミットしたか、どこで実行したかで結果は変わりません
 - CIで `adaptrace validate` を実行すると、壊れた依存先や循環を、PRの段階で止められます。CIは、変更のたびに検査を自動で実行する仕組みです。エラーがあれば終了コードが1になり、警告だけなら0です
 - 内容（本文、`title`、依存関係のキー、`sources`）を変えたのに、`generated` も `verified` も更新し忘れると、`validate` が警告します。Adaptraceのコマンドは、書き込んだときの内容のハッシュを `content_sha256` に書きます。ハッシュは、内容から計算する短い値で、内容が少しでも変わると値が変わります。この検査は、`content_sha256` と今の内容を比べます。文書を見直して本文を手で修正したときは、`adaptrace review <文書> --by human:<名前> --write` で記録してください。意味を変えたときは、`--meaning-changed` も付けます。見直しでない修正は、`adaptrace stamp <文書> --by human:<名前> --write` で記録します。`--write` を付けなければ、変更の内容を示すだけです
-- `content_sha256` のない文書は、更新漏れを調べられません。`validate` は `missing-content-hash` で示し、`--strict` では失敗にします。v2.x以前のバンドルは、一度だけ `adaptrace migrate --write` でハッシュを追加できます。その後は、確認した文書を指定して `adaptrace migrate <文書>... --by human:<ID> --write` で追加します
+- `content_sha256` のない文書は、更新漏れを調べられません。`validate` は `missing-content-hash` で示し、`--strict` では失敗にします。確認した文書を指定して `adaptrace migrate <文書>... --by human:<ID> --write` で追加します
 
 ## つまずきやすい点
 
 - **日時にはタイムゾーンを書きます。** `2026-10-29` や `2026-10-29 10:00` は「日時なし」として扱われ、比較できません。`2026-10-29T10:00:00+09:00` のように書きます
-- **`status` に進み具合を書かないでください。** `status` は、OKFのライフサイクル（`draft`、`stable`、`deprecated`）だけに使います。進み具合は `state` に書きます
-- **`state` の値はプロジェクトで決めます。** Backlog.mdと変換するTaskは、Backlog.mdの `statuses` を小文字にした値（`to_do`、`in_progress`、`done` など）にそろえます
+- **`status` に進み具合を書かないでください。** `status` は、OKFのライフサイクル（`draft`、`stable`、`deprecated`）だけに使います。作業の進み具合は `work_state` に、判断の状況は `decision_state` に書きます
+- **`work_state` の値はプロジェクトで決めます。** Backlog.mdと変換するTaskは、Backlog.mdの `statuses` を小文字にした値（`to_do`、`in_progress`、`done` など）にそろえます
 - **依存関係のパスは `/` で始めます。** 相対パスも読めます。ただ、ファイルを移動したときに壊れにくいのは、`/` で始めるバンドル絶対パスです
 - **何でも `depends_on` でつながないでください。** 見直しの連鎖が長くなりすぎて、1つの変更ですべての文書が `needs review` になります。相手が変わったら本当にこの文書を見直すか、を基準に決めます

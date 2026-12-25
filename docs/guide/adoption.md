@@ -7,7 +7,7 @@
 
 導入のこつは、一度にすべてを移さないことです。変更の影響を追えなくて困っている文書から、小さく始めます。
 
-- 対象は、Adaptrace v3.3.0です。キーとコマンドの正確な決まりは、[スキーマの仕様](../spec/schema.md) にあります
+- 対象は、v4.0のデータ形式（`format: 3`）を使う版です。前の版で作ったバンドルは、先に[移行](#前の版で作ったバンドルを移行する)してください。キーとコマンドの正確な決まりは、[スキーマの仕様](../spec/schema.md) にあります
 - このガイドの `adaptrace` は、手順1で `bun add -g` でインストールしたコマンドです。cloneして使う場合は、cloneしたAdaptraceのリポジトリでの `bun src/cli.ts` と読み替えてください
 - 「導入先のリポジトリ」は、Adaptraceを使い始めるプロジェクトのリポジトリです。このガイドでは、`my-project` と書きます
 
@@ -116,7 +116,7 @@ adaptrace init --title "会員サイト"
 `adaptrace.yml` には、日時を書くときのタイムゾーンも書けます。`init` は、使っているパソコンのタイムゾーンを書きます。
 
 ```yaml
-format: 2
+format: 3
 timezone: Asia/Tokyo
 ```
 
@@ -155,12 +155,12 @@ generated: { by: human:sato, at: 2026-11-10T10:00:00+09:00 }
 - 1つのファイルに複数の要件が書いてある場合は、1件1ファイルに分けます。依存関係は文書の単位で張るので、分けておくと影響の範囲を細かく追えます
 - `type` は必須です。`Requirement`、`Decision`、`Task`、`Risk` などを書きます
 - `generated` には、内容を書いた人と、内容の最終更新の日時を書きます。移しただけで内容を変えていない文書は、元のファイルを最後に変えたコミットの作者と日時にします（`git log -1 --format='%an %aI' -- <元のパス>`）。取り込んだ日時にすると、文書どうしの新旧が分からなくなります
-- `created` には、文書を作った人と日時を書きます。`modified` には、最後に何かを変えた人と日時を書きます。移しただけの文書は、どちらも `generated` と同じ値にしてかまいません。v2.x以前のバージョンで作ったバンドルでは、gitにコミットしてから `adaptrace migrate --write` を実行すると、ない文書にまとめて書けます（ADR-063、ADR-082）
+- `created` には、文書を作った人と日時を書きます。`modified` には、最後に何かを変えた人と日時を書きます。移しただけの文書は、どちらも `generated` と同じ値にしてかまいません。v2.x以前の版で作ったバンドルでは、[移行](#前の版で作ったバンドルを移行する)のときに、ない文書にまとめて書けます（ADR-063、ADR-082）
 - 日時には、`+09:00` のようにタイムゾーンを付けます
 - 元の場所には、移した先を案内する1行を残しておくと、ほかの文書からのリンクをたどる人が迷いません
 
 既存のADRがある場合は、`decisions/` に移して `type: Decision` にします。
-置き換えられたADRがあれば、新しい方の文書に `supersedes` で古い方を書きます。
+置き換えられたADRがあれば、新しい方の文書に `supersedes` で古い方を書きます。置き換えの効力は、新しい方を確定したときに生じます（[意思決定を置き換える](project-management.md#意思決定を置き換える)）。
 
 ### 代わりの文書を置いて、元のファイルを指す
 
@@ -254,7 +254,7 @@ Claudeは、次の順に進めます。
 ---
 type: Task
 title: ログイン画面にMFAを追加する
-state: to_do
+work_state: to_do
 owner: tanaka
 generated: { by: human:tanaka, at: 2026-11-25T10:00:00+09:00 }
 satisfies: /requirements/mfa.md
@@ -366,7 +366,7 @@ MCPサーバーは、ファイルに書き込みません。エージェント�
 | 変更要求の見直しの状況を確認するとき | `progress` | [もれがないことを確認する](pmbok.md#5-もれがないことを確認する) |
 | 定例の会議の前 | `stale`、`board`、`list` | [定例の点検](project-management.md#定例の点検) |
 
-手で書いた文書や、移行した文書には、内容のハッシュ（`content_sha256`）がありません。そのままでは、`validate --strict` が `missing-content-hash` で失敗します。文書を書き込むコマンドも、規則に合わない文書として断ります（ADR-082）。v2.x以前のバージョンで作ったバンドルでは、先にgitにコミットしてから、一度だけ `adaptrace migrate --write` を実行してください。gitで確認できる文書と、前のバージョンが記録にハッシュを書いていた文書に、まとめてハッシュを追加します（ADR-085、ADR-086）。その後に残った文書と、移行した後に手で書いた文書は、文書を指定します。内容が記録のとおりであることを確認した文書は、`adaptrace migrate <文書>... --by human:<ID> --write` でハッシュを追加します。確認できない文書は、見直してから `adaptrace migrate <文書> --reviewed --by human:<ID> --write` で記録します。
+手で書いた文書や、移行した文書には、内容のハッシュ（`content_sha256`）がありません。そのままでは、`validate --strict` が `missing-content-hash` で失敗します。文書を書き込むコマンドも、規則に合わない文書として断ります（ADR-082）。前の版で作ったバンドルは、[移行](#前の版で作ったバンドルを移行する)のときに、まとめてハッシュを追加します。残った文書と、移行した後に手で書いた文書は、文書を指定します。内容が記録のとおりであることを確認した文書は、`adaptrace migrate <文書>... --by human:<ID> --write` でハッシュを追加します。確認できない文書は、見直してから `adaptrace migrate <文書> --reviewed --by human:<ID> --write` で記録します。
 
 文書を更新したときは、変更をコマンドで記録します。手で変えるのは本文だけです。フロントマターは手で書きません（ADR-078）。どのコマンドも、`--write` を付けずに実行すると差分を示すだけです。
 
@@ -374,14 +374,68 @@ MCPサーバーは、ファイルに書き込みません。エージェント�
 - 見直して本文の意味を変えたら、`adaptrace review <文書> --meaning-changed --by human:sato --write` で記録します。見直しでない本文の変更は、`adaptrace stamp <文書> --by human:sato --write` で記録します。どちらも `generated` を書きます
 - 見直して、変更が要らなかったら、`adaptrace review <文書> --by human:sato --write` で記録します。`generated` は変えずに、`verified` を書きます。言い回しだけを修正したときも同じです。依存する文書は、見直しの対象になりません。見直しの依頼（`review_requested`）も、同じ書き込みで済ませます（ADR-077）
 - 依存先より古い文書の見直しを記録するときは、照らして見直した依存先を `--ack <依存先>` で示します。ないと、`review` が断ります
-- `state` や `owner` などのキーは、`adaptrace set <文書> --set state=done --by human:sato --write` で変えます。`state` や `owner` だけを変えたときは、`generated` を変えません。`title` と `sources` を変えたときは、`generated` を書きます。依存関係のキーは `adaptrace link` で変えます
+- `work_state` や `owner` などのキーは、`adaptrace set <文書> --set work_state=done --by human:sato --write` で変えます。変更要求の判断は、`adaptrace decide` で記録します。`work_state` や `owner` だけを変えたときは、`generated` を変えません。`title` と `sources` を変えたときは、`generated` を書きます。依存関係のキーは `adaptrace link` で変えます
 - どのコマンドも、`modified` を今の日時にします
+
+## 前の版で作ったバンドルを移行する
+
+v3.x以前の版で作ったバンドルは、今の版のデータ形式（`format: 3`）に移行してから使います。移行するまで、ほとんどのコマンドは、移行が必要だと示して終わります。
+
+移行で変わるのは、フロントマターだけです。本文は変わりません。どの文書が見直しの対象かも、移行の前後で同じです。
+
+- `state` を、作業の進み具合（`work_state`）と、判断の状況（`decision_state`）に分けます
+- 承認か却下が済んだDecisionや、議事録などを、確定した文書として記録します（`finalized`）。確定した文書の本文は、後から変えられません
+- 内容のハッシュと、見直しの記録を、新しい形に書き直します
+
+Claude Codeを使っている場合は、skill `adaptrace-migrate` で、次の手順を対話しながら進められます。人が決めることを1件ずつ尋ね、承認を得てから書き込みます。skillの入手方法は、[「Claude Codeに取り込みを手伝ってもらう」](#claude-codeに取り込みを手伝ってもらう) と同じです。
+
+1. **全員の環境とCIを、新しい版に更新します。** 前の版のAdaptraceは、新しい形式を読めません
+2. バンドルをgitにコミットします。コミットしていない変更があると、移行は断られます。gitで管理していないフォルダでは、全体のコピーを作り、以降のバンドル全体の `migrate` に `--no-git` を付けます
+3. 変更の内容を確認します。この段階では、何も書き込みません
+
+   ```bash
+   adaptrace migrate
+   ```
+
+4. 「Not migrated」と示された文書があれば、1件ずつ対処します。文書ごとに、理由と、選べる対処と、続けて実行するコマンドが示されます。すべて対処したら、コミットして、3に戻ります。「For a person to confirm」に「it becomes a draft」と示された判断は、移行した後では確定できません。承認か却下が済んでいれば、書き込む前に `state` に `accepted` か `rejected` を書き、コミットします。`it has no generated` と示された文書は、`adaptrace migrate <文書> --stamp --by human:<ID> --at <書いた日時> --write` で、書いた人と日時を記録します。後の日時の記録があって断られたら、文書の全体を見直し、`--stamp` と `--at` の代わりに `--reviewed` を付けて記録します
+5. 書き込みます
+
+   ```bash
+   adaptrace migrate --write
+   ```
+
+6. **「For a person to confirm」の一覧を控えます。** 移行した後は、この一覧は表示されません
+7. `adaptrace validate` で確認し、コミットします
+
+v2.x以前の版で作ったバンドルは、2回に分けて移行します。1回目の `migrate --write` は `format: 2` にし、gitの履歴から日時とハッシュを追加します。「Still not following the rules」と「Left as they are」に示された文書を確認して記録し、コミットしてから、もう一度3から進めます。
+
+### 移行を断られたとき
+
+| 理由 | 対処 |
+| --- | --- |
+| 記録のない変更がある | 見直していれば `adaptrace migrate <文書> --reviewed --by human:<ID> --write`（意味を変えたなら `--meaning-changed` も付ける）、見直していなければ `adaptrace migrate <文書> --stamp --by human:<ID> --write` で記録する |
+| 置き換えられたはずの判断が、有効なまま残っている | 有効でなければ `status: deprecated` を書く。有効なら、新しい判断の `supersedes` を外す |
+| 要件やタスクなど、更新を続ける文書に `supersedes` がある | `supersedes` を外し、何の後継かを本文にリンクで残す |
+| 内容のハッシュがない | 内容が記録のとおりなら `adaptrace migrate <文書> --by human:<ID> --write` で追加する |
+
+移行の前は、`set` や `link` を使えません。`supersedes` や `status` は、手で修正します。内容を変えた文書は、示されたコマンドで記録します。
+
+### 移行した後に確認すること
+
+| 表示された項目 | すること |
+| --- | --- |
+| 判断の状況が分からない変更要求 | 承認か却下かが分かれば、`adaptrace decide <変更要求> --decision-state approved --by human:<ID> --write` で記録する。作業が終わっていても、記録するまでは未決として扱う |
+| 移し先が決まらない `state` | `adaptrace set <文書> --unset state --by human:<ID> --write` で削除する。TaskやRiskの進み具合として残すなら、`--set work_state=<値>` を加える。状態を持たない型では、独自のキーに移す |
+| 確定できなかった判断 | 下書きになる。検討中なら、そのままでよい |
+| 廃止した文書への依存 | 今のままで成り立つかを確認し、`adaptrace review <文書> --by human:<ID> --write` で記録する |
+
+ブランチのマージで、前の形式の文書が後から入ることがあります。`validate` が `older-hash-method` で示す文書は、もう一度 `adaptrace migrate` を実行して移行します。`legacy-state` で示す文書は、`adaptrace set <文書> --unset state --set work_state=<値>` などで、値を新しいキーに移します。
 
 ## つまずきやすい点
 
 - **バンドルの中の `.md` ファイルには、すべてフロントマターが必要です。** `index.md` と `log.md` を除き、`type` のないMarkdownファイルは、`validate` のエラーになります。メモや説明の `README.md` は、バンドルの外に置きます
 - **日時にはタイムゾーンを書きます。** `2026-11-25` や `2026-11-25 10:00` は「日時なし」として扱われ、比較できません。`2026-11-25T10:00:00+09:00` のように書きます
-- **`status` に進み具合を書かないでください。** `status` は、ライフサイクル（`draft`、`stable`、`deprecated`）だけに使います。進み具合は `state` に書きます
+- **`status` に進み具合を書かないでください。** `status` は、ライフサイクル（`draft`、`stable`、`deprecated`）だけに使います。作業の進み具合は `work_state` に、判断の状況は `decision_state` に書きます
 - **整形ツールの設定を確認します。** リポジトリでMarkdownの整形ツールやlintを使っている場合は、フロントマターを書き換えないかを確認します。書き換える場合は、`.adaptrace/` を対象から外します
-- **すべての文書に `generated` を書きます。** v0.9.0から、最終更新は `generated.at` だけで決まり、gitのコミットの日時は使いません。`generated` のない文書は比べられないので、`adaptrace validate` が警告します。これまでgitの日時に頼っていたバンドルは、`adaptrace migrate --write` で一度だけ移行できます
+- **すべての文書に `generated` を書きます。** v0.9.0から、最終更新は `generated.at` だけで決まり、gitのコミットの日時は使いません。`generated` のない文書は比べられないので、`adaptrace validate` が警告します。これまでgitの日時に頼っていたバンドルは、[移行](#前の版で作ったバンドルを移行する)のときに日時を書きます
 - **`created` と `modified` のない文書は、一度だけ移行します。** 推奨キーなので、ないと `validate --strict` とプラグインのhookが警告します。v2.x以前のバージョンで作ったバンドルでは、最初の `adaptrace migrate --write` で、`created` には文書を追加したコミットの日時を、`modified` には `generated` か、それより新しい `verified` や `review_requested` の最も新しい日時を書きます。移行した後は、どのコマンドもgitを見ません。移行の後も `created` がなく、`generated` がないか読めない文書は、見直してから `adaptrace migrate <文書> --reviewed --by human:<ID> --write` で記録します。`created` も書きます（ADR-085）

@@ -7,7 +7,7 @@
 This guide collects useful ways to use Adaptrace in project management work.
 It follows one project as an example and goes through these situations in order: estimating the impact of a change request, regular status checks, replacing decisions, asking AI agents for help and more.
 
-- It covers the development version after v0.7. It uses `progress` and review records with `verified`, which v0.7 does not have. The exact rules for keys and commands are in [the schema specification](../spec/schema.en.md)
+- It covers the versions that use the v4.0 data format (`format: 3`). [Migrate](adoption.en.md#migrate-a-bundle-made-with-an-earlier-version) a bundle made with an earlier version first. The exact rules for keys and commands are in [the schema specification](../spec/schema.en.md)
 - The package is not published yet. Where this document says `adaptrace`, read it as `bun src/cli.ts` in the cloned repository
 - A bundle (`.adaptrace/`) is the folder that holds Adaptrace's documents. You can create one with `adaptrace init`. It does not overwrite existing files
 
@@ -36,7 +36,7 @@ The part enclosed in `---` at the top is called the frontmatter. It holds fields
 ---
 type: Task
 title: Add MFA to the login screen
-state: in_progress
+work_state: in_progress
 owner: tanaka
 due: 2026-12-15
 generated: { by: human:tanaka, at: 2026-10-10T10:00:00+09:00 }
@@ -70,7 +70,7 @@ Here is a guide to which keys to use between types.
 | Task | `depends_on` | Decision, Acceptance, Task | The decision, criteria or earlier task this task builds on |
 | Task | `blocks` | Milestone, Task | What cannot proceed until this task is done |
 | Risk | `depends_on` | Decision | A risk that arises from the decision |
-| Decision | `supersedes` | Decision | Replaces an old decision |
+| Decision | `supersedes` | Decision | Replaces an old decision (takes effect when it is finalized) |
 
 **We recommend linking to a Milestone with `blocks`.**
 If a Milestone has `depends_on` pointing to tasks, `stale` shows the Milestone as "old" every time a task is updated. This gets in the way of status checks.
@@ -83,7 +83,7 @@ Link in the body to documents you only want people to read as related material. 
 
 Suppose a customer says, "We want to receive codes by SMS as well." This is where Adaptrace helps most.
 
-The documents in this example have `generated` written by hand. Documents written by hand or moved in have no content hash (`content_sha256`), and as they are, `validate --strict` fails with `missing-content-hash`, and the commands that write documents refuse them as documents that do not follow the rules (ADR-082). In a bundle made with v2.x or earlier, commit it to git first and run `adaptrace migrate --write` once: it adds the hashes to the documents git can check, and to those whose records hold a hash an earlier version wrote (ADR-085, ADR-086). After that, name the documents left, and those written by hand after the migration. For a document you have checked is as its record says, add the hash with `adaptrace migrate <document>... --by human:<ID> --write`. For one you cannot check, review it, then record it with `adaptrace migrate <document> --reviewed --by human:<ID> --write`.
+The documents in this example have `generated` written by hand. Documents written by hand or moved in have no content hash (`content_sha256`), and as they are, `validate --strict` fails with `missing-content-hash`, and the commands that write documents refuse them as documents that do not follow the rules (ADR-082). For a bundle made with an earlier version, [the migration](adoption.en.md#migrate-a-bundle-made-with-an-earlier-version) adds the hashes together. Name the documents left, and those written by hand after the migration. For a document you have checked is as its record says, add the hash with `adaptrace migrate <document>... --by human:<ID> --write`. For one you cannot check, review it, then record it with `adaptrace migrate <document> --reviewed --by human:<ID> --write`.
 
 ### 1. Register the change request
 
@@ -93,14 +93,14 @@ Create a new file `change-requests/cr-001-sms.md` in the bundle and write the fo
 ---
 type: Change Request
 title: Allow receiving codes by SMS as well
-state: proposed
+decision_state: proposed
 requested_by: Customer A Inc.
 received_at: 2026-10-28T10:00:00+09:00
 generated: { by: human:sato, at: 2026-10-28T10:00:00+09:00 }
 ---
 ```
 
-`received_at` is the date and time the change request was received. Do not change this value, even if you change `state` later. It is used when you check review progress with `progress`.
+`received_at` is the date and time the change request was received. Do not change this value, even when you record a decision later. It is used when you check review progress with `progress`.
 
 ### 2. Before accepting, check how far the change reaches
 
@@ -134,13 +134,20 @@ With `estimate`, you can put the material for the decision on one page.
 adaptrace estimate requirements/mfa.md --request change-requests/cr-001-sms.md --format markdown
 ```
 
-- It lists the documents the change reaches. It also shows the number of Tasks for each `state`, finished Tasks that must be redone, the people involved (`owner`) and Milestones whose due dates are at risk
+- It lists the documents the change reaches. It also shows the number of Tasks for each `work_state`, finished Tasks that must be redone, the people involved (`owner`) and Milestones whose due dates are at risk
 - With `--llm "claude -p"`, each document gets a rough size (`small` / `medium` / `large`) and effort in person-hours, plus a total. The figures come from an LLM (an AI that generates text), so use them as a draft estimate. Check the numbers with the people in charge
 - The `--format markdown` output can be pasted as is into the change request document or an Issue
 
 ### 3. After accepting, update the requirement
 
-Set the change request to `state: accepted` with `adaptrace set change-requests/cr-001-sms.md --set state=accepted --by human:sato --write`. Change the frontmatter of an existing document with commands, not by hand.
+When you decide to accept the change request, record it with `decide`. The state of the decision (`decision_state`) changes, and who decided, the date and the basis stay in the history (`decisions`). Change the frontmatter of an existing document with commands, not by hand.
+
+```bash
+adaptrace decide change-requests/cr-001-sms.md --decision-state accepted \
+  --agreed-by yamada --agreed-at 2026-10-28 --by human:sato --write
+```
+
+`--agreed-by`, `--agreed-at` and `--basis` (the document that shows the decision, such as the minutes) can be left out.
 Then add the change request to the requirement's `derived_from` with `adaptrace link requirements/mfa.md --add derived_from=/change-requests/cr-001-sms.md --by human:sato --write`. `link` also writes a review request (`review_requested`) about the change request.
 After you update the body of the requirement, record it with `adaptrace review requirements/mfa.md --because /change-requests/cr-001-sms.md --meaning-changed --by human:sato --write`. It settles the request and sets `generated` to the current date and time. Adaptrace commands write a hash of the content as they wrote it in `content_sha256`. A hash is a short value computed from the content. Editing `generated` by hand leaves `content_sha256` as it was, so `validate` keeps warning.
 
@@ -214,7 +221,7 @@ Before a weekly regular meeting, run these three commands to get an overview of 
 ```bash
 adaptrace validate   # broken targets, cycles, deadlocks
 adaptrace stale      # documents older than their targets, documents past their review date
-adaptrace board      # tasks by state, and tasks that are waiting
+adaptrace board      # tasks by progress, and tasks that are waiting
 ```
 
 `board` marks a task with `waiting for` when it waits for an unfinished task.
@@ -255,7 +262,7 @@ For a risk, write the next review date in `stale_after`. After that date, the ri
 ```yaml
 type: Risk
 title: Lock-in to IdP-X
-state: open
+work_state: open
 stale_after: 2026-10-26T00:00:00+09:00
 depends_on: /decisions/auth-provider.md
 ```
@@ -273,36 +280,29 @@ If you use Claude Code, the skill `adaptrace-risk` lets you review the risks pas
 
 ## Replacing a decision
 
-To overturn a decision, do not rewrite the old Decision. Create a new Decision instead. For example, suppose you switch the authentication provider from IdP-X to IdP-Y.
-
-```yaml
-type: Decision
-title: Switch the authentication provider to IdP-Y
-```
-
-Once the new Decision exists, replace the old one with `supersede`. It writes `supersedes` in the new Decision and marks the old Decision with `status: deprecated`. The old Decision's history is kept, and it drops out of the `impact` and `stale` lists. It also moves the documents that pointed to the old Decision to the new one.
+To overturn a decision, create a new Decision instead of rewriting the old one. An example is switching the auth provider from IdP-X to IdP-Y. Name the Decision to replace in `supersedes` of the new one.
 
 ```bash
-adaptrace supersede decisions/auth-provider.md decisions/auth-provider-y.md --by human:sato
+adaptrace new decisions/auth-provider-y --type Decision --title "Switch the auth provider to IdP-Y" \
+  --set decision_state=accepted --set derived_from=/requirements/mfa.md \
+  --set supersedes=/decisions/auth-provider.md --by human:sato --write
 ```
 
-- It writes `supersedes` in the new Decision, which takes over the requirements the old Decision satisfied and its other dependencies
-- It marks the old Decision with `status: deprecated`
-- It moves the documents that pointed to the old Decision to the new one, and lists them under "To review". Work that now waits for the new Decision is listed under "Waiting for"
+**The replacement takes effect when the new Decision is finalized.** To finalize is to fix the content of a document that is not rewritten. The command for it (`finalize`) comes in a later version. In this version:
 
-At first it only shows the changes. Check them, then run it again with `--write` to write them.
+- The new Decision is treated as a draft. `validate` warns with `decision-state-mismatch` that its `decision_state` says accepted while it is a draft. Leave it so until it can be finalized
+- The old Decision stays in effect. Do not write `status: deprecated` by hand instead
+- The earlier command `supersede` always refuses, and tells what to do instead
 
-The moved documents were written for the old Decision. Review their content and update it for the new Decision. After the review, record it with `adaptrace review <document> --by human:<name> --write`, which settles the review request. If you changed the meaning of the body, add `--meaning-changed`. Mark work that is no longer needed (the contract with IdP-X, for example) as `status: deprecated` with `adaptrace set <document> --set status=deprecated --by human:<name> --write` to stop it.
+You need not relink the documents that depend on the old Decision. Once the new one is finalized, they are treated as depending on it, and `stale` shows them for review.
 
-If only part of a decision changes, do not replace it. Update the old Decision and write the history in its body.
+The body of a finalized Decision cannot be changed. To change the decision, create a new Decision. A Decision that is still a draft can be edited.
 
 If you use Claude Code, the skill `adaptrace-supersede` lets you replace a decision in a conversation. A skill is a file that teaches Claude Code the steps of a task.
 
-- It creates the new Decision and replaces the old one with `supersede`. It does not change the body of the old Decision
-- It shows the list of changes in sentences, such as "This task will build on the new Decision"
-- It shows, as a reference judgment, whether the new Decision satisfies the requirements the old one satisfied
-- For each document to be moved, it decides with you, before writing, whether to review it, leave it, stop it, or remove its link to the old Decision. Stopped work gets `status: deprecated`
-- It lists the documents that need review. You can do the review with the skill `adaptrace-review`
+- It creates the new Decision, with `supersedes`, as a draft. It does not change the old Decision or the documents that depend on it
+- It shows, as a judgement for reference, whether the new Decision satisfies the requirements the old one satisfied
+- For each dependent document, it decides with you what to do once the new Decision is finalized, and puts it in the report
 
 You get the skill the same way as in [the guide to adopting Adaptrace in an existing repository](adoption.en.md#have-claude-code-help-you-bring-in-files). If you installed the plugin, you already have all the skills. If you copy the folder, replace `adaptrace-adopt` in the command with `adaptrace-supersede`.
 
@@ -331,7 +331,7 @@ adaptrace health
 
 | Candidate | Description | Usual handling |
 | --- | --- | --- |
-| `deprecated-target` | Points to a deprecated document | Relink to the document that replaced it |
+| `deprecated-target` | Points to a deprecated document that nothing replaced | Relink to another document, or remove it |
 | `redundant-dependency` | A dependency that reaches the same document through another path with the same key, or a dependency written twice | Remove it. Keep it if you want to show the direct relationship explicitly |
 | `orphan` | Has no dependency with any document that is not deprecated | Add dependencies, or deprecate it if it is not needed |
 
@@ -407,7 +407,7 @@ adaptrace extract meetings/2026-10-01-kickoff.md --llm "claude -p"           # o
 adaptrace extract meetings/2026-10-01-kickoff.md --llm "claude -p" --write   # creates new files
 ```
 
-- Every draft has `status: draft` and points to the minutes with `derived_from`. After checking the content, remove `status` with `adaptrace set <document> --unset status --by human:<name> --write`, or set it to `stable` with `--set status=stable`
+- Every draft has `status: draft` and points to the minutes with `derived_from`. After checking the content, in a Task, a Requirement and the like, remove `status` with `adaptrace set <document> --unset status --by human:<name> --write`, or set it to `stable` with `--set status=stable`. Leave a Decision a draft until it is finalized. The command that finalizes it (`finalize`) comes in a later version
 - The list of existing documents is also passed to the LLM. So it does not recreate existing requirements or decisions, and links to them with `depends_on` or `satisfies` instead
 - Even with `--write`, it does not change existing files. It only creates new ones
 - If the minutes name a person in charge or a due date, they go into `owner` or `due`
@@ -419,7 +419,7 @@ If you use Claude Code, the skill `adaptrace-minutes` lets you take in minutes i
 
 - If the minutes are outside the bundle, it first turns them into a Meeting document. It does not copy contact details such as e-mail addresses
 - It writes the date and time of the meeting (`occurred_at`) and the attendees (`participants`) in the Meeting document. If the minutes do not show the time or the time zone, it asks you
-- Besides creating new documents, it also suggests updates to existing ones. Examples are the `state` of a finished task and a replaced decision. When it replaces a decision, it uses `supersede`. Stopped work gets `status: deprecated`
+- Besides creating new documents, it also suggests updates to existing ones. An example is the `work_state` of a finished task. To replace a decision, it creates the new decision with `supersedes` as a draft, and does not change the old one. Stopped work gets `status: deprecated`
 - Content that changes a requirement, such as a request from a customer, is not written into the requirement. The skill guides you to take it as a change request instead
 - No `--llm` command is needed. You look at the diffs and decide which files to write
 
@@ -434,7 +434,7 @@ adaptrace sync            # only shows what would change
 adaptrace sync --write    # actually writes
 ```
 
-- It converts `type: Task` documents and Backlog.md tasks both ways. `state` corresponds to Backlog.md's `status`
+- It converts `type: Task` documents and Backlog.md tasks both ways. `work_state` corresponds to Backlog.md's `status`
 - `depends_on` entries that point to requirements or decisions stay only on the Adaptrace side. On the Backlog.md side, only dependencies between tasks remain, so the kanban board stays uncluttered
 - When the same task has changed on both sides, it does not overwrite either. It reports a conflict. Use `--resolve adaptrace` or `--resolve backlog` to make both sides match one of them. You can also give it per task, as in `--resolve tasks/design.md=backlog`.
 
@@ -482,12 +482,12 @@ A bundle is just Markdown. So you can keep it in the same repository as the code
 - The last update is decided only by `generated.at` in the frontmatter. Git commit dates are not used, so the results do not depend on when you committed or where you run the command
 - If CI runs `adaptrace validate`, broken targets and cycles are stopped at the PR stage. CI is a system that runs checks automatically on every change. The exit code is 1 if there are errors, and 0 if there are only warnings
 - If you change the content (the body, `title`, a dependency key, `sources`) but update neither `generated` nor `verified`, `validate` gives a warning. Adaptrace's commands write a hash of the content as they wrote it in `content_sha256`. A hash is a short value computed from the content, which changes if the content changes even a little. This check compares `content_sha256` with the content now. When you review a document and edit its body by hand, record it with `adaptrace review <document> --by human:<name> --write`. Add `--meaning-changed` too if you changed the meaning. Record an edit that is not a review with `adaptrace stamp <document> --by human:<name> --write`. Without `--write`, it only shows the change
-- A document without `content_sha256` cannot be checked for missed updates. `validate` shows it as `missing-content-hash`, which fails `--strict`. For a bundle made with v2.x or earlier, `adaptrace migrate --write` adds the hashes once. After that, name the documents you checked: `adaptrace migrate <document>... --by human:<ID> --write`
+- A document without `content_sha256` cannot be checked for missed updates. `validate` shows it as `missing-content-hash`, which fails `--strict`. Name the documents you checked: `adaptrace migrate <document>... --by human:<ID> --write`
 
 ## Common pitfalls
 
 - **Write a time zone in dates and times.** `2026-10-29` or `2026-10-29 10:00` are treated as "no date and time" and cannot be compared. Write them like `2026-10-29T10:00:00+09:00`
-- **Do not write progress in `status`.** `status` is used only for the OKF lifecycle (`draft`, `stable`, `deprecated`). Write progress in `state`
-- **The project decides the values of `state`.** For Tasks converted to and from Backlog.md, use Backlog.md's `statuses` in lowercase (`to_do`, `in_progress`, `done` and so on)
+- **Do not write progress in `status`.** `status` is used only for the OKF lifecycle (`draft`, `stable`, `deprecated`). Write the progress of work in `work_state`, and the state of a decision in `decision_state`
+- **The project decides the values of `work_state`.** For Tasks converted to and from Backlog.md, use Backlog.md's `statuses` in lowercase (`to_do`, `in_progress`, `done` and so on)
 - **Start dependency paths with `/`.** Relative paths can also be read. But bundle-absolute paths starting with `/` are less likely to break when files move
 - **Do not link everything with `depends_on`.** The review chain gets too long, and a single change marks every document `needs review`. Decide by asking: if the target changes, do I really need to review this document?
