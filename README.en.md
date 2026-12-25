@@ -270,8 +270,11 @@ adaptrace assess requirements/security-mfa.md --llm "claude -p" --by human:sato
 # Create a new document; shows missing recommended keys and dependencies that do not exist (--write creates it)
 adaptrace new tasks/confirm-csv --type Task --title "Confirm the CSV export format" --set work_state=to_do --set owner=sato
 
-# Draft a decision that replaces another. It takes effect when it is finalized, which a later version adds (--write creates it)
+# Draft a decision that replaces another. It takes effect when it is finalized (--write creates it)
 adaptrace new decisions/adr-0002-ses --type Decision --title "Send mail with SES" --set supersedes=/decisions/adr-0001-sendgrid.md --by human:sato
+
+# Finalize the draft. The old decision is no longer in effect; shows the documents to review (--write writes it)
+adaptrace finalize decisions/adr-0002-ses.md --decision-state accepted --agreed-by yamada --by human:sato
 
 # Record what was decided about a change request (approved, rejected, deferred); earlier decisions stay (--write writes it)
 adaptrace decide change-requests/cr-001-sms.md --decision-state approved --agreed-by yamada --by human:sato

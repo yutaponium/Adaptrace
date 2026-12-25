@@ -228,6 +228,18 @@ export interface ResourceState extends LocalResource {
   current: string | null;
 }
 
+// The local files of one document, with their SHA-256 now.
+export function resourceStatesOf(
+  bundle: Bundle,
+  concept: Concept,
+  hash = fileSha256,
+): ResourceState[] {
+  return localResources(bundle, concept).map((r) => ({
+    ...r,
+    current: hash(r.file),
+  }));
+}
+
 // The local files of every live document, with their SHA-256 now.
 export function resourceStates(bundle: Bundle): Map<string, ResourceState[]> {
   const out = new Map<string, ResourceState[]>();
@@ -239,10 +251,7 @@ export function resourceStates(bundle: Bundle): Map<string, ResourceState[]> {
   };
   for (const concept of bundle.concepts.values()) {
     if (isRetired(bundle, concept.path)) continue;
-    const states: ResourceState[] = [];
-    for (const r of localResources(bundle, concept)) {
-      states.push({ ...r, current: hash(r.file) });
-    }
+    const states = resourceStatesOf(bundle, concept, hash);
     if (states.length > 0) out.set(concept.path, states);
   }
   return out;

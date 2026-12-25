@@ -1,7 +1,12 @@
 // What Adaptrace tells of one document (FR-027): its content, what it depends
 // on and what depends on it, its phase, and what may be done to it. The CLI's
 // show and the MCP tool read_document give the same.
-import { actionsOf, type Judgement, type Operation } from "../checks/actions";
+import {
+  type Judgement,
+  judgeNow,
+  OPERATIONS,
+  type Operation,
+} from "../checks/actions";
 import type { Bundle } from "../core/bundle";
 import type { Frontmatter } from "../core/frontmatter";
 import { buildGraph, type EdgeKind } from "../core/graph";
@@ -14,12 +19,7 @@ import {
 } from "../core/lifecycle";
 
 // Operations no command does yet. Each is told of with its command.
-const NOT_YET: readonly Operation[] = [
-  "finalize",
-  "revoke",
-  "snapshot-source",
-  "move",
-];
+const NOT_YET: readonly Operation[] = ["revoke", "snapshot-source", "move"];
 
 export interface Shown {
   path: string;
@@ -47,10 +47,9 @@ export function showDocument(
   const lc = lifecycle(bundle);
   const told = phaseOf(lc, path);
   const actions: Shown["actions"] = {};
-  for (const [name, judgement] of Object.entries(actionsOf(lc, path))) {
-    const operation = name as Operation;
+  for (const operation of OPERATIONS) {
     if (NOT_YET.includes(operation)) continue;
-    const { verdict, conditions, refusal } = judgement;
+    const { verdict, conditions, refusal } = judgeNow(lc, path, operation);
     actions[operation] = {
       verdict,
       conditions,

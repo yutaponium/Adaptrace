@@ -21,6 +21,7 @@ export const FREQUENT = [
   "class",
   "ends-with",
   "ends-itself",
+  "reviewed-first",
   "no-version",
   "no-record",
   "each-replaced",

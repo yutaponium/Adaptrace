@@ -542,7 +542,7 @@ test("each command checks the options it does not read", async () => {
   // Any other option too, such as --write, which validate does not read.
   expect(await run(["validate", VALID, "--write"])).toBe(2);
   expect(String(error.mock.calls.at(-1)?.[0])).toContain(
-    "--write is only for migrate, extract, health, sync, meeting, log, config, body, index, new, supersede, stamp, set, link, review and decide",
+    "--write is only for migrate, extract, health, sync, meeting, log, config, body, index, new, supersede, stamp, set, link, review, decide and finalize",
   );
   expect(log).not.toHaveBeenCalled();
   // With --format json, the usage error is printed as JSON too (ADR-107).

@@ -1,5 +1,5 @@
 import { isAbsolute, relative, resolve, sep } from "node:path";
-import type { Bundle } from "./bundle";
+import type { Bundle, Concept } from "./bundle";
 import { components } from "./components";
 import { conceptAt, type Edge, type EdgeKind, type Graph } from "./graph";
 import { openReviewRequests, type Updated } from "./history";
@@ -350,6 +350,82 @@ export interface StaleReport {
   unknown: Unknown[];
 }
 
+// Why one document is to be reviewed, in the order stale lists the reasons:
+// the one place that says so, for stale and for finalize.
+export function reviewReasonsOf(
+  lc: Lifecycle,
+  concept: Concept,
+  from: {
+    // By "<document>\n<dependency>", as written.
+    kinds?: ReadonlyMap<string, EdgeKind[]>;
+    updated?: ReadonlyMap<string, Updated>;
+    // The files of the document, from resourceStates.
+    resources?: readonly ResourceState[];
+    now?: Date;
+  } = {},
+): StaleReason[] {
+  const reasons: StaleReason[] = [];
+  // One reason per dependency, even when several keys point at it.
+  for (const s of viewedAll(lc).states.get(concept.path) ?? []) {
+    if (s.state !== "changed") continue;
+    const against = againstOf(lc, concept.path, s);
+    if (against === null) continue;
+    const dependencyUpdated = from.updated?.get(against.to);
+    reasons.push({
+      kind: "older-than-dependency",
+      dependency: s.target,
+      kinds: from.kinds?.get(`${concept.path}\n${s.target}`) ?? [],
+      ...(dependencyUpdated ? { dependencyUpdated } : {}),
+      to: against.to,
+      version: against.version,
+      reviewed: against.reviewed,
+      since: against.since,
+    });
+  }
+  for (const r of from.resources ?? []) {
+    if (r.current === null) {
+      // Moved, renamed or deleted: the document no longer tracks it.
+      reasons.push({ kind: "resource-missing", resource: r.raw });
+    } else if (r.recorded === null) {
+      reasons.push({
+        kind: "resource-unrecorded",
+        resource: r.raw,
+        current: r.current,
+      });
+    } else if (r.recorded !== r.current) {
+      reasons.push({
+        kind: "resource-changed",
+        resource: r.raw,
+        // As written, so it can be found in the document.
+        recorded: String(r.recordedRaw).trim(),
+        current: r.current,
+      });
+    }
+  }
+  // Rewritten by Adaptrace, with its review request left (ADR-065,
+  // ADR-067): whatever the dates and the keys say.
+  for (const r of openReviewRequests(concept)) {
+    reasons.push({
+      kind: "review-requested",
+      requestedBy: r.by,
+      requestedAt: r.raw,
+      because: r.because,
+    });
+  }
+  // Any value that reads as a time, so that a review date is not dropped:
+  // validate asks for the form with a UTC offset (invalid-datetime).
+  const raw = concept.frontmatter.stale_after;
+  const staleAfter = typeof raw === "string" ? new Date(raw) : null;
+  if (
+    staleAfter &&
+    !Number.isNaN(staleAfter.getTime()) &&
+    (from.now ?? new Date()) >= staleAfter
+  ) {
+    reasons.push({ kind: "expired", staleAfter, staleAfterRaw: String(raw) });
+  }
+  return reasons;
+}
+
 // Documents with a dependency that looks different from what they were last
 // reviewed against (reviewStateOf), whose files changed or have no SHA-256
 // recorded (`resources`, from resourceStates), rewritten by Adaptrace with a
@@ -365,7 +441,6 @@ export function stale(
   done: readonly string[] | FinishedStates = DONE_STATES,
 ): StaleReport {
   const lc = lifecycle(bundle);
-  const { states } = viewedAll(lc);
   const report: StaleReport = { stale: [], unknown: [] };
   const kindsOf = new Map<string, EdgeKind[]>();
   for (const { from, to, kind } of graph.edges) {
@@ -378,65 +453,12 @@ export function stale(
     if (isRetired(bundle, concept.path)) continue;
     const reason = untoldReason(lc, concept.path);
     if (reason !== null) report.unknown.push({ path: concept.path, reason });
-    const reasons: StaleReason[] = [];
-    // One reason per dependency, even when several keys point at it.
-    for (const s of states.get(concept.path) ?? []) {
-      if (s.state !== "changed") continue;
-      const against = againstOf(lc, concept.path, s);
-      if (against === null) continue;
-      const dependencyUpdated = updated.get(against.to);
-      reasons.push({
-        kind: "older-than-dependency",
-        dependency: s.target,
-        kinds: kindsOf.get(`${concept.path}\n${s.target}`) ?? [],
-        ...(dependencyUpdated ? { dependencyUpdated } : {}),
-        to: against.to,
-        version: against.version,
-        reviewed: against.reviewed,
-        since: against.since,
-      });
-    }
-    for (const r of resources.get(concept.path) ?? []) {
-      if (r.current === null) {
-        // Moved, renamed or deleted: the document no longer tracks it.
-        reasons.push({ kind: "resource-missing", resource: r.raw });
-      } else if (r.recorded === null) {
-        reasons.push({
-          kind: "resource-unrecorded",
-          resource: r.raw,
-          current: r.current,
-        });
-      } else if (r.recorded !== r.current) {
-        reasons.push({
-          kind: "resource-changed",
-          resource: r.raw,
-          // As written, so it can be found in the document.
-          recorded: String(r.recordedRaw).trim(),
-          current: r.current,
-        });
-      }
-    }
-    // Rewritten by Adaptrace, with its review request left (ADR-065,
-    // ADR-067): whatever the dates and the keys say.
-    for (const r of openReviewRequests(concept)) {
-      reasons.push({
-        kind: "review-requested",
-        requestedBy: r.by,
-        requestedAt: r.raw,
-        because: r.because,
-      });
-    }
-    // Any value that reads as a time, so that a review date is not dropped:
-    // validate asks for the form with a UTC offset (invalid-datetime).
-    const raw = concept.frontmatter.stale_after;
-    const staleAfter = typeof raw === "string" ? new Date(raw) : null;
-    if (
-      staleAfter &&
-      !Number.isNaN(staleAfter.getTime()) &&
-      now >= staleAfter
-    ) {
-      reasons.push({ kind: "expired", staleAfter, staleAfterRaw: String(raw) });
-    }
+    const reasons = reviewReasonsOf(lc, concept, {
+      kinds: kindsOf,
+      updated,
+      resources: resources.get(concept.path),
+      now,
+    });
     if (reasons.length > 0) {
       report.stale.push({
         path: concept.path,

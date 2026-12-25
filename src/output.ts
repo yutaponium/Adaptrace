@@ -14,6 +14,8 @@ import { code, escapeMarkdown } from "./core/text";
 import type { AssessContext } from "./llm/assess";
 import type { Assessment } from "./llm/llm";
 import type { DecideChange } from "./records/decide";
+import type { Effects } from "./records/effects";
+import type { FinalizeChange } from "./records/finalize";
 import type { LinkChange } from "./records/link";
 import type { MigratePlan } from "./records/migrate";
 import type { ReviewChange } from "./records/review";
@@ -467,6 +469,68 @@ export function decideToJson({ change, ...result }: DecideResult) {
     confirm: change.confirm,
     ...result,
   };
+}
+
+// finalize's result, for the CLI and the MCP tool alike.
+export interface FinalizeResult {
+  change: FinalizeChange;
+  // Of the document itself, then of each copy.
+  diffs: string[];
+  newIssues: Issue[];
+  errors: boolean;
+  written: readonly string[];
+  writeError: string | null;
+  // Not from the tools, which write nothing.
+  readSha256?: string;
+}
+
+// The copies a write did not get to: the finalize holds without them.
+export function copiesLeft(
+  { path, copies }: { path: string; copies: readonly { path: string }[] },
+  written: readonly string[],
+): string[] {
+  return written.includes(path)
+    ? copies.map((c) => c.path).filter((p) => !written.includes(p))
+    : [];
+}
+
+export function finalizeToJson({ change, diffs, ...result }: FinalizeResult) {
+  const { path, copies } = change;
+  const { newIssues, errors, readSha256, written, writeError } = result;
+  return {
+    path,
+    finalized: change.finalized,
+    ...(change.decisionState === null
+      ? {}
+      : { decision_state: change.decisionState }),
+    effects: change.effects,
+    leftOut: change.leftOut,
+    proposals: change.proposals,
+    copies: copies.map((c, i) => ({ path: c.path, diff: diffs[i + 1] ?? "" })),
+    confirm: change.confirm,
+    diff: diffs[0] ?? "",
+    newIssues,
+    errors,
+    ...(readSha256 === undefined ? {} : { readSha256 }),
+    written: written.includes(path),
+    writeError,
+    copiesLeft: copiesLeft(change, written),
+  };
+}
+
+// What a write does to the other documents, a line for each.
+export function effectLines(effects: Effects): string[] {
+  const line = (what: string, rest: string) => `  ${what.padEnd(12)} ${rest}`;
+  return [
+    ...effects.retired.map((r) => line("retires", `${r.path}  (${r.reason})`)),
+    ...effects.restored.map((r) => line("restores", `${r.path}  (${r.phase})`)),
+    ...effects.cancelledAgain.map((p) => line("cancelled", p)),
+    ...effects.amended.map((p) => line("amends", p)),
+    ...effects.noLongerAmended.map((p) => line("amends no more", p)),
+    ...effects.toReview.map((r) =>
+      line("to review", `${r.path}  (${r.dependencies.join(", ")})`),
+    ),
+  ];
 }
 
 // migrate's result, for the CLI and the MCP tool alike.

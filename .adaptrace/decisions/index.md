@@ -147,3 +147,4 @@
 * [ADR-148](adr-148-codes-by-action.md) - 段階を理由に断るコードを、対処の種類ごとに分ける
 * [ADR-149](adr-149-format3-migration-rules.md) - format 3への移行の細則を決める
 * [ADR-150](adr-150-decided-resource.md) - 変更要求の判断に、resourceとそのSHA-256を記録する
+* [ADR-151](adr-151-finalize-checks-and-conflicts.md) - 確定の検査と、決定の競合の扱いを決める

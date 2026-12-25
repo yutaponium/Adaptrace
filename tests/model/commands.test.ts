@@ -1,7 +1,7 @@
 // biome-ignore-all lint/style/noNonNullAssertion: the ids come from the state itself
 // The commands that write do to the documents what the model says (ADR-140,
 // SC-005): from the states of random walks written out with real hashes, the
-// plan of review, link, set and decide is made, and the bundle it leaves is
+// plan of review, link, set, decide and finalize is made, and the bundle it leaves is
 // compared with the state the model comes to.
 import { afterAll, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -16,6 +16,7 @@ import type { LookEntry } from "../../src/core/look";
 import { decisionsOf } from "../../src/core/state";
 import { ownOf, SEEN_KEY } from "../../src/core/version";
 import { planDecide } from "../../src/records/decide";
+import { planFinalize } from "../../src/records/finalize";
 import { planLink } from "../../src/records/link";
 import { planReview } from "../../src/records/review";
 import { planSet } from "../../src/records/set";
@@ -79,7 +80,9 @@ const OTHER = [
   "unrecorded-change",
 ];
 
-type Planned = { path: string; text: string } | Failure;
+type Planned =
+  | { path: string; text: string; copies?: { path: string; text: string }[] }
+  | Failure;
 interface Run {
   name: string;
   plan: Planned;
@@ -133,6 +136,17 @@ function runs({ bundle, read }: Written, s: M.State, d: M.Doc): Run[] {
     plan: planDecide(bundle, path, read, now, { state, given: true }),
     model: M.decide(s, d.id, state),
   });
+  // Only a decision is rejected; a version is finalized by a later command.
+  const type = bundle.concepts.get(path)!.frontmatter.type;
+  const decision = type === "Decision" || type === "Approval";
+  const finalize = (state: "accepted" | "rejected"): Run => ({
+    name: `finalize ${state}`,
+    plan: planFinalize(bundle, path, read, now, {
+      ...(decision ? { state } : {}),
+      given: true,
+    }),
+    model: M.finalize(s, d.id, state),
+  });
   const others = Object.keys(s.docs).filter((t) => t !== d.id);
   const fixed = M.phase(s, d) === "fixed";
   return [
@@ -146,12 +160,14 @@ function runs({ bundle, read }: Written, s: M.State, d: M.Doc): Run[] {
     status("draft"),
     decide("approved"),
     decide("rejected"),
+    ...(d.kind === "version" ? [] : [finalize("accepted")]),
+    ...(decision && d.kind !== "version" ? [finalize("rejected")] : []),
     // A status left as a copy says nothing, and may go.
     ...(fixed && d.deprecated ? [] : [status(null)]),
   ];
 }
 
-test("review, link, set and decide do what the model says", () => {
+test("review, link, set, decide and finalize do what the model says", () => {
   const done = new Map<string, number>();
   const refused = new Map<string, number>();
   const count = (of: Map<string, number>, key: string) =>
@@ -181,7 +197,9 @@ test("review, link, set and decide do what the model says", () => {
         if (!model.ok) throw new Error(told());
         count(done, command);
         const then = M.apply(s, model);
-        const after = lifecycle(withFiles(bundle, [plan]));
+        const after = lifecycle(
+          withFiles(bundle, [plan, ...(plan.copies ?? [])]),
+        );
         const wrong = differs(after, then);
         if (wrong) throw new Error(`${JSON.stringify(wrong)} ${told()}`);
         if (command === "decide") {
@@ -199,6 +217,7 @@ test("review, link, set and decide do what the model says", () => {
   for (const command of ["review", "link", "status"]) {
     expect(done.get(command) ?? 0).toBeGreaterThan(100);
   }
+  expect(done.get("finalize") ?? 0).toBeGreaterThan(30);
   // Few of the documents are change requests.
   expect(done.get("decide") ?? 0).toBeGreaterThan(30);
   expect([...refused.keys()]).toContain("dependency-cycle");

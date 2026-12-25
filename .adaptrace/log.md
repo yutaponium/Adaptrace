@@ -1,5 +1,13 @@
 # 変更履歴
 
+## 2026-12-26
+
+* **Update**: [ADR-150](/decisions/adr-150-decided-resource.md) を `finalize` で確定した。メンテナーが2026-12-24に承認した内容で、本文は変えていない
+
+## 2026-12-25
+
+* **Create**: [ADR-151](/decisions/adr-151-finalize-checks-and-conflicts.md) の案を作成した。確定の前に照合するファイル、見直していない文書の扱い、決定の競合の示し方、確定するときの `status: draft` の削除、断る理由の2つのコードを決める。メンテナーが内容を承認した。確定は、機能3の最後のPRで行う
+
 ## 2026-12-24
 
 * **Create**: [ADR-150](/decisions/adr-150-decided-resource.md) を作成した。`decide` が、判断した時点の `resource` とそのSHA-256も記録する。承認の後に別のファイルやURLに変えた変更要求を、`validate` が警告する（メンテナーの判断）

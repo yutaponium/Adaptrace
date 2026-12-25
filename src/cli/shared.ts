@@ -23,6 +23,7 @@ import { type Bundle, loadBundle } from "../core/bundle";
 import { conceptAt } from "../core/graph";
 import type { Order, Unknown } from "../core/impact";
 import { resolvePath } from "../core/links";
+import { fileSha256 } from "../core/resource";
 import { DEPENDENCY_KEYS, type FinishedStates } from "../core/schema";
 import { wrongTime } from "../core/stamps";
 import { zonedSeconds } from "../core/time";
@@ -87,6 +88,7 @@ export const OPTIONS = {
   "expect-sha256": { type: "string" },
   "no-git": { type: "boolean" },
   files: { type: "boolean" },
+  finalize: { type: "boolean" },
   ack: { type: "string", multiple: true },
   unset: { type: "string", multiple: true },
   keep: { type: "string", multiple: true },
@@ -201,6 +203,8 @@ export function readSha256(
   bundle: Bundle,
   documents: readonly string[],
   written: readonly string[] = [],
+  // Files outside the documents that are a part of what is recorded, on disk.
+  files: readonly string[] = [],
 ): string {
   const paths = new Set([...documents, ...written]);
   for (const path of documents) {
@@ -224,6 +228,7 @@ export function readSha256(
         : createHash("sha256").update(text, "utf8").digest("hex");
     hash.update(`${path}\n${own}\n`);
   }
+  for (const file of files) hash.update(`${fileSha256(file) ?? "none"}\n`);
   return hash.digest("hex");
 }
 

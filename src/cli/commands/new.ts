@@ -6,6 +6,7 @@ import type { Issue } from "../../checks/validate";
 import { changedMessage, createNew } from "../../checks/write-check";
 import { bundleTimeZone } from "../../core/config";
 import { timeOf } from "../../core/stamps";
+import { newFinalized } from "../../records/finalize";
 import type { Proposal } from "../../records/propose";
 import { conceptPath, newDocument } from "../../records/propose";
 import {
@@ -18,8 +19,17 @@ import {
   openBundle,
   parseSet,
   pickFormat,
+  requiredBy,
   UsageError,
 } from "../shared";
+
+// What finalize records, and new only with --finalize.
+const FINALIZE_OPTIONS = [
+  "decision-state",
+  "agreed-by",
+  "agreed-at",
+  "basis",
+] as const;
 
 export async function runNew({
   dir,
@@ -32,6 +42,11 @@ export async function runNew({
   if (type === undefined) throw new UsageError("new needs --type");
   const title = values.title;
   if (title === undefined) throw new UsageError("new needs --title");
+  for (const name of FINALIZE_OPTIONS) {
+    if (values.finalize !== true && values[name] !== undefined) {
+      throw new UsageError(`new takes --${name} only with --finalize`);
+    }
+  }
   const frontmatter = parseSet(values.set ?? []);
   const bodyFile = values["body-file"];
   const raw =
@@ -77,8 +92,11 @@ export async function runNew({
       `--created-at ${createdAt} is later than ${values.at === undefined ? "now" : `--at ${at}`}`,
     );
   }
-  const by = values.by ?? `adaptrace/${pkg.version}`;
-  const drafted = newDocument(bundle, {
+  const finalize = values.finalize === true;
+  const by = finalize
+    ? requiredBy(values.by, "new --finalize needs --by: who records it")
+    : (values.by ?? `adaptrace/${pkg.version}`);
+  const input = {
     path: dir,
     type,
     title,
@@ -92,7 +110,16 @@ export async function runNew({
       : { created: { by: createdBy ?? by, at: createdAt ?? at } }),
     preview: values.write !== true,
     files: values.files === true,
-  });
+  };
+  const drafted = finalize
+    ? newFinalized(bundle, input, {
+        state: values["decision-state"],
+        agreedBy: values["agreed-by"],
+        agreedAt: values["agreed-at"],
+        basis: values.basis,
+        given: values.at !== undefined,
+      })
+    : newDocument(bundle, input);
   if ("error" in drafted) throw failure(drafted);
   const { proposal } = drafted;
   // Errors anywhere the new document causes them: a cycle it closes is
@@ -235,6 +262,11 @@ export const newCommand: Command = {
     "set",
     "body-file",
     "files",
+    "finalize",
+    "decision-state",
+    "agreed-by",
+    "agreed-at",
+    "basis",
   ],
   run: runNew,
 };

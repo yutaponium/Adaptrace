@@ -566,6 +566,12 @@ export function finalize(
     if (d.deps.some((c) => !approved(s, c)) && on("approved"))
       return no("not-approved");
   } else if (unrecorded(d)) return no("unrecorded");
+  // Its content cannot change after, so what a review would change in it is
+  // settled first (ADR-151). Whether a version needs it too is not decided.
+  else if (on("reviewed-first")) {
+    if (unknown(s, d).length > 0) return no("older-hash");
+    if (stale(s, d).length > 0) return no("not-reviewed");
+  }
   const amended = result === "accepted" && d.amends ? s.docs[d.amends]! : null;
   if (
     chosen.length > 0 &&

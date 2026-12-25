@@ -15,6 +15,8 @@ export const FEATURES = [
   "dedupe",
   // review, stamp and decide tell readSha256, and take --expect-sha256 (ADR-130).
   "expect-sha256",
+  // adaptrace finalize, and new --finalize (ADR-138).
+  "finalize",
   // adaptrace index (ADR-120).
   "index",
   // adaptrace info (ADR-115).

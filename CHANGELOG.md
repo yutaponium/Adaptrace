@@ -10,14 +10,17 @@
 
 - `format: 3` への移行を `migrate` に加えた（ADR-135、ADR-149）。`state` を分け、確定済みとみなす文書に `finalized` を書き、`content_sha256` と `dependency_versions` を新しい形に書き直す。文書が廃止かどうか、どの文書に置き換えられたか、見直しの対象は変えない。断る理由があれば、何も書かずに全件を示す
 - `adaptrace show <文書>` を加えた。1つの文書の内容、依存関係、段階、できる操作とその条件を示す。MCPの `read_document` も、段階（`lifecycle`）とできる操作（`actions`）を返す
-- 依存関係のキー `amends`（一部の改定）と、確定の記録 `finalized` を加えた。`adaptrace.yml` に、書き換えない型の一覧 `record_types` と、判断の値の意味 `decision_states` を書けるようにした（ADR-135、ADR-136）。文書を確定する `finalize` は、後の版で加える
+- 依存関係のキー `amends`（一部の改定）と、確定の記録 `finalized` を加えた。`adaptrace.yml` に、書き換えない型の一覧 `record_types` と、判断の値の意味 `decision_states` を書けるようにした（ADR-135、ADR-136）
+- `adaptrace finalize <文書>` を加えた（ADR-138、ADR-151）。書き換えない型の下書きを確定し、`finalized` に、確定を記録した人と日時、合意した人、日付、根拠を書く。`supersedes` と `amends` の効力は、このときに生じる。プレビューで、廃止になる文書、改められる文書、新しく見直しの対象になる文書、引き継いでいない依存関係、競合する案を示す。見直していない文書、記録のない変更がある文書、`resource` のファイルを照合できない文書は断る
+- `new --finalize` を加えた。議事録などを、作成と同時に確定する
+- 断る理由のコード `not-reviewed`（`ask-person`）と `decision-not-final`（`fix-command`）を加えた
 - `validate` に、`invalid-finalized`、`phase-unknown`、`invalid-replacement`、`target-not-finalized`、`finalized-mismatch`（エラー）と、`copy-mismatch`、`legacy-state`、`decision-state-mismatch`、`older-hash-method`（警告）を加えた。`extract` が作る承認済みの決定の下書きは、`decision-state-mismatch` で警告する
 - `stale`、`impact`、`progress` が、見直しが要るかを判定できない文書を、理由とともに `unknown` に示すようにした。`coverage`、`list`、`board`、`health`、`conflicts`、`estimate`、`meeting` は、段階を判定できない文書を標準エラー出力の警告で示す。対応するMCPのツールは、結果の後に別のテキストで示す
 - `assess` とMCPの `assess_context` の出力に、依存先が行き着く文書とその効力（`shown`）、置き換えた文書と改めた文書（`related`）を加えた。LLMへの指示にも、有効な文書の内容を含める。依存先が却下か廃止になった文書と、判定できない文書は、LLMに判定させず、人が判断する文書として `askPerson` に理由を示す（互換性のない変更）
 - `link` の出力に、外した依存先のうち見直していない変更があったもの（`unreviewed`）と、人が確認すること（`confirm`）を加えた。`set` と `stamp` の出力にも `confirm` を加えた
 - `adaptrace decide <変更要求>` と、MCPの `propose_decide` を加えた（ADR-136）。変更要求の判断を `decision_state` に書き、判断した人、日付、根拠、判断した時点の内容を `decisions` に追加する。内容には、`resource` とそのSHA-256を含む（ADR-150）。`resource` のファイルが記録と違うか、記録がなければ、`unrecorded-change` で断る。前の判断は残す。`--expect-sha256` を付けると、プレビューの `readSha256` と内容が違う場合は記録しない。`show` の `actions` にも `decide` を加えた
-- `validate` に、承認の後に変更要求の意味、依存関係、`resource` の指す先が変わったことを示す `changed-after-approval` と、`decisions` の形の誤りと `decision_state` との違いを示す `invalid-decisions` を加えた（警告、ADR-136）。`--strict` では、最後の判断に合意した人、日付、根拠がないことも `missing-agreement` で示す
-- `info` の `features` に `show`、`split-state`、`decide` を加えた
+- `validate` に、承認の後に変更要求の意味、依存関係、`resource` の指す先が変わったことを示す `changed-after-approval` と、`decisions` の形の誤りと `decision_state` との違いを示す `invalid-decisions` を加えた（警告、ADR-136）。`--strict` では、最後の判断に合意した人、日付、根拠がないことも `missing-agreement` で示す。確定した決定、承認、合意文書（`Agreement`）でも調べ、移行で確定済みとみなした文書は除く
+- `info` の `features` に `show`、`split-state`、`decide`、`finalize` を加えた
 - `migrate <文書>... --stamp --by <actor>` を加えた。記録のない内容の変更を、見直しとせずに記録する。`migrate <文書> --reviewed` には、見直しの依頼を残す `--keep-requests` を加えた。MCPの `propose_migrate` にも `stamp` と `keepRequests` を加えた。`format: 3` への移行の前に、記録のない変更を記録するために使う（ADR-149）
 - skill `adaptrace-migrate` を加えた。前の版で作ったバンドルを、対話しながら `format: 3` に移行する。移行を断られた文書の対処と、移行の後に人が決める項目を1件ずつ尋ねる。ほかのskillは、移行していないバンドルでこのskillを案内する
 - 移行していないバンドルでのプラグインのhookの表示に、利用者が承認した移行のための修正は続けてよいことを加えた
@@ -39,7 +42,7 @@
   - `link` と `sync` で加えた依存先は、下書きでも見直しの対象になる。これまでは、見直し済みとみなしていた
   - `progress` は、変更要求自身とも比べる。廃止した文書だけを経由して届く文書は、その先の見直しを待たない
 - 書き込むコマンドが、文書の段階でできない操作を断るようにした（ADR-134、互換性のない変更）。確定した文書では、本文と題を変えられず、追加できる依存先は根拠（`derived_from`、`depends_on`）だけになる。廃止した文書は、見直しも変更の記録もできない。`sync` は、段階で許されない取り込みのタスクだけを外す。`assess` は、許されない更新案を作らず、`withheld` に理由を示す
-- `supersede` とMCPの `propose_supersede` は、いつも断るようにした（ADR-134、互換性のない変更）。置き換えは、後の版で、新しい文書の `finalize` によって行う。`link` で、下書きに `supersedes` と `amends` を加えられるようにした
+- `supersede` とMCPの `propose_supersede` は、いつも断るようにした（ADR-134、互換性のない変更）。置き換えは、新しい文書の `finalize` によって行う。`link` で、下書きに `supersedes` と `amends` を加えられるようにした
 - `review --files --meaning-changed` で、SHA-256の記録がない `resource` のファイルも、意味の変更として記録できるようにした（ADR-150）。`set` で `resource` を別のファイルに変えた後は、これまで `meaning-unchanged` で断っていた。`resource` のファイルを記録するときは、`sources` のファイルが読めなくても断らず、JSONの `unread` に示す
 - `set` で `type` を変えられないようにした（ADR-147、互換性のない変更）。`decisions` などの記録と写しのキーも断る。変更要求の `decision_state` は変えられず、`decide` を案内する。`--unset` は、キーがあるかより先に、段階で許されるかを確認する
 - `validate` の `dependency-cycle` は、見直しの連鎖の循環では、確定も廃止もしていない文書だけの循環を数えるようにした。`stale-generated` などの `records` は、文書の段階でできるコマンドだけを返し、どちらもできなければ、代わりに行うことを `advice` に示す

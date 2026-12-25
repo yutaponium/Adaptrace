@@ -7,6 +7,7 @@ import {
   type Details,
   type Judgement,
   judge,
+  judgeNow,
   OPERATIONS,
   type Operation,
 } from "../src/checks/actions";
@@ -1062,4 +1063,27 @@ describe("a cycle", () => {
       add({ ...docs, "a.md": on("b.md"), "c.md": item }, "c.md").cycle?.path,
     ).toEqual(["a.md", "b.md", "a.md"]);
   });
+});
+
+test("a version is finalized and revoked by a later version alone", () => {
+  for (const [state, op] of [
+    ["version draft", "finalize"],
+    ["version fixed", "revoke"],
+  ] as const) {
+    const lc = of(STATES[state]);
+    // The rules let it; only the command is not there.
+    expect(judge(lc, T, op).verdict).not.toBe("refused");
+    const { verdict, refusal } = judgeNow(lc, T, op);
+    expect(verdict).toBe("refused");
+    expect(refusal?.message).toContain("this version of Adaptrace does not");
+  }
+  // Every other answer is that of the rules.
+  for (const docs of Object.values(STATES)) {
+    const lc = of(docs);
+    for (const op of OPERATIONS) {
+      if (lc.facts.get(T)?.version && ["finalize", "revoke"].includes(op))
+        continue;
+      expect(judgeNow(lc, T, op)).toEqual(judge(lc, T, op));
+    }
+  }
 });

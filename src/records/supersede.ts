@@ -13,7 +13,7 @@ export function refuseSupersede(bundle: Bundle, oldPath: string): Failure {
   const instead =
     refused !== undefined
       ? refused.message
-      : `${oldPath}: supersede no longer replaces a document; a finalized one is replaced when a new document with supersedes is finalized, which a later version of Adaptrace adds`;
+      : `${oldPath}: supersede no longer replaces a document; a finalized one is replaced when a new document with supersedes is finalized, with adaptrace finalize`;
   // What cannot be told of a document is to be fixed first.
   return {
     ...why(

@@ -268,8 +268,11 @@ adaptrace assess requirements/security-mfa.md --llm "claude -p" --by human:sato
 # 新しい文書を作る。書き忘れた推奨キーや存在しない依存先を示す（--write で作成する）
 adaptrace new tasks/confirm-csv --type Task --title "CSVの出力の仕様を確認する" --set work_state=to_do --set owner=sato
 
-# 判断を置き換える新しい判断を、下書きとして作る。置き換えの効力は、確定したときに生じる。確定するコマンドは後の版で加わる（--write で作成する）
+# 判断を置き換える新しい判断を、下書きとして作る。置き換えの効力は、確定したときに生じる（--write で作成する）
 adaptrace new decisions/adr-0002-ses --type Decision --title "メールの送信にSESを使う" --set supersedes=/decisions/adr-0001-sendgrid.md --by human:sato
+
+# 下書きの判断を確定する。古い判断が無効になり、見直しが必要な文書を示す（--write で書き込む）
+adaptrace finalize decisions/adr-0002-ses.md --decision-state accepted --agreed-by 山田 --by human:sato
 
 # 変更要求の判断（承認、却下、保留）を記録する。前の判断も残る（--write で書き込む）
 adaptrace decide change-requests/cr-001-sms.md --decision-state approved --agreed-by 山田 --by human:sato
