@@ -876,8 +876,6 @@ test("a resource that names a document of the bundle is refused", async () => {
     "../log.md",
     "./t.md",
     "/d/item.md",
-
-    "/d/item",
     "item.md",
     "d/item.md",
     "d/../item.md",
@@ -905,6 +903,8 @@ test("a resource that names a document of the bundle is refused", async () => {
     "/subscriptions/x",
     "none.md",
     "/none.md",
+    "/d/item",
+    "/d/t",
     "item",
     "old",
     "Contract",

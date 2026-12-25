@@ -899,7 +899,7 @@ finalized: { agreed_by: "Tanaka, Company A", agreed_at: 2026-12-22, basis: /meet
   - A document with `validate` errors
   - A document changed without a record (`unrecorded-change`), and one with no record of its content (`no-content-record`)
   - A document whose `resource` file is not as its SHA-256 was recorded (`unrecorded-change`), or is missing or cannot be read (`unreadable-file`). The same goes for a rejection
-  - A document whose `resource` names a Markdown file in the bundle: a document, `index.md` or `log.md` (`resource-in-bundle`). Adaptrace writes records in these, which changes the SHA-256 with no change of the content. Tell the relation to a document with a dependency key. Markdown outside the bundle, text files and binary files may be named
+  - A document whose `resource` names a Markdown file in the bundle: a document, `index.md` or `log.md` (`resource-in-bundle`). Adaptrace writes records in these, which changes the SHA-256 with no change of the content. Tell the relation to a document with a dependency key. Markdown outside the bundle, text files and binary files may be named. A value without `.md` (`orders`, `/api/orders`) is taken as an identifier and is not refused
   - A document in `stale` (`not-reviewed`): record the review with `review` first. One only past its review date (`expired`) is not refused
   - A document in `supersedes` or `amends` that is not finalized and in effect. When there are several, every reason is told. A rejection does not ask whether they are in effect
   - A document in `supersedes` that has `amends`: amend it again, or replace the document it amends

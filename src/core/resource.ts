@@ -242,10 +242,9 @@ function documentFile(bundle: Bundle, file: string): string | null {
 }
 
 // The document its resource names, also as what is not taken for a file to
-// track: itself, or a path without "./". Such a path has to lead to a document
-// that is there, from here or from the root: "/subscriptions/..." may name
-// something else. One without .md is a path only with a leading "/", as
-// "orders" may be a table.
+// track: itself, or a path without "./" to one that is there, from here or
+// from the root. Only a value written with .md names a document (ADR-151):
+// "orders" or "/api/orders" is the name of something else, never guessed at.
 export function resourceDocument(
   bundle: Bundle,
   concept: Concept,
@@ -258,15 +257,13 @@ export function resourceDocument(
   for (const from of [concept.path, ""]) {
     const path = resolvePath(raw, from);
     if (path === null) continue;
-    for (const p of raw.startsWith("/") ? [path, `${path}.md`] : [path]) {
-      const document = documentFile(bundle, join(root, p));
-      // One new --finalize makes is not on disk yet.
-      if (
-        document !== null &&
-        (bundle.concepts.has(p) || existsSync(join(root, p)))
-      ) {
-        return document;
-      }
+    const document = documentFile(bundle, join(root, path));
+    // One new --finalize makes is not on disk yet.
+    if (
+      document !== null &&
+      (bundle.concepts.has(path) || existsSync(join(root, path)))
+    ) {
+      return document;
     }
   }
   return null;

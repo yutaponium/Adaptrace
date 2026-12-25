@@ -8,14 +8,14 @@ depends_on:
   - /decisions/adr-138-versions-and-finalize.md
   - /decisions/adr-146-one-hash-of-resource.md
 created: { by: claude-code/claude-opus-5-6, at: 2026-12-25T14:29:19Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-25T15:53:45Z }
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T15:53:45Z }
-content_sha256: { frontmatter: "v2:3fd93bc149e8342b124f8325c56523075a19a175d8a75ac2bee83181aa445501", body: "v2:ec1ea72c67df4d34b5b0ac111ad5490ef66822f7e05450e54aa05ef8f40d273b" }
+modified: { by: claude-code/claude-opus-5-6, at: 2026-12-25T16:14:24Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T16:14:24Z }
+content_sha256: { frontmatter: "v2:3fd93bc149e8342b124f8325c56523075a19a175d8a75ac2bee83181aa445501", body: "v2:94e2f26bc5937a4d21f8e14f2aa556e673a4415a1de67f2796f6aa095ecb7904" }
 dependency_versions:
-  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: 3fd93bc1/ec1ea72c }
-  /decisions/adr-136-records-and-analysis.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:05Z, of: 3fd93bc1/ec1ea72c }
-  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: 3fd93bc1/ec1ea72c }
-  /decisions/adr-146-one-hash-of-resource.md: { by: claude-code/claude-opus-5-6, at: 2026-12-23T11:18:27Z, of: 3fd93bc1/ec1ea72c }
+  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: 3fd93bc1/94e2f26b }
+  /decisions/adr-136-records-and-analysis.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:05Z, of: 3fd93bc1/94e2f26b }
+  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: 3fd93bc1/94e2f26b }
+  /decisions/adr-146-one-hash-of-resource.md: { by: claude-code/claude-opus-5-6, at: 2026-12-23T11:18:27Z, of: 3fd93bc1/94e2f26b }
 ---
 
 # ADR-151: 確定の検査と、決定の競合の扱いを決める
@@ -49,6 +49,7 @@ dependency_versions:
 `resource` は、バンドルの文書でないファイルか、URLを指す。バンドルの中のMarkdownファイルは、`index.md` と `log.md` も含めて指せない。バンドルの文書との関係は、依存関係のキーで表す。バンドルの外のMarkdownと、CSVなどのテキストファイル、バイナリファイルは指せる（2026-12-26、メンテナーの判断）。
 
 - `finalize` と `new --finalize` は、`resource-in-bundle` で断る。Adaptraceが見直しの記録や写しを書くと、内容が同じでもSHA-256が変わる。確定した後は、この違いを解消できない
+- 文書のパスとみなすのは、`.md` で終わる値だけである。`orders` や `/api/orders` のような値は、表やAPIなどの識別子とみなし、同じ名前の文書があっても推測しない。ファイルとして追跡しないので、SHA-256の違いも生じない
 - `set` と `new` で断り、`validate` で警告する処理は、別のPRで作る。確定していない文書では `review` で解消できるので、エラーにはしない
 - `sources` には、この決まりを適用しない。もとにした資料として文書を指すことがあり、確定した後も `review --files` で解消できる
 
