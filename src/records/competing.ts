@@ -156,6 +156,8 @@ function settling(
       : still
         ? "the decisions compete all the same after this; their records replace each other, so put right by hand what was edited in finalized"
         : null);
+  // A revoke cannot be taken back: none is told that would not settle it.
+  const run = refused === null && problem !== null ? [] : steps;
   const effects = problem === null ? effectsOf(bundle, after, "") : null;
   const inForce = (p: string) => {
     const is = phaseOf(lifecycle(after), p);
@@ -164,12 +166,12 @@ function settling(
   // One at most is kept.
   const [kept] = keep;
   return {
-    commands: steps.flatMap(({ path, cancel }) => [
+    commands: run.flatMap(({ path, cancel }) => [
       ...(cancel ? [cancelCommand(bundle.root, path)] : []),
       revokeCommand(bundle.root, path),
     ]),
     kept: keep.filter((p) => !revoked.includes(p)),
-    revoked,
+    revoked: run.map((step) => step.path),
     inEffect: problem !== null || kept === undefined ? null : inForce(kept),
     effects: effects && {
       ...effects,

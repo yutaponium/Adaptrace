@@ -800,10 +800,12 @@ export function replacementsOf(
 // replacements are followed, they go through it. What came of it later is
 // another matter.
 function isSettled(lc: Lifecycle, candidates: readonly string[]): boolean {
-  const { all, ends } = replacementsOf(lc, candidates);
-  return (
-    ends.size > 0 &&
-    [...all].some((at) => replacementsOf(lc, candidates, at).ends.size === 0)
+  // In a ring made by hand, a candidate may lead to no end at all.
+  return [...replacementsOf(lc, candidates).all].some(
+    (at) =>
+      replacementsOf(lc, candidates, at).ends.size === 0 &&
+      candidates.every((c) => replacementsOf(lc, [c]).all.has(at)) &&
+      replacementsOf(lc, [at]).ends.size > 0,
   );
 }
 // Those that are settled as well, which compete again once what settled them

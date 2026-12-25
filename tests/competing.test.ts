@@ -573,8 +573,11 @@ test("a ring made by hand is not told as settled", async () => {
     "a.md": { ...BASE, ...fin() },
     "b.md": did({ supersedes: ["/a.md", "/c.md"] }),
     "c.md": did({ supersedes: ["/a.md", "/b.md"] }),
+    "d.md": did({ supersedes: "/a.md" }),
   });
-  for (const { toKeep } of (await show(dir, "a.md")).competing[0].candidates) {
+  const [b, c] = (await show(dir, "a.md")).competing[0].candidates;
+  for (const { toKeep } of [b, c]) {
     expect(toKeep.problem).toContain("replace each other");
+    expect([toKeep.commands, toKeep.revoked]).toEqual([[], []]);
   }
 });
