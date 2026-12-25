@@ -3,7 +3,7 @@
 // lost; what it replaced and amended is as it was before with this one write.
 // The copies in the old documents follow, and decide nothing (ADR-134).
 import { entryCheck, recordsCheck } from "../checks/conformance";
-import { cancelCommand } from "../checks/next-command";
+import { cancelCommand, word } from "../checks/next-command";
 import { type Failure, usageError, why } from "../checks/refusal";
 import { type Bundle, withFiles } from "../core/bundle";
 import { FINALIZED_KEY, type Finalized, withRevoked } from "../core/finalized";
@@ -18,6 +18,7 @@ import {
   phaseOf,
   targetsOf,
 } from "../core/lifecycle";
+import { type Competing, competingOf } from "../core/look";
 import { DEPENDENCY_KEYS } from "../core/schema";
 import { type Stamp, withModified } from "../core/stamps";
 import { type Effects, effectsOf } from "./effects";
@@ -134,6 +135,10 @@ export function planRevoke(
     ].filter((p) => p !== path),
     confirm: [
       ...bothActs(was, is, path),
+      ...competeAgain(was, is).map(
+        (c) =>
+          `${c.of} is replaced by ${c.candidates.join(" and ")}, which compete again once this is revoked: validate fails until one of them is chosen. Compare them after this with adaptrace show ${word(c.of)} --bundle ${word(bundle.root)}`,
+      ),
       ...effects.restored.map(
         (r) =>
           `${r.path} is in effect again. Whether a person had cancelled it as well cannot always be told: if it is not to be in effect, cancel it after this with ${cancelCommand(bundle.root, r.path)}`,
@@ -141,6 +146,13 @@ export function planRevoke(
       ...confirm,
     ],
   };
+}
+
+// The competitions that what is revoked had settled.
+function competeAgain(was: Lifecycle, is: Lifecycle): Competing[] {
+  return competingOf(is).filter(
+    (c) => !competingOf(was).some((w) => w.kind === c.kind && w.of === c.of),
+  );
 }
 
 // What `path` replaced and a person cancelled too, where that can be told:

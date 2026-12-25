@@ -231,6 +231,9 @@ test("one decision that replaced them all settles it", async () => {
   });
   expect(competingFor(lifecycle(await loadBundle(one)))).toEqual([]);
   // What settled it can be revoked, and they compete again.
+  const why = ["--reason", "x", "--by", "human:sato", "--bundle", one];
+  const { json } = await asked(["revoke", "d.md", ...why]);
+  expect(json.confirm[0]).toContain("b.md and c.md, which compete again");
   await runs(`adaptrace revoke d.md --reason x --by <you> --bundle ${one}`);
   expect(competingFor(lifecycle(await loadBundle(one)))).toHaveLength(1);
   // Only one of them replaced: two decisions are left.
