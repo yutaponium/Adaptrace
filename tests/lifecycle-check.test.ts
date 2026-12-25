@@ -2,9 +2,13 @@
 // fixtures/lifecycle-check holds nothing wrong: each test breaks one thing in
 // it, as an edit by hand or a merge would, and one issue tells it.
 import { expect, test } from "bun:test";
-import { lifecycleIssues } from "../src/checks/lifecycle-check";
+import {
+  agreementIssues,
+  lifecycleIssues,
+} from "../src/checks/lifecycle-check";
 import { validate } from "../src/checks/validate";
 import { loadBundle, withFiles } from "../src/core/bundle";
+import { type Frontmatter, serializeDocument } from "../src/core/frontmatter";
 
 const base = await loadBundle("tests/fixtures/lifecycle-check");
 const raw = (path: string) =>
@@ -174,4 +178,40 @@ test.each<[string, string, string[]]>([
     (i) => i.code === "dependency-cycle",
   );
   expect(errors.map((i) => i.code)).toEqual(codes);
+});
+
+test("--strict asks who agreed to what is finalized, of the kinds that tell it", () => {
+  const generated = { by: "human:sato", at: "2026-11-20T10:00:00+09:00" };
+  const told = { agreed_by: "x", agreed_at: "2026-11-20", basis: "/d/m.md" };
+  const of = (fm: Frontmatter) =>
+    agreementIssues(
+      withFiles(base, [
+        {
+          path: "d/t.md",
+          text: serializeDocument({ generated, ...fm }, "\nText.\n"),
+        },
+      ]),
+    )
+      .filter((i) => i.file === "d/t.md")
+      .map((i) => i.summary);
+  const finalized = { ...generated };
+  for (const type of ["Decision", "Approval", "Agreement"]) {
+    expect(of({ type, finalized })).toEqual([
+      "finalized has no agreed_by, agreed_at, basis",
+    ]);
+    expect(of({ type, finalized: { ...finalized, ...told } })).toEqual([]);
+    expect(
+      of({ type, finalized: { ...finalized, ...told, basis: undefined } }),
+    ).toEqual(["finalized has no basis"]);
+    // Never asked for, or taken back; and a draft has none yet.
+    expect(of({ type, finalized: { ...finalized, migrated: true } })).toEqual(
+      [],
+    );
+    const revoked = { ...generated, reason: "x" };
+    expect(of({ type, finalized: { ...finalized, revoked } })).toEqual([]);
+    expect(of({ type })).toEqual([]);
+  }
+  for (const type of ["Meeting", "Communication", "Evidence"]) {
+    expect(of({ type, finalized })).toEqual([]);
+  }
 });

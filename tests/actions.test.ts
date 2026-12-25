@@ -7,6 +7,7 @@ import {
   type Details,
   type Judgement,
   judge,
+  judgeNow,
   OPERATIONS,
   type Operation,
 } from "../src/checks/actions";
@@ -163,13 +164,19 @@ describe("the table of ADR-134", () => {
     });
 
   // Those that depend on the class as well, state by state.
-  const by = (op: Operation, d: unknown, yes: State[], but: State[] = []) => {
+  const by = (
+    op: Operation,
+    d: unknown,
+    yes: State[],
+    but: State[] = [],
+    on: State[] = [],
+  ) => {
     for (const state of Object.keys(STATES) as State[]) {
       const got = short(ask(of(STATES[state]), op, d as never));
       const want = yes.includes(state) ? "yes" : "no";
       expect([state, got]).toEqual([
         state,
-        but.includes(state) ? "warns" : want,
+        but.includes(state) ? "warns" : on.includes(state) ? "depends" : want,
       ]);
     }
   };
@@ -225,7 +232,7 @@ describe("the table of ADR-134", () => {
       ["draft"],
       ["cancelled", "record cancelled draft"],
     );
-    by("finalize", undefined, ["record draft", "version draft"]);
+    by("finalize", undefined, [], [], ["record draft", "version draft"]);
     by("revoke", undefined, [
       ...fixed,
       "record cancelled",
@@ -1062,4 +1069,27 @@ describe("a cycle", () => {
       add({ ...docs, "a.md": on("b.md"), "c.md": item }, "c.md").cycle?.path,
     ).toEqual(["a.md", "b.md", "a.md"]);
   });
+});
+
+test("a version is finalized and revoked by a later version alone", () => {
+  for (const [state, op] of [
+    ["version draft", "finalize"],
+    ["version fixed", "revoke"],
+  ] as const) {
+    const lc = of(STATES[state]);
+    // The rules let it; only the command is not there.
+    expect(judge(lc, T, op).verdict).not.toBe("refused");
+    const { verdict, refusal } = judgeNow(lc, T, op);
+    expect(verdict).toBe("refused");
+    expect(refusal?.message).toContain("this version of Adaptrace does not");
+  }
+  // Every other answer is that of the rules.
+  for (const docs of Object.values(STATES)) {
+    const lc = of(docs);
+    for (const op of OPERATIONS) {
+      if (lc.facts.get(T)?.version && ["finalize", "revoke"].includes(op))
+        continue;
+      expect(judgeNow(lc, T, op)).toEqual(judge(lc, T, op));
+    }
+  }
 });

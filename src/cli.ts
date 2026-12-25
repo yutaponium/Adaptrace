@@ -10,6 +10,7 @@ import { coverageCommand } from "./cli/commands/coverage";
 import { decideCommand } from "./cli/commands/decide";
 import { estimateCommand } from "./cli/commands/estimate";
 import { extractCommand } from "./cli/commands/extract";
+import { finalizeCommand } from "./cli/commands/finalize";
 import { graphCommand } from "./cli/commands/graph";
 import { healthCommand } from "./cli/commands/health";
 import { impactCommand } from "./cli/commands/impact";
@@ -78,6 +79,7 @@ export const COMMANDS: readonly Command[] = [
   linkCommand,
   reviewCommand,
   decideCommand,
+  finalizeCommand,
   mcpCommand,
 ];
 

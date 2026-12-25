@@ -56,11 +56,12 @@ bun src/cli.ts assess <文書> --llm "<コマンド>" --by <actor> # LLM によ�
 bun src/cli.ts init / extract <議事録> --llm "<コマンド>" # バンドルの作成と、議事録からの下書き
 bun src/cli.ts estimate <文書>... --request <変更要求> # 変更が届く範囲と工数の目安
 bun src/cli.ts new <パス> --type <型> --title <タイトル> # 新しい文書の作成（--set key=value、--files でファイルのSHA-256を記録、--write で作成）
-bun src/cli.ts supersede <古い文書> <新しい文書> # いつも断り、代わりに行うことを示す。置き換えは、後の版の finalize で行う（ADR-134）
+bun src/cli.ts supersede <古い文書> <新しい文書> # いつも断り、代わりに行うことを示す。置き換えは、新しい文書の finalize で行う（ADR-134）
 bun src/cli.ts show <文書>           # 1つの文書の内容、依存関係、段階、できる操作
 bun src/cli.ts link <文書> --add <キー>=<依存先> --by <actor> # 依存関係の変更と記録（--remove、--dedupe、--reviewed、--meaning-changed）
 bun src/cli.ts review <文書> --by <actor>    # 見直しを記録し、依頼を済ませる。記録の方法は文書の状態から決める（--meaning-changed、--because、--keep-requests、--files。--body-file で新しい本文と記録を1回で書く）
 bun src/cli.ts decide <変更要求> --decision-state <値> --by <actor> # 変更要求の判断の記録（--agreed-by、--agreed-at、--basis で合意した人、日付、根拠。判断のたびに decisions に追加する）
+bun src/cli.ts finalize <文書> --by <actor> # 下書きの確定。`supersedes` と `amends` の効力が生じる（決定と承認は `--decision-state` が必須。合意は `--agreed-by`、`--agreed-at`、`--basis`。作成と同時なら `new --finalize`）
 bun src/cli.ts stamp <文書> --by <actor> # 見直しでない内容の変更の記録（generated。見直しは review。--body-file で新しい本文を渡す）
 bun src/cli.ts set <文書> --set <キー>=<値> --by <actor> # フロントマターの変更（--unset で削除。依存関係のキーは link）
 bun src/cli.ts info --format json  # 作業の初めの確認（版、機能、バンドル、移行済みか、今日の日付、候補）
@@ -132,7 +133,7 @@ tests/           テスト。fixtures/ に検証用の OKF バンドル、skills
 
 ### 既存の記述との関係
 
-- 意思決定の記録（`.adaptrace/decisions/` のADR）、`.adaptrace/log.md`、`CHANGELOG.md` は記録なので、後から書き換えない。ただし、`CHANGELOG.md` のまだリリースしていない節（Unreleased）は、リリースまで書き換えてよい（ADR-036）。古い用語は下の用語集で読み替える。承認したADRは、確定した文書として扱う（ADR-135）。本文、`title`、`decision_state` は変えられない。見直しの記録、根拠の追加など、確定した文書にできる変更は `adaptrace` のコマンドで行う。できることは `bun src/cli.ts show <文書>` で確認する。新しいADRは `status: draft` を付けずに下書きとして作り、承認されたら `finalize` で確定する。`finalize` は後の版で加わるので、それまでは下書きのまま残し、内容は承認の後に変えない
+- 意思決定の記録（`.adaptrace/decisions/` のADR）、`.adaptrace/log.md`、`CHANGELOG.md` は記録なので、後から書き換えない。ただし、`CHANGELOG.md` のまだリリースしていない節（Unreleased）は、リリースまで書き換えてよい（ADR-036）。古い用語は下の用語集で読み替える。承認したADRは、確定した文書として扱う（ADR-135）。本文、`title`、`decision_state` は変えられない。見直しの記録、根拠の追加など、確定した文書にできる変更は `adaptrace` のコマンドで行う。できることは `bun src/cli.ts show <文書>` で確認する。新しいADRは `status: draft` を付けずに下書きとして作り、承認されたら `finalize` で確定する
 - `CODE_OF_CONDUCT.md` はContributor Covenantの翻訳に従う。この決まりで書き換えない
 - CLIの出力、エラーメッセージ、MCPのツール名は英語のまま。ドキュメントで引用するときは、コードの文言をそのまま引用する
 - 文言を修正するときも、ADRの番号、コマンド、識別子、見出しへのリンクは変えない

@@ -127,6 +127,8 @@ const nothingTo = (next: string): Next => ({
   next,
   code: "phase-nothing-to-do",
 });
+// The command is not there yet: named so that nobody runs it (ER-006).
+const SNAPSHOT = "snapshot, which comes with a later version of Adaptrace";
 const askPerson = (next: string): Next => ({ next, code: "phase-ask-person" });
 const fixByHand = (next: string): Next => ({ next, code: "phase-fix-by-hand" });
 const NO_CHANGE = nothingTo("there is nothing to change");
@@ -172,6 +174,146 @@ export function judge<O extends Operation>(
     ...(is.reason === undefined ? {} : { reason: is.reason }),
   };
 }
+
+// judge(), but for what no command of this version does yet: the rules let a
+// version be finalized and revoked, and the checks that need its members come
+// with snapshot (ADR-138). Goes away with them.
+export function judgeNow<O extends Operation>(
+  lc: Lifecycle,
+  path: string,
+  operation: O,
+  details?: Details[O],
+): Judgement {
+  const judgement = judge(lc, path, operation, details);
+  if (judgement.verdict === "refused") return judgement;
+  const not = notYet(lc, path, operation);
+  return not === null ? judgement : { ...judgement, ...not };
+}
+function notYet(
+  lc: Lifecycle,
+  path: string,
+  operation: Operation,
+): Judgement | null {
+  if (operation !== "finalize" && operation !== "revoke") return null;
+  if (lc.facts.get(path)?.version !== true) return null;
+  return refuse(
+    path,
+    `is a version, and this version of Adaptrace does not ${operation} one yet`,
+    { next: "leave it as it is until a later version of Adaptrace does" },
+  );
+}
+
+// Why the documents `path` is to replace and amend cannot be, one for each:
+// all are told, as each is dealt with on its own. One that is rejected puts
+// nothing in effect, so whether they are in force is not asked; what may name
+// what is (ADR-134, ADR-143).
+export function refusedTargets(
+  lc: Lifecycle,
+  path: string,
+  { rejected }: { rejected: boolean },
+): Refusal[] {
+  const is = phaseOf(lc, path);
+  if (!is.ok) return [];
+  const fm = lc.bundle.concepts.get(path)?.frontmatter ?? {};
+  const s: Subject = { lc, path, fm, is };
+  return (["supersedes", "amends"] as const).flatMap((key) =>
+    (dependencyTargets(fm[key]) ?? []).flatMap(
+      (value) => refusedTarget(s, key, value, rejected)?.refusal ?? [],
+    ),
+  );
+}
+function refusedTarget(
+  s: Subject,
+  key: "supersedes" | "amends",
+  value: string,
+  rejected: boolean,
+): Judgement | null {
+  const at = documentAt(s.lc.bundle, value, s.path);
+  const out = {
+    next: `take it out of ${key}`,
+    command: command(
+      s,
+      "link",
+      `--remove ${word(`${key}=${pathTo(at ?? resolvePath(value, s.path) ?? value)}`)}`,
+    ),
+  };
+  if (at === null) {
+    return refuse(
+      s.path,
+      `${value}, which it ${key}, is not in the bundle`,
+      out,
+      "not-in-bundle",
+    );
+  }
+  const is = phaseOf(s.lc, at);
+  if (!is.ok) {
+    const { path: file, message, code } = is.problem;
+    return refuse(
+      s.path,
+      `cannot ${VERBS[key]} ${at}: ${message}`,
+      { next: `fix ${file} first` },
+      code,
+    );
+  }
+  const fm = s.lc.bundle.concepts.get(at)?.frontmatter ?? {};
+  const target: Subject = { lc: s.lc, path: at, fm, is };
+  const state = s.lc.facts.get(at)?.rejected ? "rejected" : told(is);
+  const ended = is.phase === "retired" || state === "rejected";
+  // What to do about the one that names it, not about the target.
+  if (!rejected && is.class === "record" && ended) {
+    const by = is.reason === "superseded" ? replacedBy(target) : null;
+    // Several: which one holds is not decided yet.
+    const one = by !== null && by !== s.path && mayName(s, key, by) ? by : null;
+    return refuse(
+      s.path,
+      `cannot ${VERBS[key]} ${at}, which is ${by === null ? state : `replaced by ${by}`}`,
+      one === null
+        ? out
+        : askPerson(
+            `if it is to ${VERBS[key]} ${one} instead, review it against that and name it with ${command(s, "link", `--remove ${word(`${key}=${pathTo(at)}`)} --add ${word(`${key}=${pathTo(one)}`)}`)}; if not, take it out of ${key}, or cancel this one`,
+          ),
+    );
+  }
+  const no = rejected
+    ? is.class !== "record"
+      ? notInForce(target, VERBS[key] === "amend" ? "amended" : "replaced")
+      : key === "supersedes"
+        ? amendsAnother(target)
+        : null
+    : RULES[key === "amends" ? "amend-target" : "supersede-target"](target);
+  if (no?.refusal !== undefined) {
+    const { code, message, command: next } = no.refusal;
+    return {
+      verdict: "refused",
+      conditions: [],
+      refusal: refusal(code, s.path, message, next),
+    };
+  }
+  return key === "supersedes" ? versionReplaced(s, at) : null;
+}
+// Whether `target` may take the place of one that is out of effect: not when
+// it is named already, which link refuses as well.
+function mayName(
+  s: Subject,
+  key: "supersedes" | "amends",
+  target: string,
+): boolean {
+  const named = (dependencyTargets(s.fm[key]) ?? []).some(
+    (v) => documentAt(s.lc.bundle, v, s.path) === target,
+  );
+  const fm = s.lc.bundle.concepts.get(target)?.frontmatter;
+  // Several that replaced it come as one text, which is no document.
+  if (named || fm === undefined) return false;
+  const is = phaseOf(s.lc, target);
+  if (!is.ok) return false;
+  // Not refusedTarget(): two that replace each other would not end.
+  const rule = key === "amends" ? "amend-target" : "supersede-target";
+  return (
+    RULES[rule]({ lc: s.lc, path: target, fm, is }).verdict === "allowed" &&
+    (key === "amends" || versionReplaced(s, target) === null)
+  );
+}
+const VERBS = { supersedes: "replace", amends: "amend" } as const;
 
 // Every operation, as judge() answers without details.
 export function actionsOf(
@@ -346,7 +488,7 @@ const RULES: {
 
   finalize(s) {
     if (s.is.class === "living") {
-      const why = `a ${s.fm.type} is not finalized, but edited as it is`;
+      const why = `${kindOf(s)} is not finalized, but edited as it is`;
       return has(s.fm.finalized)
         ? refuse(s.path, why, byHand(s))
         : s.is.phase === "draft"
@@ -354,10 +496,18 @@ const RULES: {
           : s.is.phase === "retired"
             ? refuse(s.path, why, asItIs(s))
             : refuse(s.path, why, {
-                next: "make a version of it with snapshot to agree on its content",
+                next: `to agree on its content is to make a version of it, with ${SNAPSHOT}; until then, leave it as it is`,
               });
     }
-    if (s.is.phase === "draft") return allowed();
+    // What planFinalize checks: none of it is told by the phase.
+    if (s.is.phase === "draft") {
+      return conditional(
+        "validate reports no error in it",
+        "its content is as it was recorded, and so is the file of resource, which can be read and is no document of the bundle",
+        "it is reviewed: stale does not list it, but for its date to be looked at again",
+        "what it supersedes and amends can be replaced and amended, or it is rejected",
+      );
+    }
     return s.is.phase === "fixed"
       ? refuse(s.path, "is finalized already", NO_CHANGE)
       : tooLate(s, "cannot be finalized");
@@ -374,7 +524,7 @@ const RULES: {
           });
     }
     if (s.is.class === "living") {
-      return refuse(s.path, `a ${s.fm.type} is not revoked`, byHand(s));
+      return refuse(s.path, `${kindOf(s)} is not revoked`, byHand(s));
     }
     if (s.is.phase === "fixed" || s.is.reason === "cancelled") return allowed();
     if (s.is.reason === "superseded") {
@@ -420,7 +570,7 @@ const RULES: {
       return refuse(s.path, "is not a Change Request", {
         next:
           keys.includes("decision_state") && s.is.phase === "draft"
-            ? "its decision takes effect when it is finalized, which a later version of Adaptrace adds"
+            ? "its decision takes effect when it is finalized"
             : keys.includes("work_state")
               ? "how far its work is goes in work_state (adaptrace set)"
               : "decide records what was decided about a Change Request only",
@@ -433,17 +583,7 @@ const RULES: {
   },
 
   "supersede-target"(s) {
-    const no = notInForce(s, "replaced");
-    if (no !== null) return no;
-    // Replacing it would drop the rest of what it amends.
-    const amends = [s.fm.amends, finalizedOf(s.fm).amends];
-    return amends.some((v) => namedIn(s, v).length > 0)
-      ? refuse(
-          s.path,
-          "amends another document and cannot be replaced",
-          askPerson("amend it instead, or replace the document it amends"),
-        )
-      : allowed();
+    return notInForce(s, "replaced") ?? amendsAnother(s) ?? allowed();
   },
 
   "amend-target"(s) {
@@ -451,6 +591,8 @@ const RULES: {
   },
 };
 
+const kindOf = (s: Subject): string =>
+  typeof s.fm.type === "string" ? `a ${s.fm.type}` : "a document with no type";
 const has = (v: unknown) => v !== undefined && v !== null;
 const isChange = (key: string) => key === "supersedes" || key === "amends";
 const isRequest = (fm: Frontmatter) => fm.type === "Change Request";
@@ -537,7 +679,7 @@ function instead(s: Subject): Next {
 }
 
 const byHand = (s: Subject): Next =>
-  fixByHand(`take out its finalized by hand, as a ${s.fm.type} has none`);
+  fixByHand(`take out its finalized by hand, as ${kindOf(s)} has none`);
 
 // For what is not done to a document that is not finalized.
 const asItIs = (s: Subject): Next =>
@@ -557,7 +699,7 @@ const replacedBy = (s: Subject): string => {
 
 const madeFromOthers = (s: Subject): Judgement =>
   refuse(s.path, "is a version, made from other documents", {
-    next: "change those, then make the version again with snapshot",
+    next: `change those, then make the version again with ${SNAPSHOT}`,
   });
 
 // The documents a key names, there or not, each once and without .md, as the
@@ -684,7 +826,7 @@ function replaceWith(
   if (s.is.class !== "record") {
     return refuse(
       s.path,
-      `a ${s.fm.type} cannot have ${key}`,
+      `${kindOf(s)} cannot have ${key}`,
       askPerson(
         "take what it changes to a document that is finalized, or edit the other one if it is edited as it is",
       ),
@@ -728,20 +870,38 @@ function replaceWith(
       refusal: refusal(no.code, s.path, no.message, no.command),
     };
   }
-  if (key === "supersedes" && s.lc.facts.get(target)?.version === true) {
-    return refuse(
-      s.path,
-      `${target} is a version`,
-      askPerson("make the next version with snapshot, or amend it"),
-    );
-  }
-  return key === "amends" ? uncircled(s, key, target) : allowed();
+  return key === "amends"
+    ? uncircled(s, key, target)
+    : (versionReplaced(s, target) ?? allowed());
+}
+
+// Replacing it would drop the rest of what it amends.
+function amendsAnother(s: Subject): Judgement | null {
+  const amends = [s.fm.amends, finalizedOf(s.fm).amends];
+  return amends.some((v) => namedIn(s, v).length > 0)
+    ? refuse(
+        s.path,
+        "amends another document and cannot be replaced",
+        askPerson("amend it instead, or replace the document it amends"),
+      )
+    : null;
+}
+
+// A version is replaced by a version alone.
+function versionReplaced(s: Subject, target: string): Judgement | null {
+  return s.lc.facts.get(target)?.version === true && !s.is.version
+    ? refuse(
+        s.path,
+        `${target} is a version`,
+        askPerson(`amend it, or make the next version with ${SNAPSHOT}`),
+      )
+    : null;
 }
 
 // Null when it may be replaced or amended.
 function notInForce(s: Subject, what: string): Judgement | null {
   if (s.is.class !== "record") {
-    return refuse(s.path, `a ${s.fm.type} is not ${what}`, asItIs(s));
+    return refuse(s.path, `${kindOf(s)} is not ${what}`, asItIs(s));
   }
   if (s.is.phase === "draft") {
     return refuse(
@@ -749,7 +909,7 @@ function notInForce(s: Subject, what: string): Judgement | null {
       `is a draft and cannot be ${what}`,
       askPerson(
         isDraftVersion(s)
-          ? "make it again with snapshot, or finalize it first"
+          ? `leave it as it is, or make it again with ${SNAPSHOT}`
           : "edit it, or finalize it first",
       ),
     );

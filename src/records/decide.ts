@@ -8,36 +8,33 @@ import { changedSinceApproval } from "../checks/lifecycle-check";
 import { stampCommand } from "../checks/next-command";
 import { type Failure, usageError, why } from "../checks/refusal";
 import type { Bundle } from "../core/bundle";
-import { bundleTimeZone, readDecisionStates } from "../core/config";
+import { readDecisionStates } from "../core/config";
 import {
   addDecision,
   editFrontmatter,
   parseDocument,
 } from "../core/frontmatter";
-import { findConcept } from "../core/impact";
-import { pathTo } from "../core/links";
 import { fileSha256, localResources, resourceRecord } from "../core/resource";
 import { isNullText } from "../core/schema";
-import { type Stamp, withModified, wrongTime } from "../core/stamps";
+import { type Stamp, withModified } from "../core/stamps";
 import {
   type Decided,
   decisionsOf,
   lastDecided,
   outcomeOf,
 } from "../core/state";
-import { realDay, zonedDate } from "../core/time";
 import { ownOf } from "../core/version";
+import {
+  type AgreementOptions,
+  agreementOf,
+  wrongAgreement,
+} from "./agreement";
 import { copied, permitted, toldOf } from "./permit";
 import { unsafeResult } from "./set";
 import { recordStamp } from "./stamp";
 
-export interface DecideOptions {
+export interface DecideOptions extends AgreementOptions {
   state: string;
-  agreedBy?: string;
-  // A day, or a date and time with a UTC offset.
-  agreedAt?: string;
-  // A document of the bundle that shows the decision, such as the minutes.
-  basis?: string;
   // Whether the time of the record was given.
   given: boolean;
 }
@@ -48,36 +45,6 @@ export interface DecideChange {
   text: string;
   decision: Decided;
   confirm: string[];
-}
-
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
-
-// Why `at` is no time an agreement was made at, or null. It is not after the
-// time of the record, `recorded` (when not given, now, with the clock
-// difference wrongTime allows).
-function wrongAgreedAt(
-  at: string,
-  timeZone: string | undefined,
-  recorded: string | undefined,
-) {
-  const day = DAY.test(at);
-  if (!day) {
-    const wrong = wrongTime(at, "--agreed-at");
-    if (wrong !== null) return wrong.replace("must be", "must be a day, or");
-  } else if (!realDay(at)) return `--agreed-at ${at} is no day of the calendar`;
-  if (recorded === undefined) {
-    const today = zonedDate(timeZone, new Date());
-    return day && at > today
-      ? `--agreed-at ${at} is in the future: today is ${today} in ${timeZone ?? "the time zone of this machine"}; give a date and time with a UTC offset for another zone`
-      : null;
-  }
-  // The day as written in --at counts too: it may be of another zone.
-  const late = day
-    ? at > recorded.slice(0, 10) && at > zonedDate(timeZone, new Date(recorded))
-    : Date.parse(at) > Date.parse(recorded);
-  return late
-    ? `--agreed-at ${at} is after the record (--at ${recorded})`
-    : null;
 }
 
 export function planDecide(
@@ -94,22 +61,12 @@ export function planDecide(
       "decide needs --decision-state: what was decided, such as approved, rejected or deferred",
     );
   }
-  const agreedBy = options.agreedBy?.trim();
-  if (agreedBy === "" || isNullText(agreedBy ?? "x")) {
-    return usageError(
-      "--agreed-by takes who decided; leave it out when that is not known",
-    );
-  }
-  const agreedAt = options.agreedAt?.trim();
-  if (agreedAt !== undefined) {
-    const recorded = options.given ? stamp.at : undefined;
-    const zone = bundleTimeZone(bundle.root);
-    const wrong = wrongAgreedAt(agreedAt, zone, recorded);
-    if (wrong !== null) return usageError(wrong);
-  }
-  if (options.basis?.trim() === "") {
-    return usageError("--basis must not be empty");
-  }
+  const wrong = wrongAgreement(
+    bundle,
+    options,
+    options.given ? stamp.at : undefined,
+  );
+  if (wrong !== null) return wrong;
   const refused = entryCheck(bundle, [path]);
   if (refused !== null) return refused;
   const before = read(path);
@@ -126,22 +83,8 @@ export function planDecide(
   const fm = parsed.frontmatter;
   const allowed = permitted(bundle, path, "decide", undefined);
   if ("error" in allowed) return allowed;
-  let basis: string | undefined;
-  if (options.basis !== undefined) {
-    const found = findConcept(bundle, options.basis.trim());
-    if (found === null) {
-      return {
-        ...why("not-in-bundle", path, null),
-        error: `${options.basis} (--basis) is not a document in the bundle; name the document that shows the decision`,
-      };
-    }
-    if (found === path) {
-      return usageError(
-        "--basis is the document that shows the decision, not the change request itself",
-      );
-    }
-    basis = pathTo(found);
-  }
+  const agreement = agreementOf(bundle, path, options, "change request");
+  if ("error" in agreement) return agreement;
   // What was decided on is told by the hash of the recorded content.
   const drift = hashDrift(concept);
   const content = ownOf(fm);
@@ -194,9 +137,7 @@ export function planDecide(
   if ("error" in timed) return timed;
   const decision: Decided = {
     state,
-    ...(agreedBy === undefined ? {} : { agreed_by: agreedBy }),
-    ...(agreedAt === undefined ? {} : { agreed_at: agreedAt }),
-    ...(basis === undefined ? {} : { basis }),
+    ...agreement,
     by: timed.by,
     at: timed.at,
     content,

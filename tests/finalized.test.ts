@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { finalizedOf, withFinalized } from "../src/core/finalized";
+import { finalizedOf, withFinalized, withRevoked } from "../src/core/finalized";
 import { parseDocument } from "../src/core/frontmatter";
 
 const generated = { by: "human:sato", at: "2026-11-20T10:00:00+09:00" };
@@ -92,4 +92,22 @@ test("withFinalized writes nothing where it is not safe", () => {
   ]) {
     expect(withFinalized(text, value)).toBeNull();
   }
+});
+
+test("withRevoked adds to what is there, and changes none of it", () => {
+  const value = {
+    agreed_by: "A社 田中",
+    agreed_at: "2026-11-19",
+    basis: "/m.md",
+    supersedes: ["/a.md", "/c.md"],
+    amends: "/d.md",
+    ...generated,
+    migrated: true as const,
+  };
+  const revoked = { ...generated, reason: "wrong: draft" };
+  const out = withRevoked(withFinalized(DOC, value) ?? "", revoked);
+  const back = parseDocument(out ?? "");
+  expect(back.ok && back.frontmatter?.finalized).toEqual({ ...value, revoked });
+  // Nothing to take back.
+  expect(withRevoked(DOC, revoked)).toBeNull();
 });

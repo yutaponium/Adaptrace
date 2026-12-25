@@ -7,9 +7,15 @@ import { loadBundle, withFiles } from "../src/core/bundle";
 import { addVerified } from "../src/core/frontmatter";
 import { buildGraph } from "../src/core/graph";
 import { gitDate, lastUpdated } from "../src/core/history";
-import { findConcept, impact, stale } from "../src/core/impact";
-import { lifecycle } from "../src/core/lifecycle";
+import {
+  findConcept,
+  impact,
+  reviewReasonsOf,
+  stale,
+} from "../src/core/impact";
+import { isRetired, lifecycle } from "../src/core/lifecycle";
 import { writeLooks } from "../src/core/look";
+import { resourceStates } from "../src/core/resource";
 import { staleToJson } from "../src/output";
 import { migrated } from "./hashed";
 
@@ -398,5 +404,23 @@ test("stale keeps any stale_after that reads as a time, so a review date is not 
     ]);
   } finally {
     await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("reviewReasonsOf tells of one document what stale lists it for", async () => {
+  const { bundle, graph, updated } = await setup();
+  const now = new Date("2030-01-01T00:00:00Z");
+  const resources = resourceStates(bundle);
+  const report = stale(bundle, graph, updated, now, resources);
+  const kinds = (r: { kind: string }[]) => r.map((x) => x.kind);
+  expect(report.stale.length).toBeGreaterThan(2);
+  for (const concept of bundle.concepts.values()) {
+    if (isRetired(bundle, concept.path)) continue;
+    const alone = reviewReasonsOf(lifecycle(bundle), concept, {
+      resources: resources.get(concept.path),
+      now,
+    });
+    const listed = report.stale.find((s) => s.path === concept.path);
+    expect(kinds(alone)).toEqual(kinds(listed?.reasons ?? []));
   }
 });

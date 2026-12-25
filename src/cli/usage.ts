@@ -92,10 +92,11 @@ Commands:
                       diff; --write writes it)
   new <path>          Draft a new document with --type, --title and --set key=value: shows
                       it, its issues and the recommended keys of its type it lacks;
-                      --write creates it (not when it would have errors)
+                      --write creates it (not when it would have errors); --finalize
+                      makes it finalized in the same write
   supersede <old> <new>
                       Always refused: a document replaces another when its supersedes is
-                      finalized, which a later version adds; tells what to do instead
+                      finalized (finalize); tells what to do instead
   stamp <document>... Record that the content was changed, with no review (generated);
                       content_sha256 becomes the hash of the content as it is now;
                       modified too (shows the changes; --write applies them). A document
@@ -126,11 +127,21 @@ Commands:
                       The entry holds resource and its SHA-256 too: a file that is
                       not as recorded is refused (review --files first). The files
                       of sources are not looked at
+  finalize <document> Make a draft of a kind that is finalized (Decision, Meeting and the
+                      other record_types) fixed: its content does not change after. What
+                      it supersedes is retired and what it amends is amended by the same
+                      write, and the old documents get a copy of that. A Decision and an
+                      Approval need --decision-state; one that is rejected is fixed too,
+                      and changes no other document. --agreed-by, --agreed-at and --basis
+                      tell the agreement. Refused while the document is in stale, but for
+                      its review date (shows what it does to the other documents and the
+                      changes; --write applies them)
   mcp [bundle]        Run an MCP server over stdio for AI agents (read and propose only)
 
 Options:
   --format <format>   validate, impact, assess, extract, stale, health, unrecorded, sync,
-                      migrate, new, supersede, stamp, set, link, review, decide, today, info,
+                      migrate, new, supersede, stamp, set, link, review, decide, finalize,
+                      today, info,
                       log, config, body, index, show:
                       text | json (default text)
                       graph: mermaid | json (default mermaid)
@@ -147,7 +158,8 @@ Options:
                       migrate: write the documents and adaptrace.yml
                       body: write the body to <document>.body
                       index: write the index.md files
-                      stamp, set, link, review, decide, health --keep: write the changes
+                      stamp, set, link, review, decide, finalize, health --keep: write
+                      the changes
   --add <key=/path>   link: a dependency to add (depends_on, derived_from, satisfies,
                       blocks, changes, and supersedes and amends in a draft to be
                       finalized); can be given more than once
@@ -175,9 +187,9 @@ Options:
   --stamp             migrate: record the change of the named documents (generated), which
                       nobody reviewed
   --expect-sha256 <hex>
-                      review, stamp, decide: write only if what the record is planned from (the
-                      documents, those their dependency keys name, the --basis of decide,
-                      and the other files written) is as the preview read it, which --format json tells
+                      review, stamp, decide, finalize: write only if what the record is planned from (the
+                      documents, those their dependency keys name, the --basis given,
+                      the file of resource for finalize, and the other files written) is as the preview read it, which --format json tells
                       as readSha256; otherwise refuse it (changed-after-read). Not
                       with --body-file or --files
   --files             review: the files named in resource and sources were reviewed too:
@@ -244,10 +256,15 @@ Options:
                       list: only documents with this decision_state
                       decide: what was decided (approved, rejected, deferred, or a value of
                       decision_states in adaptrace.yml) (needed)
-  --agreed-by <name>  decide: who decided
-  --agreed-at <when>  decide: when it was decided: a day, or a date and time with a UTC
-                      offset
-  --basis <document>  decide: the document that shows the decision, such as the minutes
+                      finalize, of a Decision or an Approval: accepted, approved, rejected,
+                      or a value of decision_states that means one of them (needed)
+  --finalize          new: finalize the document as it is made (minutes, a decision made
+                      already), with --by and what finalize takes: --decision-state,
+                      --agreed-by, --agreed-at, --basis; not with supersedes or amends.
+                      The SHA-256 of its local files is recorded without --files
+  --agreed-by <name>  decide, finalize: who decided or agreed
+  --agreed-at <when>  decide, finalize: when: a day, or a date and time with a UTC offset
+  --basis <document>  decide, finalize: the document that shows it, such as the minutes
   --status <status>   list: only documents with this status (draft | stable | deprecated)
   --columns <keys>    list: comma-separated frontmatter keys ("generated.by" reads a nested
                       key; "updated" is the last update) (default
@@ -275,7 +292,8 @@ Options:
                       (default adaptrace/<version>)
                       assess: by of modified, and of generated or verified (needed with
                       --llm)
-                      stamp, set, link, review, decide: by of the record and of modified
+                      stamp, set, link, review, decide, finalize: by of the record and
+                      of modified
                       (needed)
                       migrate: by of modified (default adaptrace/<version>); with documents,
                       who checked or reviewed them (needed)
@@ -283,7 +301,7 @@ Options:
                       modified (needed)
   --at <datetime>     new: at of created, modified and generated, with a UTC offset
                       (default now, in adaptrace.yml's timezone or UTC)
-                      stamp, set, link, review, decide, migrate, health --keep: at of
+                      stamp, set, link, review, decide, finalize, migrate, health --keep: at of
                       the record and of modified (default now, in adaptrace.yml's timezone or UTC)
   --created-at <datetime>
                       new: at of created, when made before the content was last changed

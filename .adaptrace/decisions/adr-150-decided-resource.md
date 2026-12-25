@@ -8,7 +8,8 @@ depends_on:
   - /decisions/adr-134-document-lifecycle.md
   - /decisions/adr-136-records-and-analysis.md
 created: { by: claude-code/claude-opus-5-6, at: 2026-12-24T13:02:17Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-24T13:03:01Z }
+modified: { by: claude-code/claude-opus-5-6, at: 2026-12-25T15:07:19Z }
+finalized: { agreed_by: human:yutaponium, agreed_at: 2026-12-24, by: claude-code/claude-opus-5-6, at: 2026-12-25T15:07:19Z }
 generated: { by: claude-code/claude-opus-5-6, at: 2026-12-24T13:02:17Z }
 content_sha256: { frontmatter: "v2:79b0c1b6eeac618d9e490575af3aadd3f59ed30538da5414d354e971272561d1", body: "v2:494464c50f44a18493814f56fbd17ce7a4eedd3ee4898481d9dee428094dca8b" }
 dependency_versions:

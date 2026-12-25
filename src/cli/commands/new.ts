@@ -1,12 +1,18 @@
 import { readFile, rmdir, unlink } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import pkg from "../../../package.json";
-import { type Refusal, refusal, withRefused } from "../../checks/refusal";
+import {
+  type Failure,
+  type Refusal,
+  refusal,
+  withRefused,
+} from "../../checks/refusal";
 import type { Issue } from "../../checks/validate";
 import { changedMessage, createNew } from "../../checks/write-check";
 import { bundleTimeZone } from "../../core/config";
 import { timeOf } from "../../core/stamps";
-import type { Proposal } from "../../records/propose";
+import { newFinalized } from "../../records/finalize";
+import type { NewDocument, Proposal } from "../../records/propose";
 import { conceptPath, newDocument } from "../../records/propose";
 import {
   atOption,
@@ -18,8 +24,17 @@ import {
   openBundle,
   parseSet,
   pickFormat,
+  requiredBy,
   UsageError,
 } from "../shared";
+
+// What finalize records, and new only with --finalize.
+const FINALIZE_OPTIONS = [
+  "decision-state",
+  "agreed-by",
+  "agreed-at",
+  "basis",
+] as const;
 
 export async function runNew({
   dir,
@@ -32,6 +47,11 @@ export async function runNew({
   if (type === undefined) throw new UsageError("new needs --type");
   const title = values.title;
   if (title === undefined) throw new UsageError("new needs --title");
+  for (const name of FINALIZE_OPTIONS) {
+    if (values.finalize !== true && values[name] !== undefined) {
+      throw new UsageError(`new takes --${name} only with --finalize`);
+    }
+  }
   const frontmatter = parseSet(values.set ?? []);
   const bodyFile = values["body-file"];
   const raw =
@@ -77,8 +97,11 @@ export async function runNew({
       `--created-at ${createdAt} is later than ${values.at === undefined ? "now" : `--at ${at}`}`,
     );
   }
-  const by = values.by ?? `adaptrace/${pkg.version}`;
-  const drafted = newDocument(bundle, {
+  const finalize = values.finalize === true;
+  const by = finalize
+    ? requiredBy(values.by, "new --finalize needs --by: who records it")
+    : (values.by ?? `adaptrace/${pkg.version}`);
+  const input = {
     path: dir,
     type,
     title,
@@ -92,7 +115,16 @@ export async function runNew({
       : { created: { by: createdBy ?? by, at: createdAt ?? at } }),
     preview: values.write !== true,
     files: values.files === true,
-  });
+  };
+  const drafted: NewDocument | Failure = finalize
+    ? newFinalized(bundle, input, {
+        state: values["decision-state"],
+        agreedBy: values["agreed-by"],
+        agreedAt: values["agreed-at"],
+        basis: values.basis,
+        given: values.at !== undefined,
+      })
+    : newDocument(bundle, input);
   if ("error" in drafted) throw failure(drafted);
   const { proposal } = drafted;
   // Errors anywhere the new document causes them: a cycle it closes is
@@ -158,6 +190,7 @@ export async function runNew({
   const result = {
     ...proposal,
     missingRecommended: drafted.missingRecommended,
+    ...(drafted.confirm === undefined ? {} : { confirm: drafted.confirm }),
     writeError,
   };
   console.log(
@@ -170,6 +203,8 @@ export async function runNew({
 
 export interface NewResult extends Proposal {
   missingRecommended: Issue[];
+  // With --finalize alone.
+  confirm?: string[];
   writeError: string | null;
 }
 
@@ -203,6 +238,9 @@ export function formatNew(
       ...result.missingRecommended.map(issue),
     );
   }
+  if (result.confirm !== undefined && result.confirm.length > 0) {
+    lines.push("", "Confirm", ...result.confirm.map((what) => `  ${what}`));
+  }
   const elsewhere = result.newIssues.filter((i) => i.file !== result.path);
   if (elsewhere.length > 0) {
     lines.push(
@@ -235,6 +273,11 @@ export const newCommand: Command = {
     "set",
     "body-file",
     "files",
+    "finalize",
+    "decision-state",
+    "agreed-by",
+    "agreed-at",
+    "basis",
   ],
   run: runNew,
 };

@@ -1,8 +1,20 @@
-import { afterEach, expect, mock, spyOn, test } from "bun:test";
-import { cp, mkdtemp, readFile, rm, stat } from "node:fs/promises";
+import { afterAll, afterEach, expect, mock, spyOn, test } from "bun:test";
+import {
+  cp,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { run } from "../src/cli";
+import { loadBundle } from "../src/core/bundle";
+import { parseDocument } from "../src/core/frontmatter";
+import { lifecycle, phaseOf } from "../src/core/lifecycle";
+import { asked } from "./ask";
 
 const FIXTURE = "tests/fixtures/communication";
 const CALL = "/communications/2026-11-27-call.md";
@@ -799,5 +811,119 @@ test("new --files records the SHA-256 of the files named, and refuses without on
     expect(await stat(join(dir, "tasks/none.md")).catch(() => null)).toBeNull();
   } finally {
     await rm(dir, { recursive: true, force: true });
+  }
+});
+
+// --finalize (FR-010, FR-011): made and finalized in one write.
+const made = (dir: string, type: string, more: string[] = []) =>
+  asked([
+    ...["new", "x/a", "--bundle", dir, "--type", type, "--title", "決定"],
+    ...["--at", "2026-11-28T10:00:00+09:00", ...more],
+  ]);
+const copies: string[] = [];
+async function kept(): Promise<string> {
+  const dir = await copy();
+  copies.push(dir);
+  return dir;
+}
+afterAll(async () => {
+  for (const d of copies) await rm(d, { recursive: true, force: true });
+});
+const FINAL = ["--finalize", "--by", "human:sato"];
+
+test("new --finalize makes what new and then finalize make", async () => {
+  const cases: [string, string[], string[]][] = [
+    ["Meeting", [], ["--agreed-by", "佐藤", "--basis", CALL]],
+    ["Decision", [`derived_from=${CALL}`], ["--decision-state", "accepted"]],
+    ["Approval", ["status=draft"], ["--decision-state", "rejected"]],
+    ["Evidence", ["resource=./a.txt"], []],
+  ];
+  for (const [type, set, more] of cases) {
+    const [one, two] = [await kept(), await kept()];
+    for (const dir of [one, two]) {
+      await mkdir(join(dir, "x"));
+      await writeFile(join(dir, "x/a.txt"), "one\n");
+    }
+    const keys = set.flatMap((s) => ["--set", s]);
+    const { code, json } = await made(one, type, [
+      ...[...keys, ...FINAL, ...more, "--write"],
+    ]);
+    expect([type, code, json.written]).toEqual([type, 0, true]);
+    const files = set[0]?.startsWith("resource") ? ["--files"] : [];
+    await made(two, type, [
+      ...[...keys, "--by", "human:sato", ...files, "--write"],
+    ]);
+    const finalized = await asked([
+      ...["finalize", "x/a", "--bundle", two, "--by", "human:sato"],
+      ...["--at", "2026-11-28T10:00:01+09:00", ...more, "--write"],
+    ]);
+    expect(finalized.code).toBe(0);
+    const read = async (dir: string) => {
+      const parsed = parseDocument(await readFile(join(dir, "x/a.md"), "utf8"));
+      const fm = (parsed.ok && parsed.frontmatter) || {};
+      return JSON.parse(JSON.stringify(fm).replaceAll("10:00:01", "10:00:00"));
+    };
+    expect(await read(one)).toEqual(await read(two));
+    expect(phaseOf(lifecycle(await loadBundle(one)), "x/a.md")).toMatchObject({
+      phase: "fixed",
+    });
+  }
+});
+
+test("new --finalize refuses what is to be a draft first, and says how", async () => {
+  const dir = await kept();
+  const accepted = ["--decision-state", "accepted"];
+  const cases: [string, string[], string][] = [
+    ["Decision", [...accepted, "--set", `supersedes=${CALL}`], "supersedes"],
+    ["Decision", [...accepted, "--set", `amends=${CALL}`], "amends"],
+    ["Task", [], "leave out --finalize"],
+    ["Decision", ["--set", "decision_state=accepted"], "--decision-state"],
+    ["Decision", [], "--decision-state"],
+    ["Meeting", accepted, "--decision-state"],
+    ["Meeting", ["--set", "snapshot=x"], "snapshot"],
+    ["Meeting", ["--set", "status=deprecated"], "does not take status"],
+  ];
+  for (const [type, more, message] of cases) {
+    const { code, json } = await made(dir, type, [...FINAL, ...more]);
+    expect([type, code]).toEqual([type, 2]);
+    expect(json.refused[0].message).toContain(message);
+  }
+  const waits = await made(dir, "Decision", [
+    ...[...FINAL, "--decision-state", "deferred", "--write"],
+  ]);
+  expect(waits.json.refused[0]).toMatchObject({
+    code: "decision-not-final",
+    // There is no document for one to change.
+    command: null,
+  });
+  expect(waits.json.refused[0].message).toContain(
+    "leave out --finalize and give --set decision_state=deferred",
+  );
+  const none = await made(dir, "Evidence", [
+    ...[...FINAL, "--set", "resource=./none.txt", "--write"],
+  ]);
+  expect(none.json.refused[0].code).toBe("unreadable-file");
+  for (const inside of ["../log.md", "./a.md", "/x/a.md"]) {
+    const { json } = await made(dir, "Evidence", [
+      ...[...FINAL, "--set", `resource=${inside}`, "--write"],
+    ]);
+    expect(json.refused[0]).toMatchObject({
+      code: "resource-in-bundle",
+      command: null,
+    });
+  }
+  // What cannot be added after is told in the preview.
+  const lacks = await made(dir, "Decision", [...FINAL, ...accepted]);
+  expect(lacks.json.confirm[0]).toContain("--agreed-by, --agreed-at, --basis");
+  expect((await made(dir, "Meeting", FINAL)).json.confirm).toEqual([]);
+  expect(await stat(join(dir, "x")).catch(() => null)).toBeNull();
+  // Who records it is not guessed.
+  const nobody = await made(dir, "Meeting", ["--finalize"]);
+  expect(nobody.json.refused[0].message).toContain("--by");
+  // What only a finalize records.
+  for (const option of ["agreed-by", "agreed-at", "basis", "decision-state"]) {
+    const { code, json } = await made(dir, "Meeting", [`--${option}`, "x"]);
+    expect(code).toBe(2);
+    expect(json.refused[0].message).toContain("--finalize");
   }
 });

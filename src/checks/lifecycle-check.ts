@@ -229,7 +229,7 @@ function checkStates(lc: Lifecycle, concept: Concept, tell: Tell) {
       "decision-state-mismatch",
       "decision_state",
       `decision_state is '${value}', but the document is a draft`,
-      "it takes effect when it is finalized, which a later version of Adaptrace adds",
+      "it takes effect when it is finalized with adaptrace finalize",
     );
   }
   if (phase.phase === "fixed" && !["approved", "rejected"].includes(decided)) {
@@ -330,8 +330,26 @@ function checkApproval(lc: Lifecycle, concept: Concept, tell: Tell) {
   );
 }
 
-// validate --strict: what the last decision does not tell of the agreement
-// (FR-033).
+const AGREEMENT = ["agreed_by", "agreed_at", "basis"] as const;
+// The kinds that say something was agreed: not the minutes, nor a message
+// (ADR-151).
+const AGREED_TYPES: readonly unknown[] = ["Decision", "Approval", "Agreement"];
+
+const lacksOf = (record: object): string[] =>
+  AGREEMENT.filter(
+    (key) =>
+      String((record as Record<string, unknown>)[key] ?? "").trim() === "",
+  );
+// What finalized would not tell of the agreement: told before the write, as
+// it cannot be added after.
+export const agreementLeftOut = (type: unknown, finalized: object): string[] =>
+  AGREED_TYPES.includes(type) ? lacksOf(finalized) : [];
+// How the warning about finalized begins: failsStrict reads it.
+export const NO_AGREEMENT = "finalized has no";
+
+// validate --strict: what the last decision about a change request, and the
+// finalize of a decision, an approval or an agreement, does not tell of the
+// agreement (FR-024). One retired is not asked about.
 export function agreementIssues(bundle: Bundle): Issue[] {
   if (notMigrated(readConfig(bundle.root))) return [];
   const lc = lifecycle(bundle);
@@ -340,29 +358,46 @@ export function agreementIssues(bundle: Bundle): Issue[] {
   return [...bundle.concepts.values()].flatMap((concept) => {
     const last = lastDecision(lc, concept);
     // One put back to a value such as proposed is agreed on by nobody.
-    if (
-      last === undefined ||
-      outcomeOf(last.state, states.value) === "undecided"
-    )
-      return [];
-    const lacks = (["agreed_by", "agreed_at", "basis"] as const).filter(
-      (key) => String(last[key] ?? "").trim() === "",
-    );
+    const decided =
+      last !== undefined && outcomeOf(last.state, states.value) !== "undecided";
+    const told = decided ? last : finalizedAgreement(lc, concept);
+    if (told === null) return [];
+    const lacks = lacksOf(told);
     if (lacks.length === 0) return [];
-    const summary = `the last decision has no ${lacks.join(", ")}`;
-    // A new entry takes nothing from the one before it.
-    const advice =
-      "record the decision again with adaptrace decide, with all of --agreed-by, --agreed-at and --basis, those it has too; it is then about the request as it is now; ask for what is not known, do not guess";
+    const key = decided ? "decisions" : "finalized";
+    const summary = decided
+      ? `the last decision has no ${lacks.join(", ")}`
+      : `${NO_AGREEMENT} ${lacks.join(", ")}`;
+    const advice = decided
+      ? // A new entry takes nothing from the one before it.
+        "record the decision again with adaptrace decide, with all of --agreed-by, --agreed-at and --basis, those it has too; it is then about the request as it is now; ask for what is not known, do not guess"
+      : "ask for what is not known, do not guess; the record of a finalized document does not change, so tell it when a new document that supersedes this one is finalized, or leave this warning";
     return [
       {
         severity: "warning" as const,
         code: "missing-agreement",
         file: concept.path,
-        line: findLine(concept, /^["']?decisions["']?\s*:/),
+        line: findLine(concept, new RegExp(`^["']?${key}["']?\\s*:`)),
         message: `${summary}: ${advice}`,
         summary,
         advice,
       },
     ];
   });
+}
+
+// finalized, where it is to tell an agreement. One the migration took for
+// finalized was never asked for it.
+function finalizedAgreement(
+  lc: Lifecycle,
+  concept: Concept,
+): Record<string, unknown> | null {
+  const is = phaseOf(lc, concept.path);
+  const { type, finalized } = concept.frontmatter;
+  if (!is.ok || is.phase !== "fixed" || !AGREED_TYPES.includes(type)) {
+    return null;
+  }
+  if (finalized === null || typeof finalized !== "object") return null;
+  const record = finalized as Record<string, unknown>;
+  return record.migrated === true ? null : record;
 }

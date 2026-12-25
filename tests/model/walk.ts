@@ -544,7 +544,8 @@ export function walk(
       )
         agreedCheck(s, t, f.members, null, was, lengths());
       crash(s, r, `finalize ${d.id}`);
-      const calm = M.stale(s, d).length === 0;
+      if (r.ok && M.stale(s, d).length + M.unknown(s, d).length > 0)
+        throw new Bad(`${d.id} is finalized though not reviewed`);
       if (
         go(`finalize ${d.id} ${res}${ch.length ? ` --member ${ch}` : ""}`, r)
       ) {
@@ -568,7 +569,7 @@ export function walk(
               throw new Bad(`${i} was not agreed with ${d.id}`);
           }
         const told = M.stale(s, s.docs[d.id]!);
-        if (calm && told.length > 0)
+        if (told.length > 0)
           throw new Bad(`${d.id} has to be reviewed because of itself`);
       }
     },

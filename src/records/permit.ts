@@ -4,7 +4,7 @@
 import {
   type Details,
   type Judgement,
-  judge,
+  judgeNow,
   type Operation,
 } from "../checks/actions";
 import { type Failure, usageError, why } from "../checks/refusal";
@@ -18,7 +18,7 @@ export function permitted<O extends Operation>(
   operation: O,
   details: Details[O],
 ): Judgement | Failure {
-  const judgement = judge(lifecycle(bundle), path, operation, details);
+  const judgement = judgeNow(lifecycle(bundle), path, operation, details);
   const { refusal } = judgement;
   if (refusal === undefined) return judgement;
   return refusal.code === "usage"

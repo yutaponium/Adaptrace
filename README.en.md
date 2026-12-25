@@ -270,8 +270,11 @@ adaptrace assess requirements/security-mfa.md --llm "claude -p" --by human:sato
 # Create a new document; shows missing recommended keys and dependencies that do not exist (--write creates it)
 adaptrace new tasks/confirm-csv --type Task --title "Confirm the CSV export format" --set work_state=to_do --set owner=sato
 
-# Draft a decision that replaces another. It takes effect when it is finalized, which a later version adds (--write creates it)
+# Draft a decision that replaces another. It takes effect when it is finalized (--write creates it)
 adaptrace new decisions/adr-0002-ses --type Decision --title "Send mail with SES" --set supersedes=/decisions/adr-0001-sendgrid.md --by human:sato
+
+# Finalize the draft. The old decision is no longer in effect; shows the documents to review (--write writes it)
+adaptrace finalize decisions/adr-0002-ses.md --decision-state accepted --agreed-by yamada --by human:sato
 
 # Record what was decided about a change request (approved, rejected, deferred); earlier decisions stay (--write writes it)
 adaptrace decide change-requests/cr-001-sms.md --decision-state approved --agreed-by yamada --by human:sato
@@ -289,7 +292,7 @@ adaptrace review tasks/sender.md --by human:sato
 adaptrace set tasks/sender.md --set work_state=done --by human:sato
 
 # Record that you edited the body by hand, other than in a review (--write writes it)
-adaptrace stamp decisions/adr-0002-ses.md --by human:sato
+adaptrace stamp requirements/security-mfa.md --by human:sato
 
 # Draft decisions, tasks and risks from meeting minutes (--write creates the new files only)
 adaptrace extract meetings/2026-10-01-kickoff.md --llm "claude -p"
@@ -382,10 +385,10 @@ adaptrace today
 adaptrace config --set timezone=Asia/Tokyo
 
 # Write the body of an existing document to a .body file beside it
-adaptrace body decisions/adr-0002-ses.md --write
+adaptrace body requirements/security-mfa.md --write
 
 # Pass the edited .body file, and write the body and the record at once; review takes it too (--write writes it)
-adaptrace stamp decisions/adr-0002-ses.md --body-file .adaptrace/decisions/adr-0002-ses.md.body --by human:sato
+adaptrace stamp requirements/security-mfa.md --body-file .adaptrace/requirements/security-mfa.md.body --by human:sato
 
 # Create a new document and record the SHA-256 of the file its resource names; the path is relative to the document (--write creates it)
 adaptrace new baselines/schedule --type "Schedule Baseline" --title "Schedule baseline" --set resource=../../pm/schedule.mpp --files

@@ -65,7 +65,7 @@ adaptrace new <パス> --type <型> --title <題> --finalize --by <actor> \
 | --- | --- | --- |
 | error | `competing-decisions` | 1つの文書を、2つ以上の文書が効力を持って置き換えている。または、取り消した文書を、別の文書が効力を持って置き換えている |
 | warning | `fixed-file-changed` | 固定した文書か、`finalized` のある廃止した文書の `resource` のファイルが、`resource_sha256` と違うか、ない |
-| warning（`--strict`） | `missing-agreement` | 今の変更要求に加え、確定した決定、承認、合意文書に、`agreed_by`、`agreed_at`、`basis` のどれかがない。`migrated: true` と、取り消したものは除く |
+| warning（`--strict`） | `missing-agreement` | 今の変更要求に加え、確定した決定、承認、合意文書に、`agreed_by`、`agreed_at`、`basis` のどれかがない。`migrated: true` と、取り消したものを含む廃止した文書は除く |
 
 - `competing-decisions` は、競合の元になる文書に、種類ごとに1件示す。書き込みで候補が増えなければ、残っていても新しいエラーに数えず、`change-has-errors` で断らない。メッセージに関係するすべての文書と、`adaptrace show <文書>` を示す
 - `decision-state-mismatch` は、下書きでは `finalize` のコマンドを案内する
@@ -77,6 +77,7 @@ adaptrace new <パス> --type <型> --title <題> --finalize --by <actor> \
 | --- | --- | --- |
 | `not-reviewed` | `ask-person` | 見直していない変化がある文書を確定しようとした |
 | `decision-not-final` | `fix-command` | 承認でも却下でもない値で確定しようとした |
+| `resource-in-bundle` | `fix-command` | `resource` がバンドルの中のMarkdownファイル（文書、`index.md`、`log.md`）を指す文書を確定しようとした |
 
 ## `supersede`
 

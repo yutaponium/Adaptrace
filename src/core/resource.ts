@@ -10,14 +10,17 @@ import {
   accessSync,
   closeSync,
   constants,
+  existsSync,
   openSync,
   readSync,
+  realpathSync,
   statSync,
 } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Bundle, Concept } from "./bundle";
 import { isRetired } from "./lifecycle";
+import { resolvePath } from "./links";
 
 export interface LocalResource {
   // As written in the frontmatter.
@@ -58,28 +61,33 @@ function text(value: unknown): string | null {
 }
 
 // The file a value names, or null when it does not name a local file (or
-// names the document itself).
+// names the document itself, which would change with every record: not a file
+// to track).
 export function resolveLocal(
   bundle: Bundle,
   concept: Concept,
   value: unknown,
 ): string | null {
   const raw = text(value);
-  if (raw === null) return null;
+  const file = raw === null ? null : localPath(bundle, concept, raw);
+  return file === join(resolve(bundle.root), concept.path) ? null : file;
+}
+
+function localPath(
+  bundle: Bundle,
+  concept: Concept,
+  raw: string,
+): string | null {
   if (FILE_URL.test(raw)) {
     try {
-      const file = fileURLToPath(raw);
-      return file === join(resolve(bundle.root), concept.path) ? null : file;
+      return fileURLToPath(raw);
     } catch {
       return null;
     }
   }
   // Windows separators read the same everywhere.
   const path = raw.replace(/\\/g, "/");
-  const file = RELATIVE.test(path) ? onDisk(bundle, concept, path) : null;
-  // The document itself would change with every record: not a file to
-  // track.
-  return file === join(resolve(bundle.root), concept.path) ? null : file;
+  return RELATIVE.test(path) ? onDisk(bundle, concept, path) : null;
 }
 
 export function localResources(
@@ -223,9 +231,74 @@ export function resourceRecord(
   };
 }
 
+// The path in the bundle of `file` when it is Markdown there: a document, or
+// index.md or log.md. Adaptrace writes its records in these, so the SHA-256 of
+// one changes with no change of its content, and `resource` names none
+// (ADR-151). Text and binary files, and Markdown outside, are all right.
+function documentFile(bundle: Bundle, file: string): string | null {
+  const root = resolve(bundle.root);
+  // As written, and where links lead: either one is the document.
+  return markdownIn(root, file) ?? markdownIn(realOf(root), realOf(file));
+}
+
+// The document its resource names, also as what is not taken for a file to
+// track: itself, or a path without "./" to one that is there, from here or
+// from the root. Only a value written with .md names a document (ADR-151):
+// "orders" or "/api/orders" is the name of something else, never guessed at.
+export function resourceDocument(
+  bundle: Bundle,
+  concept: Concept,
+): string | null {
+  const raw = text(concept.frontmatter.resource);
+  if (raw === null) return null;
+  const local = localPath(bundle, concept, raw);
+  if (local !== null) return documentFile(bundle, local);
+  const root = resolve(bundle.root);
+  for (const from of [concept.path, ""]) {
+    const path = resolvePath(raw, from);
+    if (path === null) continue;
+    const document = documentFile(bundle, join(root, path));
+    // One new --finalize makes is not on disk yet.
+    if (
+      document !== null &&
+      (bundle.concepts.has(path) || existsSync(join(root, path)))
+    ) {
+      return document;
+    }
+  }
+  return null;
+}
+
+function markdownIn(root: string, file: string): string | null {
+  const path = relative(root, file).replaceAll(sep, "/");
+  return path.startsWith("../") || isAbsolute(path) || !/\.md$/i.test(path)
+    ? null
+    : path;
+}
+
+function realOf(path: string): string {
+  try {
+    return realpathSync(path);
+  } catch {
+    return path;
+  }
+}
+
 export interface ResourceState extends LocalResource {
   // The file's SHA-256 now, or null when it is missing or cannot be read.
   current: string | null;
+}
+
+// The local files of one document, with their SHA-256 now.
+export function resourceStatesOf(
+  bundle: Bundle,
+  concept: Concept,
+  hash = fileSha256,
+): ResourceState[] {
+  return localResources(bundle, concept).map((r) => ({
+    ...r,
+    current: hash(r.file),
+  }));
 }
 
 // The local files of every live document, with their SHA-256 now.
@@ -239,10 +312,7 @@ export function resourceStates(bundle: Bundle): Map<string, ResourceState[]> {
   };
   for (const concept of bundle.concepts.values()) {
     if (isRetired(bundle, concept.path)) continue;
-    const states: ResourceState[] = [];
-    for (const r of localResources(bundle, concept)) {
-      states.push({ ...r, current: hash(r.file) });
-    }
+    const states = resourceStatesOf(bundle, concept, hash);
     if (states.length > 0) out.set(concept.path, states);
   }
   return out;

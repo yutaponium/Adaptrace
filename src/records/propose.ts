@@ -150,13 +150,16 @@ export interface NewDocumentInput {
   preview?: boolean;
   // The SHA-256 of the files named in resource and sources, recorded as
   // they are now (new --files: ADR-122), as review --files records them.
-  files?: boolean;
+  // "any": those there are, as new --finalize does.
+  files?: boolean | "any";
 }
 
 export interface NewDocument {
   proposal: Proposal;
   frontmatter: Record<string, unknown>;
   missingRecommended: Issue[];
+  // What a person is to know before the write: with a finalize alone.
+  confirm?: string[];
 }
 
 // A new concept document, for propose_document (MCP) and new (CLI): its
@@ -210,7 +213,7 @@ export function newDocument(
       links: [],
     };
     const named = localResources(bundle, concept);
-    if (named.length === 0) {
+    if (named.length === 0 && input.files !== "any") {
       return {
         ...why("no-local-file", file, null),
         error: `${file} names no local file in resource or sources; leave out --files`,
