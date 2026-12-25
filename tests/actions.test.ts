@@ -164,13 +164,19 @@ describe("the table of ADR-134", () => {
     });
 
   // Those that depend on the class as well, state by state.
-  const by = (op: Operation, d: unknown, yes: State[], but: State[] = []) => {
+  const by = (
+    op: Operation,
+    d: unknown,
+    yes: State[],
+    but: State[] = [],
+    on: State[] = [],
+  ) => {
     for (const state of Object.keys(STATES) as State[]) {
       const got = short(ask(of(STATES[state]), op, d as never));
       const want = yes.includes(state) ? "yes" : "no";
       expect([state, got]).toEqual([
         state,
-        but.includes(state) ? "warns" : want,
+        but.includes(state) ? "warns" : on.includes(state) ? "depends" : want,
       ]);
     }
   };
@@ -226,7 +232,7 @@ describe("the table of ADR-134", () => {
       ["draft"],
       ["cancelled", "record cancelled draft"],
     );
-    by("finalize", undefined, ["record draft", "version draft"]);
+    by("finalize", undefined, [], [], ["record draft", "version draft"]);
     by("revoke", undefined, [
       ...fixed,
       "record cancelled",

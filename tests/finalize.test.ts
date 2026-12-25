@@ -810,3 +810,42 @@ test("a document with no type is told so", async () => {
   expect(json.refused[0].code).not.toBe("usage");
   expect(err).not.toContain("undefined");
 });
+
+test("a command for a dependency with # in its name runs as it is", async () => {
+  const dep = "d/dep#1.md";
+  const dir = await bundleOf({
+    [T]: { ...record, depends_on: "/d/dep%231.md" },
+    [dep]: item,
+  });
+  await runs(`adaptrace review ${T} --by <you> --bundle ${dir}`);
+  await runs(
+    `adaptrace set d/dep%231.md --set title=Changed --by <you> --bundle ${dir}`,
+  );
+  const { json } = await refuses(dir, ["not-reviewed"]);
+  expect(json.refused[0].message).toContain("--ack '/d/dep#1.md'");
+});
+
+test("one without generated is recorded first", async () => {
+  const dir = await bundleOf({ [T]: record });
+  const file = join(dir, T);
+  const text = await Bun.file(file).text();
+  await Bun.write(file, text.replace(/^generated:.*\n/m, ""));
+  const { json } = await refuses(dir, ["no-content-record"]);
+  await runs(json.refused[0].command);
+  expect((await finalize(dir, [...ACCEPTED, ...later()])).code).toBe(0);
+});
+
+test("a kind that is not finalized is not sent to a command that is not there", async () => {
+  const dir = await bundleOf({ [T]: item });
+  const answer = await asked([
+    "finalize",
+    T,
+    "--by",
+    "human:sato",
+    "--bundle",
+    dir,
+  ]);
+  expect(answer.json.refused[0].message).toContain(
+    "comes with a later version of Adaptrace",
+  );
+});

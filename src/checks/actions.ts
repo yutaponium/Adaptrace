@@ -127,6 +127,8 @@ const nothingTo = (next: string): Next => ({
   next,
   code: "phase-nothing-to-do",
 });
+// The command is not there yet: named so that nobody runs it (ER-006).
+const SNAPSHOT = "snapshot, which comes with a later version of Adaptrace";
 const askPerson = (next: string): Next => ({ next, code: "phase-ask-person" });
 const fixByHand = (next: string): Next => ({ next, code: "phase-fix-by-hand" });
 const NO_CHANGE = nothingTo("there is nothing to change");
@@ -494,10 +496,18 @@ const RULES: {
           : s.is.phase === "retired"
             ? refuse(s.path, why, asItIs(s))
             : refuse(s.path, why, {
-                next: "make a version of it with snapshot to agree on its content",
+                next: `to agree on its content is to make a version of it, with ${SNAPSHOT}; until then, leave it as it is`,
               });
     }
-    if (s.is.phase === "draft") return allowed();
+    // What planFinalize checks: none of it is told by the phase.
+    if (s.is.phase === "draft") {
+      return conditional(
+        "validate reports no error in it",
+        "its content is as it was recorded, and so is the file of resource, which can be read",
+        "it is reviewed: stale does not list it, but for its date to be looked at again",
+        "what it supersedes and amends can be replaced and amended, or it is rejected",
+      );
+    }
     return s.is.phase === "fixed"
       ? refuse(s.path, "is finalized already", NO_CHANGE)
       : tooLate(s, "cannot be finalized");
@@ -689,7 +699,7 @@ const replacedBy = (s: Subject): string => {
 
 const madeFromOthers = (s: Subject): Judgement =>
   refuse(s.path, "is a version, made from other documents", {
-    next: "change those, then make the version again with snapshot",
+    next: `change those, then make the version again with ${SNAPSHOT}`,
   });
 
 // The documents a key names, there or not, each once and without .md, as the
@@ -883,7 +893,7 @@ function versionReplaced(s: Subject, target: string): Judgement | null {
     ? refuse(
         s.path,
         `${target} is a version`,
-        askPerson("make the next version with snapshot, or amend it"),
+        askPerson(`amend it, or make the next version with ${SNAPSHOT}`),
       )
     : null;
 }
@@ -899,7 +909,7 @@ function notInForce(s: Subject, what: string): Judgement | null {
       `is a draft and cannot be ${what}`,
       askPerson(
         isDraftVersion(s)
-          ? "make it again with snapshot, or finalize it first"
+          ? `leave it as it is, or make it again with ${SNAPSHOT}`
           : "edit it, or finalize it first",
       ),
     );

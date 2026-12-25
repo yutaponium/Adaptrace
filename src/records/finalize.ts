@@ -17,6 +17,7 @@ import { type Bundle, type Concept, withFiles } from "../core/bundle";
 import { type DecisionOutcome, readDecisionStates } from "../core/config";
 import { type Finalized, supersedesOf, withFinalized } from "../core/finalized";
 import { editFrontmatter, parseDocument } from "../core/frontmatter";
+import { hasContentDate } from "../core/history";
 import { reviewReasonsOf, type StaleReason } from "../core/impact";
 import {
   destinationOf,
@@ -42,7 +43,7 @@ import {
   wrongAgreement,
 } from "./agreement";
 import { type Effects, effectsOf } from "./effects";
-import { copied, permitted, toldOf } from "./permit";
+import { copied, permitted } from "./permit";
 import {
   type NewDocument,
   type NewDocumentInput,
@@ -113,6 +114,7 @@ export function planFinalize(
   if (wrong !== null) return wrong;
   const refused = entryCheck(bundle, [path]);
   if (refused !== null) return refused;
+  // Its conditions are what is checked below.
   const allowed = permitted(bundle, path, "finalize", undefined);
   if ("error" in allowed) return allowed;
   const before = read(path);
@@ -205,7 +207,7 @@ export function planFinalize(
       error: `${path}: would be retired as soon as it is finalized, as what it supersedes is what it amends, or what that amends in turn; take one of them out with adaptrace link --remove, by whether it replaces the whole or changes a part`,
     };
   }
-  const confirm = toldOf([allowed]);
+  const confirm: string[] = [];
   const copies = old.flatMap((at): Written[] => {
     const was = read(at);
     const out = withCopies(next, at, was);
@@ -356,7 +358,8 @@ function withErrors(
 function unrecorded(bundle: Bundle, concept: Concept): Failure | null {
   const { path } = concept;
   const drift = hashDrift(concept);
-  if (drift === null) {
+  // Without a date, stamp is what writes one, and only while it is a draft.
+  if (drift === null || !hasContentDate(concept)) {
     return {
       ...why("no-content-record", path, stampCommand(bundle.root, path)),
       error: `${path} has no record of its content (generated, content_sha256); record it with adaptrace stamp, then finalize it`,
@@ -432,7 +435,7 @@ function notReviewed(bundle: Bundle, concept: Concept): Failure | null {
   const files = reasons.some((r) => r.kind.startsWith("resource-"));
   const command = [
     `adaptrace review ${word(path)}`,
-    ...hiddenDependencies(bundle, path).map((d) => `--ack ${word(pathTo(d))}`),
+    ...hiddenDependencies(bundle, path).map((d) => `--ack ${word(`/${d}`)}`),
     ...(files ? ["--files"] : []),
     `--by <you> --bundle ${word(bundle.root)}`,
   ].join(" ");
