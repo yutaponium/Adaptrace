@@ -645,7 +645,7 @@ if you checked that its content is as its record records, add the hash with adap
 
 | `action` | 対処 | 主な `code` |
 | --- | --- | --- |
-| `fix-command` | コマンドを直して実行し直す | `usage`（使い方の誤り）、`at-before-record`（`--at` が既存の記録より前）、`draft-not-reviewed`、`meaning-unchanged`、`errors-with-change`、`change-has-errors`（頼んだ変更が `validate` のエラーになる）、`not-in-bundle`、`no-such-dependency`、`path-taken`（指定したパスにファイルがある）、`phase-not-allowed`（文書の段階か型では、その操作ができない。別のコマンドか文書を使う）、`decision-not-final`（承認でも却下でもない値で、確定しようとした）、`dependency-cycle`（依存関係が循環する）、`deprecated-target`（`link` で加える依存先が廃止されている）、`invalid-record-given`（新しい文書に渡した記録が規則に合わない）、`nothing-to-keep` |
+| `fix-command` | コマンドを直して実行し直す | `usage`（使い方の誤り）、`at-before-record`（`--at` が既存の記録より前）、`draft-not-reviewed`、`meaning-unchanged`、`errors-with-change`、`change-has-errors`（頼んだ変更が `validate` のエラーになる）、`not-in-bundle`、`no-such-dependency`、`path-taken`（指定したパスにファイルがある）、`phase-not-allowed`（文書の段階か型では、その操作ができない。別のコマンドか文書を使う）、`decision-not-final`（承認でも却下でもない値で、確定しようとした）、`resource-in-bundle`（`resource` がバンドルの文書を指す文書を、確定しようとした）、`dependency-cycle`（依存関係が循環する）、`deprecated-target`（`link` で加える依存先が廃止されている）、`invalid-record-given`（新しい文書に渡した記録が規則に合わない）、`nothing-to-keep` |
 | `retry` | もう一度実行する | `changed-after-read`（上の「書き込む直前の確認」） |
 | `ack-dependency` | 依存先の変更を見直してから、`--ack` で示す | `older-than-dependency` |
 | `record-change-first` | 記録のない変更を `review` か `stamp` で記録するか、元に戻す | `unrecorded-change` |
@@ -904,6 +904,7 @@ finalized: { agreed_by: A社 田中, agreed_at: 2026-12-22, basis: /meetings/202
   - `validate` のエラーがある文書
   - 記録のない変更がある文書（`unrecorded-change`）と、内容の記録がない文書（`no-content-record`）
   - `resource` のファイルが、記録したSHA-256と違う文書（`unrecorded-change`）と、ファイルがないか読めない文書（`unreadable-file`）。却下でも同じです
+  - `resource` が、バンドルの中のMarkdownファイル（文書、`index.md`、`log.md`）を指す文書（`resource-in-bundle`）。Adaptraceが記録を書くと、内容が同じでもSHA-256が変わるためです。文書との関係は、依存関係のキーで表します。バンドルの外のMarkdown、テキストファイル、バイナリファイルは指せます
   - `stale` に出ている文書（`not-reviewed`）。先に見直しを `review` で記録します。見直し時期を過ぎただけの文書（`expired`）は断りません
   - `supersedes` か `amends` の文書が、確定した有効な文書でない場合。複数あれば、すべての理由を示します。却下では、有効かどうかを調べません
   - `supersedes` の文書が `amends` を持つ場合。その文書をもう一度改めるか、元の文書を置き換えます

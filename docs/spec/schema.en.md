@@ -640,7 +640,7 @@ When a command refuses, it shows `adaptrace: <reason>` on stderr and exits with 
 
 | `action` | What to do | Main `code`s |
 | --- | --- | --- |
-| `fix-command` | Fix the command and run it again | `usage` (a usage error), `at-before-record` (`--at` before an existing record), `draft-not-reviewed`, `meaning-unchanged`, `errors-with-change`, `change-has-errors` (the change asked for brings `validate` errors), `not-in-bundle`, `no-such-dependency`, `path-taken` (a file is at the path given), `phase-not-allowed` (the phase or the type of the document does not allow the operation: use another command or document), `decision-not-final` (finalizing with a value that means neither approved nor rejected), `dependency-cycle` (the dependencies would make a cycle), `deprecated-target` (a dependency `link` would add is retired), `invalid-record-given` (a record given for a new document does not follow the rules), `nothing-to-keep` |
+| `fix-command` | Fix the command and run it again | `usage` (a usage error), `at-before-record` (`--at` before an existing record), `draft-not-reviewed`, `meaning-unchanged`, `errors-with-change`, `change-has-errors` (the change asked for brings `validate` errors), `not-in-bundle`, `no-such-dependency`, `path-taken` (a file is at the path given), `phase-not-allowed` (the phase or the type of the document does not allow the operation: use another command or document), `decision-not-final` (finalizing with a value that means neither approved nor rejected), `resource-in-bundle` (finalizing a document whose `resource` names a document of the bundle), `dependency-cycle` (the dependencies would make a cycle), `deprecated-target` (a dependency `link` would add is retired), `invalid-record-given` (a record given for a new document does not follow the rules), `nothing-to-keep` |
 | `retry` | Run it again | `changed-after-read` ("The check just before writing" above) |
 | `ack-dependency` | Review the change of the dependency, then name it in `--ack` | `older-than-dependency` |
 | `record-change-first` | Record the change made without a record with `review` or `stamp`, or undo it | `unrecorded-change` |
@@ -899,6 +899,7 @@ finalized: { agreed_by: "Tanaka, Company A", agreed_at: 2026-12-22, basis: /meet
   - A document with `validate` errors
   - A document changed without a record (`unrecorded-change`), and one with no record of its content (`no-content-record`)
   - A document whose `resource` file is not as its SHA-256 was recorded (`unrecorded-change`), or is missing or cannot be read (`unreadable-file`). The same goes for a rejection
+  - A document whose `resource` names a Markdown file in the bundle: a document, `index.md` or `log.md` (`resource-in-bundle`). Adaptrace writes records in these, which changes the SHA-256 with no change of the content. Tell the relation to a document with a dependency key. Markdown outside the bundle, text files and binary files may be named
   - A document in `stale` (`not-reviewed`): record the review with `review` first. One only past its review date (`expired`) is not refused
   - A document in `supersedes` or `amends` that is not finalized and in effect. When there are several, every reason is told. A rejection does not ask whether they are in effect
   - A document in `supersedes` that has `amends`: amend it again, or replace the document it amends

@@ -503,7 +503,7 @@ const RULES: {
     if (s.is.phase === "draft") {
       return conditional(
         "validate reports no error in it",
-        "its content is as it was recorded, and so is the file of resource, which can be read",
+        "its content is as it was recorded, and so is the file of resource, which can be read and is no document of the bundle",
         "it is reviewed: stale does not list it, but for its date to be looked at again",
         "what it supersedes and amends can be replaced and amended, or it is rejected",
       );

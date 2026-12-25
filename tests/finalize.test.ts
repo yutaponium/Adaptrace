@@ -857,3 +857,33 @@ test("a kind that is not finalized is not sent to a command that is not there", 
     "comes with a later version of Adaptrace",
   );
 });
+
+test("a resource that names a document of the bundle is refused", async () => {
+  const files = {
+    "d/a.txt": "one\n",
+    "d/b.bin": "\0\x01",
+    "log.md": "# Log\n",
+  };
+  writeFileSync(join(root, "outside.md"), "# Outside\n");
+  const names = async (resource: string, more: Frontmatter = {}) =>
+    bundleOf({ [T]: { ...record, resource, ...more }, ...OLD }, files);
+  const OLD = { "d/old.md": { ...record, ...fin() }, "d/item.md": item };
+  for (const resource of ["./old.md", "./item.md", "../d/item.md", "../log.md"])
+    for (const state of ["accepted", "rejected"]) {
+      const dir = await names(resource, { supersedes: "/d/old.md" });
+      const more = ["--decision-state", state];
+      const { json } = await refuses(dir, ["resource-in-bundle"], more);
+      expect(json.refused[0].message).toContain("depends_on");
+      await runs(json.refused[0].command);
+      expect((await finalize(dir, [...more, ...later()])).code).toBe(0);
+    }
+  // With a hash as well.
+  const dir = await names("./item.md");
+  await runs(`adaptrace review ${T} --files --by <you> --bundle ${dir}`);
+  const { json } = await refuses(dir, ["resource-in-bundle"]);
+  await runs(json.refused[0].command);
+  expect((await finalize(dir, [...ACCEPTED, ...later()])).code).toBe(0);
+
+  for (const resource of ["./a.txt", "./b.bin", "../../outside.md"])
+    expect((await finalize(await names(resource))).code).toBe(0);
+});

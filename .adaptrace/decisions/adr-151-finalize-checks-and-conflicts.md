@@ -8,14 +8,14 @@ depends_on:
   - /decisions/adr-138-versions-and-finalize.md
   - /decisions/adr-146-one-hash-of-resource.md
 created: { by: claude-code/claude-opus-5-6, at: 2026-12-25T14:29:19Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-25T15:14:19Z }
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T15:14:19Z }
-content_sha256: { frontmatter: "v2:3fd93bc149e8342b124f8325c56523075a19a175d8a75ac2bee83181aa445501", body: "v2:f847f1f2ce3b43a27bb800b71108f3d4a257281744d035e9894dea34424d1a70" }
+modified: { by: claude-code/claude-opus-5-6, at: 2026-12-25T15:53:45Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T15:53:45Z }
+content_sha256: { frontmatter: "v2:3fd93bc149e8342b124f8325c56523075a19a175d8a75ac2bee83181aa445501", body: "v2:ec1ea72c67df4d34b5b0ac111ad5490ef66822f7e05450e54aa05ef8f40d273b" }
 dependency_versions:
-  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: 3fd93bc1/f847f1f2 }
-  /decisions/adr-136-records-and-analysis.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:05Z, of: 3fd93bc1/f847f1f2 }
-  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: 3fd93bc1/f847f1f2 }
-  /decisions/adr-146-one-hash-of-resource.md: { by: claude-code/claude-opus-5-6, at: 2026-12-23T11:18:27Z, of: 3fd93bc1/f847f1f2 }
+  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: 3fd93bc1/ec1ea72c }
+  /decisions/adr-136-records-and-analysis.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:05Z, of: 3fd93bc1/ec1ea72c }
+  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: 3fd93bc1/ec1ea72c }
+  /decisions/adr-146-one-hash-of-resource.md: { by: claude-code/claude-opus-5-6, at: 2026-12-23T11:18:27Z, of: 3fd93bc1/ec1ea72c }
 ---
 
 # ADR-151: 確定の検査と、決定の競合の扱いを決める
@@ -46,6 +46,12 @@ dependency_versions:
 
 `decide` は、読めなくても断らない（ADR-150）。変更要求は後から判断し直せるが、確定した内容は変えられないので、`finalize` では扱いを変える。`sources` のファイルは照合しない。
 
+`resource` は、バンドルの文書でないファイルか、URLを指す。バンドルの中のMarkdownファイルは、`index.md` と `log.md` も含めて指せない。バンドルの文書との関係は、依存関係のキーで表す。バンドルの外のMarkdownと、CSVなどのテキストファイル、バイナリファイルは指せる（2026-12-26、メンテナーの判断）。
+
+- `finalize` と `new --finalize` は、`resource-in-bundle` で断る。Adaptraceが見直しの記録や写しを書くと、内容が同じでもSHA-256が変わる。確定した後は、この違いを解消できない
+- `set` と `new` で断り、`validate` で警告する処理は、別のPRで作る。確定していない文書では `review` で解消できるので、エラーにはしない
+- `sources` には、この決まりを適用しない。もとにした資料として文書を指すことがあり、確定した後も `review --files` で解消できる
+
 ### 2. 見直していない文書の確定を断る
 
 `stale` に見直しの対象として出ている文書は、`not-reviewed` で断り、先に `review` で記録するよう案内する。見直し時期を過ぎただけ（`expired`）の文書は断らない。`resource` のファイルは、1に従う。型と、判断の結果にかかわらず同じとする。
@@ -65,12 +71,13 @@ dependency_versions:
 
 `finalized` と同じ書き込みで削除する。残すと、OKFのほかのツールが下書きと受け取る（ADR-008）。
 
-### 5. 断る理由のコードを2つ加える
+### 5. 断る理由のコードを3つ加える
 
 | コード | `action` | 使う場面 |
 | --- | --- | --- |
 | `not-reviewed` | `ask-person` | 見直していない変化がある文書を確定しようとした |
 | `decision-not-final` | `fix-command` | 承認でも却下でもない値で、決定か承認を確定しようとした |
+| `resource-in-bundle` | `fix-command` | `resource` がバンドルの文書を指す文書を確定しようとした |
 
 ## 理由
 
@@ -81,6 +88,8 @@ dependency_versions:
 ## 検討した代替案
 
 - `resource` のファイルを読めないとき、`decide` と同じく `confirm` で示して確定する：照合していない内容が固定になるので採らない。ファイルを読める人が確定すればよい
+- `resource` で指せるファイルを、バイナリファイルに限る：CSV、OpenAPIの定義、SQLなど、テキスト形式の成果物を指せなくなるので採らない。問題になるのは、Adaptraceが記録を書くファイルだけである
+- バンドルの文書は、記録を除いた内容のハッシュで照合する：`resource_sha256` の意味が2通りになり、ほかのツールで照合できなくなるので採らない
 - 見直していない文書は、警告だけにして確定する：確定した後は本文を修正できず、見直しの結果を反映できないので採らない
 - 新しい日時の決定を、優先する決定として示す：後に記録した決定が、後に合意した決定とは限らない
 - 競合を解消する専用のコマンドを作る：`revoke` で足りる。例外の状態なので、操作を増やさない

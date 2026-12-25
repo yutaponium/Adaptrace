@@ -80,6 +80,7 @@ export const REFUSAL_CODES = {
   "path-taken": "fix-command",
   "phase-not-allowed": "fix-command",
   "repeated-dependency": "fix-command",
+  "resource-in-bundle": "fix-command",
   "root-too-wide": "fix-command",
   usage: "fix-command",
   "changed-after-read": "retry",

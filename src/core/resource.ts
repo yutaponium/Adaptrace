@@ -14,7 +14,7 @@ import {
   readSync,
   statSync,
 } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Bundle, Concept } from "./bundle";
 import { isRetired } from "./lifecycle";
@@ -221,6 +221,17 @@ export function resourceRecord(
     // One that is no hash tells nothing (validate: invalid-sha256).
     sha256: file !== null && SHA256.test(sha256) ? sha256 : null,
   };
+}
+
+// The path in the bundle of `file` when it is Markdown there: a document, or
+// index.md or log.md. Adaptrace writes its records in these, so the SHA-256 of
+// one changes with no change of its content, and `resource` names none
+// (ADR-151). Text and binary files, and Markdown outside, are all right.
+export function documentFile(bundle: Bundle, file: string): string | null {
+  const path = relative(resolve(bundle.root), file).replaceAll(sep, "/");
+  return path.startsWith("../") || isAbsolute(path) || !/\.md$/i.test(path)
+    ? null
+    : path;
 }
 
 export interface ResourceState extends LocalResource {

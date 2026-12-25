@@ -29,6 +29,7 @@ import {
 import { pathTo } from "../core/links";
 import { viewedAll } from "../core/look";
 import {
+  documentFile,
   fileSha256,
   localResources,
   resourceRecord,
@@ -143,7 +144,7 @@ export function planFinalize(
   const no =
     (options.created ? null : withErrors(bundle, path, targets.length > 0)) ??
     unrecorded(bundle, concept) ??
-    unreadFile(bundle, concept) ??
+    unreadFile(bundle, concept, options.created === true) ??
     notReviewed(bundle, concept);
   if (no !== null) return no;
   if (targets.length > 0) return together(targets);
@@ -381,10 +382,23 @@ function unrecorded(bundle: Bundle, concept: Concept): Failure | null {
 
 // The file of resource is a part of what is finalized, so it is always
 // compared (ADR-151): one without a hash gets one with the finalize.
-function unreadFile(bundle: Bundle, concept: Concept): Failure | null {
+function unreadFile(
+  bundle: Bundle,
+  concept: Concept,
+  created: boolean,
+): Failure | null {
   const { path } = concept;
   const { raw, file } = resourceRecord(bundle, concept);
   if (file === null) return null;
+  const document = documentFile(bundle, file);
+  if (document !== null) {
+    const unset = `adaptrace set ${word(path)} --unset resource --by <you> --bundle ${word(bundle.root)}`;
+    return {
+      // There is no document yet for a command to change.
+      ...why("resource-in-bundle", path, created ? null : unset),
+      error: `${path}: its resource (${raw}) names ${document} of the bundle, which Adaptrace writes records in, so it would not stay as it was finalized; resource names a file that is no document of the bundle: ${created ? "leave it out" : `take it out with ${unset}`}, and tell how the two are related with a dependency such as depends_on`,
+    };
+  }
   // One that sources names too may have its hash there alone.
   const sha256 =
     localResources(bundle, concept).find((r) => r.file === file)?.recorded ??
@@ -393,7 +407,7 @@ function unreadFile(bundle: Bundle, concept: Concept): Failure | null {
   if (now === null) {
     return {
       ...why("unreadable-file", path, null),
-      error: `${path}: the file of its resource (${raw}) is not there or cannot be read, so what would be finalized cannot be checked; run finalize where the file is, or name the right file with adaptrace set --set resource=<path>`,
+      error: `${path}: the file of its resource (${raw}) is not there or cannot be read, so what would be finalized cannot be checked; run finalize where the file is, or name the right file with ${created ? "" : "adaptrace set "}--set resource=<path>`,
     };
   }
   return sha256 === null || sha256 === now

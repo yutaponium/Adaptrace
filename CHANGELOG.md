@@ -11,9 +11,9 @@
 - `format: 3` への移行を `migrate` に加えた（ADR-135、ADR-149）。`state` を分け、確定済みとみなす文書に `finalized` を書き、`content_sha256` と `dependency_versions` を新しい形に書き直す。文書が廃止かどうか、どの文書に置き換えられたか、見直しの対象は変えない。断る理由があれば、何も書かずに全件を示す
 - `adaptrace show <文書>` を加えた。1つの文書の内容、依存関係、段階、できる操作とその条件を示す。MCPの `read_document` も、段階（`lifecycle`）とできる操作（`actions`）を返す
 - 依存関係のキー `amends`（一部の改定）と、確定の記録 `finalized` を加えた。`adaptrace.yml` に、書き換えない型の一覧 `record_types` と、判断の値の意味 `decision_states` を書けるようにした（ADR-135、ADR-136）
-- `adaptrace finalize <文書>` を加えた（ADR-138、ADR-151）。書き換えない型の下書きを確定し、`finalized` に、確定を記録した人と日時、合意した人、日付、根拠を書く。`supersedes` と `amends` の効力は、このときに生じる。プレビューで、廃止になる文書、改められる文書、新しく見直しの対象になる文書、引き継いでいない依存関係、競合する案を示す。見直していない文書、記録のない変更がある文書、`resource` のファイルを照合できない文書は断る
+- `adaptrace finalize <文書>` を加えた（ADR-138、ADR-151）。書き換えない型の下書きを確定し、`finalized` に、確定を記録した人と日時、合意した人、日付、根拠を書く。`supersedes` と `amends` の効力は、このときに生じる。プレビューで、廃止になる文書、改められる文書、新しく見直しの対象になる文書、引き継いでいない依存関係、競合する案を示す。見直していない文書、記録のない変更がある文書、`resource` のファイルを照合できない文書、`resource` がバンドルの文書を指す文書は断る
 - `new --finalize` を加えた。議事録などを、作成と同時に確定する
-- 断る理由のコード `not-reviewed`（`ask-person`）と `decision-not-final`（`fix-command`）を加えた
+- 断る理由のコード `not-reviewed`（`ask-person`）と `decision-not-final`、`resource-in-bundle`（`fix-command`）を加えた
 - `validate` に、`invalid-finalized`、`phase-unknown`、`invalid-replacement`、`target-not-finalized`、`finalized-mismatch`（エラー）と、`copy-mismatch`、`legacy-state`、`decision-state-mismatch`、`older-hash-method`（警告）を加えた。`extract` が作る承認済みの決定の下書きは、`decision-state-mismatch` で警告する
 - `stale`、`impact`、`progress` が、見直しが要るかを判定できない文書を、理由とともに `unknown` に示すようにした。`coverage`、`list`、`board`、`health`、`conflicts`、`estimate`、`meeting` は、段階を判定できない文書を標準エラー出力の警告で示す。対応するMCPのツールは、結果の後に別のテキストで示す
 - `assess` とMCPの `assess_context` の出力に、依存先が行き着く文書とその効力（`shown`）、置き換えた文書と改めた文書（`related`）を加えた。LLMへの指示にも、有効な文書の内容を含める。依存先が却下か廃止になった文書と、判定できない文書は、LLMに判定させず、人が判断する文書として `askPerson` に理由を示す（互換性のない変更）
