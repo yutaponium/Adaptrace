@@ -814,18 +814,18 @@ export function competingIn(lc: Lifecycle): Competing[] {
   return [...lc.replacers]
     .sort(([a], [b]) => (a < b ? -1 : 1))
     .flatMap(([of, by]): Competing[] => {
-      const replacers = [...by].sort();
-      // One a person cancelled leaves nothing in effect beside what the
-      // revoke brought back.
-      const left = lc.facts.get(of)?.revoked
-        ? replacers.filter((r) => !lc.facts.get(r)?.cancelled)
-        : [];
+      const revoked = lc.facts.get(of)?.revoked === true;
+      // Of one that was revoked, those a person cancelled leave nothing in
+      // effect beside what the revoke brought back.
+      const candidates = [...by]
+        .filter((r) => !(revoked && lc.facts.get(r)?.cancelled))
+        .sort();
       return [
-        ...(replacers.length > 1
-          ? [{ kind: "replaced-twice" as const, of, candidates: replacers }]
+        ...(candidates.length > 1
+          ? [{ kind: "replaced-twice" as const, of, candidates }]
           : []),
-        ...(left.length > 0
-          ? [{ kind: "replaces-revoked" as const, of, candidates: left }]
+        ...(revoked && candidates.length > 0
+          ? [{ kind: "replaces-revoked" as const, of, candidates }]
           : []),
       ];
     });

@@ -952,8 +952,9 @@ When people replace the same document apart from each other and a merge brings i
 | Kind (`kind`) | What it is |
 | --- | --- |
 | `replaced-twice` | Two or more documents replaced one. It is settled once the replacements all go through one document, however they are followed |
-| `replaces-revoked` | Another document replaced one that was revoked. One cancelled since does not count |
+| `replaces-revoked` | Another document replaced one that was revoked |
 
+- When the one they are about was revoked, those cancelled do not count for either kind: they have no effect
 - `validate` tells one `competing-decisions` for each kind, on the document they are about
 - They can be settled with one `revoke` at a time: a write that adds no candidate does not count those left as a new error
 - `show` has the same `competing` for any of the documents. The candidates are by path
@@ -964,7 +965,7 @@ When people replace the same document apart from each other and a merge brings i
   - `candidates` also has the document in effect that replaced one of them since. To keep a decision, what it replaced is not revoked
   - Of `replaces-revoked`, `toKeep.commands` revokes the candidates and finalizes the same decision in a new document. `toKeepNone` only revokes them
 - The JSON of `stale`, `impact` and `progress` has the list `competing`: `kind`, `of`, `candidates` and `dependents` (the documents whose dependencies lead through it). It is empty when there are none. `impact` and `progress` have only those that touch what they report
-- Until it is settled, a dependency is compared with the first candidate by path. As that is not settled, the comparison has `provisional: true`; in `progress`, the item with such a dependency toward the change request has it. What is to review and the exit code do not change
+- Until it is settled, a dependency is compared with the first candidate by path. As that is not settled, the comparison has `provisional: true`; in `progress`, the item with such a dependency toward the change request, or one of whose candidates the change request reaches, has it. What is to review and the exit code do not change
 
 ## Impact analysis (`adaptrace impact <document>`)
 

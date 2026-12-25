@@ -15,6 +15,7 @@ import { isDraft, isRetired, lifecycle } from "../core/lifecycle";
 import {
   type CompetingFor,
   competingFor,
+  replacementsOf,
   untoldReason,
   viewedAll,
 } from "../core/look";
@@ -299,12 +300,21 @@ export function progress(
     lc,
     new Set([request, ...items.map((i) => i.path)]),
   );
-  // Only through its dependencies toward the change, as `changed`.
-  const unsettled = new Set(competing.map((c) => c.of));
+  // Only through its dependencies toward the change, as `changed`, or that
+  // would be with another of the candidates.
+  const within = new Set([request, ...reached]);
+  const unsettled = new Map(
+    competing.map((c) => [
+      c.of,
+      [...replacementsOf(lc, c.candidates).all].some((p) => within.has(p)),
+    ]),
+  );
   for (const i of items) {
     const toward = rests.get(i.path)?.targets;
     const leads = (states.get(i.path) ?? []).some(
-      (t) => toward?.has(t.target) && t.through.some((p) => unsettled.has(p)),
+      (t) =>
+        t.through.some((p) => unsettled.get(p)) ||
+        (toward?.has(t.target) && t.through.some((p) => unsettled.has(p))),
     );
     if (leads) i.provisional = true;
   }
