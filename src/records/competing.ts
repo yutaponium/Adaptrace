@@ -3,8 +3,8 @@
 // worked out by doing it to the bundle in memory, and none is recommended.
 import {
   judge,
-  laterThan,
   type RevokeStep,
+  revokeOrder,
   revokeSteps,
 } from "../checks/actions";
 import { cancelCommand, revokeCommand, word } from "../checks/next-command";
@@ -121,7 +121,7 @@ function settling(
   keep: readonly string[],
 ): Settling {
   const lc = lifecycle(bundle);
-  const revoked = [...new Set(gone.flatMap((p) => [...laterThan(lc, p), p]))];
+  const revoked = revokeOrder(lc, gone);
   const steps = revokeSteps(lc, revoked);
   const { after, problem: refused } = revokedIn(bundle, steps);
   // By hand, one can replace what it competes with as well.
@@ -159,7 +159,13 @@ function revokedIn(
   steps: readonly RevokeStep[],
 ): { after: Bundle; problem: string | null } {
   let after = bundle;
-  const read = (p: string) => after.texts.get(p) ?? "";
+  // A document may be written more than once: revoked, then its copies.
+  const texts = new Map<string, string>();
+  const read = (p: string) => texts.get(p) ?? bundle.texts.get(p) ?? "";
+  const put = (files: { path: string; text: string }[]) => {
+    for (const { path, text } of files) texts.set(path, text);
+    after = withFiles(after, files);
+  };
   for (const { path, cancel } of steps) {
     const stamp = { by: "human:you", at: new Date().toISOString() };
     if (cancel) {
@@ -170,14 +176,14 @@ function revokedIn(
         given: false,
       });
       if ("error" in done) return { after, problem: done.error };
-      after = withFiles(after, [done]);
+      put([done]);
     }
     const change = planRevoke(after, path, read, stamp, {
       reason: "settled",
       given: false,
     });
     if ("error" in change) return { after, problem: change.error };
-    after = withFiles(after, [change, ...change.copies]);
+    put([change, ...change.copies]);
   }
   return { after, problem: null };
 }

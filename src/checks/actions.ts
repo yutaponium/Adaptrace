@@ -229,26 +229,32 @@ export function refusedTargets(
 // in force, and would not be once those before it are revoked, is no reason to
 // wait (ADR-138, ADR-143).
 export function laterThan(lc: Lifecycle, path: string): string[] {
+  return revokeOrder(lc, [path]).slice(0, -1);
+}
+
+// All of `paths`, each after what is to be revoked before it. In one walk:
+// revoking one may bring back an amendment of another.
+export function revokeOrder(lc: Lifecycle, paths: readonly string[]): string[] {
   const out: string[] = [];
-  const passed = new Set([path]);
+  const passed = new Set<string>();
   // In force once those told so far are revoked.
   const wouldAmend = (a: string) =>
     !passed.has(a) &&
     !lc.facts.get(a)?.cancelled &&
     (lc.replacers.get(a) ?? []).every((r) => out.includes(r));
+  const take = (at: string) => {
+    passed.add(at);
+    visit(at);
+    out.push(at);
+  };
   const visit = (at: string) => {
-    const take = (later: string) => {
-      passed.add(later);
-      visit(later);
-      out.push(later);
-    };
     for (const by of lc.replacers.get(at) ?? []) if (!passed.has(by)) take(by);
     if (lc.facts.get(at)?.cancelled) return;
     // One may be in force only once another is revoked.
     const next = () => amendedBy(lc, at).find(wouldAmend);
     for (let a = next(); a !== undefined; a = next()) take(a);
   };
-  visit(path);
+  for (const path of paths) if (!passed.has(path)) take(path);
   return out;
 }
 

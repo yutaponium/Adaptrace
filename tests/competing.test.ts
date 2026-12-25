@@ -339,3 +339,43 @@ test("a candidate whose phase cannot be told is not told to be out of effect", a
   const { text } = await printed(["show", "t.md", "--bundle", dir]);
   expect(text).toContain("b.md, and whether it is in effect cannot be told");
 });
+
+test("a document revoked early stays so when its copies are put right later", async () => {
+  const dir = await bundleOf({
+    "a.md": { ...BASE, ...fin({ revoked: { ...stamp(11), reason: "x" } }) },
+    "p.md": { ...BASE, ...fin() },
+    "b.md": {
+      ...did({ supersedes: ["/a.md", "/p.md"] }),
+      amended_by: ["/z.md"],
+    },
+    "c.md": did({ supersedes: "/a.md" }),
+    "z.md": { ...did({ supersedes: "/c.md", amends: "/b.md" }), ...off },
+  });
+  const found = (await show(dir, "a.md")).competing.find(
+    (x: { kind: string }) => x.kind === "replaces-revoked",
+  );
+  const { effects } = found.toKeepNone;
+  expect(effects.restored.map((r: { path: string }) => r.path)).toContain(
+    "p.md",
+  );
+  const b = found.candidates.find((x: { path: string }) => x.path === "b.md");
+  expect(b.toKeep.commands.join("\n")).toContain("--set supersedes=/p.md");
+});
+
+test("an amendment that a revoke brings back is revoked in its turn", async () => {
+  const dir = await bundleOf({
+    "a.md": { ...BASE, ...fin() },
+    "b.md": did({ supersedes: ["/a.md", "/m.md"] }),
+    "c.md": did({ supersedes: "/a.md" }),
+    "k.md": did({ supersedes: "/a.md" }),
+    "m.md": did({ amends: "/c.md" }),
+  });
+  const { candidates } = (await show(dir, "a.md")).competing[0];
+  const k = candidates.find((x: { path: string }) => x.path === "k.md");
+  expect(k.toKeep).toMatchObject({
+    problem: null,
+    revoked: ["b.md", "m.md", "c.md"],
+  });
+  for (const command of k.toKeep.commands) await runs(command);
+  expect(competingFor(lifecycle(await loadBundle(dir)))).toEqual([]);
+});
