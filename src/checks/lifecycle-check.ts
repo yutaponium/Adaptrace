@@ -335,6 +335,18 @@ const AGREEMENT = ["agreed_by", "agreed_at", "basis"] as const;
 // (ADR-151).
 const AGREED_TYPES: readonly unknown[] = ["Decision", "Approval", "Agreement"];
 
+const lacksOf = (record: object): string[] =>
+  AGREEMENT.filter(
+    (key) =>
+      String((record as Record<string, unknown>)[key] ?? "").trim() === "",
+  );
+// What finalized would not tell of the agreement: told before the write, as
+// it cannot be added after.
+export const agreementLeftOut = (type: unknown, finalized: object): string[] =>
+  AGREED_TYPES.includes(type) ? lacksOf(finalized) : [];
+// How the warning about finalized begins: failsStrict reads it.
+export const NO_AGREEMENT = "finalized has no";
+
 // validate --strict: what the last decision about a change request, and the
 // finalize of a decision, an approval or an agreement, does not tell of the
 // agreement (FR-024). One retired is not asked about.
@@ -350,12 +362,12 @@ export function agreementIssues(bundle: Bundle): Issue[] {
       last !== undefined && outcomeOf(last.state, states.value) !== "undecided";
     const told = decided ? last : finalizedAgreement(lc, concept);
     if (told === null) return [];
-    const lacks = AGREEMENT.filter(
-      (key) => String(told[key] ?? "").trim() === "",
-    );
+    const lacks = lacksOf(told);
     if (lacks.length === 0) return [];
     const key = decided ? "decisions" : "finalized";
-    const summary = `${decided ? "the last decision" : "finalized"} has no ${lacks.join(", ")}`;
+    const summary = decided
+      ? `the last decision has no ${lacks.join(", ")}`
+      : `${NO_AGREEMENT} ${lacks.join(", ")}`;
     const advice = decided
       ? // A new entry takes nothing from the one before it.
         "record the decision again with adaptrace decide, with all of --agreed-by, --agreed-at and --basis, those it has too; it is then about the request as it is now; ask for what is not known, do not guess"

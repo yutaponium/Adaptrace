@@ -19,7 +19,7 @@
 - `assess` とMCPの `assess_context` の出力に、依存先が行き着く文書とその効力（`shown`）、置き換えた文書と改めた文書（`related`）を加えた。LLMへの指示にも、有効な文書の内容を含める。依存先が却下か廃止になった文書と、判定できない文書は、LLMに判定させず、人が判断する文書として `askPerson` に理由を示す（互換性のない変更）
 - `link` の出力に、外した依存先のうち見直していない変更があったもの（`unreviewed`）と、人が確認すること（`confirm`）を加えた。`set` と `stamp` の出力にも `confirm` を加えた
 - `adaptrace decide <変更要求>` と、MCPの `propose_decide` を加えた（ADR-136）。変更要求の判断を `decision_state` に書き、判断した人、日付、根拠、判断した時点の内容を `decisions` に追加する。内容には、`resource` とそのSHA-256を含む（ADR-150）。`resource` のファイルが記録と違うか、記録がなければ、`unrecorded-change` で断る。前の判断は残す。`--expect-sha256` を付けると、プレビューの `readSha256` と内容が違う場合は記録しない。`show` の `actions` にも `decide` を加えた
-- `validate` に、承認の後に変更要求の意味、依存関係、`resource` の指す先が変わったことを示す `changed-after-approval` と、`decisions` の形の誤りと `decision_state` との違いを示す `invalid-decisions` を加えた（警告、ADR-136）。`--strict` では、最後の判断に合意した人、日付、根拠がないことも `missing-agreement` で示す。確定した決定、承認、合意文書（`Agreement`）でも調べ、移行で確定済みとみなした文書は除く
+- `validate` に、承認の後に変更要求の意味、依存関係、`resource` の指す先が変わったことを示す `changed-after-approval` と、`decisions` の形の誤りと `decision_state` との違いを示す `invalid-decisions` を加えた（警告、ADR-136）。`--strict` では、最後の判断に合意した人、日付、根拠がないことも `missing-agreement` で示す。確定した決定、承認、合意文書（`Agreement`）でも調べ、移行で確定済みとみなした文書は除く。確定した記録には後から追加できないので、この警告は `--strict` の終了コードを変えず、`finalize` のプレビューの `confirm` でも示す
 - `info` の `features` に `show`、`split-state`、`decide`、`finalize` を加えた
 - `migrate <文書>... --stamp --by <actor>` を加えた。記録のない内容の変更を、見直しとせずに記録する。`migrate <文書> --reviewed` には、見直しの依頼を残す `--keep-requests` を加えた。MCPの `propose_migrate` にも `stamp` と `keepRequests` を加えた。`format: 3` への移行の前に、記録のない変更を記録するために使う（ADR-149）
 - skill `adaptrace-migrate` を加えた。前の版で作ったバンドルを、対話しながら `format: 3` に移行する。移行を断られた文書の対処と、移行の後に人が決める項目を1件ずつ尋ねる。ほかのskillは、移行していないバンドルでこのskillを案内する

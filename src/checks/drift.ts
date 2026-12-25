@@ -19,7 +19,7 @@ import {
   unmigrated,
   wholeMigrateAdvice,
 } from "./conformance";
-import { agreementIssues } from "./lifecycle-check";
+import { agreementIssues, NO_AGREEMENT } from "./lifecycle-check";
 import { missingRecommended } from "./recommended";
 import { DATE_ONLY_OCCURRED_AT, type Issue, validate } from "./validate";
 
@@ -327,6 +327,13 @@ export function failsStrict(issue: Issue): boolean {
   if (
     issue.code === "missing-recommended" &&
     issue.message.startsWith("no 'occurred_at':")
+  ) {
+    return false;
+  }
+  // Nor what a finalize left out of the agreement: nothing can add it after.
+  if (
+    issue.code === "missing-agreement" &&
+    issue.message.startsWith(NO_AGREEMENT)
   ) {
     return false;
   }

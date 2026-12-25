@@ -12,7 +12,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { validateAll } from "../src/checks/drift";
+import { failsStrict, validateAll } from "../src/checks/drift";
 import { REFUSAL_CODES, type RefusalCode } from "../src/checks/refusal";
 import { run } from "../src/cli";
 import { loadBundle, withFiles } from "../src/core/bundle";
@@ -869,7 +869,17 @@ test("a resource that names a document of the bundle is refused", async () => {
   const names = async (resource: string, more: Frontmatter = {}) =>
     bundleOf({ [T]: { ...record, resource, ...more }, ...OLD }, files);
   const OLD = { "d/old.md": { ...record, ...fin() }, "d/item.md": item };
-  for (const resource of ["./old.md", "./item.md", "../d/item.md", "../log.md"])
+  for (const resource of [
+    "./old.md",
+    "./item.md",
+    "../d/item.md",
+    "../log.md",
+    "./t.md",
+    "/d/item.md",
+    "/d/item",
+    "d/../item.md",
+    "/log.md",
+  ])
     for (const state of ["accepted", "rejected"]) {
       const dir = await names(resource, { supersedes: "/d/old.md" });
       const more = ["--decision-state", state];
@@ -885,7 +895,14 @@ test("a resource that names a document of the bundle is refused", async () => {
   await runs(json.refused[0].command);
   expect((await finalize(dir, [...ACCEPTED, ...later()])).code).toBe(0);
 
-  for (const resource of ["./a.txt", "./b.bin", "../../outside.md"])
+  for (const resource of [
+    "./a.txt",
+    "./b.bin",
+    "../../outside.md",
+    "/subscriptions/x",
+    "Contract",
+    "https://example.com/d/item.md",
+  ])
     expect((await finalize(await names(resource))).code).toBe(0);
 });
 
@@ -908,4 +925,25 @@ test("a link that leads to a document of the bundle is seen through", async () =
   });
   symlinkSync(join(dir, "d/old.md"), join(root, "back.txt"));
   await refuses(dir, ["resource-in-bundle"]);
+});
+
+test("what is not told of the agreement is told before the write alone", async () => {
+  const dir = await bundleOf({ [T]: record });
+  const { json } = await finalize(dir, [
+    ...ACCEPTED,
+    "--agreed-by",
+    "x",
+    "--write",
+  ]);
+  expect(json.confirm).toHaveLength(1);
+  expect(json.confirm[0]).toContain("--agreed-at, --basis");
+  // It is still told, but nothing can add it: --strict does not fail for it.
+  const told = validateAll(await loadBundle(dir), { strict: true }).filter(
+    (i) => i.code === "missing-agreement",
+  );
+  expect(told).toHaveLength(1);
+  expect(told.some(failsStrict)).toBe(false);
+  // The minutes say nothing was agreed.
+  const memo = await bundleOf({ [T]: { ...record, type: "Meeting" } });
+  expect((await finalize(memo, [])).json.confirm).toEqual([]);
 });

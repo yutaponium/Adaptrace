@@ -10,6 +10,7 @@ import {
   accessSync,
   closeSync,
   constants,
+  existsSync,
   openSync,
   readSync,
   realpathSync,
@@ -19,6 +20,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Bundle, Concept } from "./bundle";
 import { isRetired } from "./lifecycle";
+import { resolvePath } from "./links";
 
 export interface LocalResource {
   // As written in the frontmatter.
@@ -59,28 +61,33 @@ function text(value: unknown): string | null {
 }
 
 // The file a value names, or null when it does not name a local file (or
-// names the document itself).
+// names the document itself, which would change with every record: not a file
+// to track).
 export function resolveLocal(
   bundle: Bundle,
   concept: Concept,
   value: unknown,
 ): string | null {
   const raw = text(value);
-  if (raw === null) return null;
+  const file = raw === null ? null : localPath(bundle, concept, raw);
+  return file === join(resolve(bundle.root), concept.path) ? null : file;
+}
+
+function localPath(
+  bundle: Bundle,
+  concept: Concept,
+  raw: string,
+): string | null {
   if (FILE_URL.test(raw)) {
     try {
-      const file = fileURLToPath(raw);
-      return file === join(resolve(bundle.root), concept.path) ? null : file;
+      return fileURLToPath(raw);
     } catch {
       return null;
     }
   }
   // Windows separators read the same everywhere.
   const path = raw.replace(/\\/g, "/");
-  const file = RELATIVE.test(path) ? onDisk(bundle, concept, path) : null;
-  // The document itself would change with every record: not a file to
-  // track.
-  return file === join(resolve(bundle.root), concept.path) ? null : file;
+  return RELATIVE.test(path) ? onDisk(bundle, concept, path) : null;
 }
 
 export function localResources(
@@ -228,10 +235,32 @@ export function resourceRecord(
 // index.md or log.md. Adaptrace writes its records in these, so the SHA-256 of
 // one changes with no change of its content, and `resource` names none
 // (ADR-151). Text and binary files, and Markdown outside, are all right.
-export function documentFile(bundle: Bundle, file: string): string | null {
+function documentFile(bundle: Bundle, file: string): string | null {
   const root = resolve(bundle.root);
   // As written, and where links lead: either one is the document.
   return markdownIn(root, file) ?? markdownIn(realOf(root), realOf(file));
+}
+
+// The document its resource names, also as what is not taken for a file to
+// track: itself, or a path from the root of the bundle. The latter has to be
+// there, as "/subscriptions/..." may be the name of something else.
+export function resourceDocument(
+  bundle: Bundle,
+  concept: Concept,
+): string | null {
+  const raw = text(concept.frontmatter.resource);
+  if (raw === null) return null;
+  const local = localPath(bundle, concept, raw);
+  if (local !== null) return documentFile(bundle, local);
+  const path = resolvePath(raw, concept.path);
+  if (path === null || path === "") return null;
+  return (
+    [path, `${path}.md`].find(
+      (p) =>
+        documentFile(bundle, join(resolve(bundle.root), p)) !== null &&
+        existsSync(join(bundle.root, p)),
+    ) ?? null
+  );
 }
 
 function markdownIn(root: string, file: string): string | null {

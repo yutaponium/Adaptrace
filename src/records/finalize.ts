@@ -4,6 +4,7 @@
 import { refusedTargets } from "../checks/actions";
 import { entryCheck, fixErrors, recordsCheck } from "../checks/conformance";
 import { hashDrift } from "../checks/drift";
+import { agreementLeftOut } from "../checks/lifecycle-check";
 import { stampCommand, word } from "../checks/next-command";
 import {
   type Failure,
@@ -29,9 +30,9 @@ import {
 import { pathTo } from "../core/links";
 import { viewedAll } from "../core/look";
 import {
-  documentFile,
   fileSha256,
   localResources,
+  resourceDocument,
   resourceRecord,
   resourceStatesOf,
 } from "../core/resource";
@@ -208,7 +209,13 @@ export function planFinalize(
       error: `${path}: would be retired as soon as it is finalized, as what it supersedes is what it amends, or what that amends in turn; take one of them out with adaptrace link --remove, by whether it replaces the whole or changes a part`,
     };
   }
-  const confirm: string[] = [];
+  const lacks = agreementLeftOut(type, finalized);
+  const confirm =
+    lacks.length === 0
+      ? []
+      : [
+          `finalized will have no ${lacks.join(", ")}, and none can be added after; ask for what is not known, do not guess, and give it with ${lacks.map((k) => `--${k.replace("_", "-")}`).join(", ")}`,
+        ];
   const copies = old.flatMap((at): Written[] => {
     const was = read(at);
     const out = withCopies(next, at, was);
@@ -389,8 +396,7 @@ function unreadFile(
 ): Failure | null {
   const { path } = concept;
   const { raw, file } = resourceRecord(bundle, concept);
-  if (file === null) return null;
-  const document = documentFile(bundle, file);
+  const document = resourceDocument(bundle, concept);
   if (document !== null) {
     const unset = `adaptrace set ${word(path)} --unset resource --by <you> --bundle ${word(bundle.root)}`;
     return {
@@ -399,6 +405,7 @@ function unreadFile(
       error: `${path}: its resource (${raw}) names ${document} of the bundle, which Adaptrace writes records in, so it would not stay as it was finalized; resource names a file that is no document of the bundle: ${created ? "leave it out" : `take it out with ${unset}`}, and tell how the two are related with a dependency such as depends_on`,
     };
   }
+  if (file === null) return null;
   // One that sources names too may have its hash there alone.
   const sha256 =
     localResources(bundle, concept).find((r) => r.file === file)?.recorded ??
