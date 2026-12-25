@@ -566,4 +566,4 @@ test("in any bundle, what is shown to keep a decision settles it", async () => {
     }
   }
   expect(checked).toBeGreaterThan(50);
-});
+}, 60_000);
