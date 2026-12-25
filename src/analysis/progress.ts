@@ -11,9 +11,10 @@ import {
   type Unknown,
   withReplaced,
 } from "../core/impact";
-import { isDraft, isRetired, lifecycle } from "../core/lifecycle";
+import { amendedBy, isDraft, isRetired, lifecycle } from "../core/lifecycle";
 import {
   type CompetingFor,
+  closure,
   competingFor,
   replacementsOf,
   untoldReason,
@@ -306,7 +307,12 @@ export function progress(
   const unsettled = new Map(
     competing.map((c) => [
       c.of,
-      [...replacementsOf(lc, c.candidates).all].some((p) => within.has(p)),
+      // With what amends them, which is seen through them.
+      [
+        ...closure([...replacementsOf(lc, c.candidates).all], (at) =>
+          amendedBy(lc, at),
+        ),
+      ].some((p) => within.has(p)),
     ]),
   );
   for (const i of items) {

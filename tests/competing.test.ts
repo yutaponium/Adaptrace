@@ -788,16 +788,18 @@ test("of a revoked one, those cancelled neither compete nor are revoked", async 
     "c.md": { ...did({ supersedes: ["/a.md", "/p.md"] }), ...off },
     "d.md": { ...did({ supersedes: "/a.md" }), ...off },
   };
-  for (const docs of [
-    base,
-    // Something in effect replaced them.
-    { ...base, "e.md": did({ supersedes: ["/c.md", "/d.md"] }) },
-  ]) {
+  for (const [kinds, docs] of [
+    [["replaces-revoked"], base],
+    // What replaced them is in effect beside b.
+    [
+      ["replaced-twice", "replaces-revoked"],
+      { ...base, "e.md": did({ supersedes: ["/c.md", "/d.md"] }) },
+    ],
+  ] as const) {
     const dir = await bundleOf(docs);
     const { competing } = await show(dir, "a.md");
-    expect(competing).toHaveLength(1);
-    const [{ kind, toKeepNone, candidates }] = competing;
-    expect(kind).toBe("replaces-revoked");
+    expect(competing.map((c: { kind: string }) => c.kind)).toEqual([...kinds]);
+    const { toKeepNone, candidates } = competing.at(-1);
     expect(candidates[0].toKeep.revoked).toEqual(["b.md"]);
     expect(toKeepNone).toMatchObject({ problem: null, revoked: ["b.md"] });
     for (const command of toKeepNone.commands) await runs(command);
@@ -827,6 +829,49 @@ test("progress marks what another candidate would lead to the change", async () 
     "a.md": { ...BASE, ...fin() },
     "b.md": did({ supersedes: "/a.md" }),
     "c.md": did({ supersedes: "/a.md", derived_from: "/cr.md" }),
+    "s.md": { type: "Task", title: "s", derived_from: "/cr.md" },
+    "r.md": { type: "Task", title: "r", depends_on: ["/s.md", "/a.md"] },
+  });
+  const { items } = (await asked(["progress", "cr.md", "--bundle", dir])).json;
+  const marked = items.filter((i: { provisional?: true }) => i.provisional);
+  expect(marked.map((i: { path: string }) => i.path)).toEqual(["r.md"]);
+});
+
+test("what replaced cancelled ones competes about a revoked one", async () => {
+  const docs = {
+    "a.md": { ...BASE, ...fin({ revoked: { ...stamp(11), reason: "x" } }) },
+    "c.md": { ...did({ supersedes: "/a.md" }), ...off },
+    "d.md": { ...did({ supersedes: "/a.md" }), ...off },
+    "e.md": did({ supersedes: "/c.md" }),
+    "f.md": did({ supersedes: "/d.md" }),
+  };
+  const dir = await bundleOf(docs);
+  expect((await errorsIn(dir)).map((i) => i.file)).toEqual(["a.md"]);
+  const toKeep = await keeping(dir, "e.md", "a.md");
+  expect(toKeep).toMatchObject({ problem: null, inEffect: true });
+  for (const command of toKeep.commands) await runs(command);
+  expect(await errorsIn(dir)).toEqual([]);
+  // With one in effect beside them, each kind names the one to take first.
+  const more = await bundleOf({
+    ...docs,
+    "b.md": did({ supersedes: "/a.md" }),
+  });
+  const { competing } = await show(more, "a.md");
+  const [twice, revoked] = competing;
+  expect(revoked.toKeepNone.problem).toContain("(replaced-twice)");
+  const ofE = twice.candidates.find((c: { path: string }) => c.path === "e.md");
+  expect(ofE.toKeep.problem).toBeNull();
+  for (const command of ofE.toKeep.commands) await runs(command);
+  expect(await errorsIn(more)).toEqual([]);
+});
+
+test("progress marks what would see an amendment within the change", async () => {
+  const dir = await bundleOf({
+    "cr.md": { type: "Change Request", title: "cr" },
+    "a.md": { ...BASE, ...fin() },
+    "b.md": did({ supersedes: "/a.md" }),
+    "c.md": did({ supersedes: "/a.md" }),
+    "m.md": did({ amends: "/c.md", derived_from: "/cr.md" }),
     "s.md": { type: "Task", title: "s", derived_from: "/cr.md" },
     "r.md": { type: "Task", title: "r", depends_on: ["/s.md", "/a.md"] },
   });

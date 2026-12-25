@@ -433,11 +433,11 @@ export interface ToReview {
   after: string[];
 }
 
-// `from`, and all that `next` leads to from there, but for `except`.
-function closure(
+// `from`, and all that `next` leads to from there, but for `except`, if any.
+export function closure(
   from: readonly string[],
   next: (path: string) => readonly string[],
-  except: string,
+  except?: string,
 ): Set<string> {
   const out = new Set(from);
   // A set is walked with what is added to it on the way.
@@ -815,17 +815,21 @@ export function competingIn(lc: Lifecycle): Competing[] {
     .sort(([a], [b]) => (a < b ? -1 : 1))
     .flatMap(([of, by]): Competing[] => {
       const revoked = lc.facts.get(of)?.revoked === true;
-      // Of one that was revoked, those a person cancelled leave nothing in
-      // effect beside what the revoke brought back.
-      const candidates = [...by]
-        .filter((r) => !(revoked && lc.facts.get(r)?.cancelled))
-        .sort();
+      const live = (p: string) => !lc.facts.get(p)?.cancelled;
+      const replacers = [...by].sort();
+      // Of one that was revoked, one a person cancelled leaves nothing in
+      // effect beside what the revoke brought back, but for what replaced it.
+      const twice = replacers.filter(
+        (r) =>
+          !revoked || live(r) || [...replacementsOf(lc, [r]).ends].some(live),
+      );
+      const left = revoked ? replacers.filter(live) : [];
       return [
-        ...(candidates.length > 1
-          ? [{ kind: "replaced-twice" as const, of, candidates }]
+        ...(twice.length > 1
+          ? [{ kind: "replaced-twice" as const, of, candidates: twice }]
           : []),
-        ...(revoked && candidates.length > 0
-          ? [{ kind: "replaces-revoked" as const, of, candidates }]
+        ...(left.length > 0
+          ? [{ kind: "replaces-revoked" as const, of, candidates: left }]
           : []),
       ];
     });

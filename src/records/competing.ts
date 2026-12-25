@@ -153,7 +153,9 @@ function settling(
       : (refused ??
         (still !== undefined
           ? still.kind !== about.kind
-            ? `${about.of} was revoked as well, so nothing that replaced it can be kept as it is; take the steps told for that (replaces-revoked), which make the decision again`
+            ? about.kind === "replaced-twice"
+              ? `${about.of} was revoked as well, so nothing that replaced it can be kept as it is; take the steps told for that (replaces-revoked), which make the decision again`
+              : `others that replaced ${about.of} would compete all the same; take first the steps told for that (replaced-twice)`
             : "the decisions would compete all the same; their records replace each other, so put right by hand what was edited in finalized"
           : null));
   // A revoke cannot be taken back: steps are told only when all of them can be
