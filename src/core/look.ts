@@ -859,6 +859,9 @@ export function competingFor(
     .filter(
       (c) =>
         among === undefined ||
-        [c.of, ...c.candidates, ...c.dependents].some((p) => among.has(p)),
+        // What replaced a candidate since is a part of it as well.
+        [c.of, ...replacementsOf(lc, c.candidates).all, ...c.dependents].some(
+          (p) => among.has(p),
+        ),
     );
 }

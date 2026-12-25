@@ -144,16 +144,17 @@ function settling(
   const steps = revokeSteps(lc, revoked);
   const { after, problem: refused } = revokedIn(bundle, steps);
   const lost = keep.find((p) => revoked.includes(p));
-  const still = competingOf(lifecycle(after)).some(
-    (c) => c.kind === about.kind && c.of === about.of,
-  );
+  // Of either kind: one that was revoked may be replaced twice as well.
+  const still = competingOf(lifecycle(after)).find((c) => c.of === about.of);
   // First what no change to the records would help.
   const problem =
     lost !== undefined
       ? `${lost} amended one of the others, so it cannot be kept without them; keep another, or revoke them all and make the decision again in a new document`
       : (refused ??
-        (still
-          ? "the decisions would compete all the same; their records replace each other, so put right by hand what was edited in finalized"
+        (still !== undefined
+          ? still.kind !== about.kind
+            ? `${about.of} was revoked as well, so nothing that replaced it can be kept as it is; take the steps told for that (replaces-revoked), which make the decision again`
+            : "the decisions would compete all the same; their records replace each other, so put right by hand what was edited in finalized"
           : null));
   // A revoke cannot be taken back: steps are told only when all of them can be
   // run, and settle it.

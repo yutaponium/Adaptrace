@@ -81,7 +81,16 @@ export function formatProgress(
     );
     return lines.join("\n");
   }
-  const detail = (i: ProgressReport["items"][number]) => {
+  const detail = (i: ProgressReport["items"][number]) =>
+    [
+      reasonOf(i),
+      i.provisional
+        ? "decisions compete about a dependency of it, so where that leads is not settled"
+        : "",
+    ]
+      .filter((x) => x !== "")
+      .join("; ");
+  const reasonOf = (i: ProgressReport["items"][number]) => {
     if (i.review === "waiting") {
       return `after ${i.waitingFor.map(c).join(", ")}${i.draft ? "; a draft" : i.waitsForDraft ? "; waits for a draft" : ""}`;
     }

@@ -47,6 +47,9 @@ export interface ProgressItem {
   // to a draft: it cannot be reviewed until the draft is approved or
   // deprecated.
   waitsForDraft: boolean;
+  // A dependency of it leads through decisions that compete: where to, and so
+  // what it waits for, is not settled. Absent when none does.
+  provisional?: true;
 }
 
 // What the documents the change starts from must not be older than: when
@@ -292,6 +295,12 @@ export function progress(
       i.review === "waiting" &&
       i.waitingFor.some((p) => waitsForDraft(p, new Set([i.path])));
   }
+  const competing = competingFor(
+    lc,
+    new Set([request, ...items.map((i) => i.path)]),
+  );
+  const unsettled = new Set(competing.flatMap((c) => c.dependents));
+  for (const i of items) if (unsettled.has(i.path)) i.provisional = true;
   const counts: Record<ProgressStatus, number> = {
     reviewed: 0,
     "to-review": 0,
@@ -317,10 +326,7 @@ export function progress(
     })(),
     items,
     unknown,
-    competing: competingFor(
-      lc,
-      new Set([request, ...items.map((i) => i.path)]),
-    ),
+    competing,
     deprecated: [...reached].filter((p) => isRetired(bundle, p)).sort(),
     counts,
     drafts,

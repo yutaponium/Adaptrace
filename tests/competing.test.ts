@@ -92,6 +92,12 @@ test.each(
   const { toKeep } = (await of()).candidates.find(
     (x: { path: string }) => x.path === path,
   );
+  if (name === "replaces-revoked-twice" && kind === "replaced-twice") {
+    // To revoke one of them would leave the other in place of a revoked one.
+    expect(toKeep.problem).toContain("replaces-revoked");
+    expect(toKeep.commands).toEqual([]);
+    return;
+  }
   expect(toKeep.problem).toBeNull();
   for (const command of toKeep.commands) await runs(filled(dir, command));
   expect(await of()).toBeUndefined();
@@ -105,8 +111,7 @@ test.each(
     expect(await phaseIn(dir, path)).toBe("fixed");
   }
   for (const p of toKeep.revoked) expect(await phaseIn(dir, p)).toBe("revoked");
-  const both = name === "replaces-revoked-twice" && kind === "replaced-twice";
-  expect((await errorsIn(dir)).length).toBe(both ? 1 : 0);
+  expect(await errorsIn(dir)).toEqual([]);
 });
 
 test("none of them may be kept, where one was revoked", async () => {
@@ -534,7 +539,11 @@ test("in any bundle, what is shown to keep a decision settles it", async () => {
       for (const { path, toKeep } of found?.candidates ?? []) {
         const at = JSON.stringify({ docs, of, kind, path, toKeep });
         // One that amends a rival cannot outlast it, and that is told.
-        if (toKeep.problem?.includes("cannot be kept without")) {
+        // Nor can one that replaced a revoked one.
+        if (
+          toKeep.problem?.includes("cannot be kept without") ||
+          (kind === "replaced-twice" && toKeep.problem?.includes("as well"))
+        ) {
           expect(toKeep.commands).toEqual([]);
           continue;
         }
@@ -559,9 +568,7 @@ test("in any bundle, what is shown to keep a decision settles it", async () => {
             ),
           ),
         );
-        const still = competingFor(lifecycle(left)).some(
-          (c) => c.of === of && c.kind === kind,
-        );
+        const still = competingFor(lifecycle(left)).some((c) => c.of === of);
         if (still) throw new Error(at);
         if (kind === "replaced-twice") expect(toKeep.kept).toEqual([path]);
         checked++;
@@ -732,4 +739,36 @@ test("a ring that the steps open again is told", async () => {
   const [found] = (await show(dir, "a.md")).competing;
   expect(found.toKeepNone.reopens).toHaveLength(1);
   expect(found.candidates[0].toKeep.reopens).toEqual(found.toKeepNone.reopens);
+});
+
+test("what replaced a candidate since is told of the competition too", async () => {
+  const dir = await bundleOf({
+    "a.md": { ...BASE, ...fin() },
+    "b.md": did({ supersedes: "/a.md" }),
+    "c.md": did({ supersedes: "/a.md" }),
+    "e.md": did({ supersedes: "/c.md" }),
+    "r.md": { type: "Task", title: "r", depends_on: "/a.md" },
+  });
+  const of = async (path: string) =>
+    (await asked(["impact", path, "--bundle", dir])).json.competing;
+  expect(await of("e.md")).toHaveLength(1);
+  expect(await of("e.md")).toEqual(await of("c.md"));
+});
+
+test("progress marks what rests on decisions that compete", async () => {
+  const dir = await bundleOf({
+    "cr.md": { type: "Change Request", title: "cr" },
+    "a.md": { ...BASE, ...fin() },
+    "b.md": did({ supersedes: "/a.md", derived_from: "/cr.md" }),
+    "c.md": did({ supersedes: "/a.md" }),
+    "r.md": { type: "Task", title: "r", depends_on: "/a.md" },
+    "s.md": { type: "Task", title: "s", derived_from: "/cr.md" },
+  });
+  const at = ["progress", "cr.md", "--bundle", dir];
+  const { items } = (await asked(at)).json;
+  const marked = items.filter((i: { provisional?: true }) => i.provisional);
+  expect(marked.map((i: { path: string }) => i.path)).toEqual(["r.md"]);
+  expect(items.map((i: { path: string }) => i.path)).toContain("s.md");
+  const { text } = await printed(at);
+  expect(text).toContain("where that leads is not settled");
 });
