@@ -27,7 +27,7 @@ import {
   targetsOf,
 } from "../core/lifecycle";
 import { pathTo } from "../core/links";
-import { viewedAll } from "../core/look";
+import { competingOf, viewedAll } from "../core/look";
 import {
   fileSha256,
   localResources,
@@ -444,6 +444,16 @@ function notReviewed(bundle: Bundle, concept: Concept): Failure | null {
     ),
   }).filter((r) => r.kind !== "expired");
   if (reasons.length === 0) return null;
+  // On the way to where a dependency leads: not always about itself.
+  const competing = (r: StaleReason) => {
+    const s = viewedAll(lc)
+      .states.get(path)
+      ?.find((x) => x.target === r.dependency);
+    if (s === undefined || s.state === "unknown") return [];
+    return competingOf(lc)
+      .map((c) => c.of)
+      .filter((of) => s.through.includes(of));
+  };
   const files = reasons.some((r) => r.kind.startsWith("resource-"));
   const command = [
     `adaptrace review ${word(path)}`,
@@ -454,7 +464,7 @@ function notReviewed(bundle: Bundle, concept: Concept): Failure | null {
   const lost = reasons.some((r) => r.kind === "resource-missing");
   return {
     ...why("not-reviewed", path, null),
-    error: `${path}: is to be reviewed before it is finalized, as its content cannot change after: ${reasons.map(reasonText).join(", ")}; ${
+    error: `${path}: is to be reviewed before it is finalized, as its content cannot change after: ${reasons.map((r) => reasonText(r, competing(r))).join(", ")}; ${
       lost
         ? "put the file that is missing back, or correct sources with adaptrace set, then "
         : ""
@@ -462,11 +472,11 @@ function notReviewed(bundle: Bundle, concept: Concept): Failure | null {
   };
 }
 
-function reasonText(r: StaleReason): string {
+function reasonText(r: StaleReason, competing: readonly string[]): string {
   switch (r.kind) {
     case "older-than-dependency":
-      if (r.provisional) {
-        return `decisions compete about ${r.dependency}, so where it leads is not settled (see adaptrace show ${word(r.dependency ?? "")})`;
+      if (competing.length > 0) {
+        return `where ${r.dependency} leads is not settled, as decisions compete about ${competing.join(" and ")} (see ${competing.map((of) => `adaptrace show ${word(of)}`).join(" and ")})`;
       }
       return r.to !== undefined && r.to !== r.dependency
         ? `${r.dependency} was replaced by ${r.to}`

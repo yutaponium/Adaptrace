@@ -1004,24 +1004,38 @@ test("one that rests on them is left to a person whichever it was reviewed again
 });
 
 test("finalize names none of them as what the draft is to be reviewed against", async () => {
-  const dir = await bundleOf({
-    "a.md": { ...BASE, ...fin() },
-    "b.md": did({ supersedes: "/a.md" }),
-    "c.md": did({ supersedes: "/a.md" }),
-    "r.md": { ...BASE, depends_on: "/a.md" },
-  });
-  // Reviewed before the two came in.
-  const before = await bundleOf({
-    "a.md": { ...BASE, ...fin() },
-    "r.md": { ...BASE, depends_on: "/a.md" },
-  });
-  await runs(`adaptrace review r.md --by <you> --bundle ${before}`);
-  cpSync(join(before, "r.md"), join(dir, "r.md"));
-  const args = ["--decision-state", "accepted", "--by", "human:sato"];
-  const { json } = await asked(["finalize", "r.md", ...args, "--bundle", dir]);
-  const [{ code, message }] = json.refused;
-  expect(code).toBe("not-reviewed");
-  expect(message).toContain("decisions compete about a.md");
-  expect(message).toContain("adaptrace show a.md");
-  expect(message).not.toContain("b.md");
+  // About the dependency itself, and about what replaced it.
+  for (const [of, more] of [
+    ["a.md", {}],
+    ["o.md", { "o.md": did({ supersedes: "/a.md" }) }],
+  ] as const) {
+    const dir = await bundleOf({
+      "a.md": { ...BASE, ...fin() },
+      ...more,
+      "b.md": did({ supersedes: `/${of}` }),
+      "c.md": did({ supersedes: `/${of}` }),
+      "r.md": { ...BASE, depends_on: "/a.md" },
+    });
+    // Reviewed before the two came in.
+    const before = await bundleOf({
+      "a.md": { ...BASE, ...fin() },
+      "r.md": { ...BASE, depends_on: "/a.md" },
+    });
+    await runs(`adaptrace review r.md --by <you> --bundle ${before}`);
+    cpSync(join(before, "r.md"), join(dir, "r.md"));
+    const args = ["--decision-state", "accepted", "--by", "human:sato"];
+    const { json } = await asked([
+      "finalize",
+      "r.md",
+      ...args,
+      "--bundle",
+      dir,
+    ]);
+    const [{ code, message }] = json.refused;
+    expect(code).toBe("not-reviewed");
+    expect(message).toContain(`where a.md leads is not settled`);
+    expect(message).toContain(`compete about ${of} (see adaptrace show ${of})`);
+    expect(message).not.toContain("b.md");
+    expect((await show(dir, of)).competing).toHaveLength(1);
+  }
 });
