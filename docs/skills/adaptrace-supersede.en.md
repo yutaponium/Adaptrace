@@ -125,11 +125,11 @@ Shared rules of the Adaptrace skills. The rules used only in some situations are
 ## 1. Confirm the old decision and the new decision
 
 1. Identify the decision to change. When the user names it by name or number, look in `nodes` of `adaptrace graph --format json` for documents whose `type` is a decision (`Decision`, `decision`, `ADR`, or whatever name the bundle uses), and confirm the path. `list --type` matches the type name exactly and also leaves out `status: deprecated` documents, so do not use it here.
-2. Read the body of the old decision. Run `adaptrace show <old decision>` and check `supersede-target` (a replacement) and `amend-target` (an amendment). In 3, propose only the ways that are `allowed`. Do not make a new decision in a way that is `refused` (unlike `link`, `new` does not refuse it). If both are `refused`, do one of these.
+2. Read the body of the old decision. Run `adaptrace show <old decision>` and check `supersede-target` (a replacement) and `amend-target` (an amendment). In 3, propose only the ways that are `allowed`. If the way the user wants is `refused`, tell them the reason and the next step `show` gives before proposing another. Do not make a new decision in a way that is `refused` (unlike `link`, `new` does not refuse it). If both are `refused`, do one of these.
    - The phase is `draft` or `updating`: ask whether to update the body by the steps in 3 instead of making a new decision. If the decision itself changes, ask whether to change `title` with `adaptrace set` too. If it is not updated, stop as below.
    - Otherwise: change no document and stop here. Report the reason and the next step `show` gives, and the content of the new decision that is not recorded. The user decides what to do next.
 
-   If `show` lists documents under `amended by`, a part of the old decision has already been amended. Run `show` on each of them too, until no `amended by` is left. All of those found are called "the amending documents" in these steps. Read their bodies too, and show the user the content in effect now. Replacing the old decision also retires all the amending documents
+   If `show` lists documents under `amended by`, a part of the old decision has already been amended. Read the bodies of those documents (the amending documents) too, and show the user the content in effect now. Tell the user that replacing the old decision also retires the amending documents
 3. Settle with the user how to change it. Propose the way you infer from the user's explanation, with the reason
 
    | Way | When it fits | Key in the new decision |
@@ -147,7 +147,7 @@ Shared rules of the Adaptrace skills. The rules used only in some situations are
    - Other options considered
    - When, where and by whom it was decided. Who else agreed
    - The document that shows it (such as the minutes of the meeting). If it is in the bundle, its path. If not, ask whether to take it in first (skill `adaptrace-minutes`) or to go on without one. It cannot be added after the decision is finalized
-6. For a replacement, when there are amending documents, ask for each one whether what it amended, and its `satisfies`, `depends_on` and `blocks`, carry over to the new decision. Ask even if the new decision already exists. What carries over but is not in an existing new decision is added to its body and dependencies before it is finalized in step 4
+6. For a replacement, when there are amending documents, ask for each one whether what it amended carries over to the new decision. Ask even if the new decision already exists. Write what carries over in the body of the new decision. For a draft that already exists, write it here, in the same way as "Update the body" in 3
 
 ## 2. Create the new decision document
 
@@ -157,7 +157,7 @@ Create it with `adaptrace new` ("Recording dates and times, and changing the fro
 - Match `type` and `decision_state` to the values the existing decisions use. With a value for an approval, `validate` warns with `decision-state-mismatch` until the decision is finalized.
 - Point to the old decision with `--set 'supersedes=<old decision>'` for a replacement, or `--set 'amends=<old decision>'` for an amendment. The value is a bundle-absolute path starting with `/`.
 - For an amendment, write in "Decision" of the body which part of the old decision changes and how, and that the rest stays in effect as it is.
-- For a replacement, of the old decision's `satisfies`, `depends_on` and `blocks`, write the dependencies the new decision takes over with `--set`. Write the content and dependencies of the amending documents that carry over (6 of step 1) too. Describe each in a sentence, and ask the user whether it is taken over. Nothing is taken over automatically.
+- For a replacement, of the old decision's `satisfies`, `depends_on` and `blocks`, write the dependencies the new decision takes over with `--set`. Describe each in a sentence, and ask the user whether it is taken over. Nothing is taken over automatically.
 - If it was decided at a meeting, you may point to the minutes document with `--set 'derived_from=<minutes document>'`.
 - Use the headings "Decision", "Reasons" and "Other options considered" in the body. Write only what you heard from the user.
 - Write when, where and by whom it was decided in the first sentence of "Decision" (example: "Decided at the design meeting on 2026-04-08 (decided by: hayashi)"). If there is a minutes document, link to it from the body with a relative path.
@@ -176,35 +176,36 @@ adaptrace new decisions/adr-0013-session-db.md --type Decision --title 'ADR-0013
 
 Do not change the documents here. They are written in 3 of step 4, after the decision is finalized.
 
-1. Look up the documents that point to the old decision. In `backlinks` of `adaptrace graph --format json`, look at the key of the old decision's path, which has no leading `/`. Take the documents whose `kind` is `depends_on`, `derived_from`, `satisfies` or `blocks`, leaving out retired ones. People decide on a change request that points to it with `changes`, so only report it. For a replacement, when there are amending documents, look up the documents that point to them in the same way, and handle them together from here on
+1. Look up the documents that point to the old decision. In `backlinks` of `adaptrace graph --format json`, look at the key of the old decision's path, which has no leading `/`. Take the documents whose `kind` is `depends_on`, `derived_from`, `satisfies` or `blocks`, leaving out retired ones. People decide on a change request that points to it with `changes`, so only report it
 2. Look up the documents it reaches indirectly. Note the documents whose `depth` is 2 or more in `adaptrace impact <old decision> --format json`. If one depends on a document to be stopped in 4, also ask whether that dependency is to be moved to another document, removed, or decided later. If later, leave it unchanged and report it in step 5
 3. Show, as a **reference judgement**, whether each document that points to the old decision still seems needed under the new one, or no longer needed. Read the body of the new decision and of the other documents to judge. Tell the user that they decide
-4. For each document that points to the old decision, ask which of these to choose. Dependencies need no re-pointing: once a new decision that replaces the old one is finalized, the CLI takes a dependency on the old decision as one on the new decision. A dependency on an amending document is not taken so: tell the user that, for "review" and "leave", it is moved to the new decision in 3 of step 4. For "review" and "leave", also tell the user that the document stays up for review until it is recorded with the skill `adaptrace-review` after the decision is finalized
+4. For each document that points to the old decision, ask which of these to choose. Dependencies need no re-pointing: once a new decision that replaces the old one is finalized, the CLI takes a dependency on the old decision as one on the new decision. For "review" and "leave", also tell the user that the document stays up for review until it is recorded with the skill `adaptrace-review` after the decision is finalized
 
    | Handling | When it fits | What to do once finalized |
    | --- | --- | --- |
    | Review | Still needed under the new decision, but its body builds on the old one | Review the body with the skill `adaptrace-review`. The body of a document whose phase is `fixed` cannot change, so replace it with a new document too |
    | Leave | Its body need not change under the new decision | Record the review with the skill `adaptrace-review` |
    | Stop | Work for the old decision, no longer needed. For a risk, one that is gone under the new decision | Set `status: deprecated` in 3 of step 4. If it has an `owner`, let them know |
-   | Remove | The work goes on, but no longer rests on either the old or the new decision | Remove the key that points to the old decision or the amending document in 3 of step 4 |
+   | Remove | The work goes on, but no longer rests on either the old or the new decision | Remove the key that points to the old decision in 3 of step 4 |
 
    With an amendment, the old decision stays in effect. For a document that merely has nothing to do with the amended part, choose "leave", not "remove": once removed, it no longer comes up for review when the old decision changes later
 
 ## 4. Finalize
 
 1. Check that the decision is ready to be finalized. If the body has "Open questions" or an empty heading, ask for the content and put it in the body. If the user said in the conversation that something is not decided and the body does not have it, ask whether to finalize without writing it. If it is not settled yet, or the user says they will finalize later, leave it as a draft and go to step 5
-2. Finalize the new decision as "Documents of the types that are not rewritten" in "Shared conventions" says. For `--agreed-at`, use the day asked in 5 of step 1. If there is a minutes document, ask whether to use it for `--basis`. Show `to review` of the preview together with the handling decided in step 3. If a document not seen in step 3 appears, ask how to handle it too. A document to be stopped no longer comes up for review once it is stopped. The documents that depend on it are not in `to review`, but come up for review after it is stopped: show those noted in step 3.2 as well. Without a `left out` line, no dependency of the old decision is left out. Those of the amending documents are not in `left out`, so compare with what was settled in 6 of step 1. If it shows a dependency that was to be taken over, add it to the new decision with `adaptrace link`. `finalize` then refuses, as the added dependency has not been reviewed. Ask the user whether the body holds as it is under the added dependency, record that with `adaptrace review <new decision> --ack <added dependency> --by human:<ID>`, and show the `finalize` preview again
+2. Finalize the new decision as "Documents of the types that are not rewritten" in "Shared conventions" says. For `--agreed-at`, use the day asked in 5 of step 1. If there is a minutes document, ask whether to use it for `--basis`. Show `to review` of the preview together with the handling decided in step 3. If a document not seen in step 3 appears, ask how to handle it too. A document to be stopped no longer comes up for review once it is stopped. The documents that depend on it are not in `to review`, but come up for review after it is stopped: show those noted in step 3.2 as well. Without a `left out` line, no dependency of the old decision is left out. If it shows a dependency that was to be taken over, add it to the new decision with `adaptrace link`. `finalize` then refuses, as the added dependency has not been reviewed. Ask the user whether the body holds as it is under the added dependency, record that with `adaptrace review <new decision> --ack <added dependency> --by human:<ID>`, and show the `finalize` preview again
+
+   The documents shown with `(ended)` in `retires` are the amending documents retired together with the old decision. If there is one you did not read in step 1, read its body and ask, before finalizing, whether its content carries over (6 of step 1). The dependencies of the amending documents are not in `left out`, and a document that depends on one is not taken to depend on the new decision. This skill moves neither: report both in step 5 for the user to check
 
    ```bash
    adaptrace finalize decisions/adr-0013-session-db.md --decision-state accepted --agreed-by human:hayashi --agreed-at 2026-04-08 --by human:hayashi
    ```
 
-3. After it is finalized, change the documents to stop, to remove a dependency from, or to move one of, as decided in step 3. For each, show the diff and add `--write` after approval. You may show these previews together with the approval to finalize, and get approval once
+3. After it is finalized, change the documents to "stop" or "remove" from step 3. For both, show the diff and add `--write` after approval. You may show these previews together with the approval to finalize, and get approval once
    - Stop: `adaptrace set <document> --set 'status=deprecated' --by human:<ID>`. Do not change `work_state` or the dependencies, which record what the work was for
-   - Remove: `adaptrace link <document> --remove <key>=<the decision it points to> --by human:<ID>` ("When you change dependencies" in "Shared conventions")
-   - A dependency on an amending document, for "review" or "leave": move it with `adaptrace link <document> --remove <key>=<amending document> --add <key>=<new decision> --by human:<ID>`. Put the changes to one document in one `link`. If it already points to the new decision, use `--remove` alone. If it is refused, leave the document unchanged and report the reason
+   - Remove: `adaptrace link <document> --remove <key>=<old decision> --by human:<ID>` ("When you change dependencies" in "Shared conventions")
    - A document that depends on a stopped one, when step 3.2 decided to move or remove that dependency: change it with `--add` and `--remove` of `adaptrace link` as well
-4. This skill does not change the documents to "review" or "leave", other than moving a dependency. They come up for review in `stale`, so guide the user to the skill `adaptrace-review`
+4. This skill does not change the documents to "review" or "leave". They come up for review in `stale`, so guide the user to the skill `adaptrace-review`
 
 If the user gives up the change before the decision is finalized, the new decision created in step 2 is still there. If it is not needed, show the diff that deletes it and the diff that removes its line from `decisions/index.md` with `adaptrace index --remove <new decision path>`, and delete it after approval. To keep it as a record of what was considered, cancel it with `adaptrace set <new decision> --set status=deprecated --by human:<ID>`.
 
@@ -216,6 +217,7 @@ If the user gives up the change before the decision is finalized, the new decisi
    - The new decision, and the old decision it replaced or amended
    - If it is not finalized: that the new decision is a draft and the old one stays in effect until it is finalized, what to settle before that, and what to do after it (the handling of step 3.4)
    - The documents stopped, and those whose dependency was removed. The owners to let know
+   - The amending documents retired together, and their dependencies. The documents that depend on them (those with an amending document in the parentheses of `to review`). The user checks whether to move them to the new decision
    - The documents to review from now: those to "review" or "leave", and those reached indirectly (step 3.2). If a document was stopped, run `adaptrace impact <stopped document>` and add the ones marked "needs review"
    - The change requests that point to the old decision with `changes`. People decide on them
 
@@ -228,9 +230,6 @@ The steps to put things back as they were before a decision was finalized by mis
 3. Ask the user for the reason. Do not write it by guessing
 4. Run `adaptrace revoke <decision> --reason '<reason>' --by human:<ID>` without `--write`. Tell in sentences the documents in effect again (`restores`), those that come up for review, and what to confirm (`confirm`). Add `--write` after approval
 5. If the user says that an old decision in effect again is to stay cancelled, show the diff of the command `confirm` gives, get approval, and write it
-6. Ask whether to put the documents changed because of the mistaken finalize back as they were: those stopped, and those with a dependency removed or moved. `revoke` does not put them back, and they do not appear in `stale`
-   - Look in `log.md` and, if there is a Git history, in the changes made after the finalize. For the stopped ones, also look in `backlinks` of `adaptrace graph --format json` for documents with `status: deprecated` that point to a document in `restores` or to the decision the revoked one amended. Even if you find none, ask the user whether they know of any
-   - For each one found, show its earlier `status` and dependencies, and ask whether to put it back. Some may have been changed for another reason, so do not put them back by guessing. If the earlier state is not known, ask for it too
-   - To reopen a stopped one, use `adaptrace set <document> --unset status --by human:<ID>`. For a document of a type kept up to date, such as a task or a risk, that had `status: draft` before it was stopped, use `--set 'status=draft'` instead. To restore dependencies, use `--add` and `--remove` of `adaptrace link`, removing the one it was moved to. Show the diff, and write it after approval
-7. To decide again with the right content, create a new decision from step 1, with the decision in effect again as the old one. If there is no old decision in effect, it is not a replacement: create it in step 2 and finalize it in step 4 without `supersedes` or `amends`
-8. As in step 5, ask whether to record in `log.md` (with the label `Update`), and run `adaptrace validate`. Report the revoked decision and the reason, the decisions in effect again, the documents put back and those not, and the documents to review (`adaptrace stale`)
+6. Tell the user that the documents stopped, and the dependencies removed or moved, because of the mistaken finalize are not put back by `revoke` and do not appear in `stale`. This skill neither searches for all of them nor puts any back by guessing. If the record of the finalize in `log.md` names documents, show them and have the user check. For a document the user asks to put back, follow the operations `adaptrace show <document>` gives, show the diff, and change it after approval
+7. To decide again with the right content, create a new decision from step 1, with the decision the revoked one replaced or amended as the old one. If the revoked one replaced and amended nothing, create it in step 2 and finalize it in step 4 without `supersedes` or `amends`
+8. As in step 5, ask whether to record in `log.md` (with the label `Update`), and run `adaptrace validate`. Report the revoked decision and the reason, the decisions in effect again, the documents to check in 6, and the documents to review (`adaptrace stale`)
