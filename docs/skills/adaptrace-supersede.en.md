@@ -179,10 +179,10 @@ adaptrace new decisions/adr-0013-session-db.md --type Decision --title 'ADR-0013
 
 Do not change the documents here. They are written in 3 of step 4, after the decision is finalized.
 
-1. Look up the documents that depend on the old decision. Put these two together, leaving out retired ones
-   - In `affected` of `adaptrace impact <old decision> --format json`, the documents whose `depth` is 1. They include those that still point to a decision the old one replaced earlier; `via` is the decision a document actually points to. Leave out those whose `kind` is `amends`: they are the amending documents
-   - In `backlinks` of `adaptrace graph --format json`, under the key of the old decision's path (without the leading `/`), the documents whose `kind` is `blocks`. People decide on a change request whose `kind` is `changes`, so only report it
-2. Look up the documents it reaches indirectly. In the same output of `impact`, note the documents whose `depth` is 2 or more. If one depends on a document to be stopped in 4, also ask whether that dependency is to be moved to another document, removed, or decided later. If later, leave it unchanged and report it in step 5
+1. Look up the documents that depend on the old decision in `edges` of `adaptrace graph --format json`. Collect every edge whose `kind` is `depends_on`, `derived_from`, `satisfies` or `blocks` and whose `to` is one of these, leaving out retired documents. A document may have several edges. People decide on a change request whose `kind` is `changes`, so only report it
+   - The old decision
+   - The decisions the old one replaced earlier: follow the edges whose `from` is the old decision and whose `kind` is `supersedes`, until there are no more. A document that still points to an earlier decision is taken to depend on the old one too
+2. Look up the documents it reaches indirectly. In `adaptrace impact <old decision> --format json`, note the documents that are neither in 1 nor amending documents. If one depends on a document to be stopped in 4, also ask whether that dependency is to be moved to another document, removed, or decided later. If later, leave it unchanged and report it in step 5
 3. Show, as a **reference judgement**, whether each document of 1 still seems needed under the new one, or no longer needed. Read the body of the new decision and of the other documents to judge. Tell the user that they decide
 4. For each document of 1, ask which of these to choose. Dependencies need no re-pointing: once a new decision that replaces the old one is finalized, the CLI takes a dependency on the old decision as one on the new decision. For "review" and "leave", also tell the user that the document stays up for review until it is recorded with the skill `adaptrace-review` after the decision is finalized
 
@@ -210,7 +210,7 @@ Do not change the documents here. They are written in 3 of step 4, after the dec
 
 3. After it is finalized, change the documents to "stop" or "remove" from step 3. For both, show the diff and add `--write` after approval. You may show these previews together with the approval to finalize, and get approval once
    - Stop: `adaptrace set <document> --set 'status=deprecated' --by human:<ID>`. Do not change `work_state` or the dependencies, which record what the work was for
-   - Remove: `adaptrace link <document> --remove <key>=<the decision the document actually points to> --by human:<ID>` ("When you change dependencies" in "Shared conventions")
+   - Remove: `adaptrace link <document> --remove <key>=<decision> --by human:<ID>`, with every edge of that document collected in 1 of step 3 removed in one `link` ("When you change dependencies" in "Shared conventions")
    - A document that depends on a stopped one, when step 3.2 decided to move or remove that dependency: change it with `--add` and `--remove` of `adaptrace link` as well
 4. This skill does not change the documents to "review" or "leave". They come up for review in `stale`, so guide the user to the skill `adaptrace-review`
 
