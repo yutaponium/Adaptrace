@@ -27,7 +27,7 @@
 - `validate` に、承認の後に変更要求の意味、依存関係、`resource` の指す先が変わったことを示す `changed-after-approval` と、`decisions` の形の誤りと `decision_state` との違いを示す `invalid-decisions` を加えた（警告、ADR-136）。`--strict` では、最後の判断に合意した人、日付、根拠がないことも `missing-agreement` で示す。確定した決定、承認、合意文書（`Agreement`）でも調べ、移行で確定済みとみなした文書は除く。確定した記録には後から追加できないので、この警告は `--strict` の終了コードを変えず、`finalize` のプレビューの `confirm` でも示す
 - `info` の `features` に `show`、`split-state`、`decide`、`finalize`、`revoke` を加えた
 - `migrate <文書>... --stamp --by <actor>` を加えた。記録のない内容の変更を、見直しとせずに記録する。`migrate <文書> --reviewed` には、見直しの依頼を残す `--keep-requests` を加えた。MCPの `propose_migrate` にも `stamp` と `keepRequests` を加えた。`format: 3` への移行の前に、記録のない変更を記録するために使う（ADR-149）
-- 文書の状態遷移の仕様の英語版（`docs/spec/lifecycle.en.md`）を加えた
+- 文書の状態遷移を定めた仕様に、英語版（`docs/spec/lifecycle.en.md`）を加えた
 - skill `adaptrace-migrate` を加えた。前の版で作ったバンドルを、対話しながら `format: 3` に移行する。移行を断られた文書の対処と、移行の後に人が決める項目を1件ずつ尋ねる。ほかのskillは、移行していないバンドルでこのskillを案内する
 - 移行していないバンドルでのプラグインのhookの表示に、利用者が承認した移行のための修正は続けてよいことを加えた
 - `migrate --format json` とMCPの `propose_migrate` の出力に、`from`、`to`、`next`、`confirm` を加えた

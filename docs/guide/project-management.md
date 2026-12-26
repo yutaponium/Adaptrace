@@ -282,7 +282,7 @@ Claude Codeを使っている場合は、skill `adaptrace-risk` で、見直し�
 
 ```bash
 adaptrace new decisions/auth-provider-y --type Decision --title "認証基盤を IdP-Y に切り替える" \
-  --set decision_state=accepted --set derived_from=/requirements/mfa.md \
+  --set derived_from=/requirements/mfa.md \
   --set supersedes=/decisions/auth-provider.md --by human:sato --write
 ```
 

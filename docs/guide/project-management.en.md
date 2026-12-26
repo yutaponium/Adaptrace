@@ -284,7 +284,7 @@ To overturn a decision, create a new Decision instead of rewriting the old one. 
 
 ```bash
 adaptrace new decisions/auth-provider-y --type Decision --title "Switch the auth provider to IdP-Y" \
-  --set decision_state=accepted --set derived_from=/requirements/mfa.md \
+  --set derived_from=/requirements/mfa.md \
   --set supersedes=/decisions/auth-provider.md --by human:sato --write
 ```
 
