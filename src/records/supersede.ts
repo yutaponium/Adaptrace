@@ -49,6 +49,7 @@ function byFinalize(
   const lc = lifecycle(bundle);
   const concept = bundle.concepts.get(path);
   const finalize = finalizeCommand(bundle, path);
+  const may = judge(lc, path, "finalize").verdict !== "refused";
   const named =
     concept !== undefined &&
     targetsOf(bundle, concept, "supersedes").includes(old);
@@ -64,15 +65,11 @@ function byFinalize(
     amends !== undefined && chain.has(old)
       ? [`--remove ${word(`amends=${pathTo(amends)}`)}`]
       : [];
-  if (
-    named &&
-    remove.length === 0 &&
-    judge(lc, path, "finalize").verdict !== "refused"
-  ) {
+  if (may && named && remove.length === 0) {
     return { command: finalize, how: `${path} names it, so run ${finalize}` };
   }
   const add = judge(lc, path, "link-add", { key: "supersedes", target: old });
-  if (named ? remove.length > 0 : add.verdict !== "refused") {
+  if (may && (named ? remove.length > 0 : add.verdict !== "refused")) {
     const link = [
       `adaptrace link ${word(path)}`,
       ...(named ? [] : [`--add ${word(`supersedes=${pathTo(old)}`)}`]),

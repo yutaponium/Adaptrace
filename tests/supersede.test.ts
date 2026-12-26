@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { run } from "../src/cli";
 import { asked } from "./ask";
 import { kit, phaseIn, runs } from "./settled";
-import { fin, item, record } from "./states";
+import { fin, item, off, record } from "./states";
 
 const { bundleOf } = kit("supersede");
 
@@ -147,7 +147,14 @@ test("a draft that amends it is told to take that out as well", async () => {
 });
 
 test("a finalized document and no draft to replace it: how to make one is told", async () => {
-  for (const other of [{ ...record, ...fin() }, item]) {
+  const both = { supersedes: "/d/old.md", amends: "/d/old.md" };
+  for (const other of [
+    { ...record, ...fin() },
+    item,
+    { ...record, ...off },
+    { ...record, ...off, ...both },
+    { ...item, ...both },
+  ]) {
     const dir = await bundleOf({
       "d/old.md": { ...record, ...fin() },
       "d/new.md": other,

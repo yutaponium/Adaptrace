@@ -215,6 +215,14 @@ test("the commands of finalize and revoke are told as the tools", () => {
   expect(
     inTools(`run adaptrace revoke d/a.md --reason <why> ${root}. Then`),
   ).toBe('run propose_revoke with path: "d/a.md", reason and by. Then');
+  // The bundle as mcp was given it.
+  for (const at of ["..", "../..", ".", "/a/b.", "'/a b'"]) {
+    const command = `adaptrace revoke d/a.md --reason <why> --by <you> --bundle ${at}`;
+    const tool = 'propose_revoke with path: "d/a.md", reason and by';
+    expect(toolCommand(command)).toBe(tool);
+    if (at !== "/a/b.")
+      expect(inTools(`${command}; if not`)).toBe(`${tool}; if not`);
+  }
   expect(inTools("fix it, then run finalize again")).toBe(
     "fix it, then call propose_finalize again",
   );

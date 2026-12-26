@@ -40,8 +40,10 @@ const HINTS: [RegExp, string][] = [
 
 // A word as next-command.ts writes it: quoted when it has to be.
 const W = "('(?:[^']|'\\\\'')*'|\\S+)";
-// The bundle, with which a command ends: not the punctuation after it.
-const ROOT = "('(?:[^']|'\\\\'')*'|[\\w@%+=:,./-]*[\\w@%+=/-]|\\.+)";
+// The bundle, with which a command ends: in a text, without the punctuation
+// after it, but for a path that ends in "..".
+const ROOT =
+  "(?:'(?:[^']|'\\\\'')*'|(?:[\\w@%+=:,./-]*/)?\\.\\.?(?=[,:;.)]*(?:\\s|$))|[\\w@%+=:,./-]*[\\w@%+=/-])";
 // A word that is part of a longer capture.
 const PART = W.replace("(", "(?:");
 const unquote = (w: string) =>
@@ -55,37 +57,35 @@ const valuesOf = (options: string): [string, string][] =>
   );
 
 // The commands next-command.ts writes for a document, as the tool to
-// call. The tools work in the server's bundle: --bundle goes.
+// call. The tools work in the server's bundle: --bundle, which ends each,
+// goes.
 const COMMANDS: [string, (...words: string[]) => string][] = [
+  [`adaptrace show ${W}`, (path) => `read_document with path: ${quoted(path)}`],
   [
-    `adaptrace show ${W} --bundle ${ROOT}`,
-    (path) => `read_document with path: ${quoted(path)}`,
-  ],
-  [
-    `adaptrace migrate ${W} --reviewed --by <you> --bundle ${ROOT}`,
+    `adaptrace migrate ${W} --reviewed --by <you>`,
     (path) =>
       `propose_migrate with path: ${quoted(path)}, reviewed: true and by`,
   ],
   [
-    `adaptrace stamp ${W} --by <you> --bundle ${ROOT}`,
+    `adaptrace stamp ${W} --by <you>`,
     (path) => `propose_stamp with paths: [${quoted(path)}] and by`,
   ],
   [
-    `adaptrace decide ${W} --decision-state ${W} --by <you> --bundle ${ROOT}`,
+    `adaptrace decide ${W} --decision-state ${W} --by <you>`,
     (path, state) =>
       `propose_decide with path: ${quoted(path)}, decision_state: ${quoted(state)} and by`,
   ],
   [
-    `adaptrace finalize ${W}( --decision-state <state>)? --by <you> --bundle ${ROOT}`,
+    `adaptrace finalize ${W}( --decision-state <state>)? --by <you>`,
     (path, state) =>
       `propose_finalize with path: ${quoted(path)}${state ? ", decision_state" : ""} and by`,
   ],
   [
-    `adaptrace revoke ${W} --reason <why> --by <you> --bundle ${ROOT}`,
+    `adaptrace revoke ${W} --reason <why> --by <you>`,
     (path) => `propose_revoke with path: ${quoted(path)}, reason and by`,
   ],
   [
-    `adaptrace set ${W} --(set|unset) ${W} --by <you> --bundle ${ROOT}`,
+    `adaptrace set ${W} --(set|unset) ${W} --by <you>`,
     (path, option, given) => {
       const [key = "", ...value] = unquote(given).split("=");
       return `propose_update with path: ${quoted(path)}, ${
@@ -96,7 +96,7 @@ const COMMANDS: [string, (...words: string[]) => string][] = [
     },
   ],
   [
-    `adaptrace link ${W} ((?:--(?:add|dedupe|remove) ${PART} )+)--by <you> --bundle ${ROOT}`,
+    `adaptrace link ${W} ((?:--(?:add|dedupe|remove) ${PART} )+)--by <you>`,
     (path, options) => {
       // The tool takes a dependency as { key, to }.
       const given = valuesOf(options).map(([option, value]) => {
@@ -109,7 +109,7 @@ const COMMANDS: [string, (...words: string[]) => string][] = [
     },
   ],
   [
-    `adaptrace review ${W} ((?:--ack ${PART} )*)(--files )?--by <you> --bundle ${ROOT}`,
+    `adaptrace review ${W} ((?:--ack ${PART} )*)(--files )?--by <you>`,
     (path, acks, files) => {
       const ack = valuesOf(acks).map(([, value]) => JSON.stringify(value));
       return `propose_review with path: ${quoted(path)}${
@@ -123,7 +123,7 @@ const COMMANDS: [string, (...words: string[]) => string][] = [
 // as migrating the whole bundle, stays the CLI's own.
 export function toolCommand(command: string): string {
   for (const [pattern, tool] of COMMANDS) {
-    const m = new RegExp(`^${pattern}$`).exec(command);
+    const m = new RegExp(`^${pattern} --bundle ${W}$`).exec(command);
     if (m !== null) return tool(...m.slice(1).map((w) => w ?? ""));
   }
   return `the CLI's ${command}`;
@@ -145,14 +145,17 @@ export function inTools(message: string): string {
   const calls: string[] = [];
   const named = COMMANDS.reduce(
     (t, [pattern, tool]) =>
-      t.replace(new RegExp(pattern, "g"), (_, ...words: unknown[]) => {
-        calls.push(
-          tool(
-            ...words.slice(0, 3).map((w) => (typeof w === "string" ? w : "")),
-          ),
-        );
-        return `\uE000${calls.length - 1}\uE000`;
-      }),
+      t.replace(
+        new RegExp(`${pattern} --bundle ${ROOT}`, "g"),
+        (_, ...words: unknown[]) => {
+          calls.push(
+            tool(
+              ...words.slice(0, 3).map((w) => (typeof w === "string" ? w : "")),
+            ),
+          );
+          return `\uE000${calls.length - 1}\uE000`;
+        },
+      ),
     message.replaceAll("\uE000", ""),
   );
   return named
