@@ -286,10 +286,12 @@ function again(bundle: Bundle, path: string, none: Settling): Settling {
   return {
     ...none,
     commands: [...none.commands, ...commands],
-    // One that replaces what each of them leads to settles it. In a ring made
-    // by hand they lead to nothing.
+    // One that replaces what each of them leads to settles it, but for a
+    // revoked one: what replaced that leads to one in effect still. In a ring
+    // made by hand they lead to nothing.
     reopens: none.reopens.filter(
       (c) =>
+        c.kind === "replaces-revoked" ||
         !c.candidates.every((p) => {
           const ends = [...replacementsOf(lc, [p]).ends];
           return ends.length > 0 && ends.every((end) => old.has(end));

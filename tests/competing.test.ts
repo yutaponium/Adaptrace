@@ -965,3 +965,63 @@ test("made again, it replaces what was replaced, not what a rejected one named",
   expect(candidates[0].toKeep.problem).toBeNull();
   expect(candidates[0].toKeep.commands.join("\n")).not.toContain("/x.md");
 });
+
+test("what the decision made again leaves competing about a revoked one is told", async () => {
+  const gone = { ...BASE, ...fin({ revoked: { ...stamp(11), reason: "x" } }) };
+  const dir = await bundleOf({
+    "a.md": gone,
+    "w.md": gone,
+    "x.md": { ...did({ supersedes: "/w.md" }), ...off },
+    "m.md": did({ supersedes: "/x.md" }),
+    "b.md": did({ supersedes: ["/a.md", "/m.md"] }),
+    "z.md": { ...did({ supersedes: "/b.md" }), ...off },
+  });
+  const about = (await show(dir, "a.md")).competing.find(
+    (c: { of: string }) => c.of === "a.md",
+  );
+  const { toKeep } = about.candidates[0];
+  expect(toKeep.reopens).toMatchObject([
+    { kind: "replaces-revoked", of: "w.md" },
+  ]);
+  for (const command of toKeep.commands) await runs(filled(dir, command));
+  expect(
+    competingFor(lifecycle(await loadBundle(dir))).map((c) => c.of),
+  ).toEqual(["w.md"]);
+});
+
+test("one that rests on them is left to a person whichever it was reviewed against", async () => {
+  const dir = await bundleOf({
+    "a.md": { ...BASE, ...fin() },
+    "b.md": did({ supersedes: "/a.md" }),
+    "c.md": did({ supersedes: "/a.md" }),
+    "r.md": { ...item, depends_on: "/a.md" },
+  });
+  const at = `--by <you> --bundle ${dir}`;
+  await runs(`adaptrace review r.md --ack /a.md ${at}`);
+  const { json } = await asked(["assess", "a.md", "--bundle", dir]);
+  expect(json.items).toMatchObject([{ path: "r.md", needsReview: false }]);
+  expect(json.items[0].askPerson).toContain("b.md and c.md, which compete");
+});
+
+test("finalize names none of them as what the draft is to be reviewed against", async () => {
+  const dir = await bundleOf({
+    "a.md": { ...BASE, ...fin() },
+    "b.md": did({ supersedes: "/a.md" }),
+    "c.md": did({ supersedes: "/a.md" }),
+    "r.md": { ...BASE, depends_on: "/a.md" },
+  });
+  // Reviewed before the two came in.
+  const before = await bundleOf({
+    "a.md": { ...BASE, ...fin() },
+    "r.md": { ...BASE, depends_on: "/a.md" },
+  });
+  await runs(`adaptrace review r.md --by <you> --bundle ${before}`);
+  cpSync(join(before, "r.md"), join(dir, "r.md"));
+  const args = ["--decision-state", "accepted", "--by", "human:sato"];
+  const { json } = await asked(["finalize", "r.md", ...args, "--bundle", dir]);
+  const [{ code, message }] = json.refused;
+  expect(code).toBe("not-reviewed");
+  expect(message).toContain("decisions compete about a.md");
+  expect(message).toContain("adaptrace show a.md");
+  expect(message).not.toContain("b.md");
+});

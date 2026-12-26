@@ -465,6 +465,9 @@ function notReviewed(bundle: Bundle, concept: Concept): Failure | null {
 function reasonText(r: StaleReason): string {
   switch (r.kind) {
     case "older-than-dependency":
+      if (r.provisional) {
+        return `decisions compete about ${r.dependency}, so where it leads is not settled (see adaptrace show ${word(r.dependency ?? "")})`;
+      }
       return r.to !== undefined && r.to !== r.dependency
         ? `${r.dependency} was replaced by ${r.to}`
         : `${r.dependency} changed after its last review`;
