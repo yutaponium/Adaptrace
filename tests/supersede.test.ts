@@ -144,6 +144,29 @@ test("a file name that is encoded in the frontmatter is told as link takes it", 
   await runs(json.refused[0].command);
 });
 
+test("a dependency on no document is told as link takes it out", async () => {
+  for (const name of ["gone%231.md", "gone%3F.md", "100%25.md"]) {
+    const one = await bundleOf({
+      "d/new.md": { ...record, amends: `/d/${name}` },
+    });
+    const { json } = await asked([
+      ...["finalize", "d/new.md", "--decision-state", "accepted"],
+      ...["--by", "human:sato", "--bundle", one],
+    ]);
+    await runs(json.refused[0].command);
+    // What link refuses with, when there is one already.
+    const two = await bundleOf({
+      "d/new.md": { ...record, amends: `/d/${name}` },
+      "d/old.md": { ...record, ...fin() },
+    });
+    const add = await asked([
+      ...["link", "d/new.md", "--add", "amends=/d/old.md"],
+      ...["--by", "human:sato", "--bundle", two],
+    ]);
+    await runs(add.json.refused[0].command);
+  }
+});
+
 test("a version is told to wait for the next one, or to be amended", async () => {
   const old = { ...version, ...fin() };
   for (const other of [

@@ -317,7 +317,7 @@ function refusedTarget(
     command: command(
       s,
       "link",
-      `--remove ${linkOption(key, at ?? resolvePath(value, s.path) ?? value)}`,
+      `--remove ${linkOption(s.lc.bundle, key, at ?? resolvePath(value, s.path) ?? value)}`,
     ),
   };
   if (at === null) {
@@ -353,7 +353,7 @@ function refusedTarget(
       one === null
         ? out
         : askPerson(
-            `if it is to ${VERBS[key]} ${one} instead, review it against that and name it with ${command(s, "link", `--remove ${linkOption(key, at)} --add ${linkOption(key, one)}`)}; if not, take it out of ${key}, or cancel this one`,
+            `if it is to ${VERBS[key]} ${one} instead, review it against that and name it with ${command(s, "link", `--remove ${linkOption(s.lc.bundle, key, at)} --add ${linkOption(s.lc.bundle, key, one)}`)}; if not, take it out of ${key}, or cancel this one`,
           ),
     );
   }
@@ -959,7 +959,11 @@ function replaceWith(
       at && dependencyTargets(s.fm.amends) !== null
         ? {
             next: "take that out first",
-            command: command(s, "link", `--remove ${linkOption("amends", at)}`),
+            command: command(
+              s,
+              "link",
+              `--remove ${linkOption(s.lc.bundle, "amends", at)}`,
+            ),
           }
         : fixByHand("correct its amends by hand first, as that is no document"),
     );

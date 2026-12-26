@@ -5,6 +5,7 @@ import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import type { Bundle } from "../core/bundle";
 import { readConfig } from "../core/config";
+import { pathTo } from "../core/links";
 
 // Whether a .git (a directory, or a file for a worktree) is at `dir` or
 // above it.
@@ -25,10 +26,12 @@ export function word(text: string): string {
     : `'${text.replaceAll("'", "'\\''")}'`;
 }
 
-// A dependency as an option of link takes it, for the shell: the path as it is,
-// not encoded as in the frontmatter.
-export function linkOption(key: string, path: string): string {
-  return word(`${key}=/${path}`);
+// A dependency as an option of link takes it, for the shell: the path of a
+// document as it is, and one of no document as the frontmatter has it, encoded.
+export function linkOption(bundle: Bundle, key: string, path: string): string {
+  return word(
+    `${key}=${bundle.concepts.has(path) ? `/${path}` : pathTo(path)}`,
+  );
 }
 
 // migrate on the whole bundle. --no-git is for a bundle outside git (ADR-085):
@@ -53,7 +56,7 @@ export function dedupeCommand(
   key: string,
   target: string,
 ): string {
-  return `adaptrace link ${word(path)} --dedupe ${linkOption(key, target)} --by <you> --bundle ${word(root)}`;
+  return `adaptrace link ${word(path)} --dedupe ${word(`${key}=/${target}`)} --by <you> --bundle ${word(root)}`;
 }
 
 // What ends a document, and what takes a finalize back.

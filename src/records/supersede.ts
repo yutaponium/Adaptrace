@@ -71,7 +71,7 @@ function byFinalize(
   }
   const remove =
     amends !== undefined && chain.has(old)
-      ? [`--remove ${linkOption("amends", amends)}`]
+      ? [`--remove ${linkOption(bundle, "amends", amends)}`]
       : [];
   if (may && named && remove.length === 0) {
     return { command: finalize, how: `${path} names it, so run ${finalize}` };
@@ -80,7 +80,7 @@ function byFinalize(
   if (may && (named ? remove.length > 0 : add.verdict !== "refused")) {
     const link = [
       `adaptrace link ${word(path)}`,
-      ...(named ? [] : [`--add ${linkOption("supersedes", old)}`]),
+      ...(named ? [] : [`--add ${linkOption(bundle, "supersedes", old)}`]),
       ...remove,
       `--by <you> --bundle ${word(bundle.root)}`,
     ].join(" ");
