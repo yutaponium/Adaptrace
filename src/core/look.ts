@@ -818,6 +818,12 @@ export function competingIn(lc: Lifecycle): Competing[] {
 // `ends`, or anywhere on the way (`all`), where a revoke may bring it back.
 function competingAmong(lc: Lifecycle, where: "ends" | "all"): Competing[] {
   const live = (p: string) => !lc.facts.get(p)?.cancelled;
+  // One that ended with what it amends is not in effect either.
+  const inEffect = (p: string) => {
+    const is = phaseOf(lc, p);
+    return !is.ok || is.phase !== "retired";
+  };
+  const counts = where === "ends" ? inEffect : live;
   return [...lc.replacers]
     .sort(([a], [b]) => (a < b ? -1 : 1))
     .flatMap(([of, by]): Competing[] => {
@@ -827,7 +833,7 @@ function competingAmong(lc: Lifecycle, where: "ends" | "all"): Competing[] {
           (r) =>
             !revoked ||
             live(r) ||
-            [...replacementsOf(lc, [r])[where]].some(live),
+            [...replacementsOf(lc, [r])[where]].some(counts),
         )
         .sort();
       return [

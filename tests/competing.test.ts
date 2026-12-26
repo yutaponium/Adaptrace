@@ -899,3 +899,40 @@ test("progress marks what would see an amendment within the change", async () =>
   const marked = items.filter((i: { provisional?: true }) => i.provisional);
   expect(marked.map((i: { path: string }) => i.path)).toEqual(["r.md"]);
 });
+
+test("one that a revoke brings back among the candidates is revoked as well", async () => {
+  const dir = await bundleOf({
+    "p.md": { ...BASE, ...fin() },
+    "a.md": did({
+      supersedes: "/p.md",
+      revoked: { ...stamp(11), reason: "x" },
+    }),
+    "b.md": did({ supersedes: "/a.md" }),
+    "d.md": { ...did({ supersedes: "/a.md" }), ...off },
+    "m.md": did({ supersedes: "/d.md" }),
+    "x.md": { ...did({ supersedes: ["/b.md", "/m.md"] }), ...off },
+  });
+  const { toKeepNone } = (await show(dir, "a.md")).competing.at(-1);
+  expect(toKeepNone.problem).toBeNull();
+  expect([...toKeepNone.revoked].sort()).toEqual([
+    "b.md",
+    "d.md",
+    "m.md",
+    "x.md",
+  ]);
+  for (const command of toKeepNone.commands) await runs(command);
+  expect(await errorsIn(dir)).toEqual([]);
+  expect(await phaseIn(dir, "p.md")).toBe("fixed");
+});
+
+test("what ended with what it amends does not compete", async () => {
+  const gone = { revoked: { ...stamp(11), reason: "x" } };
+  const dir = await bundleOf({
+    "a.md": { ...BASE, ...fin(gone) },
+    "c.md": { ...did({ supersedes: "/a.md" }), ...off },
+    "q.md": { ...BASE, ...fin(gone) },
+    "m.md": did({ supersedes: "/c.md", amends: "/q.md" }),
+  });
+  expect(await phaseIn(dir, "m.md")).toBe("ended");
+  expect(competingFor(lifecycle(await loadBundle(dir)))).toEqual([]);
+});

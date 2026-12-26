@@ -147,6 +147,12 @@ function settling(
   // Of either kind: one that was revoked may be replaced twice as well.
   const still = competingOf(lifecycle(after)).find((c) => c.of === about.of);
   // First what no change to the records would help.
+  // What is revoked may bring back one that leads to another candidate.
+  const more = (still?.kind === about.kind ? still.candidates : []).filter(
+    (p) => !gone.includes(p) && !revoked.includes(p),
+  );
+  if (about.kind === "replaces-revoked" && refused === null && more.length > 0)
+    return settling(bundle, about, [...gone, ...more].sort(), keep);
   const problem =
     lost !== undefined
       ? `${lost} amended one of the others, so it cannot be kept without them; keep another, or revoke them all and make the decision again in a new document`
