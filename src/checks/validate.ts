@@ -25,10 +25,11 @@ import {
 import { canonical, suggestKey, suggestType } from "../core/spelling";
 import { realDay } from "../core/time";
 import { SEEN_KEY } from "../core/version";
-import { countsInCycle } from "./actions";
+import { countsInCycle, judge } from "./actions";
 import { isKeptList, KEPT_CODES, KEPT_KEY } from "./health-shape";
 import type { Issue, Severity } from "./issue";
 import { lifecycleIssues } from "./lifecycle-check";
+import { resourceInBundle } from "./resource-target";
 
 export type { Issue, Severity } from "./issue";
 
@@ -350,7 +351,28 @@ function checkResources(bundle: Bundle, concept: Concept, issues: Issue[]) {
       }
     }
   }
+  // Told only where set can take it out: not of one that was finalized, nor
+  // of a version, whose resource comes from what it is made from, nor of one
+  // whose phase cannot be told until that is fixed.
+  const named = resourceInBundle(bundle, concept, true);
+  const inside =
+    named !== null &&
+    judge(lifecycle(bundle), concept.path, "set", { key: "resource" })
+      .verdict !== "refused"
+      ? named
+      : null;
+  if (inside !== null) {
+    issues.push({
+      severity: "warning",
+      code: "resource-in-bundle",
+      file: concept.path,
+      line: findLine(concept, /^resource\s*:/),
+      message: inside.error.slice(`${concept.path}: `.length),
+    });
+  }
   for (const r of recorded) {
+    // The warning above tells what to do with resource.
+    if (inside !== null && r.key === "resource_sha256") continue;
     // A record next to a value that is not read as a local file: the file is
     // not tracked, although the user may think it is (often "/pm/..." for
     // "../pm/...").
@@ -387,6 +409,7 @@ function checkResources(bundle: Bundle, concept: Concept, issues: Issue[]) {
   for (const r of localResources(bundle, concept)) {
     // fixed-file-changed tells of that one.
     if (r.file === fixed || isReadableFile(r.file)) continue;
+    if (inside !== null && r.key === "resource") continue;
     issues.push({
       severity: "warning",
       code: "missing-resource",

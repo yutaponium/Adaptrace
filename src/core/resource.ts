@@ -288,10 +288,12 @@ export function resourceDocument(
     const path = resolvePath(raw, from);
     if (path === null) continue;
     const document = documentFile(bundle, join(root, path));
-    // One new --finalize makes is not on disk yet.
+    // One that new makes is not on disk yet, nor in the bundle.
     if (
       document !== null &&
-      (bundle.concepts.has(path) || existsSync(join(root, path)))
+      (path === concept.path ||
+        bundle.concepts.has(path) ||
+        existsSync(join(root, path)))
     ) {
       return document;
     }

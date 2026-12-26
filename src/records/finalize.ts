@@ -13,6 +13,7 @@ import {
   usageError,
   why,
 } from "../checks/refusal";
+import { resourceInBundle } from "../checks/resource-target";
 import { validate } from "../checks/validate";
 import { type Bundle, type Concept, withFiles } from "../core/bundle";
 import { type DecisionOutcome, readDecisionStates } from "../core/config";
@@ -31,7 +32,6 @@ import { competingOf, viewedAll } from "../core/look";
 import {
   fileSha256,
   localResources,
-  resourceDocument,
   resourceRecord,
   resourceStatesOf,
 } from "../core/resource";
@@ -385,15 +385,8 @@ function unreadFile(
 ): Failure | null {
   const { path } = concept;
   const { raw, file } = resourceRecord(bundle, concept);
-  const document = resourceDocument(bundle, concept);
-  if (document !== null) {
-    const unset = `adaptrace set ${word(path)} --unset resource --by <you> --bundle ${word(bundle.root)}`;
-    return {
-      // There is no document yet for a command to change.
-      ...why("resource-in-bundle", path, created ? null : unset),
-      error: `${path}: its resource (${raw}) names ${document} of the bundle, which Adaptrace writes records in, so it would not stay as it was finalized; resource names a file that is no document of the bundle: ${created ? "leave it out" : `take it out with ${unset}`}, and tell how the two are related with a dependency such as depends_on`,
-    };
-  }
+  const inside = resourceInBundle(bundle, concept, !created);
+  if (inside !== null) return inside;
   if (file === null) return null;
   // One that sources names too may have its hash there alone.
   const sha256 =

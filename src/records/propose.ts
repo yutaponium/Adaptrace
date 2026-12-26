@@ -17,6 +17,7 @@ export { isNullText, writtenNullKeys };
 
 import { entryCheck, recordsCheck } from "../checks/conformance";
 import { type Failure, usageError, why } from "../checks/refusal";
+import { resourceInBundle } from "../checks/resource-target";
 import { refusedInNew } from "../checks/set-keys";
 import { type Issue, validate } from "../checks/validate";
 import { contentShapeProblem } from "../core/hash";
@@ -236,15 +237,17 @@ export function newDocument(
     ...stamps,
   };
   let frontmatter: Record<string, unknown> = given;
+  const concept = {
+    path: file,
+    id: file.replace(/\.md$/, ""),
+    frontmatter: given,
+    frontmatterLines: [],
+    body: "",
+    links: [],
+  };
+  const inside = resourceInBundle(bundle, concept, false);
+  if (inside !== null) return inside;
   if (input.files) {
-    const concept = {
-      path: file,
-      id: file.replace(/\.md$/, ""),
-      frontmatter: given,
-      frontmatterLines: [],
-      body: "",
-      links: [],
-    };
     const named = localResources(bundle, concept);
     if (named.length === 0 && input.files !== "any") {
       return {
