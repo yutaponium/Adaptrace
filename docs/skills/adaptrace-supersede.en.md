@@ -182,7 +182,7 @@ Do not change the documents here. They are written in 3 of step 4, after the dec
 1. Look up the documents that depend on the old decision in `edges` of `adaptrace graph --format json`. Collect every edge whose `kind` is `depends_on`, `derived_from`, `satisfies` or `blocks` and whose `to` is one of these, leaving out retired documents. A document may have several edges. People decide on a change request whose `kind` is `changes`, so only report it
    - The old decision
    - The decisions the old one replaced earlier: follow the edges whose `from` is the old decision and whose `kind` is `supersedes`, until there are no more. A document that still points to an earlier decision is taken to depend on the old one too
-2. Look up the other documents it affects with `adaptrace impact <old decision> --format json`, and show them to the user as a list, leaving out the new decision and the other documents that amend the old one. This skill does not sort them or ask how to handle them. Report them in step 5 as documents to review once the decision is finalized
+2. Look up the other documents it affects with `adaptrace impact <old decision> --format json`, and show them to the user as a list, leaving out the new decision and the other documents that amend the old one. The list shows how far finalizing reaches. This skill does not sort them or ask how to handle them. The documents that need a review are reported in step 5 from `stale`, after everything is written
 3. Show, as a **reference judgement**, whether each document of 1 still seems needed under the new one, or no longer needed. Read the body of the new decision and of the other documents to judge. Tell the user that they decide
 4. For each document of 1, ask which of these to choose. Dependencies need no re-pointing: once a new decision that replaces the old one is finalized, the CLI takes a dependency on the old decision as one on the new decision. For "review" and "leave", also tell the user that the document stays up for review until it is recorded with the skill `adaptrace-review` after the decision is finalized
 
@@ -224,7 +224,8 @@ If the user gives up the change before the decision is finalized, the new decisi
    - If it is not finalized: that the new decision is a draft and the old one stays in effect until it is finalized, what to settle before that, and what to do after it (the handling of step 3.4)
    - The documents stopped, and those whose dependency was removed. The owners to let know
    - The amending documents retired together, and the documents that depend on them (2 of step 4). The user checks whether to move them to the new decision
-   - The documents to review from now: those to "review" or "leave", and those shown in step 3.2. If a document was stopped, run `adaptrace impact <stopped document>` and add the ones marked "needs review"
+   - The documents to review from now: run `adaptrace stale` after everything is written, and list every document it shows. Tell the user that they include those that already waited for a review before this work, and guide them to the skill `adaptrace-review`. If the decision is not finalized, list the documents of 1 and 2 of step 3 instead of `stale`, as those affected once it is finalized
+   - The documents that still depend on a stopped document: recording a review leaves the dependency. To move or remove it, guide the user to the skill `adaptrace-health`
    - The change requests that point to the old decision with `changes`. People decide on them
 
 ## Taking back a finalize
