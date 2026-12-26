@@ -951,17 +951,16 @@ When people replace the same document apart from each other and a merge brings i
 
 | Kind (`kind`) | What it is |
 | --- | --- |
-| `replaced-twice` | Two or more documents replaced one. It is settled once the replacements all go through one document, however they are followed |
-| `replaces-revoked` | Another document replaced one that was revoked |
+| `replaced-twice` | Two or more documents replaced one that was not revoked. It is settled once the replacements all go through one document, however they are followed |
+| `replaces-revoked` | Another document replaced one that was revoked. Two or more are told as this one competition |
 
-- When the one they are about was revoked, those cancelled do not count: they have no effect. One that a document in effect replaced since counts all the same
-- `validate` tells one `competing-decisions` for each kind, on the document they are about
+- For `replaces-revoked`, those cancelled do not count: they have no effect. One that a document in effect replaced since counts all the same
+- `validate` tells one `competing-decisions` on the document they are about
 - They can be settled with one `revoke` at a time: a write that adds no candidate does not count those left as a new error
 - `show` has the same `competing` for any of the documents. The candidates are by path
   - `kind`, `of` (the document they are about) and `candidates` (those that replaced it)
   - Each candidate has `path`, `title`, `decision_state`, how it stands now (`phase`, `reason`, `replacedBy`), and `by`, `at`, `agreed_by`, `agreed_at` and `basis` of its finalize; `null` for what is not recorded
   - `toKeep`: how to keep that decision: `commands` (to run in this order), `kept`, `revoked`, `inEffect` (whether the one kept is in effect then: `false` when it was cancelled or another replaced it since, `null` when none is kept, or it cannot be told), `effects` (once the revokes are done), `reopens` (the other competitions that are there again then, each with `kind`, `of` and `candidates`) and `problem` (why it cannot be kept as it is, or `null`). Steps are told only when all of them can be run and settle it. Otherwise there is only the `problem`: `commands`, `kept`, `revoked` and `reopens` are empty, and `inEffect` and `effects` are `null`
-  - One that was revoked and is replaced by two or more has both kinds. The steps of `replaced-twice` alone would not settle it, so its `problem` points to those of `replaces-revoked`
   - `candidates` also has the document in effect that replaced one of them since. To keep a decision, what it replaced is not revoked
   - Of `replaces-revoked`, `toKeep.commands` revokes the candidates and finalizes the same decision in a new document. `toKeepNone` only revokes them
 - The JSON of `stale`, `impact` and `progress` has the list `competing`: `kind`, `of`, `candidates` and `dependents` (the documents whose dependencies lead through it). It is empty when there are none. `impact` and `progress` have only those that touch what they report

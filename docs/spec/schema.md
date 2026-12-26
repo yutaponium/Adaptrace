@@ -957,17 +957,16 @@ finalized: { supersedes: /decisions/adr-004.md, by: human:sato, at: 2026-12-22T1
 
 | 種類（`kind`） | 状態 |
 | --- | --- |
-| `replaced-twice` | 1つの文書を、2つ以上の文書が置き換えている。候補からの置き換えをどうたどっても同じ1つの文書を通れば、解消済みとみなす |
-| `replaces-revoked` | 取り消した文書を、別の文書が置き換えている |
+| `replaced-twice` | 取り消していない1つの文書を、2つ以上の文書が置き換えている。候補からの置き換えをどうたどっても同じ1つの文書を通れば、解消済みとみなす |
+| `replaces-revoked` | 取り消した文書を、別の文書が置き換えている。2つ以上の文書が置き換えていても、この1件にまとめる |
 
-- 競合の元になる文書が取り消し済みなら、中止した文書は数えません。効力がないためです。ただし、中止した文書を後から置き換えた文書が有効なら数えます
-- `validate` は、競合の元になる文書に、種類ごとに1件の `competing-decisions` を示します
+- `replaces-revoked` では、中止した文書は数えません。効力がないためです。ただし、中止した文書を後から置き換えた文書が有効なら数えます
+- `validate` は、競合の元になる文書に、1件の `competing-decisions` を示します
 - 競合は、`revoke` で1つずつ解消できます。候補が増えない書き込みでは、残っている競合を新しいエラーに数えません
 - `show` は、関係するどの文書を指定しても、同じ `competing` を示します。候補はパスの順に並べます
   - `kind`、`of`（競合の元になる文書）、`candidates`（置き換えた文書）
   - 候補ごとに、`path`、`title`、`decision_state`、今の段階（`phase`、`reason`、`replacedBy`）、確定の記録の `by`、`at`、`agreed_by`、`agreed_at`、`basis` を示します。記録がなければ `null` です
   - `toKeep`：その決定を残す手順です。`commands`（順に実行するコマンド）、`kept`（残る決定）、`revoked`（取り消す決定）、`inEffect`（残した決定が有効か。中止したか、後の決定に置き換わっていれば `false`。残す決定がないか、判定できなければ `null`）、`effects`（取り消した後の影響）、`reopens`（取り消すと再び生じる別の競合。`kind`、`of`、`candidates` のリスト）、`problem`（そのまま残せない理由。なければ `null`）を持ちます。手順は、最後まで実行でき、競合が解消するときだけ示します。それ以外のときは `problem` だけを示し、`commands`、`kept`、`revoked`、`reopens` は空、`inEffect` と `effects` は `null` です
-  - 取り消した文書を2つ以上の文書が置き換えていると、2種類の競合が重なります。`replaced-twice` の手順だけでは解消しないので、`problem` で `replaces-revoked` の手順を案内します
   - 候補を後から置き換えた有効な文書も、`candidates` に加えます。ある決定を残すときは、その決定に置き換わった文書を取り消しません
   - `replaces-revoked` では、`toKeep.commands` は、候補を取り消し、同じ決定を新しい文書で確定する手順です。`toKeepNone` に、取り消すだけの手順を示します
 - `stale`、`impact`、`progress` のJSONは、`competing` のリストを返します。項目は `kind`、`of`、`candidates`、`dependents`（競合している文書を経由する依存元）です。なければ空のリストです。`impact` と `progress` では、範囲に関わる競合だけを示します

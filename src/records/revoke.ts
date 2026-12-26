@@ -153,10 +153,15 @@ export function planRevoke(
   };
 }
 
-// The competitions that what is revoked had settled.
+// The competitions that what is revoked had settled, or kept a candidate out
+// of.
 export function competeAgain(was: Lifecycle, is: Lifecycle): Competing[] {
   return competingOf(is).filter(
-    (c) => !competingOf(was).some((w) => w.kind === c.kind && w.of === c.of),
+    (c) =>
+      !competingOf(was).some(
+        (w) =>
+          w.of === c.of && c.candidates.every((p) => w.candidates.includes(p)),
+      ),
   );
 }
 

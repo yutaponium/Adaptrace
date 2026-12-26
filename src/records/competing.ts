@@ -79,7 +79,7 @@ export function competingShown(bundle: Bundle, path: string): CompetingShown[] {
     })
     .filter((c) => c.of === path || c.candidates.includes(path))
     .map((c) => {
-      const none = settling(bundle, c, c.candidates, []);
+      const none = settling(bundle, c.of, c.candidates, []);
       const twice = c.kind === "replaced-twice";
       return {
         kind: c.kind,
@@ -89,7 +89,7 @@ export function competingShown(bundle: Bundle, path: string): CompetingShown[] {
           toKeep: twice
             ? settling(
                 bundle,
-                c,
+                c.of,
                 // With what is reached around it gone, but for what leads to
                 // it, every replacement goes through it: it is settled.
                 [...replacementsOf(lc, c.direct, p).all]
@@ -135,7 +135,7 @@ function told(bundle: Bundle, path: string): Omit<Candidate, "toKeep"> {
 // Revokes `gone`, each after what came later.
 function settling(
   bundle: Bundle,
-  about: Pick<Competing, "kind" | "of">,
+  of: string,
   gone: readonly string[],
   keep: readonly string[],
 ): Settling {
@@ -144,23 +144,18 @@ function settling(
   const steps = revokeSteps(lc, revoked);
   const { after, problem: refused } = revokedIn(bundle, steps);
   const lost = keep.find((p) => revoked.includes(p));
-  // Of either kind: one that was revoked may be replaced twice as well.
-  const still = competingOf(lifecycle(after)).find((c) => c.of === about.of);
+  const still = competingOf(lifecycle(after)).find((c) => c.of === of);
+  // To keep none, what a revoke brings back among them is revoked as well.
+  const more = (still?.candidates ?? []).filter((p) => !revoked.includes(p));
+  if (keep.length === 0 && refused === null && more.length > 0)
+    return settling(bundle, of, [...gone, ...more].sort(), keep);
   // First what no change to the records would help.
-  // What is revoked may bring back one that leads to another candidate.
-  const more = (still?.kind === about.kind ? still.candidates : []).filter(
-    (p) => !gone.includes(p) && !revoked.includes(p),
-  );
-  if (about.kind === "replaces-revoked" && refused === null && more.length > 0)
-    return settling(bundle, about, [...gone, ...more].sort(), keep);
   const problem =
     lost !== undefined
       ? `${lost} amended one of the others, so it cannot be kept without them; keep another, or revoke them all and make the decision again in a new document`
       : (refused ??
         (still !== undefined
-          ? still.kind !== about.kind
-            ? `${about.of} was revoked as well, so nothing that replaced it can be kept as it is; take the steps told for that (replaces-revoked), which make the decision again`
-            : "the decisions would compete all the same; their records replace each other, so put right by hand what was edited in finalized"
+          ? "the decisions would compete all the same; their records replace each other, so put right by hand what was edited in finalized"
           : null));
   // A revoke cannot be taken back: steps are told only when all of them can be
   // run, and settle it.

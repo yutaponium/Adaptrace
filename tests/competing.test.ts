@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { validateAll } from "../src/checks/drift";
 import { loadBundle } from "../src/core/bundle";
 import type { Frontmatter } from "../src/core/frontmatter";
-import { lifecycle } from "../src/core/lifecycle";
+import { lifecycle, phaseOf } from "../src/core/lifecycle";
 import { competingFor } from "../src/core/look";
 import { competingShown } from "../src/records/competing";
 import { proposeFiles } from "../src/records/propose";
@@ -48,7 +48,6 @@ const CASES = [
   ["replaced-twice", "replaced-twice", A, [B, C]],
   ["replaced-three-times", "replaced-twice", A, [B, C, D]],
   ["replaces-revoked", "replaces-revoked", B, [C]],
-  ["replaces-revoked-twice", "replaced-twice", B, [C, D]],
   ["replaces-revoked-twice", "replaces-revoked", B, [C, D]],
 ] as const;
 
@@ -92,12 +91,6 @@ test.each(
   const { toKeep } = (await of()).candidates.find(
     (x: { path: string }) => x.path === path,
   );
-  if (name === "replaces-revoked-twice" && kind === "replaced-twice") {
-    // To revoke one of them would leave the other in place of a revoked one.
-    expect(toKeep.problem).toContain("replaces-revoked");
-    expect(toKeep.commands).toEqual([]);
-    return;
-  }
   expect(toKeep.problem).toBeNull();
   for (const command of toKeep.commands) await runs(filled(dir, command));
   expect(await of()).toBeUndefined();
@@ -542,15 +535,8 @@ test("in any bundle, what is shown to keep a decision settles it", async () => {
       for (const { path, toKeep } of found?.candidates ?? []) {
         const at = JSON.stringify({ docs, of, kind, path, toKeep });
         // One that amends a rival cannot outlast it, and that is told.
-        // Nor can one that replaced a revoked one.
-        if (
-          toKeep.problem?.includes("cannot be kept without") ||
-          (kind === "replaced-twice" && toKeep.problem?.includes("as well"))
-        ) {
+        if (toKeep.problem?.includes("cannot be kept without")) {
           expect(toKeep.commands).toEqual([]);
-          if (toKeep.problem.includes("as well")) {
-            expect(docs[of]?.finalized).toHaveProperty("revoked");
-          }
           continue;
         }
         if (toKeep.problem !== null) throw new Error(at);
@@ -935,4 +921,31 @@ test("what ended with what it amends does not compete", async () => {
   });
   expect(await phaseIn(dir, "m.md")).toBe("ended");
   expect(competingFor(lifecycle(await loadBundle(dir)))).toEqual([]);
+});
+
+test("one cancelled does not compete though its phase cannot be told", async () => {
+  const dir = await bundleOf({
+    "a.md": { ...BASE, ...fin({ revoked: { ...stamp(11), reason: "x" } }) },
+    "c.md": { ...did({ supersedes: "/a.md" }), ...off, amended_by: 5 },
+  });
+  const lc = lifecycle(await loadBundle(dir));
+  expect(phaseOf(lc, "c.md").ok).toBe(false);
+  expect(competingFor(lc)).toEqual([]);
+});
+
+test("two that a revoke brings back among the candidates are revoked too", async () => {
+  const dir = await bundleOf({
+    "a.md": { ...BASE, ...fin({ revoked: { ...stamp(11), reason: "x" } }) },
+    "b.md": did({ supersedes: "/a.md" }),
+    "d.md": { ...did({ supersedes: "/a.md" }), ...off },
+    "e.md": { ...did({ supersedes: "/a.md" }), ...off },
+    "m.md": did({ supersedes: "/d.md" }),
+    "n.md": did({ supersedes: "/e.md" }),
+    "x.md": { ...did({ supersedes: ["/b.md", "/m.md", "/n.md"] }), ...off },
+  });
+  const [{ toKeepNone }] = (await show(dir, "a.md")).competing;
+  expect(toKeepNone.problem).toBeNull();
+  expect(toKeepNone.revoked).toHaveLength(6);
+  for (const command of toKeepNone.commands) await runs(command);
+  expect(await errorsIn(dir)).toEqual([]);
 });

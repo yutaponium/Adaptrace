@@ -67,7 +67,7 @@ adaptrace new <パス> --type <型> --title <題> --finalize --by <actor> \
 | warning | `fixed-file-changed` | 固定した文書か、`finalized` のある廃止した文書の `resource` のファイルが、`resource_sha256` と違うか、ない |
 | warning（`--strict`） | `missing-agreement` | 今の変更要求に加え、確定した決定、承認、合意文書に、`agreed_by`、`agreed_at`、`basis` のどれかがない。`migrated: true` と、取り消したものを含む廃止した文書は除く |
 
-- `competing-decisions` は、競合の元になる文書に、種類ごとに1件示す。書き込みで候補が増えなければ、残っていても新しいエラーに数えず、`change-has-errors` で断らない。メッセージに関係するすべての文書と、`adaptrace show <文書>` を示す
+- `competing-decisions` は、競合の元になる文書に、1件示す。書き込みで候補が増えなければ、残っていても新しいエラーに数えず、`change-has-errors` で断らない。メッセージに関係するすべての文書と、`adaptrace show <文書>` を示す
 - `decision-state-mismatch` は、下書きでは `finalize` のコマンドを案内する
 - `fixed-file-changed` を示すファイルには、`missing-resource` と、`stale` の `resource-changed`、`resource-missing` を示さない
 

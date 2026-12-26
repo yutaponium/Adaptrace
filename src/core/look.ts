@@ -762,7 +762,7 @@ export function needsReview(
 // brings them together. Which one holds is for whoever decides to say
 // (ADR-151), so the candidates are by path, and none comes first.
 export interface Competing {
-  // Replaced by two or more, or replaced after it was revoked.
+  // Replaced by two or more, or replaced by any though it was revoked.
   kind: "replaced-twice" | "replaces-revoked";
   of: string;
   candidates: string[];
@@ -821,7 +821,7 @@ function competingAmong(lc: Lifecycle, where: "ends" | "all"): Competing[] {
   // One that ended with what it amends is not in effect either.
   const inEffect = (p: string) => {
     const is = phaseOf(lc, p);
-    return !is.ok || is.phase !== "retired";
+    return live(p) && (!is.ok || is.phase !== "retired");
   };
   const counts = where === "ends" ? inEffect : live;
   return [...lc.replacers]
@@ -836,14 +836,10 @@ function competingAmong(lc: Lifecycle, where: "ends" | "all"): Competing[] {
             [...replacementsOf(lc, [r])[where]].some(counts),
         )
         .sort();
-      return [
-        ...(candidates.length > 1
-          ? [{ kind: "replaced-twice" as const, of, candidates }]
-          : []),
-        ...(revoked && candidates.length > 0
-          ? [{ kind: "replaces-revoked" as const, of, candidates }]
-          : []),
-      ];
+      if (candidates.length < (revoked ? 1 : 2)) return [];
+      // Of one that was revoked none can be kept, be they one or more.
+      const kind = revoked ? "replaces-revoked" : "replaced-twice";
+      return [{ kind, of, candidates }];
     });
 }
 
