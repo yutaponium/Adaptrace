@@ -1673,7 +1673,7 @@ In this version it always refuses (exit code 1) and writes nothing. The MCP `pro
 In `format: 3`, the document named in `supersedes` is replaced when the new document is finalized ([ADR-134](../../.adaptrace/decisions/adr-134-document-lifecycle.md)). `finalize` finalizes it ("Finalizing a document" above).
 
 - It tells what to do instead, for each purpose
-  - To give a finalized document new content: add `supersedes` to a draft of the new document and finalize it with `finalize`. When the new document given is a draft, it shows the commands of `link` and `finalize`; when it is not, how to make one with `new`
+  - To give a finalized document new content: add `supersedes` to a draft of the new document and finalize it with `finalize`. It shows the command of `link` that adds `supersedes` to a draft, and that of `new` that makes a draft with it. Whether the draft can replace the document is checked by `link`, `new` and `finalize`
   - To give a document kept up to date new content: change the content of that document
   - To change only a name or a date: replace nothing. The command that moves a document comes in a later version
 - For a document in a phase that cannot be replaced (a draft, a retired document and so on), it tells why, and what can be done

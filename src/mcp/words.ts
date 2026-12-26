@@ -99,13 +99,16 @@ const COMMANDS: [string, (...words: string[]) => string][] = [
     `adaptrace link ${W} ((?:--(?:add|dedupe|remove) ${PART} )+)--by <you>`,
     (path, options) => {
       // The tool takes a dependency as { key, to }.
-      const given = valuesOf(options).map(([option, value]) => {
+      const given = new Map<string, string[]>();
+      for (const [option, value] of valuesOf(options)) {
         const at = value.indexOf("=");
         const key = JSON.stringify(value.slice(0, at));
         const to = JSON.stringify(value.slice(at + 1));
-        return `${option}: [{ key: ${key}, to: ${to} }]`;
-      });
-      return `propose_link with path: ${quoted(path)}, ${given.join(", ")} and by`;
+        const entries = given.get(option) ?? [];
+        given.set(option, [...entries, `{ key: ${key}, to: ${to} }`]);
+      }
+      const lists = [...given].map(([o, list]) => `${o}: [${list.join(", ")}]`);
+      return `propose_link with path: ${quoted(path)}, ${lists.join(", ")} and by`;
     },
   ],
   [
