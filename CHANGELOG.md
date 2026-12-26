@@ -27,6 +27,7 @@
 - `validate` に、承認の後に変更要求の意味、依存関係、`resource` の指す先が変わったことを示す `changed-after-approval` と、`decisions` の形の誤りと `decision_state` との違いを示す `invalid-decisions` を加えた（警告、ADR-136）。`--strict` では、最後の判断に合意した人、日付、根拠がないことも `missing-agreement` で示す。確定した決定、承認、合意文書（`Agreement`）でも調べ、移行で確定済みとみなした文書は除く。確定した記録には後から追加できないので、この警告は `--strict` の終了コードを変えず、`finalize` のプレビューの `confirm` でも示す
 - `info` の `features` に `show`、`split-state`、`decide`、`finalize`、`revoke` を加えた
 - `migrate <文書>... --stamp --by <actor>` を加えた。記録のない内容の変更を、見直しとせずに記録する。`migrate <文書> --reviewed` には、見直しの依頼を残す `--keep-requests` を加えた。MCPの `propose_migrate` にも `stamp` と `keepRequests` を加えた。`format: 3` への移行の前に、記録のない変更を記録するために使う（ADR-149）
+- 文書の状態遷移を定めた仕様に、英語版（`docs/spec/lifecycle.en.md`）を加えた
 - skill `adaptrace-migrate` を加えた。前の版で作ったバンドルを、対話しながら `format: 3` に移行する。移行を断られた文書の対処と、移行の後に人が決める項目を1件ずつ尋ねる。ほかのskillは、移行していないバンドルでこのskillを案内する
 - 移行していないバンドルでのプラグインのhookの表示に、利用者が承認した移行のための修正は続けてよいことを加えた
 - `migrate --format json` とMCPの `propose_migrate` の出力に、`from`、`to`、`next`、`confirm` を加えた
@@ -53,10 +54,12 @@
 - `validate` の `dependency-cycle` は、見直しの連鎖の循環では、確定も廃止もしていない文書だけの循環を数えるようにした。`stale-generated` などの `records` は、文書の段階でできるコマンドだけを返し、どちらもできなければ、代わりに行うことを `advice` に示す
 - `health` の `deprecated-target` は、置き換え先までたどった結果が廃止した文書である依存だけを示すようにした。対象は、確定も廃止もしていない文書である。JSONの `replacedBy` は、行き着く廃止した文書 `leadsTo` に変えた（互換性のない変更）
 - VS Codeの拡張機能の表示を、`since` の新しい理由に合わせた
-- 12のskillを `format: 3` に合わせた。進み具合は `work_state`、判断の状況は `decision_state` で読み書きする。`features` に `decide`、`show`、`split-state` がない版では、作業を中止する
+- 12のskillを `format: 3` に合わせた。進み具合は `work_state`、判断の状況は `decision_state` で読み書きする。`features` に `decide`、`finalize`、`revoke`、`show`、`split-state` がない版では、作業を中止する
+  - 書き換えない型の文書は、利用者が内容と確定の結果を承認した後だけ、`finalize` で確定する。合意した人、日付、根拠は、確定する前に尋ねる
   - skill `adaptrace-change-decision` は、判断を `decide` で記録する。却下した変更要求を `status: deprecated` にしない（ADR-134）。既定にない値を使っているバンドルでは、`adaptrace.yml` の `decision_states` に意味を書くかを尋ねる
-  - skill `adaptrace-supersede` と `adaptrace-minutes` は、`supersedes` を付けた新しい判断を下書きとして作る。確定するまで、古い判断と、それに依存する文書は変えない。`adaptrace-supersede` は、確定した後に行うことを利用者と決めて報告する
-  - skill `adaptrace-minutes`、`adaptrace-weekly`、`adaptrace-change-request` は、作り直した会議の下書きと重複した文書を、`supersede` で置き換えず、`status: deprecated` で中止する。議事録の `status: draft` は外さない
+  - skill `adaptrace-supersede` は、新しい判断を下書きとして作り、依存する文書の扱いを決めてから確定する。判断の一部の改定（`amends`）と、誤って確定した判断の取り消し（`revoke`）にも使える
+  - skill `adaptrace-minutes` は、議事録と、会議で決まった判断を確定するかを尋ねる。置き換えは、新しい判断を確定したときに効力が生じる
+  - skill `adaptrace-minutes`、`adaptrace-weekly`、`adaptrace-change-request` は、作り直した会議の下書きと重複した文書を、`supersede` で置き換えず、`status: deprecated` で中止する。議事録の `status: draft` は、確定するまで外さない
 - `migrate <文書> --reviewed` が、規則に合う文書も、記録のない変更があれば受け付けるようにした。これまでは断り、`review` を案内していた（ADR-149）
 - 断る理由のコード `deprecated-document`（`fix-command`）を廃止した（ADR-148、互換性のない変更）。廃止した文書の依存関係を変える `link` は `phase-ask-person`（`ask-person`）で断り、メッセージで代わりの方法を示す。断る条件は変えていない
 - 既存のファイルを書き換えるコマンド（`stamp`、`review`、`set`、`link`、`supersede`、`migrate`、`health`、`log`、`index`、`config`、`sync`）が、同じディレクトリの一時ファイルに書いてから置き換えるようにした。書き込みの途中で失敗や強制終了があっても、空や途中までのファイルが残らない。書き込む内容と、書き込む前の確認は変えていない。変わる動作は5つある。ディレクトリに書き込む権限がなければ失敗する。ハードリンクは切れる。別のユーザーが所有するファイルの所有者は、実行したユーザーになる（rootを除く）。グループは、そのユーザーが属していれば保つ。ファイルに個別に設定したACLと拡張属性は引き継がない。ACLで制限していたグループが、読み書きできるようになることがあるので、書き換えた後に設定し直す。Windowsでは、ほかのプログラムが開いているファイルを置き換えられず、失敗することがある

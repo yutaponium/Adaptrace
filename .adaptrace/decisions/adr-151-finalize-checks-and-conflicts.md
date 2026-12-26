@@ -1,14 +1,15 @@
 ---
 type: Decision
 title: 確定の検査と、決定の競合の扱いを決める
-decision_state: proposed
+decision_state: accepted
 depends_on:
   - /decisions/adr-134-document-lifecycle.md
   - /decisions/adr-136-records-and-analysis.md
   - /decisions/adr-138-versions-and-finalize.md
   - /decisions/adr-146-one-hash-of-resource.md
 created: { by: claude-code/claude-opus-5-6, at: 2026-12-25T14:29:19Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-26T01:02:04Z }
+modified: { by: human:yutaponium, at: 2026-12-26T06:46:56Z }
+finalized: { agreed_by: human:yutaponium, agreed_at: 2026-12-25, by: human:yutaponium, at: 2026-12-26T06:46:56Z }
 generated: { by: claude-code/claude-opus-5-6, at: 2026-12-26T01:02:04Z }
 content_sha256: { frontmatter: "v2:3fd93bc149e8342b124f8325c56523075a19a175d8a75ac2bee83181aa445501", body: "v2:b561c6b0b8ae7b1638318b9ed3a49860c7abd15e5a23d9d0f156624563d0e3bb" }
 dependency_versions:

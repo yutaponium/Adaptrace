@@ -399,7 +399,7 @@ If you use Claude Code, the skill `adaptrace-migrate` takes you through these st
    adaptrace migrate
    ```
 
-4. If documents are listed under "Not migrated", deal with them one by one. For each document you see the reason, the ways to deal with it, and the command to run next. When all are dealt with, commit, and go back to 3. A decision shown with "it becomes a draft" under "For a person to confirm" cannot be finalized after the migration. If it was already approved or rejected, write `accepted` or `rejected` in its `state` before you write the migration, and commit. For a document shown with `it has no generated`, record who wrote it and when with `adaptrace migrate <document> --stamp --by human:<ID> --at <when it was written> --write`. If that is refused because of a later record, review the whole document, and record it with `--reviewed` in place of `--stamp` and `--at`
+4. If documents are listed under "Not migrated", deal with them one by one. For each document you see the reason, the ways to deal with it, and the command to run next. When all are dealt with, commit, and go back to 3. A decision shown with "it becomes a draft" under "For a person to confirm" becomes a draft. You can finalize it with `finalize` after the migration, but it is then dated when you do so. If it was already approved or rejected and is to be migrated as a finalized document with its original date, write `accepted` or `rejected` in its `state` before you write the migration, and commit. For a document shown with `it has no generated`, record who wrote it and when with `adaptrace migrate <document> --stamp --by human:<ID> --at <when it was written> --write`. If that is refused because of a later record, review the whole document, and record it with `--reviewed` in place of `--stamp` and `--at`
 5. Write it
 
    ```bash
@@ -428,7 +428,7 @@ Before the migration, `set` and `link` cannot be used. Fix `supersedes` and `sta
 | --- | --- |
 | A change request whose decision is not known | If you know whether it was approved or rejected, record it with `adaptrace decide <change request> --decision-state approved --by human:<ID> --write`. Until then it counts as undecided, even if the work is done |
 | A `state` with no key to move to | Remove it with `adaptrace set <document> --unset state --by human:<ID> --write`. To keep it as the progress of a Task, a Risk and the like, add `--set work_state=<value>`. In a type that has no state, move it to a key of your own |
-| A decision that could not be finalized | It becomes a draft. If it is still under discussion, leave it so |
+| A decision that could not be finalized | It becomes a draft. If it is still under discussion, leave it so. If it was approved or rejected, finalize it with `adaptrace finalize <document> --decision-state <value> --by human:<ID> --write` |
 | A dependency on a retired document | Check that the document still holds as it is, and record it with `adaptrace review <document> --by human:<ID> --write` |
 
 A merge can bring in documents of the earlier format later. For those `validate` shows with `older-hash-method`, run `adaptrace migrate` again. For those it shows with `legacy-state`, move the value to the new key, for example with `adaptrace set <document> --unset state --set work_state=<value>`.

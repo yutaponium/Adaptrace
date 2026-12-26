@@ -397,7 +397,7 @@ Claude Codeを使っている場合は、skill `adaptrace-migrate` で、次の�
    adaptrace migrate
    ```
 
-4. 「Not migrated」と示された文書があれば、1件ずつ対処します。文書ごとに、理由と、選べる対処と、続けて実行するコマンドが示されます。すべて対処したら、コミットして、3に戻ります。「For a person to confirm」に「it becomes a draft」と示された判断は、移行した後では確定できません。承認か却下が済んでいれば、書き込む前に `state` に `accepted` か `rejected` を書き、コミットします。`it has no generated` と示された文書は、`adaptrace migrate <文書> --stamp --by human:<ID> --at <書いた日時> --write` で、書いた人と日時を記録します。後の日時の記録があって断られたら、文書の全体を見直し、`--stamp` と `--at` の代わりに `--reviewed` を付けて記録します
+4. 「Not migrated」と示された文書があれば、1件ずつ対処します。文書ごとに、理由と、選べる対処と、続けて実行するコマンドが示されます。すべて対処したら、コミットして、3に戻ります。「For a person to confirm」に「it becomes a draft」と示された判断は、下書きになります。移行した後に `finalize` で確定できますが、確定の日時は、そのときの日時になります。承認か却下が済んでいて、元の日時で確定した文書として移すなら、書き込む前に `state` に `accepted` か `rejected` を書き、コミットします。`it has no generated` と示された文書は、`adaptrace migrate <文書> --stamp --by human:<ID> --at <書いた日時> --write` で、書いた人と日時を記録します。後の日時の記録があって断られたら、文書の全体を見直し、`--stamp` と `--at` の代わりに `--reviewed` を付けて記録します
 5. 書き込みます
 
    ```bash
@@ -426,7 +426,7 @@ v2.x以前の版で作ったバンドルは、2回に分けて移行します。
 | --- | --- |
 | 判断の状況が分からない変更要求 | 承認か却下かが分かれば、`adaptrace decide <変更要求> --decision-state approved --by human:<ID> --write` で記録する。作業が終わっていても、記録するまでは未決として扱う |
 | 移し先が決まらない `state` | `adaptrace set <文書> --unset state --by human:<ID> --write` で削除する。TaskやRiskの進み具合として残すなら、`--set work_state=<値>` を加える。状態を持たない型では、独自のキーに移す |
-| 確定できなかった判断 | 下書きになる。検討中なら、そのままでよい |
+| 確定できなかった判断 | 下書きになる。検討中なら、そのままでよい。承認か却下が済んでいれば、`adaptrace finalize <文書> --decision-state <値> --by human:<ID> --write` で確定する |
 | 廃止した文書への依存 | 今のままで成り立つかを確認し、`adaptrace review <文書> --by human:<ID> --write` で記録する |
 
 ブランチのマージで、前の形式の文書が後から入ることがあります。`validate` が `older-hash-method` で示す文書は、もう一度 `adaptrace migrate` を実行して移行します。`legacy-state` で示す文書は、`adaptrace set <文書> --unset state --set work_state=<値>` などで、値を新しいキーに移します。

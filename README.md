@@ -409,7 +409,7 @@ AdaptraceのCLIは、MCPサーバーとしても動きます。MCPは、AIエー
 - エージェントは、`impact`、`progress`、`stale` で見直す文書を調べます
 - `assess_context` で依存先の変化を受け取り、`propose_update` で更新案を受け取ります。更新案には、その変更で増える問題と減る問題が付きます
 - 見直した文書は、`propose_review` で記録の案を受け取ります
-- 新しい文書は `propose_document`、依存関係の変更は `propose_link`、見直し以外の内容の変更の記録は `propose_stamp`、変更要求の判断の記録は `propose_decide`、文書の移行は `propose_migrate` で案を受け取ります
+- 新しい文書は `propose_document`、依存関係の変更は `propose_link`、見直し以外の内容の変更の記録は `propose_stamp`、変更要求の判断の記録は `propose_decide`、決定や議事録の確定は `propose_finalize`、確定の取り消しは `propose_revoke`、文書の移行は `propose_migrate` で案を受け取ります
 - MCPサーバーは、ファイルに書き込みません。変更を適用するのは、人か、エージェント自身の編集の機能です
 
 登録するコマンドは、どのエージェントでも `adaptrace mcp .adaptrace` です。`.adaptrace` は、プロジェクトのルートから見たバンドルの場所です。cloneして使う場合は、`adaptrace` を `bun <cloneした場所>/src/cli.ts` に置き換えます。
@@ -550,7 +550,7 @@ cp -r ~/tools/adaptrace/skills/adaptrace-* .agents/skills/
 | 定例の会議の前に状況をまとめ、議題の案を作る | `adaptrace-weekly`（[skills/adaptrace-weekly/](skills/adaptrace-weekly/SKILL.md)） | [adaptrace-weekly.en.md](docs/skills/adaptrace-weekly.en.md) |
 | 会議の議事録から文書を作り、決まったことを既存の文書に記録する | `adaptrace-minutes`（[skills/adaptrace-minutes/](skills/adaptrace-minutes/SKILL.md)） | [adaptrace-minutes.en.md](docs/skills/adaptrace-minutes.en.md) |
 | 顧客とのメールや電話などのやり取りを、その場で記録し、そこで決まった作業や判断を記録につなぐ | `adaptrace-record`（[skills/adaptrace-record/](skills/adaptrace-record/SKILL.md)） | [adaptrace-record.en.md](docs/skills/adaptrace-record.en.md) |
-| 判断を置き換える新しい判断を下書きとして作り、確定した後に行うことを決める | `adaptrace-supersede`（[skills/adaptrace-supersede/](skills/adaptrace-supersede/SKILL.md)） | [adaptrace-supersede.en.md](docs/skills/adaptrace-supersede.en.md) |
+| 判断を新しい判断に置き換えるか、一部を改める。誤った確定を取り消す | `adaptrace-supersede`（[skills/adaptrace-supersede/](skills/adaptrace-supersede/SKILL.md)） | [adaptrace-supersede.en.md](docs/skills/adaptrace-supersede.en.md) |
 | マイルストーンの前に、残っている作業と要件、関わる変更要求を示し、扱いを決める | `adaptrace-milestone`（[skills/adaptrace-milestone/](skills/adaptrace-milestone/SKILL.md)） | [adaptrace-milestone.en.md](docs/skills/adaptrace-milestone.en.md) |
 | 見直し時期を過ぎたリスクを1件ずつ見直し、評価、対応策のタスク、次の見直し日を記録する | `adaptrace-risk`（[skills/adaptrace-risk/](skills/adaptrace-risk/SKILL.md)） | [adaptrace-risk.en.md](docs/skills/adaptrace-risk.en.md) |
 | Backlog.mdと同期する。衝突などの扱いを、タスクごとに利用者と決めてから書き込む | `adaptrace-sync`（[skills/adaptrace-sync/](skills/adaptrace-sync/SKILL.md)） | [adaptrace-sync.en.md](docs/skills/adaptrace-sync.en.md) |

@@ -85,7 +85,7 @@ bun src/cli.ts mcp                  # MCP サーバー（stdio）
 .claude-plugin/  Claude Codeのプラグインとマーケットプレイスの定義（ADR-037）
 .adaptrace/      Adaptrace 自身の要件・意思決定・タスク（OKF。自分たちで使いながら作る：ADR-005）
 .specify/        Spec Kitのテンプレート、スクリプト、原則（memory/constitution.md）。specify init が書き出したもの（ADR-129）
-docs/            STATUS.md、仕様（spec/。v4.0の状態遷移は lifecycle.md）、ガイド（guide/）、skillの英語の参考訳（skills/）
+docs/            STATUS.md、仕様（spec/。文書の状態遷移は lifecycle.md）、ガイド（guide/）、skillの英語の参考訳（skills/）
 editors/vscode/  VS Codeの拡張機能（ADR-125）。CLIの出力を表示するだけで、判定はCLIに置く
 examples/        コピーして使うバンドルのテンプレート（pmbok/）
 specs/           機能ごとの仕様（Spec Kitの spec.md、plan.md、tasks.md。ADR-129）
@@ -93,7 +93,7 @@ skills/          利用者に配布するClaude Codeのskill（adaptrace-adopt/�
 src/             CLI とコア。層に分け、同じ層か下の層だけを読み込む（ADR-132。下から順に書く）
   core/          1. 基盤：バンドルの読み込み、フロントマター、スキーマ、依存グラフ、ハッシュ、時刻、設定、影響分析
   checks/        2. 検査：validate、drift、書き込む前の確認（conformance）、断る理由（refusal）
-  records/       3. 機能：記録と書き込み（stamp、review、link、set、supersede、migrate、new、log、index）
+  records/       3. 機能：記録と書き込み（stamp、review、link、set、finalize、revoke、supersede、migrate、new、log、index）
   analysis/      3. 機能：分析（progress、estimate、coverage、conflicts、health、list、meeting）
   backlog/       3. 機能：Backlog.mdとの変換とカンバン
   llm/           3. 機能：LLMを使う機能（assess、extract）
