@@ -1,5 +1,5 @@
-// The MCP tools that propose what the CLI's link, review, stamp and migrate
-// write (ADR-076, ADR-089), with the same code. Like the other propose_*
+// The MCP tools that propose what the CLI's link, review, stamp, migrate,
+// decide, finalize and revoke write (ADR-076, ADR-089, ADR-138), with the same code. Like the other propose_*
 // tools, they never write files: they return each new content, its diff and
 // what validate would say (ADR-012, design principle 6).
 import { readFileSync } from "node:fs";
@@ -17,11 +17,15 @@ import { zonedSeconds } from "../../core/time";
 import { withoutFrontmatter } from "../../llm/llm";
 import {
   decideToJson,
+  finalizeToJson,
   linkChangeToJson,
   migrateToJson,
+  revokeToJson,
+  type SettledResult,
   stampToJson,
 } from "../../output";
 import { planDecide } from "../../records/decide";
+import { planFinalize } from "../../records/finalize";
 import {
   ackedDocuments,
   LINK_KEYS,
@@ -29,10 +33,11 @@ import {
   planLink,
 } from "../../records/link";
 import { planMigrate } from "../../records/migrate";
+import type { Written } from "../../records/permit";
 import { proposeFiles } from "../../records/propose";
 import { planReview } from "../../records/review";
+import { planRevoke } from "../../records/revoke";
 import { planStamp } from "../../records/stamp";
-import { refuseSupersede } from "../../records/supersede";
 import { fail, failUsage, json, READ_ONLY, type ToolContext } from "../shared";
 import { inTools, toolCommand } from "../words";
 
@@ -294,35 +299,6 @@ export function registerProposeStamp(
   );
 }
 
-export function registerProposeSupersede(
-  server: McpServer,
-  { open }: ToolContext,
-): void {
-  server.registerTool(
-    "propose_supersede",
-    {
-      title: "Propose replacing a document with a new one",
-      description:
-        "Always refused: a document replaces another when its supersedes is finalized, which a later version adds. Edit a document that is not finalized as it is (propose_update).",
-      inputSchema: {
-        old: z.string(),
-        new: z.string(),
-        by: BY.optional(),
-      },
-      annotations: READ_ONLY,
-    },
-    async ({ old, new: newArg }) => {
-      const bundle = await open();
-      const oldPath = findConcept(bundle, old);
-      if (oldPath === null) return failUsage(`'${old}' is not a document`);
-      if (findConcept(bundle, newArg) === null) {
-        return failUsage(`'${newArg}' is not a document`);
-      }
-      return failed(refuseSupersede(bundle, oldPath));
-    },
-  );
-}
-
 export function registerProposeDecide(
   server: McpServer,
   { open }: ToolContext,
@@ -419,6 +395,128 @@ export function registerProposeDecide(
           c.set,
         ),
       );
+    },
+  );
+}
+
+// The write of finalize and revoke: the document itself, then the copies, in
+// the order the CLI writes them (ADR-134).
+function settledFiles(
+  bundle: Bundle,
+  change: Written & { copies: Written[] },
+): { set: ReturnType<typeof proposeFiles>; result: SettledResult } {
+  const c = checked(bundle, [change, ...change.copies]);
+  return {
+    set: c.set,
+    result: {
+      diffs: c.diffs,
+      newIssues: c.newIssues,
+      errors: c.errors,
+      written: [],
+      writeError: null,
+    },
+  };
+}
+
+const IN_ORDER =
+  "files holds the document first, then the old documents whose copies change: write them in that order, as the first write is what takes effect. Nothing is written; do not apply the result when errors is true (the CLI would not write it).";
+
+export function registerProposeFinalize(
+  server: McpServer,
+  { open }: ToolContext,
+): void {
+  server.registerTool(
+    "propose_finalize",
+    {
+      title: "Propose finalizing a draft",
+      description: `Fix the content of a draft that is not rewritten (a decision, an approval, minutes and the like), as adaptrace finalize does. Its supersedes and amends take effect: effects tells which documents are retired, amended, or to be reviewed, leftOut the dependencies of a replaced document this one has not, and confirm what to ask the user. A finalized document is not changed any more, only replaced, amended or taken back with propose_revoke, so show the user its text and effects, and apply it only when they agree. Never guess what was decided, who agreed, when, or the basis: ask the user, and leave out what is not known. Where decisions compete, do not choose which one stays: that is for whoever decides. ${IN_ORDER}`,
+      inputSchema: {
+        path: z.string(),
+        by: BY.describe("Who records it, such as human:sato"),
+        decision_state: z
+          .string()
+          .optional()
+          .describe(
+            "What was decided, needed for a Decision or an Approval and refused for others: accepted, rejected, or a value of the project (decision_states in adaptrace.yml)",
+          ),
+        agreed_by: z.string().optional().describe("Who agreed"),
+        agreed_at: z
+          .string()
+          .optional()
+          .describe(
+            "When it was agreed: a day (2026-11-30), or a date and time with a UTC offset",
+          ),
+        basis: z
+          .string()
+          .optional()
+          .describe(
+            "The document that shows the agreement, such as the minutes, as a bundle path",
+          ),
+      },
+      annotations: READ_ONLY,
+    },
+    async ({ path, by, decision_state, agreed_by, agreed_at, basis }) => {
+      const bundle = await open();
+      const found = findConcept(bundle, path);
+      if (found === null) return failUsage(`'${path}' is not a document`);
+      const change = planned(() =>
+        planFinalize(
+          bundle,
+          found,
+          readerOf(bundle),
+          { by, at: zonedSeconds(bundleTimeZone(bundle.root)) },
+          {
+            state: decision_state,
+            agreedBy: agreed_by,
+            agreedAt: agreed_at,
+            basis,
+            given: false,
+          },
+        ),
+      );
+      if ("error" in change) return failed(change);
+      const { set, result } = settledFiles(bundle, change);
+      return json(
+        withProposedFiles(finalizeToJson({ change, ...result }), set),
+      );
+    },
+  );
+}
+
+export function registerProposeRevoke(
+  server: McpServer,
+  { open }: ToolContext,
+): void {
+  server.registerTool(
+    "propose_revoke",
+    {
+      title: "Propose taking a finalize back",
+      description: `Take the finalize of a document back, as adaptrace revoke does: for one finalized by mistake. The document is out of effect for good (it is no draft again), and what it replaced or amended is as it was before: effects tells which documents are in effect again and which are to be reviewed, named the documents that depend on it, and confirm what to ask the user. Refused while a later document replaces or amends it: that one is revoked first. When a decision was right then and has changed since, do not revoke it: finalize a new document with supersedes. Never guess the reason: ask the user. Where decisions compete, do not choose which one is revoked: that is for whoever decides. ${IN_ORDER}`,
+      inputSchema: {
+        path: z.string(),
+        reason: z
+          .string()
+          .describe("Why the finalize is taken back, in one line"),
+        by: BY.describe("Who records it, such as human:sato"),
+      },
+      annotations: READ_ONLY,
+    },
+    async ({ path, reason, by }) => {
+      const bundle = await open();
+      const found = findConcept(bundle, path);
+      if (found === null) return failUsage(`'${path}' is not a document`);
+      const change = planned(() =>
+        planRevoke(
+          bundle,
+          found,
+          readerOf(bundle),
+          { by, at: zonedSeconds(bundleTimeZone(bundle.root)) },
+          { reason, given: false },
+        ),
+      );
+      if ("error" in change) return failed(change);
+      const { set, result } = settledFiles(bundle, change);
+      return json(withProposedFiles(revokeToJson({ change, ...result }), set));
     },
   );
 }

@@ -1,6 +1,7 @@
 // Why a bundle of format 2 is not migrated to format 3 yet (ADR-149): every
 // reason in every document, each with the keys to look at and the ways to
 // deal with it, so that a person can go through them at once.
+import { judgeNow } from "../../checks/actions";
 import {
   adviceOf,
   type FormIssue,
@@ -8,7 +9,11 @@ import {
   refusalOf,
   VALIDATE_ERRORS,
 } from "../../checks/conformance";
-import { migrateReviewedCommand, word } from "../../checks/next-command";
+import {
+  finalizeCommand,
+  migrateReviewedCommand,
+  word,
+} from "../../checks/next-command";
 import { type RefusalCode, refusal } from "../../checks/refusal";
 import type { Bundle, Concept } from "../../core/bundle";
 import type { DecisionOutcome } from "../../core/config";
@@ -295,10 +300,17 @@ export function replacementRefusals(
   // What a person does to a document that is not finalized, so that it is.
   const settle = (path: string): Choice => {
     if (!only.has(path)) {
-      return {
-        fix: `finalize ${path} first, which a later version of Adaptrace adds`,
-        command: null,
-      };
+      // One a person cancelled is a draft again first.
+      const no = judgeNow(lifecycle(bundle), path, "finalize").refusal;
+      return no === undefined
+        ? {
+            fix: `if ${path} is to be in effect, finalize it first`,
+            command: finalizeCommand(bundle, path),
+          }
+        : {
+            fix: `if ${path} is to be in effect, finalize it first: ${no.message}`,
+            command: no.command,
+          };
     }
     const f = fate(path);
     const generated = finalizedOf(

@@ -12,7 +12,8 @@ const HINTS: [RegExp, string][] = [
   [/(?<![^\s(])--files(?![\w.-])/g, "files: true"],
   [/(?<![^\s(])--keep-requests(?![\w.-])/g, "keepRequests: true"],
   [/adaptrace decide\b/g, "propose_decide"],
-  [/adaptrace supersede\b/g, "propose_supersede"],
+  [/adaptrace finalize\b/g, "propose_finalize"],
+  [/adaptrace revoke\b/g, "propose_revoke"],
   [/adaptrace set\b/g, "propose_update"],
   [/adaptrace new\b/g, "propose_document"],
   [/adaptrace show\b/g, "read_document"],
@@ -26,6 +27,8 @@ const HINTS: [RegExp, string][] = [
   [/(?<![^\s(])--decision-state(?![\w.-])/g, "decision_state"],
   [/(?<![^\s(])--agreed-(by|at)(?![\w.-])/g, "agreed_$1"],
   [/(?<![^\s(])--basis(?![\w.-])/g, "basis"],
+  [/(?<![^\s(])--reason(?: <why>)?(?![\w.-])/g, "reason"],
+  [/\brun (finalize|revoke)\b/g, "call propose_$1"],
   [
     /; give a later --at/g,
     "; the time written is now, so check the dates in the document",
@@ -37,33 +40,52 @@ const HINTS: [RegExp, string][] = [
 
 // A word as next-command.ts writes it: quoted when it has to be.
 const W = "('(?:[^']|'\\\\'')*'|\\S+)";
+// The bundle, with which a command ends: in a text, without the punctuation
+// after it, but for a path that ends in "..".
+const ROOT =
+  "(?:'(?:[^']|'\\\\'')*'|(?:[\\w@%+=:,./-]*/)?\\.\\.?(?=[,:;.)]*(?:\\s|$))|[\\w@%+=:,./-]*[\\w@%+=/-])";
+// A word that is part of a longer capture.
+const PART = W.replace("(", "(?:");
 const unquote = (w: string) =>
   w.startsWith("'") ? w.slice(1, -1).replaceAll("'\\''", "'") : w;
 const quoted = (w: string) => JSON.stringify(unquote(w));
 
+// The options of a command that take a value, with it.
+const valuesOf = (options: string): [string, string][] =>
+  [...options.matchAll(new RegExp(`--(\\w+) ${W}`, "g"))].map(
+    ([, option = "", value = ""]) => [option, unquote(value)],
+  );
+
 // The commands next-command.ts writes for a document, as the tool to
-// call. The tools work in the server's bundle: --bundle goes.
+// call. The tools work in the server's bundle: --bundle, which ends each,
+// goes.
 const COMMANDS: [string, (...words: string[]) => string][] = [
+  [`adaptrace show ${W}`, (path) => `read_document with path: ${quoted(path)}`],
   [
-    `adaptrace show ${W} --bundle ${W}`,
-    (path) => `read_document with path: ${quoted(path)}`,
-  ],
-  [
-    `adaptrace migrate ${W} --reviewed --by <you> --bundle ${W}`,
+    `adaptrace migrate ${W} --reviewed --by <you>`,
     (path) =>
       `propose_migrate with path: ${quoted(path)}, reviewed: true and by`,
   ],
   [
-    `adaptrace stamp ${W} --by <you> --bundle ${W}`,
+    `adaptrace stamp ${W} --by <you>`,
     (path) => `propose_stamp with paths: [${quoted(path)}] and by`,
   ],
   [
-    `adaptrace decide ${W} --decision-state ${W} --by <you> --bundle ${W}`,
+    `adaptrace decide ${W} --decision-state ${W} --by <you>`,
     (path, state) =>
       `propose_decide with path: ${quoted(path)}, decision_state: ${quoted(state)} and by`,
   ],
   [
-    `adaptrace set ${W} --(set|unset) ${W} --by <you> --bundle ${W}`,
+    `adaptrace finalize ${W}( --decision-state <state>)? --by <you>`,
+    (path, state) =>
+      `propose_finalize with path: ${quoted(path)}${state ? ", decision_state" : ""} and by`,
+  ],
+  [
+    `adaptrace revoke ${W} --reason <why> --by <you>`,
+    (path) => `propose_revoke with path: ${quoted(path)}, reason and by`,
+  ],
+  [
+    `adaptrace set ${W} --(set|unset) ${W} --by <you>`,
     (path, option, given) => {
       const [key = "", ...value] = unquote(given).split("=");
       return `propose_update with path: ${quoted(path)}, ${
@@ -74,14 +96,28 @@ const COMMANDS: [string, (...words: string[]) => string][] = [
     },
   ],
   [
-    `adaptrace link ${W} --(dedupe|remove) ${W} --by <you> --bundle ${W}`,
-    (path, option, dedupe) => {
+    `adaptrace link ${W} ((?:--(?:add|dedupe|remove) ${PART} )+)--by <you>`,
+    (path, options) => {
       // The tool takes a dependency as { key, to }.
-      const entry = unquote(dedupe);
-      const at = entry.indexOf("=");
-      const key = JSON.stringify(entry.slice(0, at));
-      const to = JSON.stringify(entry.slice(at + 1));
-      return `propose_link with path: ${quoted(path)}, ${option}: [{ key: ${key}, to: ${to} }] and by`;
+      const given = new Map<string, string[]>();
+      for (const [option, value] of valuesOf(options)) {
+        const at = value.indexOf("=");
+        const key = JSON.stringify(value.slice(0, at));
+        const to = JSON.stringify(value.slice(at + 1));
+        const entries = given.get(option) ?? [];
+        given.set(option, [...entries, `{ key: ${key}, to: ${to} }`]);
+      }
+      const lists = [...given].map(([o, list]) => `${o}: [${list.join(", ")}]`);
+      return `propose_link with path: ${quoted(path)}, ${lists.join(", ")} and by`;
+    },
+  ],
+  [
+    `adaptrace review ${W} ((?:--ack ${PART} )*)(--files )?--by <you>`,
+    (path, acks, files) => {
+      const ack = valuesOf(acks).map(([, value]) => JSON.stringify(value));
+      return `propose_review with path: ${quoted(path)}${
+        ack.length > 0 ? `, ack: [${ack.join(", ")}]` : ""
+      }${files ? ", files: true" : ""} and by`;
     },
   ],
 ];
@@ -90,7 +126,7 @@ const COMMANDS: [string, (...words: string[]) => string][] = [
 // as migrating the whole bundle, stays the CLI's own.
 export function toolCommand(command: string): string {
   for (const [pattern, tool] of COMMANDS) {
-    const m = new RegExp(`^${pattern}$`).exec(command);
+    const m = new RegExp(`^${pattern} --bundle ${W}$`).exec(command);
     if (m !== null) return tool(...m.slice(1).map((w) => w ?? ""));
   }
   return `the CLI's ${command}`;
@@ -112,14 +148,17 @@ export function inTools(message: string): string {
   const calls: string[] = [];
   const named = COMMANDS.reduce(
     (t, [pattern, tool]) =>
-      t.replace(new RegExp(pattern, "g"), (_, ...words: unknown[]) => {
-        calls.push(
-          tool(
-            ...words.slice(0, 3).map((w) => (typeof w === "string" ? w : "")),
-          ),
-        );
-        return `\uE000${calls.length - 1}\uE000`;
-      }),
+      t.replace(
+        new RegExp(`${pattern} --bundle ${ROOT}`, "g"),
+        (_, ...words: unknown[]) => {
+          calls.push(
+            tool(
+              ...words.slice(0, 3).map((w) => (typeof w === "string" ? w : "")),
+            ),
+          );
+          return `\uE000${calls.length - 1}\uE000`;
+        },
+      ),
     message.replaceAll("\uE000", ""),
   );
   return named
@@ -165,6 +204,8 @@ const TEXT_KEYS = new Set([
 ]);
 const DOCUMENT_KEYS = new Set([
   "frontmatter",
+  // With the reason a person gave.
+  "revoked",
   "kept",
   "fields",
   "content",

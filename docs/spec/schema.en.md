@@ -1669,10 +1669,14 @@ adaptrace show decisions/adr-0002-ses.md
 
 ## Replacing a decision (`adaptrace supersede <old> <new>`)
 
-In this version it always refuses (exit code 1) and writes nothing. So does the MCP `propose_supersede`.
+In this version it always refuses (exit code 1) and writes nothing. The MCP `propose_supersede` is gone: use `propose_finalize`.
 In `format: 3`, the document named in `supersedes` is replaced when the new document is finalized ([ADR-134](../../.adaptrace/decisions/adr-134-document-lifecycle.md)). `finalize` finalizes it ("Finalizing a document" above).
 
-- The reason depends on the phase and the type of the old document. For a document kept up to date, it tells to change the content. For a finalized one, it tells to finalize a new document with `supersedes`
+- It tells what to do instead, for each purpose
+  - To give a finalized document new content: add `supersedes` to a draft of the new document and finalize it with `finalize`. It shows the command of `link` that adds `supersedes` to a draft, and that of `new` that makes a draft with it. Whether the draft can replace the document is checked by `link`, `new` and `finalize`
+  - To give a document kept up to date new content: change the content of that document
+  - To change only a name or a date: replace nothing. The command that moves a document comes in a later version
+- For a document in a phase that cannot be replaced (a draft, a retired document and so on), it tells why, and what can be done
 - The dependencies of the dependents need not be moved when a dependency is replaced. `impact`, `stale`, `progress` and the others take them as dependencies on the replacing document
 - `migrate` moves the documents that the `supersede` of v3.x replaced to the records of `format: 3` ("Moving to `format: 3`" above)
 
@@ -1786,7 +1790,8 @@ A tool with parameters refuses an argument it does not know (`Unrecognized key`)
 | `propose_stamp` | A draft of `adaptrace stamp`. Takes `paths` and `by` (required). Use it to record a change of the content that is no review. The `verified` and `ack` of v2.x were removed, and are refused when given (ADR-089) |
 | `propose_migrate` | A draft of `adaptrace migrate <document> --by`, or of `--reviewed` ([ADR-089](../../.adaptrace/decisions/adr-089-record-commands.md)). Takes `path` (one document), `reviewed`, `meaningChanged`, `keepRequests`, `stamp`, `by` (required) and `ack`. `meaningChanged`, `keepRequests` and `ack` are only for `reviewed: true`. `stamp: true` drafts `--stamp`. Use it to bring a document that does not follow the rules to them with MCP alone. A whole bundle is migrated with the CLI's `migrate`. Returns the content of `migrate --format json`, plus `diffs` and `errors` |
 | `propose_decide` | A draft of `adaptrace decide` ("Recording a decision about a change request" above). Takes `path`, `decision_state` and `by` (required), `agreed_by`, `agreed_at`, `basis` and `at` |
-| `propose_supersede` | Always refuses, and tells what to do instead ("Replacing a decision" above) |
+| `propose_finalize` | A draft of `adaptrace finalize` ("Finalizing a document" above). Takes `path` and `by` (required), `decision_state` (required for a decision and an approval), `agreed_by`, `agreed_at` and `basis` |
+| `propose_revoke` | A draft of `adaptrace revoke` ("Revoking" above). Takes `path`, `reason` and `by` (all required) |
 
 `propose_document` and `propose_update` return the following.
 
@@ -1797,10 +1802,10 @@ A tool with parameters refuses an argument it does not know (`Unrecognized key`)
 - `written: false`
 - `missingRecommended` (`propose_document` only): the recommended keys of its type that the new document lacks (see "Recommended keys" below)
 
-`propose_link`, `propose_review`, `propose_decide`, `propose_stamp` and `propose_migrate` make their drafts with the same code as the CLI commands of the same name. The time is now; `propose_decide` takes another as `at`. They may change several documents, so they return the following.
+`propose_link`, `propose_review`, `propose_decide`, `propose_finalize`, `propose_revoke`, `propose_stamp` and `propose_migrate` make their drafts with the same code as the CLI commands of the same name. The time is now; `propose_decide` takes another as `at`. They may change several documents, so they return the following.
 
-- The same as the CLI's `--format json`: the output of `link` or `review` for `propose_link` and `propose_review`, of `decide` for `propose_decide`, of `stamp` for `propose_stamp`, and of `migrate` for `propose_migrate`. As nothing is written, `written` is `false` (each `changes[].written` for `stamp`, and an empty `written` for `migrate`) and `writeError` is `null`
-- `files`: for each document to change, its `path`, `content` (the full text after the change) and `issues` (problems found in the changed document)
+- The same as the CLI's `--format json`: the output of `link` or `review` for `propose_link` and `propose_review`, of `decide` for `propose_decide`, of `finalize` for `propose_finalize`, of `revoke` for `propose_revoke`, of `stamp` for `propose_stamp`, and of `migrate` for `propose_migrate`. As nothing is written, `written` is `false` (each `changes[].written` for `stamp`, and an empty `written` for `migrate`) and `writeError` is `null`
+- `files`: for each document to change, its `path`, `content` (the full text after the change) and `issues` (problems found in the changed document). For `propose_finalize` and `propose_revoke`, the document finalized or revoked comes first, then the old documents whose copies change. Write them in this order: the first write is what takes effect
 - `resolvedIssues`: problems that the change removes from the whole bundle
 
 Do not apply a draft whose `errors` is `true`. The CLI does not write in that case.

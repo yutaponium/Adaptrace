@@ -5,7 +5,7 @@ import { refusedTargets } from "../checks/actions";
 import { entryCheck, fixErrors, recordsCheck } from "../checks/conformance";
 import { hashDrift } from "../checks/drift";
 import { agreementLeftOut } from "../checks/lifecycle-check";
-import { stampCommand, word } from "../checks/next-command";
+import { isDecided, stampCommand, word } from "../checks/next-command";
 import {
   type Failure,
   type Refusal,
@@ -78,8 +78,6 @@ export interface FinalizeChange extends Written {
   confirm: string[];
 }
 
-const DECIDED_TYPES: readonly unknown[] = ["Decision", "Approval"];
-
 export function planFinalize(
   bundle: Bundle,
   path: string,
@@ -94,7 +92,7 @@ export function planFinalize(
   if (state !== undefined && (state === "" || isNullText(state))) {
     return usageError("--decision-state must not be empty");
   }
-  if (typed && DECIDED_TYPES.includes(type) !== (state !== undefined)) {
+  if (typed && isDecided(type) !== (state !== undefined)) {
     return usageError(
       state === undefined
         ? `to finalize a ${type}, give --decision-state: what was decided, such as accepted or rejected`

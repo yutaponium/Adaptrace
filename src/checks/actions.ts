@@ -25,7 +25,7 @@ import {
 import { canonical, recordTime, timeOf } from "../core/stamps";
 import { realDay } from "../core/time";
 import { PROPAGATING_KEYS } from "../core/version";
-import { cancelCommand, revokeCommand, word } from "./next-command";
+import { cancelCommand, linkOption, revokeCommand, word } from "./next-command";
 import { type Refusal, type RefusalCode, refusal } from "./refusal";
 import { refusedKey } from "./set-keys";
 
@@ -317,7 +317,7 @@ function refusedTarget(
     command: command(
       s,
       "link",
-      `--remove ${word(`${key}=${pathTo(at ?? resolvePath(value, s.path) ?? value)}`)}`,
+      `--remove ${linkOption(s.lc.bundle, key, at ?? resolvePath(value, s.path) ?? value)}`,
     ),
   };
   if (at === null) {
@@ -353,7 +353,7 @@ function refusedTarget(
       one === null
         ? out
         : askPerson(
-            `if it is to ${VERBS[key]} ${one} instead, review it against that and name it with ${command(s, "link", `--remove ${word(`${key}=${pathTo(at)}`)} --add ${word(`${key}=${pathTo(one)}`)}`)}; if not, take it out of ${key}, or cancel this one`,
+            `if it is to ${VERBS[key]} ${one} instead, review it against that and name it with ${command(s, "link", `--remove ${linkOption(s.lc.bundle, key, at)} --add ${linkOption(s.lc.bundle, key, one)}`)}; if not, take it out of ${key}, or cancel this one`,
           ),
     );
   }
@@ -962,7 +962,7 @@ function replaceWith(
             command: command(
               s,
               "link",
-              `--remove ${word(`amends=${pathTo(at)}`)}`,
+              `--remove ${linkOption(s.lc.bundle, "amends", at)}`,
             ),
           }
         : fixByHand("correct its amends by hand first, as that is no document"),
