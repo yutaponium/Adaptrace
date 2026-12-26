@@ -7,7 +7,7 @@ import { loadBundle } from "../src/core/bundle";
 import { inTools, toolCommand } from "../src/mcp/words";
 import { asked, tools } from "./ask";
 import { all, kit, phaseIn, read } from "./settled";
-import { fin, item, record } from "./states";
+import { fin, item, record, stamp } from "./states";
 
 const { bundleOf } = kit("mcp-finalize");
 const by = "human:sato";
@@ -154,6 +154,46 @@ test("a later replacement is told to be revoked first, as the tool to call", asy
   expect(JSON.stringify(r.json)).not.toContain("adaptrace revoke");
 });
 
+test("what is to be done before finalize is told as the tool to call", async () => {
+  const dir = await bundleOf({
+    "d/old.md": { ...record, ...fin() },
+    "d/mid.md": {
+      ...record,
+      ...fin({ supersedes: "/d/old.md" }),
+      supersedes: "/d/old.md",
+    },
+    "d/t.md": { ...record, supersedes: "/d/old.md" },
+    "d/r.md": {
+      ...record,
+      review_requested: [{ ...stamp(3), because: "/d/mid.md" }],
+    },
+  });
+  const { call, close } = await tools(dir);
+  const given = { by, decision_state: "accepted" };
+  const told = [
+    await call("propose_finalize", { path: "d/t.md", ...given }),
+    await call("propose_finalize", { path: "d/r.md", ...given }),
+  ].map((r) => r.text);
+  await close();
+  expect(told[0]).toContain(
+    'propose_link with path: "d/t.md", remove: [{ key: "supersedes", to: "/d/old.md" }], add: [{ key: "supersedes", to: "/d/mid.md" }] and by; if not',
+  );
+  expect(told[1]).toContain(
+    'record that with propose_review with path: "d/r.md" and by (and meaningChanged: true when',
+  );
+  for (const text of told) expect(text).not.toContain(dir);
+});
+
+test("the reason a person gives is shown as it is written", async () => {
+  const dir = await bundleOf({ "d/t.md": { ...record, ...fin() } });
+  const reason = "someone had run finalize by mistake with --files";
+  const { call, close } = await tools(dir);
+  const { json } = await call("propose_revoke", { path: "d/t.md", by, reason });
+  await close();
+  expect(json.revoked.reason).toBe(reason);
+  expect(json.files[0].content).toContain(reason);
+});
+
 test("the commands of finalize and revoke are told as the tools", () => {
   const root = "--by <you> --bundle /b";
   expect(
@@ -165,6 +205,16 @@ test("the commands of finalize and revoke are told as the tools", () => {
   expect(
     toolCommand(`adaptrace finalize d/a.md --decision-state <state> ${root}`),
   ).toBe('propose_finalize with path: "d/a.md", decision_state and by');
+  expect(
+    toolCommand(
+      `adaptrace review d/a.md --ack /d/b.md --ack '/d/c d.md' --files ${root}`,
+    ),
+  ).toBe(
+    'propose_review with path: "d/a.md", ack: ["/d/b.md", "/d/c d.md"], files: true and by',
+  );
+  expect(
+    inTools(`run adaptrace revoke d/a.md --reason <why> ${root}. Then`),
+  ).toBe('run propose_revoke with path: "d/a.md", reason and by. Then');
   expect(inTools("fix it, then run finalize again")).toBe(
     "fix it, then call propose_finalize again",
   );

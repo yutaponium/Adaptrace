@@ -40,42 +40,52 @@ const HINTS: [RegExp, string][] = [
 
 // A word as next-command.ts writes it: quoted when it has to be.
 const W = "('(?:[^']|'\\\\'')*'|\\S+)";
+// The bundle, with which a command ends: not the punctuation after it.
+const ROOT = "('(?:[^']|'\\\\'')*'|[\\w@%+=:,./-]*[\\w@%+=/-]|\\.+)";
+// A word that is part of a longer capture.
+const PART = W.replace("(", "(?:");
 const unquote = (w: string) =>
   w.startsWith("'") ? w.slice(1, -1).replaceAll("'\\''", "'") : w;
 const quoted = (w: string) => JSON.stringify(unquote(w));
+
+// The options of a command that take a value, with it.
+const valuesOf = (options: string): [string, string][] =>
+  [...options.matchAll(new RegExp(`--(\\w+) ${W}`, "g"))].map(
+    ([, option = "", value = ""]) => [option, unquote(value)],
+  );
 
 // The commands next-command.ts writes for a document, as the tool to
 // call. The tools work in the server's bundle: --bundle goes.
 const COMMANDS: [string, (...words: string[]) => string][] = [
   [
-    `adaptrace show ${W} --bundle ${W}`,
+    `adaptrace show ${W} --bundle ${ROOT}`,
     (path) => `read_document with path: ${quoted(path)}`,
   ],
   [
-    `adaptrace migrate ${W} --reviewed --by <you> --bundle ${W}`,
+    `adaptrace migrate ${W} --reviewed --by <you> --bundle ${ROOT}`,
     (path) =>
       `propose_migrate with path: ${quoted(path)}, reviewed: true and by`,
   ],
   [
-    `adaptrace stamp ${W} --by <you> --bundle ${W}`,
+    `adaptrace stamp ${W} --by <you> --bundle ${ROOT}`,
     (path) => `propose_stamp with paths: [${quoted(path)}] and by`,
   ],
   [
-    `adaptrace decide ${W} --decision-state ${W} --by <you> --bundle ${W}`,
+    `adaptrace decide ${W} --decision-state ${W} --by <you> --bundle ${ROOT}`,
     (path, state) =>
       `propose_decide with path: ${quoted(path)}, decision_state: ${quoted(state)} and by`,
   ],
   [
-    `adaptrace finalize ${W}( --decision-state <state>)? --by <you> --bundle ${W}`,
+    `adaptrace finalize ${W}( --decision-state <state>)? --by <you> --bundle ${ROOT}`,
     (path, state) =>
       `propose_finalize with path: ${quoted(path)}${state ? ", decision_state" : ""} and by`,
   ],
   [
-    `adaptrace revoke ${W} --reason <why> --by <you> --bundle ${W}`,
+    `adaptrace revoke ${W} --reason <why> --by <you> --bundle ${ROOT}`,
     (path) => `propose_revoke with path: ${quoted(path)}, reason and by`,
   ],
   [
-    `adaptrace set ${W} --(set|unset) ${W} --by <you> --bundle ${W}`,
+    `adaptrace set ${W} --(set|unset) ${W} --by <you> --bundle ${ROOT}`,
     (path, option, given) => {
       const [key = "", ...value] = unquote(given).split("=");
       return `propose_update with path: ${quoted(path)}, ${
@@ -86,14 +96,25 @@ const COMMANDS: [string, (...words: string[]) => string][] = [
     },
   ],
   [
-    `adaptrace link ${W} --(dedupe|remove) ${W} --by <you> --bundle ${W}`,
-    (path, option, dedupe) => {
+    `adaptrace link ${W} ((?:--(?:add|dedupe|remove) ${PART} )+)--by <you> --bundle ${ROOT}`,
+    (path, options) => {
       // The tool takes a dependency as { key, to }.
-      const entry = unquote(dedupe);
-      const at = entry.indexOf("=");
-      const key = JSON.stringify(entry.slice(0, at));
-      const to = JSON.stringify(entry.slice(at + 1));
-      return `propose_link with path: ${quoted(path)}, ${option}: [{ key: ${key}, to: ${to} }] and by`;
+      const given = valuesOf(options).map(([option, value]) => {
+        const at = value.indexOf("=");
+        const key = JSON.stringify(value.slice(0, at));
+        const to = JSON.stringify(value.slice(at + 1));
+        return `${option}: [{ key: ${key}, to: ${to} }]`;
+      });
+      return `propose_link with path: ${quoted(path)}, ${given.join(", ")} and by`;
+    },
+  ],
+  [
+    `adaptrace review ${W} ((?:--ack ${PART} )*)(--files )?--by <you> --bundle ${ROOT}`,
+    (path, acks, files) => {
+      const ack = valuesOf(acks).map(([, value]) => JSON.stringify(value));
+      return `propose_review with path: ${quoted(path)}${
+        ack.length > 0 ? `, ack: [${ack.join(", ")}]` : ""
+      }${files ? ", files: true" : ""} and by`;
     },
   ],
 ];
@@ -177,6 +198,8 @@ const TEXT_KEYS = new Set([
 ]);
 const DOCUMENT_KEYS = new Set([
   "frontmatter",
+  // With the reason a person gave.
+  "revoked",
   "kept",
   "fields",
   "content",

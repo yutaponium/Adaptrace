@@ -120,6 +120,32 @@ test("a finalized document: the commands told replace it with the draft", async 
   }
 });
 
+test("a draft that amends it is told to take that out as well", async () => {
+  const old = { ...record, ...fin() };
+  const amending = {
+    ...record,
+    ...fin({ amends: "/d/old.md" }),
+    amends: "/d/old.md",
+  };
+  for (const [amends, more] of [
+    ["/d/old.md", {}],
+    ["/d/old.md", { supersedes: "/d/old.md" }],
+    ["/d/mid.md", {}],
+  ] as const) {
+    const dir = await bundleOf({
+      "d/old.md": old,
+      "d/mid.md": amending,
+      "d/new.md": { ...record, amends, ...more },
+    });
+    const { command } = await refused(dir);
+    expect(command).toContain(`--remove amends=${amends}`);
+    await runs(command ?? "");
+    await runs(decided((await refused(dir)).command ?? ""));
+    expect(await phaseIn(dir, "d/old.md")).toBe("superseded");
+    expect(await phaseIn(dir, "d/new.md")).toBe("fixed");
+  }
+});
+
 test("a finalized document and no draft to replace it: how to make one is told", async () => {
   for (const other of [{ ...record, ...fin() }, item]) {
     const dir = await bundleOf({

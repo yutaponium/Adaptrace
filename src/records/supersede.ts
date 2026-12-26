@@ -52,12 +52,33 @@ function byFinalize(
   const named =
     concept !== undefined &&
     targetsOf(bundle, concept, "supersedes").includes(old);
-  if (named && judge(lc, path, "finalize").verdict !== "refused") {
+  // What it amends would be retired with `old`, and it with that.
+  const [amends] =
+    concept === undefined ? [] : targetsOf(bundle, concept, "amends");
+  const chain = new Set<string>();
+  for (let at = amends; at !== undefined && !chain.has(at); ) {
+    chain.add(at);
+    at = lc.facts.get(at)?.amends ?? undefined;
+  }
+  const remove =
+    amends !== undefined && chain.has(old)
+      ? [`--remove ${word(`amends=${pathTo(amends)}`)}`]
+      : [];
+  if (
+    named &&
+    remove.length === 0 &&
+    judge(lc, path, "finalize").verdict !== "refused"
+  ) {
     return { command: finalize, how: `${path} names it, so run ${finalize}` };
   }
   const add = judge(lc, path, "link-add", { key: "supersedes", target: old });
-  if (!named && add.verdict !== "refused") {
-    const link = `adaptrace link ${word(path)} --add ${word(`supersedes=${pathTo(old)}`)} --by <you> --bundle ${word(bundle.root)}`;
+  if (named ? remove.length > 0 : add.verdict !== "refused") {
+    const link = [
+      `adaptrace link ${word(path)}`,
+      ...(named ? [] : [`--add ${word(`supersedes=${pathTo(old)}`)}`]),
+      ...remove,
+      `--by <you> --bundle ${word(bundle.root)}`,
+    ].join(" ");
     return { command: link, how: `run ${link}, then ${finalize}` };
   }
   const type = String(bundle.concepts.get(old)?.frontmatter.type);

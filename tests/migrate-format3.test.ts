@@ -982,6 +982,24 @@ describe("documents of format 2 that depend on each other, in a bundle of format
     expect(left.some((c) => c.command?.includes("finalize"))).toBe(false);
   });
 
+  test("one that names a cancelled draft of format 3 is told to reopen it first", async () => {
+    const dir = await merged3();
+    const old = doc("Decision", `status: deprecated\ngenerated: ${at("01")}`);
+    put(dir, "d/old.md", baselined(old, "d/old.md", V2));
+    const lines = `state: accepted\nsupersedes: /d/old.md\ngenerated: ${at("02")}`;
+    put(dir, "d/new.md", hashed(doc("Decision", lines), "d/new.md"));
+    const commands = async () =>
+      (await plan(dir)).refused
+        .filter((r) => r.path === "d/new.md")
+        .flatMap((r) => r.choices.map((c) => c.command ?? ""))
+        .filter((c) => /^adaptrace (set|finalize) /.test(c));
+    const [reopen, ...others] = await commands();
+    expect(reopen).toContain("--unset status");
+    expect(others).toEqual([]);
+    await runs(reopen ?? "");
+    expect((await commands())[0]).toStartWith("adaptrace finalize d/old.md ");
+  });
+
   async function merged3(): Promise<string> {
     const dir = copy("ok");
     write(dir, await plan(dir));
