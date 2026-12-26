@@ -42,9 +42,9 @@ export function refuseSupersede(bundle: Bundle, oldPath: string): Failure {
   const type = String(bundle.concepts.get(oldPath)?.frontmatter.type);
   const by = `--by <you> --bundle ${word(bundle.root)}`;
   const link = `adaptrace link <draft> --add ${linkOption(bundle, "supersedes", oldPath)} ${by}`;
-  const made = `adaptrace new <path> --type ${word(type)} --title <title> --set ${word(`supersedes=${pathTo(oldPath)}`)} ${by}`;
+  const made = `adaptrace new <path> --type ${word(type)} --title <title> --set ${word(`supersedes=${pathTo(oldPath)}`)} --body-file <file> ${by}`;
   return {
     ...why("phase-not-allowed", oldPath, null),
-    error: `${oldPath}: supersede no longer replaces a document; it is replaced when a draft that names it in supersedes is finalized: name it in a draft with ${link}, or make one with ${made}, then finalize the draft with adaptrace finalize, which shows first what that does. ${RENAME}`,
+    error: `${oldPath}: supersede no longer replaces a document; it is replaced when a draft that names it in supersedes is finalized: name it in a draft with ${link}, or make one with ${made}, then, once its text says what is to hold from now on, as it cannot change after, finalize the draft with adaptrace finalize, which shows first what that does. ${RENAME}`,
   };
 }

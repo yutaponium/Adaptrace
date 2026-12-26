@@ -1,7 +1,14 @@
 // supersede is refused in format 3 (FR-029): a document replaces another when
 // its supersedes is finalized (ADR-134). What it tells to do instead does it.
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
-import { cp, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import {
+  cp,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { run } from "../src/cli";
@@ -113,23 +120,26 @@ test("a finalized document: the two ways told replace it", async () => {
     const drafted = await bundleOf({ ...docs, "d/new.md": { type } });
     const { message, command } = await refused(drafted, old);
     expect(command).toBeNull();
-    expect(message).toContain(
-      "then finalize the draft with adaptrace finalize",
-    );
+    expect(message).toContain("finalize the draft with adaptrace finalize");
     expect(message).toContain("To change only its name");
     const link = /in a draft with (.*?), or make/.exec(message)?.[1] ?? "";
     await runs(link.replace("<draft>", "d/new.md"));
     await finalize(drafted, type);
     expect(await phaseIn(drafted, old)).toBe("superseded");
 
+    const body = join(drafted, "body.txt");
+    await writeFile(body, "# New\n\nWhat holds now.\n");
     const alone = await bundleOf({ ...docs, "d/other.md": item });
-    const made = /or make one with (.*?), then finalize/.exec(message)?.[1];
+    const made = /or make one with (.*?), then, once its text/.exec(
+      message,
+    )?.[1];
     expect(made).toContain(`--set supersedes=/${named} `);
     await runs(
       (made ?? "")
         .replace("<path>", "d/new.md")
         .replace("<title>", "New")
-        .replace(drafted, alone),
+        .replace("<file>", body)
+        .replace(`--bundle ${drafted}`, `--bundle ${alone}`),
     );
     await finalize(alone, type);
     expect(await phaseIn(alone, old)).toBe("superseded");
