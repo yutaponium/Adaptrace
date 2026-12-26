@@ -771,7 +771,7 @@ const competings = new WeakMap<Lifecycle, readonly Competing[]>();
 export function competingOf(lc: Lifecycle): readonly Competing[] {
   const known =
     competings.get(lc) ??
-    competingIn(lc).filter(
+    competingAmong(lc, "ends").filter(
       (c) => c.kind !== "replaced-twice" || !isSettled(lc, c.candidates),
     );
   competings.set(lc, known);
@@ -811,25 +811,31 @@ function isSettled(lc: Lifecycle, candidates: readonly string[]): boolean {
 // Those that are settled as well, which compete again once what settled them
 // is revoked.
 export function competingIn(lc: Lifecycle): Competing[] {
+  return competingAmong(lc, "all");
+}
+// Of one that was revoked, one a person cancelled leaves nothing in effect
+// beside what the revoke brought back, but for what replaced it since: at the
+// `ends`, or anywhere on the way (`all`), where a revoke may bring it back.
+function competingAmong(lc: Lifecycle, where: "ends" | "all"): Competing[] {
+  const live = (p: string) => !lc.facts.get(p)?.cancelled;
   return [...lc.replacers]
     .sort(([a], [b]) => (a < b ? -1 : 1))
     .flatMap(([of, by]): Competing[] => {
       const revoked = lc.facts.get(of)?.revoked === true;
-      const live = (p: string) => !lc.facts.get(p)?.cancelled;
-      const replacers = [...by].sort();
-      // Of one that was revoked, one a person cancelled leaves nothing in
-      // effect beside what the revoke brought back, but for what replaced it.
-      const twice = replacers.filter(
-        (r) =>
-          !revoked || live(r) || [...replacementsOf(lc, [r]).ends].some(live),
-      );
-      const left = revoked ? replacers.filter(live) : [];
+      const candidates = [...by]
+        .filter(
+          (r) =>
+            !revoked ||
+            live(r) ||
+            [...replacementsOf(lc, [r])[where]].some(live),
+        )
+        .sort();
       return [
-        ...(twice.length > 1
-          ? [{ kind: "replaced-twice" as const, of, candidates: twice }]
+        ...(candidates.length > 1
+          ? [{ kind: "replaced-twice" as const, of, candidates }]
           : []),
-        ...(left.length > 0
-          ? [{ kind: "replaces-revoked" as const, of, candidates: left }]
+        ...(revoked && candidates.length > 0
+          ? [{ kind: "replaces-revoked" as const, of, candidates }]
           : []),
       ];
     });

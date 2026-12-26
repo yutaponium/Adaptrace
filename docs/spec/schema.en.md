@@ -954,7 +954,7 @@ When people replace the same document apart from each other and a merge brings i
 | `replaced-twice` | Two or more documents replaced one. It is settled once the replacements all go through one document, however they are followed |
 | `replaces-revoked` | Another document replaced one that was revoked |
 
-- When the one they are about was revoked, those cancelled do not count: they have no effect. For `replaced-twice`, one that a document in effect replaced counts all the same
+- When the one they are about was revoked, those cancelled do not count: they have no effect. One that a document in effect replaced since counts all the same
 - `validate` tells one `competing-decisions` for each kind, on the document they are about
 - They can be settled with one `revoke` at a time: a write that adds no candidate does not count those left as a new error
 - `show` has the same `competing` for any of the documents. The candidates are by path
