@@ -288,7 +288,9 @@ adaptrace new decisions/auth-provider-y --type Decision --title "Switch the auth
   --set supersedes=/decisions/auth-provider.md --by human:sato --write
 ```
 
-**The replacement takes effect when the new Decision is finalized.** To finalize is to fix the content of a document that is not rewritten. Run it without `--write` first, and check the result.
+**The replacement takes effect when the new Decision is finalized.** To finalize is to fix the content of a document that is not rewritten. The body cannot change after that, so first write what was decided and why. Create the document with `--body-file <file with the body>` on `new`, or write the body afterwards and record it with `adaptrace stamp decisions/auth-provider-y --by human:sato --write`.
+
+Then finalize it. Run it without `--write` first, and check the result.
 
 ```bash
 adaptrace finalize decisions/auth-provider-y --decision-state accepted --by human:sato \

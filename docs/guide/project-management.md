@@ -286,7 +286,11 @@ adaptrace new decisions/auth-provider-y --type Decision --title "認証基盤を
   --set supersedes=/decisions/auth-provider.md --by human:sato --write
 ```
 
-**置き換えの効力は、新しいDecisionを確定したときに生じます。** 確定とは、書き換えない文書の内容を固定することです。まず `--write` を付けずに実行し、結果を確認します。
+**置き換えの効力は、新しいDecisionを確定したときに生じます。** 確定とは、書き換えない文書の内容を固定することです。
+
+確定した後は、本文を変えられません。先に、決めたことと理由を本文に書きます。`new` に `--body-file <本文のファイル>` を付けて作るか、作った後に本文を書いて `adaptrace stamp decisions/auth-provider-y --by human:sato --write` で記録します。
+
+本文を書いたら確定します。まず `--write` を付けずに実行し、結果を確認します。
 
 ```bash
 adaptrace finalize decisions/auth-provider-y --decision-state accepted --by human:sato \

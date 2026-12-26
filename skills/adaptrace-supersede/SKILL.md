@@ -174,7 +174,7 @@ adaptrace new decisions/adr-0013-session-db.md --type Decision --title 'ADR-0013
 
 ここでは文書を変えない。確定した後に、手順4の3で書く。
 
-1. 古い判断に依存する文書を、`adaptrace graph --format json` の `edges` で調べる。`to` が次のどちらかで、`kind` が `depends_on`、`derived_from`、`satisfies`、`blocks` の辺をすべて集め、廃止した文書を除く。1つの文書に複数の辺があることもある。`kind` が `changes` の変更要求は、扱いを人が決めるので、報告だけにする
+1. 古い判断に依存する文書を、`adaptrace graph --format json` の `edges` で調べる。`to` が次のどちらかで、`kind` が `depends_on`、`derived_from`、`satisfies`、`blocks` の辺をすべて集める。見つかった文書の段階を `adaptrace show` で確認し、`retired` の文書を除く。`graph` の `status` では、取り消した文書などが廃止と分からない。1つの文書に複数の辺があることもある。`kind` が `changes` の変更要求は、扱いを人が決めるので、報告だけにする
    - 古い判断
    - 古い判断が前に置き換えた判断。`from` が古い判断で `kind` が `supersedes` の辺をたどり、なくなるまで繰り返す。前の判断を指したままの文書も、古い判断に依存すると扱われるためである
 2. 1のほかに影響を受ける文書は、`adaptrace impact <古い判断> --format json` で調べ、一覧にして利用者に示す。新しい判断と、ほかの改定の文書は除く。確定の影響が及ぶ範囲を知るための一覧である。このskillでは分類せず、扱いも尋ねない。見直しが要る文書は、すべて書いた後に、手順5で `stale` の出力から報告する
@@ -204,7 +204,7 @@ adaptrace new decisions/adr-0013-session-db.md --type Decision --title 'ADR-0013
    ```
 
 3. 確定した後に、手順3で「中止する」「外す」と決めた文書を変える。どちらも差分を示し、承認を得てから `--write` を付ける。確定の承認を得るときに、これらのプレビューも一緒に示し、1回で承認を得てもよい
-   - 中止する：`adaptrace set <文書> --set 'status=deprecated' --by human:<ID>`。`work_state` と依存関係は変えない。作業の目的が記録として残るためである
+   - 中止する：`adaptrace set <文書> --set 'status=deprecated' --by human:<ID>`。`work_state` と依存関係は変えない。作業の目的が記録として残るためである。確定した判断などを中止すると、それを改めた文書（`adaptrace show` の `amended by`）も一緒に廃止になる。`set` のプレビューには出ないので、中止する前に確認して伝える
    - 外す：`adaptrace link <文書> --remove <キー>=<判断> --by human:<ID>`。手順3の1で集めた、その文書の辺をすべて、1回の `link` で外す（「共通の書き方」の「依存関係を変えるとき」）
 4. 「見直す」「そのまま」と決めた文書は、このskillでは変えない。手順5で報告し、skill `adaptrace-review` を案内する
 
@@ -230,7 +230,7 @@ adaptrace new decisions/adr-0013-session-db.md --type Decision --title 'ADR-0013
 誤って確定した判断を、確定する前の状態に戻す手順。取り消した判断は、記録として残る。下書きには戻せない。
 
 1. 取り消す判断を特定し、`adaptrace show <判断>` で内容と段階を示す。`revoke` が `refused` なら、`show` が示す理由と、先に行うことを利用者に伝える。別の判断を先に取り消す必要があれば、その判断を取り消してよいかを、改めて尋ねる
-2. 取り消しでよいかを確認する。確定したときは正しく、その後に判断が変わったのなら、取り消さずに、置き換えるか一部を改める（手順1）。もう要らなくなっただけなら、`adaptrace set <判断> --set status=deprecated --by human:<ID>` で中止する。中止では、置き換えた古い判断は有効に戻らない
+2. 取り消しでよいかを確認する。確定したときは正しく、その後に判断が変わったのなら、取り消さずに、置き換えるか一部を改める（手順1）。もう要らなくなっただけなら、`adaptrace set <判断> --set status=deprecated --by human:<ID>` で中止する。中止では、置き換えた古い判断は有効に戻らない。その判断を改めた文書（`adaptrace show` の `amended by`）があれば、一緒に廃止になることも伝える
 3. 取り消す理由を利用者に尋ねる。推測で書かない
 4. `adaptrace revoke <判断> --reason '<理由>' --by human:<ID>` を、`--write` を付けずに実行する。有効に戻る文書（`restores`）、見直しの対象になる文書（`to review`）、取り消す判断を指したまま残る文書（`named by`）、確認すること（`confirm`）など、差分の前に出た行をすべて文で示す。承認を得てから `--write` を付ける
 5. 有効に戻った古い判断を、中止したままにすると利用者が言ったら、`confirm` が示すコマンドの差分を示し、承認を得てから書く

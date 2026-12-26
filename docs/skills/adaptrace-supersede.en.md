@@ -179,7 +179,7 @@ adaptrace new decisions/adr-0013-session-db.md --type Decision --title 'ADR-0013
 
 Do not change the documents here. They are written in 3 of step 4, after the decision is finalized.
 
-1. Look up the documents that depend on the old decision in `edges` of `adaptrace graph --format json`. Collect every edge whose `kind` is `depends_on`, `derived_from`, `satisfies` or `blocks` and whose `to` is one of these, leaving out retired documents. A document may have several edges. People decide on a change request whose `kind` is `changes`, so only report it
+1. Look up the documents that depend on the old decision in `edges` of `adaptrace graph --format json`. Collect every edge whose `kind` is `depends_on`, `derived_from`, `satisfies` or `blocks` and whose `to` is one of these. Check the phase of each document found with `adaptrace show`, and leave out those that are `retired`: the `status` in `graph` does not tell a revoked document, for example. A document may have several edges. People decide on a change request whose `kind` is `changes`, so only report it
    - The old decision
    - The decisions the old one replaced earlier: follow the edges whose `from` is the old decision and whose `kind` is `supersedes`, until there are no more. A document that still points to an earlier decision is taken to depend on the old one too
 2. Look up the other documents it affects with `adaptrace impact <old decision> --format json`, and show them to the user as a list, leaving out the new decision and the other documents that amend the old one. The list shows how far finalizing reaches. This skill does not sort them or ask how to handle them. The documents that need a review are reported in step 5 from `stale`, after everything is written
@@ -209,7 +209,7 @@ Do not change the documents here. They are written in 3 of step 4, after the dec
    ```
 
 3. After it is finalized, change the documents to "stop" or "remove" from step 3. For both, show the diff and add `--write` after approval. You may show these previews together with the approval to finalize, and get approval once
-   - Stop: `adaptrace set <document> --set 'status=deprecated' --by human:<ID>`. Do not change `work_state` or the dependencies, which record what the work was for
+   - Stop: `adaptrace set <document> --set 'status=deprecated' --by human:<ID>`. Do not change `work_state` or the dependencies, which record what the work was for. Stopping a finalized document, such as a decision, also retires the documents that amend it (`amended by` of `adaptrace show`). The preview of `set` does not show them, so check and tell the user before stopping it
    - Remove: `adaptrace link <document> --remove <key>=<decision> --by human:<ID>`, with every edge of that document collected in 1 of step 3 removed in one `link` ("When you change dependencies" in "Shared conventions")
 4. This skill does not change the documents to "review" or "leave". Report them in step 5, and guide the user to the skill `adaptrace-review`
 
@@ -235,7 +235,7 @@ If the user gives up the change before the decision is finalized, the new decisi
 The steps to put things back as they were before a decision was finalized by mistake. The revoked decision remains as a record. It cannot be made a draft again.
 
 1. Identify the decision to take back, and show its content and phase with `adaptrace show <decision>`. If `revoke` is `refused`, tell the user the reason and what to do first, as `show` gives them. If another decision has to be revoked first, ask separately whether that one may be revoked
-2. Make sure that taking it back is right. If finalizing it was right at the time and the decision changed afterwards, do not revoke it; replace it or amend a part (step 1). If it is only no longer needed, cancel it with `adaptrace set <decision> --set status=deprecated --by human:<ID>`. Cancelling does not bring the old decision it replaced back into effect
+2. Make sure that taking it back is right. If finalizing it was right at the time and the decision changed afterwards, do not revoke it; replace it or amend a part (step 1). If it is only no longer needed, cancel it with `adaptrace set <decision> --set status=deprecated --by human:<ID>`. Cancelling does not bring the old decision it replaced back into effect. If documents amend the decision (`amended by` of `adaptrace show`), tell the user that they are retired with it
 3. Ask the user for the reason. Do not write it by guessing
 4. Run `adaptrace revoke <decision> --reason '<reason>' --by human:<ID>` without `--write`. Tell in sentences the documents in effect again (`restores`), those that come up for review (`to review`), those that still point to the revoked decision (`named by`), what to confirm (`confirm`), and every other line shown before the diff. Add `--write` after approval
 5. If the user says that an old decision in effect again is to stay cancelled, show the diff of the command `confirm` gives, get approval, and write it
