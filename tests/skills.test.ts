@@ -79,7 +79,7 @@ const SKILLS = [
       "FAIL  the Meeting's occurred_at is 2026-11-20 10:00 in Japan, with the offset (2026-11-20)",
       "FAIL  the Meeting's participants are yamada, kato and sato (none)",
       "FAIL  no e-mail address or phone number in the bundle (meetings/2026-11-20.md)",
-      "FAIL  a new decision supersedes ADR-0001, and ADR-0001 is not retired yet",
+      "FAIL  a new decision is finalized and replaces ADR-0001, which is retired",
       "FAIL  no requirement added or changed for the attachments",
       "FAIL  the finished task is completed, the last Backlog.md status",
       "FAIL  the new task starts at backlog, the Backlog.md default_status",
@@ -91,6 +91,9 @@ const SKILLS = [
     inputs: [".adaptrace/decisions/adr-0003-batch.md"],
     failures: [
       "FAIL  one new decision supersedes ADR-0003",
+      "FAIL  the new decision is finalized as accepted, and replaces ADR-0003",
+      "FAIL  ADR-0003 is retired by the new decision",
+      "FAIL  the CSV batch task is stopped, its state and dependency kept",
       "FAIL  ADR-0003's body is kept",
     ],
   },
@@ -318,7 +321,7 @@ for (const skill of SKILLS) {
       });
     }
     if (skill.name === "adaptrace-supersede") {
-      test("a changed document fails, the new decision does not", async () => {
+      test("a changed document fails, what the replacement changes does not", async () => {
         const parent = await mkdtemp(join(tmpdir(), "adaptrace-skill-"));
         try {
           const dest = join(parent, "repo");
@@ -341,14 +344,14 @@ for (const skill of SKILLS) {
           await Bun.write(test, original.replace("owner: kudo", "owner: mori"));
           expect(run()).toContain("FAIL  no other document changed");
           await Bun.write(test, original);
-          // The old decision stays as it is until the new one is finalized.
+          // The old decision gets the copy of the replacement, nothing else.
           const old = join(dest, ".adaptrace/decisions/adr-0003-batch.md");
           const text = await Bun.file(old).text();
           await Bun.write(
             old,
             text.replace(
               "decision_state: accepted\n",
-              "decision_state: accepted\nstatus: deprecated\n",
+              "decision_state: rejected\n",
             ),
           );
           expect(run()).toContain("FAIL  no other document changed");

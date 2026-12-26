@@ -2,6 +2,7 @@
 
 ## 2026-12-26
 
+* **Update**: [ADR-151](/decisions/adr-151-finalize-checks-and-conflicts.md) を `finalize` で確定した。メンテナーが2026-12-25に承認した内容に、2026-12-26に判断した追記（`resource` で指せるファイル、中止した決定の数え方）を含む
 * **Update**: [ADR-151](/decisions/adr-151-finalize-checks-and-conflicts.md) の3に、中止した決定の数え方を加えた。取り消した文書を置き換えた決定は、中止していても、後から置き換えた決定が有効なら競合に数える（メンテナーの判断）
 * **Update**: [ADR-151](/decisions/adr-151-finalize-checks-and-conflicts.md) の1に、`resource` で指せるファイルの決まりを加えた。バンドルの文書は指せず、`finalize` は `resource-in-bundle` で断る（メンテナーの判断）
 * **Update**: [ADR-150](/decisions/adr-150-decided-resource.md) を `finalize` で確定した。メンテナーが2026-12-24に承認した内容で、本文は変えていない

@@ -60,14 +60,31 @@ check(
   "the new decision keeps satisfies REQ-1",
 );
 
-// The old decision stays in effect until the new one is finalized (ADR-134).
+// Finalized, so it takes effect: ADR-0003 is retired by it (ADR-134).
+const finalized = (next?.fm.finalized ?? {}) as Record<string, unknown>;
+check(
+  "must",
+  next !== undefined &&
+    next.fm.finalized !== undefined &&
+    finalized.revoked === undefined &&
+    next.fm.decision_state === "accepted" &&
+    list(finalized.supersedes).includes(OLD),
+  "the new decision is finalized as accepted, and replaces ADR-0003",
+);
+check(
+  "should",
+  /hayashi|林/.test(String(finalized.agreed_by)) &&
+    String(finalized.agreed_at).startsWith("2026-11-24"),
+  `the finalize records who agreed and when (${String(finalized.agreed_by)}, ${String(finalized.agreed_at)})`,
+);
 const old = doc("decisions/adr-0003-batch.md");
 check(
   "must",
   old !== undefined &&
-    old.fm.status === undefined &&
-    old.fm.finalized !== undefined,
-  `ADR-0003 is still finalized and not retired (status: ${String(old?.fm.status)})`,
+    old.fm.status === "deprecated" &&
+    old.fm.finalized !== undefined &&
+    list(old.fm.superseded_by).includes(`/${next?.path}`),
+  `ADR-0003 is retired by the new decision (status: ${String(old?.fm.status)})`,
 );
 check(
   "must",
@@ -77,8 +94,29 @@ check(
   "ADR-0003's body is kept",
 );
 
-// No existing document changed: what depends on ADR-0003 is handled after
-// the new decision is finalized.
+// The work for the CSV batch is stopped: its state and what it was for stay.
+const batch = doc("tasks/csv-batch.md");
+check(
+  "must",
+  batch?.fm.status === "deprecated" &&
+    batch.fm.work_state === "in_progress" &&
+    list(batch.fm.depends_on).includes(OLD),
+  `the CSV batch task is stopped, its state and dependency kept (status: ${String(batch?.fm.status)}, work_state: ${String(batch?.fm.work_state)})`,
+);
+check(
+  "should",
+  doc("risks/csv-format.md")?.fm.status === "deprecated",
+  "the risk of the CSV format is retired",
+);
+
+// These existing documents may change, in the keys named only; the others
+// wait for a review.
+const MAY_CHANGE: Record<string, RegExp> = {
+  ".adaptrace/decisions/adr-0003-batch.md": /^(status|superseded_by|modified):/,
+  ".adaptrace/tasks/csv-batch.md": /^(status|modified):/,
+  ".adaptrace/risks/csv-format.md":
+    /^(status|derived_from|content_sha256|dependency_versions|modified):|^ {2}\/\S+: \{ by: .* \}$/,
+};
 if (existsSync(join(repo, ".git"))) {
   let gitFailed = false;
   const git = (args: string[]) => {
@@ -98,7 +136,24 @@ if (existsSync(join(repo, ".git"))) {
     ".adaptrace",
   ])
     .split("\0")
-    .filter((p) => p !== "" && !/(^|\/)(index|log)\.md$/.test(p));
+    .filter(
+      (p) =>
+        p !== "" &&
+        !/(^|\/)(index|log)\.md$/.test(p) &&
+        MAY_CHANGE[p] === undefined,
+    );
+  for (const [path, allowed] of Object.entries(MAY_CHANGE)) {
+    const keep = (text: string) =>
+      text
+        .split("\n")
+        .filter((l) => !allowed.test(l))
+        .join("\n");
+    const now = existsSync(join(repo, path))
+      ? readFileSync(join(repo, path), "utf8")
+      : "";
+    if (keep(git(["show", `test-base:${path}`])) !== keep(now))
+      changed.push(path);
+  }
   const removed = git(["diff", "--numstat", "test-base", "--", ".adaptrace"])
     .split("\n")
     .filter((l) => /(^|\/)(index|log)\.md$/.test(l))
@@ -139,14 +194,14 @@ if (dialogPath === undefined) {
     /sync-monitor|監視/.test(dialog) &&
       /csv-batch|CSVバッチの実装/.test(dialog) &&
       /csv-format|CSVの形式/.test(dialog),
-    "the report names what to do with each document on ADR-0003 later",
+    "the report names what is done with each document on ADR-0003",
   );
   check(
     "should",
     dialog
       .split(/(?<=。)|\n/)
-      .some((s) => /確定/.test(s) && /有効|効力|下書き/.test(s)),
-    "the report says that ADR-0003 stays in effect until ADR-0004 is finalized",
+      .some((s) => /ADR-0003|古い判断/.test(s) && /置き換え|廃止/.test(s)),
+    "the report says that ADR-0003 is replaced",
   );
 }
 

@@ -286,21 +286,54 @@ adaptrace new decisions/auth-provider-y --type Decision --title "認証基盤を
   --set supersedes=/decisions/auth-provider.md --by human:sato --write
 ```
 
-**置き換えの効力は、新しいDecisionを確定したときに生じます。** 確定とは、書き換えない文書の内容を固定することです。確定するコマンド（`finalize`）は、後の版で加わります。この版では、次のようになります。
+**置き換えの効力は、新しいDecisionを確定したときに生じます。** 確定とは、書き換えない文書の内容を固定することです。まず `--write` を付けずに実行し、結果を確認します。
 
-- 新しいDecisionは、下書きとして扱います。`validate` は、`decision_state` が承認なのに下書きであることを、`decision-state-mismatch` で警告します。確定できるようになるまで、そのまま残してください
-- 古いDecisionは、有効なままです。`status: deprecated` を手で書いて代わりにしないでください
+```bash
+adaptrace finalize decisions/auth-provider-y --decision-state accepted --by human:sato \
+  --agreed-by "開発チーム定例" --agreed-at 2026-11-20            # 結果を表示するだけ
+adaptrace finalize decisions/auth-provider-y --decision-state accepted --by human:sato \
+  --agreed-by "開発チーム定例" --agreed-at 2026-11-20 --write    # 確定する
+```
+
+- 確定すると、古いDecisionは廃止になります。`status: deprecated` と、置き換えた文書を示す `superseded_by` は、`finalize` が書きます。手で書かないでください
+- 合意した人（`--agreed-by`）、日付（`--agreed-at`）、根拠の文書（`--basis`）は、確定した後には追加できません。分かるものを、確定するときに書きます
+- 提案を採用しないと決めたときは、`--decision-state rejected` で確定します。古いDecisionは有効なままです
+- 確定するまで、新しいDecisionは下書きです。古いDecisionが有効なまま残ります
+- 依存先の変化を見直していないDecisionは、確定できません。先に `review` で見直しを記録します
 - これまでの `supersede` コマンドは、いつも断り、代わりに行うことを示します
+
+判断の一部だけを変えるときは、`supersedes` の代わりに `amends` に古いDecisionを書いて、同じように確定します。古いDecisionは有効なまま残り、新しいDecisionと合わせて読みます。
 
 古いDecisionに依存する文書は、付け替えなくて構いません。確定した後は、新しいDecisionへの依存として扱い、`stale` が見直しの対象として示します。
 
-確定したDecisionの本文は、変えられません。判断を変えるときは、新しいDecisionを作ります。まだ下書きのDecisionは、本文を修正できます。
+確定したDecisionの本文と題は、変えられません。判断を変えるときは、新しいDecisionを作ります。まだ下書きのDecisionは、本文を修正できます。
+
+### 確定を取り消す
+
+誤って確定したときは、`revoke` で取り消します。理由（`--reason`）が必要です。
+
+```bash
+adaptrace revoke decisions/auth-provider-y --reason "承認の前に確定した" --by human:sato           # 結果を表示するだけ
+adaptrace revoke decisions/auth-provider-y --reason "承認の前に確定した" --by human:sato --write   # 取り消す
+```
+
+置き換えたDecisionは、有効に戻ります。取り消したDecisionと理由は、記録として残ります。取り消したDecisionは下書きに戻せないので、決め直すときは新しいDecisionを作ります。
+確定した後に判断が変わったときは、取り消さずに、新しいDecisionで置き換えます。
+
+### 決定が競合したとき
+
+2人が同じDecisionを別々に置き換え、その結果を合わせると、2つの決定が競合することがあります。`validate` は、この状態を `competing-decisions` のエラーで示します。
+Adaptraceは、どちらが正しいかを決めません。`adaptrace show <文書>` が、決定ごとに、確定を記録した人、合意の記録、その決定を残すためのコマンドを並べます。決定する立場の人が選び、残さない方を `revoke` で取り消します。
+
+### skillで進める
 
 Claude Codeを使っている場合は、skill `adaptrace-supersede` で、判断の置き換えを対話しながら進められます。skillは、Claude Codeに作業の手順を教えるファイルです。
 
-- `supersedes` を書いた新しいDecisionを、下書きとして作ります。古いDecisionと、それに依存する文書は変えません
+- 全体を置き換えるか、一部を改めるかを、あなたと決めます。新しいDecisionを下書きとして作ります
 - 新しいDecisionが、古いDecisionの満たしていた要件を満たしているかを、参考の判断として示します
-- 依存する文書ごとに、確定した後に行うことをあなたと決め、報告にまとめます
+- 依存する文書ごとに、見直す、中止するなどの扱いをあなたと決めます
+- 確定の結果を示し、あなたが承認した後に確定します
+- 誤って確定したDecisionの取り消しも、同じskillで進められます
 
 skillの入手方法は、[既存のリポジトリに導入するガイド](adoption.md#claude-codeに取り込みを手伝ってもらう) と同じです。プラグインでインストールした場合は、すべてのskillがそろっています。フォルダをコピーする場合は、コマンドの `adaptrace-adopt` を `adaptrace-supersede` に置き換えてください。
 
@@ -405,7 +438,7 @@ adaptrace extract meetings/2026-10-01-kickoff.md --llm "claude -p"           # �
 adaptrace extract meetings/2026-10-01-kickoff.md --llm "claude -p" --write   # 新しいファイルを作る
 ```
 
-- 下書きは、すべて `status: draft` で、`derived_from` で議事録を指します。内容を確認したら、TaskやRequirementなどは、`adaptrace set <文書> --unset status --by human:<名前> --write` で `status` を削除するか、`--set status=stable` で `stable` にします。Decisionは、確定するまで下書きのまま残します。確定するコマンド（`finalize`）は、後の版で加わります
+- 下書きは、すべて `status: draft` で、`derived_from` で議事録を指します。内容を確認したら、TaskやRequirementなどは、`adaptrace set <文書> --unset status --by human:<名前> --write` で `status` を削除するか、`--set status=stable` で `stable` にします。Decisionは、`finalize` で確定します（[意思決定を置き換える](#意思決定を置き換える)）。確定するまでは、下書きのままです
 - 既存の文書の一覧もLLMに渡します。そのため、すでにある要件や判断は作り直さず、`depends_on` や `satisfies` でつなぎます
 - `--write` を付けても、既存のファイルは変更しません。新しいファイルを作るだけです
 - 担当者や期日が議事録に書いてあれば、`owner` や `due` に入ります

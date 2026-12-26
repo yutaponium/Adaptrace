@@ -288,21 +288,54 @@ adaptrace new decisions/auth-provider-y --type Decision --title "Switch the auth
   --set supersedes=/decisions/auth-provider.md --by human:sato --write
 ```
 
-**The replacement takes effect when the new Decision is finalized.** To finalize is to fix the content of a document that is not rewritten. The command for it (`finalize`) comes in a later version. In this version:
+**The replacement takes effect when the new Decision is finalized.** To finalize is to fix the content of a document that is not rewritten. Run it without `--write` first, and check the result.
 
-- The new Decision is treated as a draft. `validate` warns with `decision-state-mismatch` that its `decision_state` says accepted while it is a draft. Leave it so until it can be finalized
-- The old Decision stays in effect. Do not write `status: deprecated` by hand instead
+```bash
+adaptrace finalize decisions/auth-provider-y --decision-state accepted --by human:sato \
+  --agreed-by "Development team meeting" --agreed-at 2026-11-20            # only shows the result
+adaptrace finalize decisions/auth-provider-y --decision-state accepted --by human:sato \
+  --agreed-by "Development team meeting" --agreed-at 2026-11-20 --write    # finalizes it
+```
+
+- Once it is finalized, the old Decision is retired. `finalize` writes its `status: deprecated`, and `superseded_by`, which names the document that replaced it. Do not write them by hand
+- Who agreed (`--agreed-by`), when (`--agreed-at`) and the document that shows it (`--basis`) cannot be added later. Give what you know when you finalize
+- When you decide not to take the proposal, finalize it with `--decision-state rejected`. The old Decision stays in effect
+- Until it is finalized, the new Decision is a draft, and the old one stays in effect
+- A Decision not reviewed against a change in its dependencies cannot be finalized. Record the review with `review` first
 - The earlier command `supersede` always refuses, and tells what to do instead
+
+To change only a part of a decision, name the old Decision in `amends` instead of `supersedes`, and finalize the new one in the same way. The old Decision stays in effect, and is read together with the new one.
 
 You need not relink the documents that depend on the old Decision. Once the new one is finalized, they are treated as depending on it, and `stale` shows them for review.
 
-The body of a finalized Decision cannot be changed. To change the decision, create a new Decision. A Decision that is still a draft can be edited.
+The body and the title of a finalized Decision cannot be changed. To change the decision, create a new Decision. A Decision that is still a draft can be edited.
+
+### Taking back a finalize
+
+When a Decision was finalized by mistake, take it back with `revoke`. A reason (`--reason`) is needed.
+
+```bash
+adaptrace revoke decisions/auth-provider-y --reason "Finalized before the approval" --by human:sato           # only shows the result
+adaptrace revoke decisions/auth-provider-y --reason "Finalized before the approval" --by human:sato --write   # takes it back
+```
+
+The Decision it replaced is in effect again. The revoked Decision and the reason remain as a record. A revoked Decision cannot be made a draft again, so create a new Decision to decide again.
+When the decision changed after it was finalized, do not revoke it; replace it with a new Decision.
+
+### When decisions compete
+
+When two people replace the same Decision separately and their results are put together, two decisions may compete. `validate` shows this as the error `competing-decisions`.
+Adaptrace does not decide which one is right. `adaptrace show <document>` lists, for each decision, who recorded the finalize, the record of the agreement, and the command that keeps it. A person in a position to decide chooses, and revokes the one not kept with `revoke`.
+
+### With a skill
 
 If you use Claude Code, the skill `adaptrace-supersede` lets you replace a decision in a conversation. A skill is a file that teaches Claude Code the steps of a task.
 
-- It creates the new Decision, with `supersedes`, as a draft. It does not change the old Decision or the documents that depend on it
+- It settles with you whether to replace the whole or amend a part, and creates the new Decision as a draft
 - It shows, as a judgement for reference, whether the new Decision satisfies the requirements the old one satisfied
-- For each dependent document, it decides with you what to do once the new Decision is finalized, and puts it in the report
+- For each dependent document, it decides with you how to handle it, such as reviewing or stopping it
+- It shows what finalizing does, and finalizes after you approve
+- It also takes back a Decision finalized by mistake
 
 You get the skill the same way as in [the guide to adopting Adaptrace in an existing repository](adoption.en.md#have-claude-code-help-you-bring-in-files). If you installed the plugin, you already have all the skills. If you copy the folder, replace `adaptrace-adopt` in the command with `adaptrace-supersede`.
 
@@ -407,7 +440,7 @@ adaptrace extract meetings/2026-10-01-kickoff.md --llm "claude -p"           # o
 adaptrace extract meetings/2026-10-01-kickoff.md --llm "claude -p" --write   # creates new files
 ```
 
-- Every draft has `status: draft` and points to the minutes with `derived_from`. After checking the content, in a Task, a Requirement and the like, remove `status` with `adaptrace set <document> --unset status --by human:<name> --write`, or set it to `stable` with `--set status=stable`. Leave a Decision a draft until it is finalized. The command that finalizes it (`finalize`) comes in a later version
+- Every draft has `status: draft` and points to the minutes with `derived_from`. After checking the content, in a Task, a Requirement and the like, remove `status` with `adaptrace set <document> --unset status --by human:<name> --write`, or set it to `stable` with `--set status=stable`. Finalize a Decision with `finalize` ([Replacing a decision](#replacing-a-decision)). Until then it stays a draft
 - The list of existing documents is also passed to the LLM. So it does not recreate existing requirements or decisions, and links to them with `depends_on` or `satisfies` instead
 - Even with `--write`, it does not change existing files. It only creates new ones
 - If the minutes name a person in charge or a due date, they go into `owner` or `due`

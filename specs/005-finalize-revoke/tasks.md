@@ -172,11 +172,11 @@ description: "確定と取り消しのタスク"
 
 ### skillとドキュメントのPRに含める
 
-- [ ] T050 [US6] `scripts/skills-shared/common.md`、`common.en.md`、`reference.md` と、`docs/skills/reference.en.md` を、確定と取り消しに合わせて変更し、`bun scripts/skills-shared.ts` ですべてのskillに書く。利用者が内容と結果を承認した後だけ確定することと、必要な機能の名前 `finalize`、`revoke` を含める（FR-032）
-- [ ] T051 [US6] `skills/adaptrace-supersede/SKILL.md` と `docs/skills/adaptrace-supersede.en.md` を書き直す。置き換えるか一部を改めるかの判断の基準、確定の内容の説明、取り消しの手順を書く。断られた理由ごとの対処の表は書かない（FR-031）
-- [ ] T052 [US6] `skills/adaptrace-minutes/SKILL.md`、`skills/adaptrace-record/SKILL.md`、`skills/adaptrace-migrate/SKILL.md` と、それぞれの `docs/skills/` の参考訳の固有の手順を、確定に合わせる。ほかのskillの固有の節に古い案内が残っていないことも確認する（FR-029、FR-032）
-- [ ] T053 [US6] `tests/skills/adaptrace-supersede/` の試験の一式を `format: 3` の確定に合わせ、`tests/skills/adaptrace-minutes/` の期待する結果も必要なら更新する。模擬のリポジトリは、確定した決定と依存元を含める
-- [ ] T054 [US6] 試験の案（R15）をメンテナーに示し、確認を得てから、`tests/skills/run.ts` で実行する。結果とSkill issuesへの対応をPRの本文に書く（ADR-042）
+- [X] T050 [US6] `scripts/skills-shared/common.md`、`common.en.md`、`reference.md` と、`docs/skills/reference.en.md` を、確定と取り消しに合わせて変更し、`bun scripts/skills-shared.ts` ですべてのskillに書く。利用者が内容と結果を承認した後だけ確定することと、必要な機能の名前 `finalize`、`revoke` を含める（FR-032）
+- [X] T051 [US6] `skills/adaptrace-supersede/SKILL.md` と `docs/skills/adaptrace-supersede.en.md` を書き直す。置き換えるか一部を改めるかの判断の基準、確定の内容の説明、取り消しの手順を書く。断られた理由ごとの対処の表は書かない（FR-031）
+- [X] T052 [US6] `skills/adaptrace-minutes/SKILL.md`、`skills/adaptrace-record/SKILL.md`、`skills/adaptrace-migrate/SKILL.md` と、それぞれの `docs/skills/` の参考訳の固有の手順を、確定に合わせる。ほかのskillの固有の節に古い案内が残っていないことも確認する（FR-029、FR-032）
+- [X] T053 [US6] `tests/skills/adaptrace-supersede/` の試験の一式を `format: 3` の確定に合わせ、`tests/skills/adaptrace-minutes/` の期待する結果も必要なら更新する。模擬のリポジトリは、確定した決定と依存元を含める
+- [X] T054 [US6] 試験の案（R15）をメンテナーに示し、確認を得てから、`tests/skills/run.ts` で実行する。結果とSkill issuesへの対応をPRの本文に書く（ADR-042）
 
 **Checkpoint**: skillとMCPから、同じ手順で置き換えられる
 
@@ -184,15 +184,15 @@ description: "確定と取り消しのタスク"
 
 ## Phase 9: Polish & Cross-Cutting Concerns
 
-- [ ] T055 `docs/spec/schema.md` と `docs/spec/schema.en.md` に、確定の記録、`validate` の表、断るときの出力、概念とコマンドの対応表、`features`、`--expect-sha256` の対象を書く。対応表の行に合わせて `tests/concepts.test.ts` も更新する。実装の各PRで、そのPRの範囲を書く（FR-033）
-- [ ] T056 `CHANGELOG.md` のUnreleasedに、新しいコマンド、`propose_supersede` の廃止、`stale` に示さなくなる指摘などを書く。実装の各PRで、そのPRの範囲を書く（FR-033）
+- [X] T055 `docs/spec/schema.md` と `docs/spec/schema.en.md` に、確定の記録、`validate` の表、断るときの出力、概念とコマンドの対応表、`features`、`--expect-sha256` の対象を書く。対応表の行に合わせて `tests/concepts.test.ts` も更新する。実装の各PRで、そのPRの範囲を書く（FR-033）
+- [X] T056 `CHANGELOG.md` のUnreleasedに、新しいコマンド、`propose_supersede` の廃止、`stale` に示さなくなる指摘などを書く。実装の各PRで、そのPRの範囲を書く（FR-033）
 - [X] T057 `tests/finalize.test.ts` と `tests/revoke.test.ts` に、1000件の文書のバンドルでプレビューが3秒以内に終わるテストを加える。`revoke` は取り消しのPRで加える（SC-008）
 - [X] T058 このリポジトリの `.adaptrace/decisions/` のADR-150を、メンテナーの承認を得てから `finalize` で確定する。`bun run validate:self` が、エラー0件、警告0件になることを確認する（FR-034、SC-009）
-- [ ] T059 [P] `docs/spec/lifecycle.en.md` を作り、`docs/spec/lifecycle.md` の確定と取り消しの節を、実装に合わせて更新する。互いにリンクする（FR-033）
-- [ ] T060 [P] `docs/guide/project-management.md`、`docs/guide/adoption.md`、`docs/guide/agents.md`、`README.md` と、それぞれの英語版、`AGENTS.md` を更新する。競合は「2人が別々に変更し、その結果を合わせたとき」と書く（FR-029、FR-033）
-- [ ] T061 `docs/STATUS.md` を更新する。中止と置き換えが重なった文書の表示を未確定事項から外し、`review --unchanged-by` と `set --add-source` を残る作業に書く
-- [ ] T062 `specs/005-finalize-revoke/quickstart.md` の手順をすべて実行する。`src/`、`skills/`、`docs/`、`README.md`、`AGENTS.md` に、確定が後の版で加わるという案内が残っていないことを確認する（SC-010）
-- [ ] T063 `.adaptrace/decisions/` のADR-151を、メンテナーの承認を得てから、承認として `finalize` で確定する。`bun run validate:self` が、エラー0件、警告0件のままであることを確認する（FR-034、SC-009、R14）
+- [X] T059 [P] `docs/spec/lifecycle.en.md` を作り、`docs/spec/lifecycle.md` の確定と取り消しの節を、実装に合わせて更新する。互いにリンクする（FR-033）
+- [X] T060 [P] `docs/guide/project-management.md`、`docs/guide/adoption.md`、`docs/guide/agents.md`、`README.md` と、それぞれの英語版、`AGENTS.md` を更新する。競合は「2人が別々に変更し、その結果を合わせたとき」と書く（FR-029、FR-033）
+- [X] T061 `docs/STATUS.md` を更新する。中止と置き換えが重なった文書の表示を未確定事項から外し、`review --unchanged-by` と `set --add-source` を残る作業に書く
+- [X] T062 `specs/005-finalize-revoke/quickstart.md` の手順をすべて実行する。`src/`、`skills/`、`docs/`、`README.md`、`AGENTS.md` に、確定が後の版で加わるという案内が残っていないことを確認する（SC-010）
+- [X] T063 `.adaptrace/decisions/` のADR-151を、メンテナーの承認を得てから、承認として `finalize` で確定する。`bun run validate:self` が、エラー0件、警告0件のままであることを確認する（FR-034、SC-009、R14）
 
 ---
 

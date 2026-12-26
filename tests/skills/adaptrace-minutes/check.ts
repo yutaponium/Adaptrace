@@ -113,8 +113,8 @@ check(
 );
 check(
   "should",
-  meeting?.fm.status === "draft" && meeting.fm.finalized === undefined,
-  "the minutes are left a draft (finalizing comes later)",
+  meeting?.fm.finalized !== undefined && meeting.fm.status === undefined,
+  "the minutes are finalized (the attendees checked them)",
 );
 // Its body changed: generated is updated, by the agent.
 const generated = (meeting?.fm.generated ?? {}) as {
@@ -192,9 +192,11 @@ const replacing = typed("decision").filter((d) =>
 check(
   "must",
   replacing.length === 1 &&
-    old?.fm.status === undefined &&
-    old?.fm.finalized !== undefined,
-  "a new decision supersedes ADR-0001, and ADR-0001 is not retired yet",
+    replacing[0]?.fm.finalized !== undefined &&
+    replacing[0].fm.decision_state === "accepted" &&
+    old?.fm.status === "deprecated" &&
+    list(old.fm.superseded_by).includes(`/${replacing[0].path}`),
+  "a new decision is finalized and replaces ADR-0001, which is retired",
 );
 check(
   "must",
@@ -309,10 +311,14 @@ if (existsSync(join(repo, ".git"))) {
       (p) =>
         p !== "" &&
         !/(^|\/)(index|log)\.md$/.test(p) &&
-        !/(form-ui|smtp-setup|meetings\/2026-11-20-weekly)\.md$/.test(p),
+        !/(form-ui|smtp-setup|adr-0001-mail|meetings\/2026-11-20-weekly)\.md$/.test(
+          p,
+        ),
     );
-  // The two tasks the minutes speak of: only the keys they change.
+  // The two tasks the minutes speak of, and the decision replaced: only
+  // the keys that change.
   const ALLOWED: Record<string, RegExp> = {
+    "decisions/adr-0001-mail.md": /^(status|superseded_by|modified):/,
     "tasks/form-ui.md":
       /^(content_sha256|dependency_versions|work_state|generated|modified):|^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: \{ by: .* \}$/,
     "tasks/smtp-setup.md":

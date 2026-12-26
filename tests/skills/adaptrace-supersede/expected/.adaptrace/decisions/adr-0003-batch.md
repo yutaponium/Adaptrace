@@ -7,6 +7,8 @@ depends_on: /decisions/adr-0002-db.md
 created: { by: human:hayashi, at: 2026-10-22T10:00:00+09:00 }
 modified: { by: adaptrace/test, at: 2026-11-26T10:00:00+09:00 }
 finalized: { by: human:hayashi, at: 2026-10-22T10:00:00+09:00, migrated: true }
+status: deprecated
+superseded_by: /decisions/adr-0004-payroll-api.md
 generated: { by: human:hayashi, at: 2026-10-22T10:00:00+09:00 }
 content_sha256: { frontmatter: "v2:a56ae33e66b5e5855eab86243d21a1d645a2ad2e050407737485d9207c21e536", body: "v2:78143ae71a2fbc8e45975a037184597eb12101e9db3c391dc9a980a5deeebea3" }
 dependency_versions:
