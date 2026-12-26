@@ -127,7 +127,7 @@ finalized: { by: human:sato, at: 2026-11-20T10:00:00+09:00, supersedes: /decisio
 - 日付だけの `occurred_at` の `invalid-datetime`：同じ理由です。時刻が分からなければ、日付だけを残してよいとしているからです（[ADR-052](../../.adaptrace/decisions/adr-052-meeting-keys.md)、[ADR-062](../../.adaptrace/decisions/adr-062-occurred-at-date-only.md)）
 - `finalized` の `missing-agreement`：確定した記録には、後から合意の情報を追加できないからです。確定する前に、`finalize` のプレビューが `confirm` で示します。変更要求の判断は `decide` で記録し直せるので、除きません
 
-推奨キーを調べるのは、下書きでも廃止でもない文書だけです。`changed-after-approval`、`missing-agreement` と、`invalid-decisions` の `decision_state` との違いは、廃止した文書では調べません。ほかの警告は、すべての文書を調べます。エージェントがファイルを直接書いた後の確認や、CIでの検査に使います。MCPの `validate` では、`strict: true` で同じ警告を返します。
+推奨キーを調べるのは、下書きでも廃止でもない文書だけです。`changed-after-approval`、`missing-agreement` と、`invalid-decisions` の `decision_state` との違いは、廃止した文書では調べません。ほかの警告は、下の表に対象外の文書を書いたものを除き、すべての文書を調べます。エージェントがファイルを直接書いた後の確認や、CIでの検査に使います。MCPの `validate` では、`strict: true` で同じ警告を返します。
 
 `--format json` は、指摘ごとに `severity`、`code`、`file`、`line`、`message` を返します。`message` に対処の方法を含む指摘は、`summary`（何が問題かを示す短い1行）と `advice`（対処の方法）も返します。今は `stale-generated`、`missing-generated`、`missing-content-hash`、`non-json-content`、`dependency-deadlock` と、下の表で「段階の検査」と書いたコードが該当します。`message` は従来どおり全文です。エディターの一覧などには `summary` を表示し、`advice` は別に示す使い方を想定しています。MCPの `validate` も同じです。
 
@@ -167,7 +167,7 @@ finalized: { by: human:sato, at: 2026-11-20T10:00:00+09:00, supersedes: /decisio
 | warning | `dependency-deadlock` | 文書どうしが互いに待っている（下の「デッドロック」） |
 | warning | `broken-link` | 本文のリンク先が存在しない。OKFでは壊れたリンクが許されるため、警告にする |
 | warning | `missing-resource` | `resource` か `sources[].resource` が指すローカルのファイルが存在しないか、通常のファイルでない（下の「Markdown以外のファイル」）。`fixed-file-changed` で示すファイルは除く |
-| warning | `resource-in-bundle` | `resource` が、バンドルの中のMarkdownファイル（文書、`index.md`、`log.md`）を指す。確定した文書と廃止した文書では調べない。`resource` を変えられないため（下の「Markdown以外のファイル」） |
+| warning | `resource-in-bundle` | `resource` が、バンドルの中のMarkdownファイル（文書、`index.md`、`log.md`）を指す。確定した文書、廃止した文書、版（`snapshot` のある文書）では調べない。`resource` を変えられないため（下の「Markdown以外のファイル」） |
 | warning | `fixed-file-changed` | 確定した文書の `resource` のファイルが、`resource_sha256` と違うか、ない。後から廃止した文書でも調べる。`resource` がバンドルの文書を指す場合は調べない。Adaptraceが記録を書くと変わるため。ファイルを元に戻すと消える。新しい内容は、新しい文書と別のファイルに書く（段階の検査） |
 | warning | `invalid-sha256` | `resource_sha256` か `sources[].sha256` が、16進数64桁の文字列でない |
 | warning | `unlinked-sha256` | SHA-256を記録しているのに、指す値がローカルのファイルとして読めない（`/pm/...` と書いたなど）。追跡されていない |

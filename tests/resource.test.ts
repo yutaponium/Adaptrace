@@ -22,7 +22,7 @@ import { createServer } from "../src/mcp";
 import { staleToJson } from "../src/output";
 import { asked } from "./ask";
 import { kit, runs } from "./settled";
-import { fin, item, off, record, stamp } from "./states";
+import { fin, item, off, record, stamp, version } from "./states";
 
 const { bundleOf } = kit("fixed-file");
 const DOC_T = "d/t.md";
@@ -507,6 +507,12 @@ test("resource is not given a document of the bundle, and one there is told of",
       ]);
     }
   }
+  // The document itself, which is not there yet.
+  for (const value of ["./new.md", "new.md", "d/new.md", "/d/new.md"]) {
+    const { code, json } = await made("d/new", value);
+    expect(code).toBe(1);
+    expect(json.refused).toMatchObject([{ code: "resource-in-bundle" }]);
+  }
   expect((await loadBundle(dir)).concepts.has("d/new.md")).toBe(false);
   for (const [n, value] of [
     "./a.txt",
@@ -544,10 +550,14 @@ test("resource is not given a document of the bundle, and one there is told of",
     }
   }
   // Of one whose resource cannot be changed, nothing is told.
-  for (const more of [fin(), { ...fin(), ...off }]) {
+  for (const doc of [
+    { ...record, ...fin() },
+    { ...record, ...fin(), ...off },
+    version,
+  ]) {
     const at = await bundleOf({
       ...docs,
-      [DOC_T]: { ...record, resource: "./old.md", ...more },
+      [DOC_T]: { ...doc, resource: "./old.md" },
     });
     expect(await told(at)).toEqual([]);
   }

@@ -6,7 +6,7 @@ import {
   contentShape,
   HASH_METHOD,
 } from "../core/hash";
-import { isRetired, lifecycle, wasFinalized } from "../core/lifecycle";
+import { isRetired, lifecycle } from "../core/lifecycle";
 import { forEachProseLine } from "../core/links";
 import { readEntry } from "../core/look";
 import {
@@ -25,7 +25,7 @@ import {
 import { canonical, suggestKey, suggestType } from "../core/spelling";
 import { realDay } from "../core/time";
 import { SEEN_KEY } from "../core/version";
-import { countsInCycle } from "./actions";
+import { countsInCycle, judge } from "./actions";
 import { isKeptList, KEPT_CODES, KEPT_KEY } from "./health-shape";
 import type { Issue, Severity } from "./issue";
 import { lifecycleIssues } from "./lifecycle-check";
@@ -351,10 +351,15 @@ function checkResources(bundle: Bundle, concept: Concept, issues: Issue[]) {
       }
     }
   }
-  // One that was finalized cannot be changed, so it is not told of.
-  const inside = wasFinalized(bundle, concept.path)
-    ? null
-    : resourceInBundle(bundle, concept, true);
+  // Told only where set can take it out: not of one that was finalized, nor
+  // of a version, whose resource comes from what it is made from.
+  const named = resourceInBundle(bundle, concept, true);
+  const inside =
+    named !== null &&
+    judge(lifecycle(bundle), concept.path, "set", { key: "resource" })
+      .verdict !== "refused"
+      ? named
+      : null;
   if (inside !== null) {
     issues.push({
       severity: "warning",
