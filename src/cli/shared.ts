@@ -17,6 +17,7 @@ import {
   type Refusal,
   refusal,
   refusalsOf,
+  withRefused,
 } from "../checks/refusal";
 import { changedMessage, changedSince } from "../checks/write-check";
 import { type Bundle, loadBundle } from "../core/bundle";
@@ -29,8 +30,9 @@ import { wrongTime } from "../core/stamps";
 import { zonedSeconds } from "../core/time";
 import { replaceFile } from "../core/write-file";
 import { DEFAULT_JOBS } from "../llm/llm";
-import { untoldLines } from "../output";
-import { conceptPath, isNullText } from "../records/propose";
+import { type SettledResult, untoldLines } from "../output";
+import type { Written } from "../records/permit";
+import { conceptPath, isNullText, proposeFiles } from "../records/propose";
 
 export const DEFAULT_BUNDLE = ".adaptrace";
 export const DEFAULT_BACKLOG = "backlog";
@@ -325,6 +327,63 @@ export async function writeChanges(
     }
   }
   return { written, writeError: null, refused: [] };
+}
+
+// The write of finalize and revoke. The document itself goes first: what it
+// does is in effect with that write, and the copies decide nothing (ADR-134).
+export async function settle(
+  bundle: Bundle,
+  change: Written & { copies: Written[] },
+  options: {
+    write: boolean;
+    expected: string | undefined;
+    // Other documents, and files, the preview was made from.
+    shown?: readonly string[];
+    files?: readonly string[];
+  },
+): Promise<{ result: SettledResult; refused: Refusal[] }> {
+  const { write, expected, files = [] } = options;
+  const changes = [change, ...change.copies];
+  const proposed = proposeFiles(bundle, changes);
+  const errors = proposed.newIssues.some((i) => i.severity === "error");
+  const shown = [...(options.shown ?? []), ...change.copies.map((c) => c.path)];
+  const planRead = readSha256(bundle, [change.path], shown, files);
+  const notExpected =
+    write && !errors
+      ? expectRefusal(planRead, expected, [change.path, ...shown])
+      : null;
+  const { written, writeError, refused } =
+    notExpected === null
+      ? await writeChanges(bundle, changes, write, errors, "the change")
+      : {
+          written: [],
+          writeError: notExpected.message,
+          refused: notExpected.refusals,
+        };
+  return {
+    result: {
+      diffs: proposed.proposals.map((p) => p.diff),
+      newIssues: proposed.newIssues,
+      errors,
+      written,
+      writeError,
+      readSha256: planRead,
+    },
+    refused,
+  };
+}
+
+// Prints the output, as JSON or as text, and tells the exit code.
+export function printSettled(
+  { result, refused }: Awaited<ReturnType<typeof settle>>,
+  output: object | string,
+): number {
+  console.log(
+    typeof output === "string"
+      ? output
+      : JSON.stringify(withRefused(output, refused), null, 2),
+  );
+  return result.errors || result.writeError !== null ? 1 : 0;
 }
 
 // `older` opens a bundle not migrated to this data format too (formatRefusal).

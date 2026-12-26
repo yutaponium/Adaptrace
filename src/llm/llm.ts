@@ -46,40 +46,46 @@ export const ANSWER_FORMAT = `Answer with one JSON object and nothing else:
 // How what the dependent names looks to it now, and what of that differs from
 // its last review, but for the text, which the diff or the current text shows.
 export function lookLines(item: AssessItem): string[] {
-  return item.shown.map(({ target, to, standing, problem, since }) => {
-    const leads =
-      to === target
-        ? `${item.path} names ${target}.`
-        : `${item.path} names ${target}, which was replaced: it leads to ${to} now.`;
-    const holds = {
-      live: `${to} is in effect.`,
-      rejected: `${to} was rejected.`,
-      retired: `${to} is retired: adaptrace show ${to} tells why.`,
-    };
-    const differs: Partial<Record<Since, string>> = {
-      target:
+  return item.shown.map(
+    ({ target, to, standing, problem, since, competing }) => {
+      const leads =
         to === target
-          ? `what had replaced ${target} no longer does`
-          : `it leads to ${to}`,
-      standing: "whether the document it leads to is in effect",
-      amended: "the documents that amend the one it leads to",
-    };
-    const now = (since ?? []).flatMap((s) => differs[s] ?? []);
-    return [
-      leads,
-      standing === null
-        ? problem === null
-          ? `Whether ${to} is in effect cannot be told.`
-          : `It cannot be told: ${problem}.`
-        : holds[standing],
-      ...(since === null && problem === null
-        ? [`${item.path} has no record of a review to compare from.`]
-        : []),
-      ...(now.length === 0
-        ? []
-        : [`What differs from its last review: ${now.join("; ")}.`]),
-    ].join(" ");
-  });
+          ? `${item.path} names ${target}.`
+          : competing
+            ? `${item.path} names ${target}. Where it leads is not settled: decisions compete about it (${[...new Set(competing.flatMap((c) => c.candidates))].join(", ")}). It is compared with ${to} until then.`
+            : `${item.path} names ${target}, which was replaced: it leads to ${to} now.`;
+      const holds = {
+        live: `${to} is in effect.`,
+        rejected: `${to} was rejected.`,
+        retired: `${to} is retired: adaptrace show ${to} tells why.`,
+      };
+      const differs: Partial<Record<Since, string>> = {
+        target:
+          to === target
+            ? `what had replaced ${target} no longer does`
+            : competing
+              ? "it was replaced"
+              : `it leads to ${to}`,
+        standing: "whether the document it leads to is in effect",
+        amended: "the documents that amend the one it leads to",
+      };
+      const now = (since ?? []).flatMap((s) => differs[s] ?? []);
+      return [
+        leads,
+        standing === null
+          ? problem === null
+            ? `Whether ${to} is in effect cannot be told.`
+            : `It cannot be told: ${problem}.`
+          : holds[standing],
+        ...(since === null && problem === null
+          ? [`${item.path} has no record of a review to compare from.`]
+          : []),
+        ...(now.length === 0
+          ? []
+          : [`What differs from its last review: ${now.join("; ")}.`]),
+      ].join(" ");
+    },
+  );
 }
 
 export function relatedLine(r: Related): string {

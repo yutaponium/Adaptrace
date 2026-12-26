@@ -6,18 +6,25 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { validate } from "../src/checks/validate";
 import { formatStale } from "../src/cli/commands/stale";
-import { loadBundle } from "../src/core/bundle";
+import { loadBundle, withFiles } from "../src/core/bundle";
+import type { Frontmatter } from "../src/core/frontmatter";
 import { buildGraph } from "../src/core/graph";
 import { lastUpdated } from "../src/core/history";
 import { stale } from "../src/core/impact";
 import {
   fileSha256,
+  hashOnce,
   localResources,
   recordResources,
   resourceStates,
 } from "../src/core/resource";
 import { createServer } from "../src/mcp";
 import { staleToJson } from "../src/output";
+import { kit } from "./settled";
+import { fin, item, off, record, stamp } from "./states";
+
+const { bundleOf } = kit("fixed-file");
+const DOC_T = "d/t.md";
 
 const FIXTURE = "tests/fixtures/resource";
 const DOC = ".adaptrace/schedule/baseline.md";
@@ -373,4 +380,103 @@ test("MCP refuses a change it cannot write safely", async () => {
     await client.close();
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test("the file of a finalized document is told by validate alone", async () => {
+  const base = { ...record, resource: "./a.txt" };
+  const revoked = { revoked: { ...stamp(11), reason: "x" } };
+  const cases: [Frontmatter, boolean][] = [
+    [{ ...base, ...fin() }, true],
+    [{ ...base, ...fin(), ...off }, true],
+    [{ ...base, ...fin(revoked) }, true],
+    // Named in sources as well, it is told once.
+    [{ ...base, ...fin(), sources: [{ resource: "./a.txt" }] }, true],
+    // Not finalized: as it is told of any other.
+    [base, false],
+    [{ ...item, resource: "./a.txt" }, false],
+  ];
+  const told = async (dir: string) => {
+    const bundle = await loadBundle(dir);
+    return {
+      stale: stale(
+        bundle,
+        buildGraph(bundle),
+        lastUpdated(bundle),
+        new Date(stamp(20).at),
+        resourceStates(bundle),
+      ).stale.flatMap((s) => s.reasons.map((r) => r.kind)),
+      issues: validate(bundle)
+        .filter((i) => i.severity === "warning")
+        .map((i) => i.code)
+        .filter((c) => /resource|file/.test(c)),
+    };
+  };
+  for (const [fm, fixed] of cases) {
+    const dir = await bundleOf(
+      { [DOC_T]: { ...fm, resource_sha256: sha("one\n") } },
+      { "d/a.txt": "one\n" },
+    );
+    expect(await told(dir)).toEqual({ stale: [], issues: [] });
+    await writeFile(join(dir, "d/a.txt"), "two\n");
+    expect([fm, await told(dir)]).toEqual([
+      fm,
+      fixed
+        ? { stale: [], issues: ["fixed-file-changed"] }
+        : { stale: ["resource-changed"], issues: [] },
+    ]);
+    await rm(join(dir, "d/a.txt"));
+    expect([fm, await told(dir)]).toEqual([
+      fm,
+      fixed
+        ? { stale: [], issues: ["fixed-file-changed"] }
+        : { stale: ["resource-missing"], issues: ["missing-resource"] },
+    ]);
+  }
+  // With no hash there is nothing to compare it with.
+  const bare = await bundleOf(
+    { [DOC_T]: { ...base, ...fin() } },
+    { "d/a.txt": "one\n" },
+  );
+  expect(await told(bare)).toEqual({
+    stale: ["resource-unrecorded"],
+    issues: [],
+  });
+});
+
+test("a document of the bundle is not told as the file of a finalized one", async () => {
+  const at = "d/n.md";
+  const dir = await bundleOf({
+    [DOC_T]: {
+      ...record,
+      resource: "./n.md",
+      resource_sha256: "0".repeat(64),
+      ...fin(),
+    },
+    [at]: item,
+  });
+  const bundle = await loadBundle(dir);
+  const codes = validate(bundle).map((i) => i.code);
+  expect(codes).not.toContain("fixed-file-changed");
+  // No review would settle it.
+  expect(resourceStates(bundle).get(DOC_T)).toBeUndefined();
+});
+
+test("the file of a finalized document is read once in a run", async () => {
+  const dir = await bundleOf(
+    {
+      [DOC_T]: {
+        ...record,
+        resource: "./a.txt",
+        resource_sha256: sha("one\n"),
+        ...fin(),
+      },
+    },
+    { "d/a.txt": "one\n" },
+  );
+  const bundle = await loadBundle(dir);
+  const file = join(dir, "d/a.txt");
+  expect(hashOnce(bundle, file)).toBe(sha("one\n"));
+  await writeFile(file, "two\n");
+  expect(hashOnce(withFiles(bundle, []), file)).toBe(sha("one\n"));
+  expect(hashOnce(await loadBundle(dir), file)).toBe(sha("two\n"));
 });

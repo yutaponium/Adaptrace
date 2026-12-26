@@ -26,6 +26,7 @@ import { migrateCommand } from "./cli/commands/migrate";
 import { newCommand } from "./cli/commands/new";
 import { progressCommand } from "./cli/commands/progress";
 import { reviewCommand } from "./cli/commands/review";
+import { revokeCommand } from "./cli/commands/revoke";
 import { setCommand } from "./cli/commands/set";
 import { showCommand } from "./cli/commands/show";
 import { staleCommand } from "./cli/commands/stale";
@@ -80,6 +81,7 @@ export const COMMANDS: readonly Command[] = [
   reviewCommand,
   decideCommand,
   finalizeCommand,
+  revokeCommand,
   mcpCommand,
 ];
 

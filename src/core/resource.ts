@@ -19,7 +19,7 @@ import {
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Bundle, Concept } from "./bundle";
-import { isRetired } from "./lifecycle";
+import { isRetired, wasFinalized } from "./lifecycle";
 import { resolvePath } from "./links";
 
 export interface LocalResource {
@@ -231,6 +231,36 @@ export function resourceRecord(
   };
 }
 
+// The hash of a file, read once for what is checked again and again in one run:
+// a bundle, and what is made of it with withFiles, share their texts.
+const hashesOf = new WeakMap<Bundle["texts"], Map<string, string | null>>();
+export function hashOnce(bundle: Bundle, file: string): string | null {
+  const known = hashesOf.get(bundle.texts) ?? new Map<string, string | null>();
+  hashesOf.set(bundle.texts, known);
+  const hash = known.has(file) ? known.get(file) : fileSha256(file);
+  known.set(file, hash ?? null);
+  return hash ?? null;
+}
+
+// The file that is the content of a document that was finalized, with its
+// SHA-256 then; null without a record of it, which leaves nothing to compare.
+export function fixedFile(
+  bundle: Bundle,
+  concept: Concept,
+): { raw: string; file: string; sha256: string } | null {
+  if (!wasFinalized(bundle, concept.path)) return null;
+  const { raw, file, sha256 } = resourceRecord(bundle, concept);
+  // Adaptrace writes records in a document of the bundle: a change of that
+  // says nothing of what was finalized. finalize takes none, but a migrated
+  // one may have it.
+  return raw === null ||
+    file === null ||
+    sha256 === null ||
+    documentFile(bundle, file) !== null
+    ? null
+    : { raw, file, sha256 };
+}
+
 // The path in the bundle of `file` when it is Markdown there: a document, or
 // index.md or log.md. Adaptrace writes its records in these, so the SHA-256 of
 // one changes with no change of its content, and `resource` names none
@@ -312,7 +342,17 @@ export function resourceStates(bundle: Bundle): Map<string, ResourceState[]> {
   };
   for (const concept of bundle.concepts.values()) {
     if (isRetired(bundle, concept.path)) continue;
-    const states = resourceStatesOf(bundle, concept, hash);
+    // What was finalized does not follow its file: validate tells when that
+    // changes (fixed-file-changed), and a review would not settle it.
+    // Nor would it settle that of one of the bundle, which records change.
+    const own = resourceRecord(bundle, concept);
+    const fixed =
+      wasFinalized(bundle, concept.path) && own.sha256 !== null
+        ? own.file
+        : null;
+    const states = resourceStatesOf(bundle, concept, hash).filter(
+      (r) => r.file !== fixed,
+    );
     if (states.length > 0) out.set(concept.path, states);
   }
   return out;

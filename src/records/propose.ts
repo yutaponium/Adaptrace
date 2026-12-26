@@ -1,8 +1,11 @@
 import { posix } from "node:path";
+import { COMPETING_CODE } from "../checks/lifecycle-check";
 import { missingRecommended } from "../checks/recommended";
 import { type Bundle, SKIPPED_DIRS, withFiles } from "../core/bundle";
 import { unifiedDiff } from "../core/diff";
 import { parseDocument, serializeDocument } from "../core/frontmatter";
+import { lifecycle } from "../core/lifecycle";
+import { competingIn, competingOf } from "../core/look";
 import { fileSha256, localResources, recordResources } from "../core/resource";
 import {
   isNullText,
@@ -43,6 +46,22 @@ export interface ProposalSet {
 
 const key = (i: Issue) => `${i.severity}|${i.code}|${i.file}|${i.message}`;
 
+// The documents decisions compete about in a new way in `after`, or with a
+// candidate more. One candidate less gives the error another text, and is a
+// step to settle it.
+function competingMore(before: Bundle, after: Bundle): Set<string> {
+  // One that a decision had settled is not new when that is revoked.
+  const had = competingIn(lifecycle(before));
+  return new Set(
+    competingOf(lifecycle(after))
+      .filter((c) => {
+        const was = had.find((h) => h.of === c.of && h.kind === c.kind);
+        return !c.candidates.every((p) => was?.candidates.includes(p));
+      })
+      .map((c) => c.of),
+  );
+}
+
 // What validate would report if the files had the given text, compared with
 // now, as one change. `now` is validate(bundle), when the caller makes
 // several proposals on one bundle.
@@ -51,11 +70,25 @@ export function proposeFiles(
   files: { path: string; before: string; text: string }[],
   now: Issue[] = validate(bundle),
 ): ProposalSet {
-  const after = validate(withFiles(bundle, files));
+  const changed = withFiles(bundle, files);
+  const after = validate(changed);
   const nowKeys = new Set(now.map(key));
   const afterKeys = new Set(after.map(key));
-  const newIssues = after.filter((i) => !nowKeys.has(key(i)));
-  const resolvedIssues = now.filter((i) => !afterKeys.has(key(i)));
+  const grown = competingMore(bundle, changed);
+  const newIssues = after.filter(
+    (i) =>
+      !nowKeys.has(key(i)) && (i.code !== COMPETING_CODE || grown.has(i.file)),
+  );
+  // With a candidate less, the same competition is told in other words.
+  const kindOf = (i: Issue) => `${i.file}|${i.message.split(":")[0]}`;
+  const left = new Set(
+    after.filter((i) => i.code === COMPETING_CODE).map(kindOf),
+  );
+  const resolvedIssues = now.filter(
+    (i) =>
+      !afterKeys.has(key(i)) &&
+      (i.code !== COMPETING_CODE || !left.has(kindOf(i))),
+  );
   return {
     proposals: files.map((f) => ({
       path: f.path,

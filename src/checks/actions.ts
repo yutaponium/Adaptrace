@@ -6,6 +6,7 @@ import { posix } from "node:path";
 import type { Frontmatter } from "../core/frontmatter";
 import { dependencyTargets, type Edge } from "../core/graph";
 import {
+  amendedBy,
   destinationOf,
   documentAt,
   documentNamed,
@@ -24,7 +25,7 @@ import {
 import { canonical, recordTime, timeOf } from "../core/stamps";
 import { realDay } from "../core/time";
 import { PROPAGATING_KEYS } from "../core/version";
-import { word } from "./next-command";
+import { cancelCommand, revokeCommand, word } from "./next-command";
 import { type Refusal, type RefusalCode, refusal } from "./refusal";
 import { refusedKey } from "./set-keys";
 
@@ -222,6 +223,88 @@ export function refusedTargets(
     ),
   );
 }
+
+// What is to be revoked before `path`, in that order: what replaced it, and
+// what amends it, each after what came later still. An amendment that is not
+// in force, and would not be once those before it are revoked, is no reason to
+// wait (ADR-138, ADR-143).
+export function laterThan(lc: Lifecycle, path: string): string[] {
+  return revokeOrder(lc, [path]).slice(0, -1);
+}
+
+// All of `paths`, each after what is to be revoked before it. In one walk:
+// revoking one may bring back an amendment of another.
+export function revokeOrder(lc: Lifecycle, paths: readonly string[]): string[] {
+  const out: string[] = [];
+  const passed = new Set<string>();
+  // In force once those told so far are revoked.
+  const wouldAmend = (a: string) =>
+    !passed.has(a) &&
+    !lc.facts.get(a)?.cancelled &&
+    (lc.replacers.get(a) ?? []).every((r) => out.includes(r));
+  const take = (at: string) => {
+    passed.add(at);
+    visit(at);
+    out.push(at);
+  };
+  const visit = (at: string) => {
+    for (const by of lc.replacers.get(at) ?? []) if (!passed.has(by)) take(by);
+    if (lc.facts.get(at)?.cancelled) return;
+    // One may be in force only once another is revoked. What amends one that
+    // is retired with what it amends is not.
+    const gone = new Set(out);
+    const next = () =>
+      endedWithout(lc, at, gone)
+        ? undefined
+        : amendedBy(lc, at).find(wouldAmend);
+    for (let a = next(); a !== undefined; a = next()) {
+      take(a);
+      for (const p of out) gone.add(p);
+    }
+  };
+  for (const path of paths) if (!passed.has(path)) take(path);
+  return out;
+}
+
+// Whether `path` is retired with a document it amends once `gone` are revoked.
+function endedWithout(
+  lc: Lifecycle,
+  path: string,
+  gone: ReadonlySet<string>,
+): boolean {
+  if (lc.facts.get(path)?.cancelled) return false;
+  const passed = new Set([path]);
+  let at = lc.facts.get(path)?.amends ?? null;
+  while (at !== null && !passed.has(at)) {
+    passed.add(at);
+    const f = lc.facts.get(at);
+    const by = lc.replacers.get(at) ?? [];
+    if (f?.revoked || f?.cancelled || gone.has(at)) return true;
+    if (by.some((r) => !gone.has(r))) return true;
+    at = f?.amends ?? null;
+  }
+  return false;
+}
+
+export interface RevokeStep {
+  path: string;
+  // It is retired with the document it amends by then, which is not revoked:
+  // it is cancelled first, so that it does not come back with that one.
+  cancel: boolean;
+}
+// How to revoke `paths`, in this order.
+export function revokeSteps(
+  lc: Lifecycle,
+  paths: readonly string[],
+): RevokeStep[] {
+  const gone = new Set<string>();
+  return paths.map((path) => {
+    const step = { path, cancel: endedWithout(lc, path, gone) };
+    gone.add(path);
+    return step;
+  });
+}
+
 function refusedTarget(
   s: Subject,
   key: "supersedes" | "amends",
@@ -526,11 +609,16 @@ const RULES: {
     if (s.is.class === "living") {
       return refuse(s.path, `${kindOf(s)} is not revoked`, byHand(s));
     }
-    if (s.is.phase === "fixed" || s.is.reason === "cancelled") return allowed();
-    if (s.is.reason === "superseded") {
-      return refuse(s.path, `is ${told(s.is)} and cannot be revoked`, {
-        next: `revoke ${replacedBy(s)} first`,
-      });
+    const replaced = s.is.reason === "superseded";
+    if (replaced || s.is.phase === "fixed" || s.is.reason === "cancelled") {
+      const later = laterThan(s.lc, s.path);
+      return later.length === 0
+        ? allowed()
+        : refuse(
+            s.path,
+            `is ${replaced ? told(s.is) : "amended by another document"} and cannot be revoked`,
+            revokeFirst(s, later),
+          );
     }
     if (s.is.reason === "revoked") {
       return refuse(s.path, `is ${told(s.is)} already`, NO_CHANGE);
@@ -622,6 +710,28 @@ const told = (is: PhaseOf): string =>
 function command(s: Subject, verb: string, rest: string): string {
   return `adaptrace ${verb} ${word(s.path)} ${rest}${rest === "" ? "" : " "}--by <you> --bundle ${word(s.lc.bundle.root)}`;
 }
+const revokeFirst = (s: Subject, later: readonly string[]): Next => {
+  const steps = revokeSteps(s.lc, later);
+  const { root } = s.lc.bundle;
+  const [only, ...rest] = steps;
+  if (only !== undefined && rest.length === 0) {
+    return only.cancel
+      ? {
+          next: `cancel ${only.path} first, which is retired with the document it amends, and then revoke it`,
+          command: cancelCommand(root, only.path),
+        }
+      : {
+          next: `revoke ${only.path} first`,
+          command: revokeCommand(root, only.path),
+        };
+  }
+  const told = steps.map((step) =>
+    step.cancel
+      ? `${step.path} (cancel it before that: it is retired with the document it amends)`
+      : step.path,
+  );
+  return { next: `revoke these first, in this order: ${told.join(", ")}` };
+};
 const unsetStatus = (s: Subject): Next => ({
   next: "take its status out",
   command: command(s, "set", "--unset status"),

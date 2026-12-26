@@ -11,8 +11,15 @@ import {
   type Unknown,
   withReplaced,
 } from "../core/impact";
-import { isDraft, isRetired, lifecycle } from "../core/lifecycle";
-import { untoldReason, viewedAll } from "../core/look";
+import { amendedBy, isDraft, isRetired, lifecycle } from "../core/lifecycle";
+import {
+  type CompetingFor,
+  closure,
+  competingFor,
+  replacementsOf,
+  untoldReason,
+  viewedAll,
+} from "../core/look";
 import { DATETIME, writtenNullKeys } from "../core/schema";
 
 export type ProgressStatus = "reviewed" | "to-review" | "waiting";
@@ -42,6 +49,9 @@ export interface ProgressItem {
   // to a draft: it cannot be reviewed until the draft is approved or
   // deprecated.
   waitsForDraft: boolean;
+  // A dependency of it toward the change leads through decisions that compete: where to, and so
+  // what it waits for, is not settled. Absent when none does.
+  provisional?: true;
 }
 
 // What the documents the change starts from must not be older than: when
@@ -90,6 +100,8 @@ export interface ProgressReport {
   items: ProgressItem[];
   // To review because it cannot be told whether they were reviewed, with why.
   unknown: Unknown[];
+  // Decisions that compete about where these lead (look.ts).
+  competing: CompetingFor[];
   // Reached but not listed, because they are retired.
   deprecated: string[];
   counts: Record<ProgressStatus, number>;
@@ -285,6 +297,33 @@ export function progress(
       i.review === "waiting" &&
       i.waitingFor.some((p) => waitsForDraft(p, new Set([i.path])));
   }
+  const competing = competingFor(
+    lc,
+    new Set([request, ...items.map((i) => i.path)]),
+  );
+  // Only through its dependencies toward the change, as `changed`, or that
+  // would be with another of the candidates.
+  const within = new Set([request, ...reached]);
+  const unsettled = new Map(
+    competing.map((c) => [
+      c.of,
+      // With what amends them, which is seen through them.
+      [
+        ...closure([...replacementsOf(lc, c.candidates).all], (at) =>
+          amendedBy(lc, at),
+        ),
+      ].some((p) => within.has(p)),
+    ]),
+  );
+  for (const i of items) {
+    const toward = rests.get(i.path)?.targets;
+    const leads = (states.get(i.path) ?? []).some(
+      (t) =>
+        t.through.some((p) => unsettled.get(p)) ||
+        (toward?.has(t.target) && t.through.some((p) => unsettled.has(p))),
+    );
+    if (leads) i.provisional = true;
+  }
   const counts: Record<ProgressStatus, number> = {
     reviewed: 0,
     "to-review": 0,
@@ -310,6 +349,7 @@ export function progress(
     })(),
     items,
     unknown,
+    competing,
     deprecated: [...reached].filter((p) => isRetired(bundle, p)).sort(),
     counts,
     drafts,

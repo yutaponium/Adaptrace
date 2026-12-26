@@ -323,13 +323,22 @@ export function provisional(s: State, d: Doc): boolean {
   );
 }
 
-// Documents in force that replaced one that is revoked. Two branches merged
+// Whether what replaced it since is in force in the end.
+const leadsToLive = (s: State, d: Doc, seen: string[] = []): boolean => {
+  const next = Object.values(s.docs).filter((n) => replaces(n).includes(d.id));
+  if (next.length === 0) return phase(s, d) !== "retired";
+  return next.some(
+    (n) => !seen.includes(n.id) && leadsToLive(s, n, [...seen, d.id]),
+  );
+};
+// Documents in force, or that lead to one, that replaced one that is revoked. Two branches merged
 // leave this, and what the revoked one had replaced is in force as well.
 export const contradicts = (s: State): string[] =>
   Object.values(s.docs)
     .filter((d) => {
       return (
-        !cancelled(d) && replaces(d).some((o) => s.docs[o]!.finalized?.revoked)
+        (!cancelled(d) || leadsToLive(s, d)) &&
+        replaces(d).some((o) => s.docs[o]!.finalized?.revoked)
       );
     })
     .map((d) => d.id);

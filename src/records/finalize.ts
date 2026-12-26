@@ -25,10 +25,9 @@ import {
   lifecycle,
   phaseOf,
   targetsOf,
-  withCopies,
 } from "../core/lifecycle";
 import { pathTo } from "../core/links";
-import { viewedAll } from "../core/look";
+import { competingOf, viewedAll } from "../core/look";
 import {
   fileSha256,
   localResources,
@@ -45,7 +44,7 @@ import {
   wrongAgreement,
 } from "./agreement";
 import { type Effects, effectsOf } from "./effects";
-import { copied, permitted } from "./permit";
+import { copied, copiesIn, permitted, type Written } from "./permit";
 import {
   type NewDocument,
   type NewDocumentInput,
@@ -63,12 +62,6 @@ export interface FinalizeOptions extends AgreementOptions {
   // Made in the same write (new --finalize): validate's errors are told with
   // the document, and its record may be of the same time.
   created?: boolean;
-}
-
-interface Written {
-  path: string;
-  before: string;
-  text: string;
 }
 
 export interface FinalizeChange extends Written {
@@ -216,27 +209,21 @@ export function planFinalize(
       : [
           `finalized will have no ${lacks.join(", ")}, and none can be added after; ask for what is not known, do not guess, and give it with ${lacks.map((k) => `--${k.replace("_", "-")}`).join(", ")}`,
         ];
-  const copies = old.flatMap((at): Written[] => {
-    const was = read(at);
-    const out = withCopies(next, at, was);
-    if (!out.ok) {
-      confirm.push(
-        `${out.message}. What this document does to it is in effect all the same`,
-      );
-    }
-    return out.ok && out.text !== was
-      ? [{ path: at, before: was, text: out.text }]
-      : [];
-  });
+  const inOld = copiesIn(
+    next,
+    old,
+    read,
+    "What this document does to it is in effect all the same",
+  );
   return {
     ...main,
     finalized,
     decisionState: state ?? null,
-    copies,
+    copies: inOld.copies,
     effects: effectsOf(bundle, after, path),
     leftOut: leftOutOf(after, concept, supersedes),
     proposals: proposalsFor(bundle, path, old),
-    confirm,
+    confirm: [...confirm, ...inOld.confirm],
   };
 }
 
@@ -457,6 +444,16 @@ function notReviewed(bundle: Bundle, concept: Concept): Failure | null {
     ),
   }).filter((r) => r.kind !== "expired");
   if (reasons.length === 0) return null;
+  // On the way to where a dependency leads: not always about itself.
+  const competing = (r: StaleReason) => {
+    const s = viewedAll(lc)
+      .states.get(path)
+      ?.find((x) => x.target === r.dependency);
+    if (s === undefined || s.state === "unknown") return [];
+    return competingOf(lc)
+      .map((c) => c.of)
+      .filter((of) => s.through.includes(of));
+  };
   const files = reasons.some((r) => r.kind.startsWith("resource-"));
   const command = [
     `adaptrace review ${word(path)}`,
@@ -467,7 +464,7 @@ function notReviewed(bundle: Bundle, concept: Concept): Failure | null {
   const lost = reasons.some((r) => r.kind === "resource-missing");
   return {
     ...why("not-reviewed", path, null),
-    error: `${path}: is to be reviewed before it is finalized, as its content cannot change after: ${reasons.map(reasonText).join(", ")}; ${
+    error: `${path}: is to be reviewed before it is finalized, as its content cannot change after: ${reasons.map((r) => reasonText(r, competing(r), bundle.root)).join(", ")}; ${
       lost
         ? "put the file that is missing back, or correct sources with adaptrace set, then "
         : ""
@@ -475,9 +472,16 @@ function notReviewed(bundle: Bundle, concept: Concept): Failure | null {
   };
 }
 
-function reasonText(r: StaleReason): string {
+function reasonText(
+  r: StaleReason,
+  competing: readonly string[],
+  root: string,
+): string {
   switch (r.kind) {
     case "older-than-dependency":
+      if (competing.length > 0) {
+        return `where ${r.dependency} leads is not settled, as decisions compete about ${competing.join(" and ")} (see ${competing.map((of) => `adaptrace show ${word(of)} --bundle ${word(root)}`).join(" and ")})`;
+      }
       return r.to !== undefined && r.to !== r.dependency
         ? `${r.dependency} was replaced by ${r.to}`
         : `${r.dependency} changed after its last review`;

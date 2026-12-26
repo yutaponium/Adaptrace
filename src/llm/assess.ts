@@ -73,6 +73,13 @@ function askPersonOf(
     problems.length > 0
       ? problems
       : [
+          // The text of one of them would pass for what was decided.
+          ...shown.flatMap((s) =>
+            (s.competing ?? []).map(
+              (c) =>
+                `${c.of} ${c.kind === "replaced-twice" ? "is" : "was revoked, and is"} replaced by ${c.candidates.join(" and ")}, which compete, and which one holds is not settled`,
+            ),
+          ),
           ...shown.flatMap(({ to, standing }) =>
             standing === "live"
               ? []
@@ -157,8 +164,11 @@ export async function assessContext(
       ...(phase.ok ? [] : [phase.problem.message]),
       ...shown.flatMap((s) => s.problem ?? []),
     ];
-    // Nor is one without a record, which cannot be compared either.
-    const told = problems.length === 0 && shown.every((s) => s.since !== null);
+    // Nor is one without a record, which cannot be compared either, or one
+    // that rests on decisions that compete, whichever it was reviewed against.
+    const told =
+      problems.length === 0 &&
+      shown.every((s) => s.since !== null && !s.competing);
     if (!a.needsReview && told && !options.all) continue;
     const kinds = graph.edges
       .filter((e) => e.from === a.path && e.to === target && propagates(e))
@@ -189,7 +199,7 @@ export async function assessContext(
     const unchanged =
       since?.length === 0 &&
       // It may look at the target through more than one dependency.
-      shown.every((s) => s.since?.length === 0) &&
+      shown.every((s) => s.since?.length === 0 && !s.competing) &&
       !a.requested &&
       diff === "" &&
       problems.length === 0;

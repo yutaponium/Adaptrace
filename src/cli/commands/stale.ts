@@ -3,7 +3,13 @@ import { lastUpdated } from "../../core/history";
 import { type StaleReason, type StaleReport, stale } from "../../core/impact";
 import { resourceStates } from "../../core/resource";
 import type { Version } from "../../core/version";
-import { day, plural, sinceWords, staleToJson } from "../../output";
+import {
+  competingLines,
+  day,
+  plural,
+  sinceWords,
+  staleToJson,
+} from "../../output";
 import {
   type Command,
   type Context,
@@ -68,6 +74,7 @@ export function formatStale(report: StaleReport): string {
     lines.push("Not compared with their dependencies:");
     for (const u of report.unknown) lines.push(`  ${u.path}: ${u.reason}`);
   }
+  lines.push(...competingLines(report.competing));
   lines.push(
     `${plural(report.stale.length, "stale document")}${done.length > 0 ? ` (${done.length} done)` : ""}`,
   );
@@ -86,6 +93,7 @@ function sinceText(r: StaleReason): string {
     target: r.dependency ?? "",
     to: r.to ?? r.dependency ?? "",
     since,
+    ...(r.provisional ? { provisional: true } : {}),
   });
   return since.includes("version")
     ? `${words}; reviewed against ${v(r.reviewed)}; its version now: ${v(r.version)}`

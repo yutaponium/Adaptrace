@@ -422,6 +422,14 @@ test("a replacement of what another branch revoked is reported", () => {
   expect(M.contradicts(merged)).toEqual(["d3"]);
   const retired = M.apply(merged, M.setStatus(merged, "d3", "deprecated"));
   expect(M.contradicts(retired)).toEqual([]);
+  // One that replaced it on another branch is in force beside d1 (ADR-151).
+  let other = M.apply(
+    merged,
+    add("d4", "decision", { supersedes: ["d3"] })(merged),
+  );
+  other = M.apply(other, finalize("d4")(other));
+  other.docs.d3 = retired.docs.d3 as M.Doc;
+  expect(M.contradicts(other)).toContain("d3");
   const settled = M.apply(merged, M.revoke(merged, "d3"));
   expect(M.contradicts(settled)).toEqual([]);
   expect(M.phase(settled, settled.docs.d1 as M.Doc)).toBe("fixed");

@@ -8,7 +8,7 @@ import type { Graph } from "./core/graph";
 import type { Updated } from "./core/history";
 import type { ImpactReport, StaleReport } from "./core/impact";
 import { untold } from "./core/lifecycle";
-import type { Against } from "./core/look";
+import type { Against, CompetingFor } from "./core/look";
 import { type States, statesIn } from "./core/state";
 import { code, escapeMarkdown } from "./core/text";
 import type { AssessContext } from "./llm/assess";
@@ -19,6 +19,7 @@ import type { FinalizeChange } from "./records/finalize";
 import type { LinkChange } from "./records/link";
 import type { MigratePlan } from "./records/migrate";
 import type { ReviewChange } from "./records/review";
+import type { RevokeChange } from "./records/revoke";
 import type { StampPlan } from "./records/stamp";
 
 export function plural(n: number, word: string): string {
@@ -101,6 +102,7 @@ function againstJson(a: Against | null) {
     version: a?.version ?? null,
     reviewedVersion: a?.reviewed ?? null,
     since: a?.since ?? null,
+    ...(a?.provisional ? { provisional: true } : {}),
   };
 }
 
@@ -120,14 +122,15 @@ export function impactToJson(report: ImpactReport) {
       ...againstJson(a.against),
     })),
     unknown: report.unknown,
+    competing: report.competing,
   };
 }
 
 // What differs in a dependency since the last review of a document, in words.
 export function sinceWords(
-  a: Pick<Against, "target" | "to" | "since">,
+  a: Pick<Against, "target" | "to" | "since" | "provisional">,
 ): string {
-  return a.since
+  const words = a.since
     .map(
       (s) =>
         ({
@@ -140,10 +143,33 @@ export function sinceWords(
           target:
             a.to === a.target
               ? "it is itself in effect again"
-              : `it leads to ${a.to} now`,
+              : a.provisional
+                ? "it was replaced"
+                : `it leads to ${a.to} now`,
         })[s],
     )
     .join("; ");
+  return a.provisional
+    ? `${words}; decisions compete about it, so where it leads is not settled (compared with ${a.to} until then)`
+    : words;
+}
+
+// The decisions that compete about where a dependency leads, for the text of
+// stale, impact and progress: all of them, and none as the right one.
+export function competingLines(
+  competing: readonly CompetingFor[],
+  c: (text: string) => string = (t) => t,
+): string[] {
+  if (competing.length === 0) return [];
+  return [
+    "Decisions compete, so where these lead is not settled (compare them with adaptrace show):",
+    ...competing
+      .map(
+        (x) =>
+          `${x.kind === "replaced-twice" ? `${c(x.of)} is replaced by ${x.candidates.map(c).join(" and ")}` : `${c(x.of)} was revoked, and is replaced by ${x.candidates.map(c).join(" and ")} all the same`}${x.dependents.length === 0 ? "" : `; what rests on it: ${x.dependents.map(c).join(", ")}`}`,
+      )
+      .map((l) => `  ${l}`),
+  ];
 }
 
 export function healthToJson(findings: HealthFinding[]) {
@@ -195,10 +221,12 @@ export function staleToJson(report: StaleReport) {
                   version: r.version ?? null,
                   reviewedVersion: r.reviewed ?? null,
                   since: r.since ?? null,
+                  ...(r.provisional ? { provisional: true } : {}),
                 },
       ),
     })),
     unknown: report.unknown,
+    competing: report.competing,
   };
 }
 
@@ -471,9 +499,9 @@ export function decideToJson({ change, ...result }: DecideResult) {
   };
 }
 
-// finalize's result, for the CLI and the MCP tool alike.
-export interface FinalizeResult {
-  change: FinalizeChange;
+// What finalize and revoke have in common in their results, for the CLI and
+// the MCP tools alike.
+export interface SettledResult {
   // Of the document itself, then of each copy.
   diffs: string[];
   newIssues: Issue[];
@@ -483,10 +511,17 @@ export interface FinalizeResult {
   // Not from the tools, which write nothing.
   readSha256?: string;
 }
+export interface FinalizeResult extends SettledResult {
+  change: FinalizeChange;
+}
+export interface RevokeResult extends SettledResult {
+  change: RevokeChange;
+}
+type Settled = Pick<RevokeChange, "path" | "copies" | "confirm">;
 
-// The copies a write did not get to: the finalize holds without them.
-export function copiesLeft(
-  { path, copies }: { path: string; copies: readonly { path: string }[] },
+// The copies a write did not get to: what was written holds without them.
+function copiesLeft(
+  { path, copies }: Settled,
   written: readonly string[],
 ): string[] {
   return written.includes(path)
@@ -494,20 +529,16 @@ export function copiesLeft(
     : [];
 }
 
-export function finalizeToJson({ change, diffs, ...result }: FinalizeResult) {
-  const { path, copies } = change;
+function settledJson({
+  change,
+  diffs,
+  ...result
+}: SettledResult & { change: Settled }) {
+  const { path, copies, confirm } = change;
   const { newIssues, errors, readSha256, written, writeError } = result;
   return {
-    path,
-    finalized: change.finalized,
-    ...(change.decisionState === null
-      ? {}
-      : { decision_state: change.decisionState }),
-    effects: change.effects,
-    leftOut: change.leftOut,
-    proposals: change.proposals,
     copies: copies.map((c, i) => ({ path: c.path, diff: diffs[i + 1] ?? "" })),
-    confirm: change.confirm,
+    confirm,
     diff: diffs[0] ?? "",
     newIssues,
     errors,
@@ -516,6 +547,47 @@ export function finalizeToJson({ change, diffs, ...result }: FinalizeResult) {
     writeError,
     copiesLeft: copiesLeft(change, written),
   };
+}
+
+export function finalizeToJson(result: FinalizeResult) {
+  const { change } = result;
+  return {
+    path: change.path,
+    finalized: change.finalized,
+    ...(change.decisionState === null
+      ? {}
+      : { decision_state: change.decisionState }),
+    effects: change.effects,
+    leftOut: change.leftOut,
+    proposals: change.proposals,
+    ...settledJson(result),
+  };
+}
+
+export function revokeToJson(result: RevokeResult) {
+  const { path, revoked, effects, named } = result.change;
+  return { path, revoked, effects, named, ...settledJson(result) };
+}
+
+// The end of the text of finalize and revoke: the changes until they are
+// written, and what came of the write. `is` is what the document is by it.
+export function settledTail(
+  { change, diffs, ...result }: SettledResult & { change: Settled },
+  is: "finalized" | "revoked",
+): string[] {
+  const { newIssues, written, writeError } = result;
+  const lines = written.includes(change.path)
+    ? []
+    : diffs.flatMap((diff) => [...indent(diff, "    "), ""]);
+  const left = copiesLeft(change, written);
+  pushWriteTail(lines, newIssues, left.length > 0 ? null : writeError);
+  if (left.length > 0) {
+    // Not to be run again: it is done.
+    lines.push(
+      `${change.path} is ${is}, and what that does is in effect. Only the copies in ${left.join(", ")} were not written (${writeError}): the next command that writes each puts them right`,
+    );
+  }
+  return lines;
 }
 
 // What a write does to the other documents, a line for each.

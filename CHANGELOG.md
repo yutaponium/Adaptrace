@@ -13,6 +13,9 @@
 - 依存関係のキー `amends`（一部の改定）と、確定の記録 `finalized` を加えた。`adaptrace.yml` に、書き換えない型の一覧 `record_types` と、判断の値の意味 `decision_states` を書けるようにした（ADR-135、ADR-136）
 - `adaptrace finalize <文書>` を加えた（ADR-138、ADR-151）。書き換えない型の下書きを確定し、`finalized` に、確定を記録した人と日時、合意した人、日付、根拠を書く。`supersedes` と `amends` の効力は、このときに生じる。プレビューで、廃止になる文書、改められる文書、新しく見直しの対象になる文書、引き継いでいない依存関係、競合する案を示す。見直していない文書、記録のない変更がある文書、`resource` のファイルを照合できない文書、`resource` がバンドルの文書を指す文書は断る
 - `new --finalize` を加えた。議事録などを、作成と同時に確定する
+- `adaptrace revoke <文書>` を加えた（ADR-138）。確定を取り消し、理由を `finalized.revoked` に記録する。置き換えた文書は有効に戻る。後に続く変更があれば断り、先に取り消す文書を順に示す
+- 決定の競合を示すようにした（ADR-151）。1つの文書を2つ以上の文書が置き換えた状態と、取り消した文書を別の文書が置き換えた状態を、`validate` が `competing-decisions`（エラー）で示す。`show` は `competing` に、決定ごとの合意の記録と、残すためのコマンドと影響を並べる。`stale`、`impact`、`progress` と、MCPの同じツールの出力にも `competing` を加えた。どれを残すかは示さない。`assess` は、競合のために行き着く文書が決まっていない依存元をLLMに判定させず、人が判断する文書として示す
+- `validate` に、確定した文書の `resource` のファイルが変わったか、なくなったことを示す `fixed-file-changed`（警告）を加えた。このファイルは、`stale` と `missing-resource` では示さない
 - 断る理由のコード `not-reviewed`（`ask-person`）と `decision-not-final`、`resource-in-bundle`（`fix-command`）を加えた
 - `validate` に、`invalid-finalized`、`phase-unknown`、`invalid-replacement`、`target-not-finalized`、`finalized-mismatch`（エラー）と、`copy-mismatch`、`legacy-state`、`decision-state-mismatch`、`older-hash-method`（警告）を加えた。`extract` が作る承認済みの決定の下書きは、`decision-state-mismatch` で警告する
 - `stale`、`impact`、`progress` が、見直しが要るかを判定できない文書を、理由とともに `unknown` に示すようにした。`coverage`、`list`、`board`、`health`、`conflicts`、`estimate`、`meeting` は、段階を判定できない文書を標準エラー出力の警告で示す。対応するMCPのツールは、結果の後に別のテキストで示す
@@ -20,7 +23,7 @@
 - `link` の出力に、外した依存先のうち見直していない変更があったもの（`unreviewed`）と、人が確認すること（`confirm`）を加えた。`set` と `stamp` の出力にも `confirm` を加えた
 - `adaptrace decide <変更要求>` と、MCPの `propose_decide` を加えた（ADR-136）。変更要求の判断を `decision_state` に書き、判断した人、日付、根拠、判断した時点の内容を `decisions` に追加する。内容には、`resource` とそのSHA-256を含む（ADR-150）。`resource` のファイルが記録と違うか、記録がなければ、`unrecorded-change` で断る。前の判断は残す。`--expect-sha256` を付けると、プレビューの `readSha256` と内容が違う場合は記録しない。`show` の `actions` にも `decide` を加えた
 - `validate` に、承認の後に変更要求の意味、依存関係、`resource` の指す先が変わったことを示す `changed-after-approval` と、`decisions` の形の誤りと `decision_state` との違いを示す `invalid-decisions` を加えた（警告、ADR-136）。`--strict` では、最後の判断に合意した人、日付、根拠がないことも `missing-agreement` で示す。確定した決定、承認、合意文書（`Agreement`）でも調べ、移行で確定済みとみなした文書は除く。確定した記録には後から追加できないので、この警告は `--strict` の終了コードを変えず、`finalize` のプレビューの `confirm` でも示す
-- `info` の `features` に `show`、`split-state`、`decide`、`finalize` を加えた
+- `info` の `features` に `show`、`split-state`、`decide`、`finalize`、`revoke` を加えた
 - `migrate <文書>... --stamp --by <actor>` を加えた。記録のない内容の変更を、見直しとせずに記録する。`migrate <文書> --reviewed` には、見直しの依頼を残す `--keep-requests` を加えた。MCPの `propose_migrate` にも `stamp` と `keepRequests` を加えた。`format: 3` への移行の前に、記録のない変更を記録するために使う（ADR-149）
 - skill `adaptrace-migrate` を加えた。前の版で作ったバンドルを、対話しながら `format: 3` に移行する。移行を断られた文書の対処と、移行の後に人が決める項目を1件ずつ尋ねる。ほかのskillは、移行していないバンドルでこのskillを案内する
 - 移行していないバンドルでのプラグインのhookの表示に、利用者が承認した移行のための修正は続けてよいことを加えた

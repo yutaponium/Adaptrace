@@ -8,7 +8,13 @@ import {
   impact,
   type Order,
 } from "../../core/impact";
-import { day, impactToJson, plural, sinceWords } from "../../output";
+import {
+  competingLines,
+  day,
+  impactToJson,
+  plural,
+  sinceWords,
+} from "../../output";
 import {
   type Command,
   type Context,
@@ -64,6 +70,12 @@ export function formatImpact(
     lines.push("Its update date is unknown, so every dependent needs review.");
   }
   const review = report.affected.filter((a) => a.needsReview).length;
+  const competing = competingLines(report.competing);
+  const tail = [
+    ...(competing.length === 0 ? [] : ["", ...competing]),
+    "",
+    `${plural(review, "document")} to review`,
+  ];
   if (order === "review" && report.affected.length > 0) {
     const steps = report.affected.reduce((m, a) => Math.max(m, a.step), 0);
     lines.push("", `Review order, upstream first (${plural(steps, "step")})`);
@@ -72,7 +84,7 @@ export function formatImpact(
         `  ${String(a.step).padStart(String(steps).length)}  ${a.path}  ${a.depth === 1 ? a.edge.kind : `${a.edge.kind} -> ${a.edge.to}`}  updated ${day(a.updated)}${a.needsReview ? `  needs review${a.requested ? " (review requested)" : ""}${sinceNote(a)}` : ""}`,
       );
     }
-    lines.push("", `${plural(review, "document")} to review`);
+    lines.push(...tail);
     return lines.join("\n");
   }
   const direct = report.affected.filter((a) => a.depth === 1);
@@ -91,7 +103,7 @@ export function formatImpact(
     for (const a of indirect)
       lines.push(row(a, `${a.edge.kind} -> ${a.edge.to}`));
   }
-  lines.push("", `${plural(review, "document")} to review`);
+  lines.push(...tail);
   return lines.join("\n");
 }
 

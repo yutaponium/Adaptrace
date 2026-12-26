@@ -1,8 +1,8 @@
 // biome-ignore-all lint/style/noNonNullAssertion: the ids come from the state itself
 // The commands that write do to the documents what the model says (ADR-140,
 // SC-005): from the states of random walks written out with real hashes, the
-// plan of review, link, set, decide and finalize is made, and the bundle it leaves is
-// compared with the state the model comes to.
+// plan of review, link, set, decide, finalize and
+// revoke is made, and the bundle it leaves is compared with the state the model comes to.
 import { afterAll, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -19,6 +19,7 @@ import { planDecide } from "../../src/records/decide";
 import { planFinalize } from "../../src/records/finalize";
 import { planLink } from "../../src/records/link";
 import { planReview } from "../../src/records/review";
+import { planRevoke } from "../../src/records/revoke";
 import { planSet } from "../../src/records/set";
 import { baselined } from "../hashed";
 import { differs } from "./agree";
@@ -88,6 +89,18 @@ interface Run {
   plan: Planned;
   model: M.Result;
 }
+// Of a document that is no version, which a later command takes back.
+const revoke = ({ bundle, read }: Written, s: M.State, d: M.Doc): Run => ({
+  name: `revoke ${d.id}`,
+  plan: planRevoke(
+    bundle,
+    fileOf(d.id),
+    read,
+    { by: "human:sato", at: atOf(s.clock) },
+    { reason: "x", given: true },
+  ),
+  model: M.revoke(s, d.id),
+});
 function runs({ bundle, read }: Written, s: M.State, d: M.Doc): Run[] {
   const path = fileOf(d.id);
   const now = { by: "human:sato", at: atOf(s.clock) };
@@ -167,7 +180,7 @@ function runs({ bundle, read }: Written, s: M.State, d: M.Doc): Run[] {
   ];
 }
 
-test("review, link, set, decide and finalize do what the model says", () => {
+test("review, link, set, decide, finalize and revoke do what the model says", () => {
   const done = new Map<string, number>();
   const refused = new Map<string, number>();
   const count = (of: Map<string, number>, key: string) =>
@@ -184,7 +197,13 @@ test("review, link, set, decide and finalize do what the model says", () => {
       expect(bundle.invalid).toEqual([]);
       const docs = Object.values(s.docs);
       const d = docs[states % docs.length]!;
-      for (const { name, plan, model } of runs(files, s, d)) {
+      // Few are finalized, so each of those is revoked.
+      const settled = docs.filter((x) => x.finalized && x.kind !== "version");
+      const every = [
+        ...runs(files, s, d),
+        ...settled.map((x) => revoke(files, s, x)),
+      ];
+      for (const { name, plan, model } of every) {
         const told = () =>
           JSON.stringify([name, d.id, plan, model.ok || model.why, s]);
         const command = name.split(" ")[0]!;
@@ -218,6 +237,7 @@ test("review, link, set, decide and finalize do what the model says", () => {
     expect(done.get(command) ?? 0).toBeGreaterThan(100);
   }
   expect(done.get("finalize") ?? 0).toBeGreaterThan(30);
+  expect(done.get("revoke") ?? 0).toBeGreaterThan(30);
   // Few of the documents are change requests.
   expect(done.get("decide") ?? 0).toBeGreaterThan(30);
   expect([...refused.keys()]).toContain("dependency-cycle");

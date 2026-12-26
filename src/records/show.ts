@@ -12,14 +12,16 @@ import type { Frontmatter } from "../core/frontmatter";
 import { buildGraph, type EdgeKind } from "../core/graph";
 import {
   amendedBy,
+  isAlsoCancelled,
   lifecycle,
   type PhaseOf,
   type Problem,
   phaseOf,
 } from "../core/lifecycle";
+import { type CompetingShown, competingShown } from "./competing";
 
 // Operations no command does yet. Each is told of with its command.
-const NOT_YET: readonly Operation[] = ["revoke", "snapshot-source", "move"];
+const NOT_YET: readonly Operation[] = ["snapshot-source", "move"];
 
 export interface Shown {
   path: string;
@@ -31,11 +33,15 @@ export interface Shown {
     | (PhaseOf & {
         replacedBy: readonly string[];
         amendedBy: readonly string[];
+        // A person cancelled it, besides that it was replaced.
+        alsoCancelled?: true;
       })
     | { problem: Problem };
   actions: Partial<
     Record<Operation, Pick<Judgement, "verdict" | "conditions" | "refusal">>
   >;
+  // Where decisions compete about it, or it is one of them.
+  competing?: CompetingShown[];
 }
 
 export function showDocument(
@@ -56,6 +62,7 @@ export function showDocument(
       ...(refusal === undefined ? {} : { refusal }),
     };
   }
+  const competing = competingShown(bundle, path);
   let standing: Shown["lifecycle"];
   if (told.ok) {
     const { ok: _, ...phase } = told;
@@ -63,6 +70,7 @@ export function showDocument(
       ...phase,
       replacedBy: lc.replacers.get(path) ?? [],
       amendedBy: amendedBy(lc, path),
+      ...(isAlsoCancelled(lc, path) ? { alsoCancelled: true as const } : {}),
     };
   } else standing = { problem: told.problem };
   return {
@@ -78,5 +86,6 @@ export function showDocument(
     })),
     lifecycle: standing,
     actions,
+    ...(competing.length === 0 ? {} : { competing }),
   };
 }

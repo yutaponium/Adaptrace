@@ -32,6 +32,8 @@ export const FEATURES = [
   "new-files",
   // A refusal is printed as JSON with --format json (ADR-107).
   "refused-json",
+  // adaptrace revoke (ADR-138).
+  "revoke",
   // adaptrace show, and lifecycle and actions of read_document
   // (specs/004-format3-migration).
   "show",

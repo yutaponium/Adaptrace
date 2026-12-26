@@ -62,6 +62,7 @@ bun src/cli.ts link <文書> --add <キー>=<依存先> --by <actor> # 依存関
 bun src/cli.ts review <文書> --by <actor>    # 見直しを記録し、依頼を済ませる。記録の方法は文書の状態から決める（--meaning-changed、--because、--keep-requests、--files。--body-file で新しい本文と記録を1回で書く）
 bun src/cli.ts decide <変更要求> --decision-state <値> --by <actor> # 変更要求の判断の記録（--agreed-by、--agreed-at、--basis で合意した人、日付、根拠。判断のたびに decisions に追加する）
 bun src/cli.ts finalize <文書> --by <actor> # 下書きの確定。`supersedes` と `amends` の効力が生じる（決定と承認は `--decision-state` が必須。合意は `--agreed-by`、`--agreed-at`、`--basis`。作成と同時なら `new --finalize`）
+bun src/cli.ts revoke <文書> --reason <理由> --by <actor> # 確定の取り消し。置き換えた文書が有効に戻る（取り消した文書は下書きに戻せない）
 bun src/cli.ts stamp <文書> --by <actor> # 見直しでない内容の変更の記録（generated。見直しは review。--body-file で新しい本文を渡す）
 bun src/cli.ts set <文書> --set <キー>=<値> --by <actor> # フロントマターの変更（--unset で削除。依存関係のキーは link）
 bun src/cli.ts info --format json  # 作業の初めの確認（版、機能、バンドル、移行済みか、今日の日付、候補）

@@ -8,14 +8,14 @@ depends_on:
   - /decisions/adr-138-versions-and-finalize.md
   - /decisions/adr-146-one-hash-of-resource.md
 created: { by: claude-code/claude-opus-5-6, at: 2026-12-25T14:29:19Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-25T16:14:24Z }
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T16:14:24Z }
-content_sha256: { frontmatter: "v2:3fd93bc149e8342b124f8325c56523075a19a175d8a75ac2bee83181aa445501", body: "v2:94e2f26bc5937a4d21f8e14f2aa556e673a4415a1de67f2796f6aa095ecb7904" }
+modified: { by: claude-code/claude-opus-5-6, at: 2026-12-26T01:02:04Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-26T01:02:04Z }
+content_sha256: { frontmatter: "v2:3fd93bc149e8342b124f8325c56523075a19a175d8a75ac2bee83181aa445501", body: "v2:b561c6b0b8ae7b1638318b9ed3a49860c7abd15e5a23d9d0f156624563d0e3bb" }
 dependency_versions:
-  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: 3fd93bc1/94e2f26b }
-  /decisions/adr-136-records-and-analysis.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:05Z, of: 3fd93bc1/94e2f26b }
-  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: 3fd93bc1/94e2f26b }
-  /decisions/adr-146-one-hash-of-resource.md: { by: claude-code/claude-opus-5-6, at: 2026-12-23T11:18:27Z, of: 3fd93bc1/94e2f26b }
+  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: 3fd93bc1/b561c6b0 }
+  /decisions/adr-136-records-and-analysis.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:05Z, of: 3fd93bc1/b561c6b0 }
+  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: 3fd93bc1/b561c6b0 }
+  /decisions/adr-146-one-hash-of-resource.md: { by: claude-code/claude-opus-5-6, at: 2026-12-23T11:18:27Z, of: 3fd93bc1/b561c6b0 }
 ---
 
 # ADR-151: 確定の検査と、決定の競合の扱いを決める
@@ -62,6 +62,7 @@ dependency_versions:
 ### 3. 決定の競合は、Adaptraceが決めない
 
 - `validate` は、競合していることと、関係するすべての文書を `competing-decisions` のエラーで示す
+- 取り消した文書を置き換えた決定は、中止していれば数えない。ただし、中止した決定を後から別の決定が置き換え、その行き着く先が有効なら数える。取り消しで有効に戻った古い決定と、両方とも有効になるためである
 - どの決定が正しいかを示さず、日時の新しさなどから推奨もしない。自動でも解消しない
 - `show` は、関係する決定ごとに、記録した人、合意の記録、その決定を残すために実行するコマンドと結果を、同じ項目で並べる
 - `stale`、`impact`、`progress` は、依存先が競合中であることと、候補の決定を `competing` に示す。ADR-134の4が定める仮の行き先は、計算のためだけに使い、決まった行き先として示さない

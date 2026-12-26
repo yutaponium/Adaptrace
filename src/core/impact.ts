@@ -14,6 +14,8 @@ import { resolvePath } from "./links";
 import {
   type Against,
   againstOf,
+  type CompetingFor,
+  competingFor,
   judgedBy,
   needsReview,
   untoldReason,
@@ -132,6 +134,8 @@ export interface ImpactReport {
   updated: Updated | null;
   affected: Affected[];
   unknown: Unknown[];
+  // Decisions that compete about where these lead (look.ts).
+  competing: CompetingFor[];
 }
 
 // Resolves a CLI argument to a concept path. Accepts a bundle path
@@ -282,7 +286,16 @@ export function impact(
     affected.map((a) => a.path),
   );
   for (const a of affected) a.step = steps.get(a.path) ?? 1;
-  return { target, updated: updated.get(target) ?? null, affected, unknown };
+  return {
+    target,
+    updated: updated.get(target) ?? null,
+    affected,
+    unknown,
+    competing: competingFor(
+      lc,
+      new Set([target, ...affected.map((a) => a.path)]),
+    ),
+  };
 }
 
 const first = (targets: ReadonlySet<string>): string =>
@@ -319,6 +332,7 @@ export interface StaleReason {
   version?: Version | null;
   reviewed?: Version | null;
   since?: Against["since"];
+  provisional?: true;
   // For resource-changed and resource-unrecorded: the file it stands in for
   // or was made from (ADR-022), as written, the SHA-256 recorded for it
   // (changed) and the one it has now.
@@ -348,6 +362,9 @@ export interface StaleReport {
   stale: StaleDocument[];
   // Those that cannot be compared with their dependencies, with why.
   unknown: Unknown[];
+  // Decisions that compete about where a dependency leads. One reviewed
+  // against the first of them is not stale, and is listed here all the same.
+  competing: CompetingFor[];
 }
 
 // Why one document is to be reviewed, in the order stale lists the reasons:
@@ -380,6 +397,7 @@ export function reviewReasonsOf(
       version: against.version,
       reviewed: against.reviewed,
       since: against.since,
+      ...(against.provisional ? { provisional: true as const } : {}),
     });
   }
   for (const r of from.resources ?? []) {
@@ -441,7 +459,11 @@ export function stale(
   done: readonly string[] | FinishedStates = DONE_STATES,
 ): StaleReport {
   const lc = lifecycle(bundle);
-  const report: StaleReport = { stale: [], unknown: [] };
+  const report: StaleReport = {
+    stale: [],
+    unknown: [],
+    competing: competingFor(lc),
+  };
   const kindsOf = new Map<string, EdgeKind[]>();
   for (const { from, to, kind } of graph.edges) {
     const key = `${from}\n${to}`;

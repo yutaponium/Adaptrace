@@ -1,108 +1,40 @@
 // finalize (ADR-138, ADR-151): a draft of a kind that is finalized becomes
 // fixed, and what it supersedes and amends takes effect with that one write.
-import { afterAll, expect, spyOn, test } from "bun:test";
-import {
-  chmodSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { expect, spyOn, test } from "bun:test";
+import { chmodSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { failsStrict, validateAll } from "../src/checks/drift";
-import { REFUSAL_CODES, type RefusalCode } from "../src/checks/refusal";
+import type { RefusalCode } from "../src/checks/refusal";
 import { run } from "../src/cli";
 import { loadBundle, withFiles } from "../src/core/bundle";
 import type { Frontmatter } from "../src/core/frontmatter";
 import { parseDocument, serializeDocument } from "../src/core/frontmatter";
-import { buildGraph } from "../src/core/graph";
-import { stale } from "../src/core/impact";
 import { amendedBy, lifecycle, phaseOf } from "../src/core/lifecycle";
 import { viewedAll } from "../src/core/look";
-import { fileSha256, resourceStates } from "../src/core/resource";
+import { fileSha256 } from "../src/core/resource";
 import { effectsOf } from "../src/records/effects";
 import { planFinalize } from "../src/records/finalize";
-import { type Answer, asked, putDocs } from "./ask";
+import { asked, putDocs } from "./ask";
 import { hashRecords, migrated } from "./hashed";
-import { type Docs, fin, item, off, record, stamp, version } from "./states";
-
-const root = mkdtempSync(join(tmpdir(), "adaptrace-finalize-"));
-afterAll(() => rmSync(root, { recursive: true, force: true }));
-let made = 0;
+import {
+  ACCEPTED,
+  BY,
+  frontmatter,
+  kit,
+  phaseIn,
+  read,
+  runs,
+  toReview,
+} from "./settled";
+import { fin, item, off, record, stamp, version } from "./states";
 
 const T = "d/t.md";
 const NAMES = { "d/t.md": record, "d/old.md": { ...record, ...fin() } };
-// Each document recorded on the first day, with what it rests on as reviewed.
-async function bundleOf(docs: Docs, files: Record<string, string> = {}) {
-  const dir = join(root, String(made++));
-  putDocs(
-    dir,
-    Object.fromEntries(
-      Object.entries(docs).map(([p, fm]) => [
-        p,
-        { created: stamp(1), generated: stamp(2), ...fm },
-      ]),
-    ),
-  );
-  for (const [p, text] of Object.entries(files)) {
-    writeFileSync(join(dir, p), text);
-  }
-  await hashRecords(dir);
-  return dir;
-}
-const read = (dir: string, path = T) => readFileSync(join(dir, path), "utf8");
-const frontmatter = (dir: string, path = T): Frontmatter => {
-  const parsed = parseDocument(read(dir, path));
-  return (parsed.ok ? parsed.frontmatter : null) ?? {};
-};
-const all = (dir: string) =>
-  Object.fromEntries(
-    readdirSync(dir, { recursive: true, withFileTypes: true })
-      .filter((e) => e.isFile())
-      .map((e) => join(e.parentPath, e.name))
-      .map((p) => [p, readFileSync(p, "utf8")]),
-  );
-const BY = ["--by", "human:sato", "--at", stamp(20).at];
-const ACCEPTED = ["--decision-state", "accepted"];
+const { root, bundleOf, refusedOnly } = kit("finalize");
 const finalize = (dir: string, more: string[] = ACCEPTED, path = T) =>
   asked(["finalize", path, ...BY, "--bundle", dir, ...more]);
-const phaseIn = async (dir: string, path = T) => {
-  const is = phaseOf(lifecycle(await loadBundle(dir)), path);
-  return is.ok ? (is.reason ?? is.phase) : is.problem.code;
-};
-const toReview = async (dir: string) => {
-  const bundle = await loadBundle(dir);
-  return stale(
-    bundle,
-    buildGraph(bundle),
-    new Map(),
-    new Date(stamp(20).at),
-    resourceStates(bundle),
-  )
-    .stale.map((s) => s.path)
-    .sort();
-};
-// Refused for this alone, with nothing written.
-async function refuses(
-  dir: string,
-  codes: RefusalCode[],
-  more: string[] = ACCEPTED,
-): Promise<Answer> {
-  const before = all(dir);
-  const answer = await finalize(dir, [...more, "--write"]);
-  expect(answer.json?.refused?.map((r: { code: string }) => r.code)).toEqual(
-    codes,
-  );
-  for (const r of answer.json.refused) {
-    expect(r.action).toBe(REFUSAL_CODES[r.code as RefusalCode]);
-  }
-  expect(answer.code).toBe(codes[0] === "usage" ? 2 : 1);
-  expect(all(dir)).toEqual(before);
-  return answer;
-}
+const refuses = (dir: string, codes: RefusalCode[], more = ACCEPTED) =>
+  refusedOnly(dir, codes, () => finalize(dir, [...more, "--write"]));
 
 test("a decision is fixed, with who agreed, when and on what", async () => {
   const dir = await bundleOf({
@@ -215,14 +147,6 @@ test("one that waits stays a draft, and its value is set alone", async () => {
 });
 // A time after what runs() recorded.
 const later = () => ["--at", new Date(Date.now() + 5000).toISOString()];
-// Runs a command as a refusal gives it.
-async function runs(command: string) {
-  const [, ...args] = command.replace("<you>", "human:sato").split(" ");
-  const answer = await asked([...args, "--write"]);
-  expect(answer.json?.refused).toBeUndefined();
-  expect(answer.code).toBe(0);
-}
-
 test("what the command line alone tells is a usage error", async () => {
   const dir = await bundleOf({ [T]: record });
   for (const more of [

@@ -84,7 +84,7 @@ finalized:
 
 | 項目 | 内容 |
 | --- | --- |
-| `kind` | `replaced-twice`（2つ以上の文書が置き換えている）、`replaces-revoked`（取り消した文書を置き換えている） |
+| `kind` | `replaced-twice`（取り消していない文書を、2つ以上の文書が置き換えている）、`replaces-revoked`（取り消した文書を置き換えている）。`replaces-revoked` では、中止した文書は数えない。ただし、中止した文書を後から置き換えた文書が有効なら数える（ADR-151の3） |
 | `of` | 競合の元になる文書 |
 | `candidates` | 関係する決定のパス。パスの順に並べる。優先の順ではない |
 
@@ -93,13 +93,20 @@ finalized:
 | 項目 | 内容 |
 | --- | --- |
 | `title`、`decision_state` | 題と判断の結果 |
+| `phase`、`reason`、`replacedBy` | 今の段階、廃止の理由、置き換えた文書 |
 | `by`、`at` | 確定を記録した人と日時 |
 | `agreed_by`、`agreed_at`、`basis` | 合意の記録。なければ `null` |
 | `toKeep.commands` | この決定を残すために、順に実行するコマンド |
 | `toKeep.kept` | 残る決定。`replaces-revoked` では空のリスト |
 | `toKeep.revoked` | 取り消す決定。取り消す順に並べる |
-| `toKeep.effects` | 実行した後の、ほかの文書への影響（`Effects`） |
+| `toKeep.effects` | 実行した後の、ほかの文書への影響（`Effects`）。`problem` があるときは `null` |
+| `toKeep.inEffect` | 残した決定が有効か。残す決定がないか、判定できなければ `null` |
+| `toKeep.reopens` | 取り消すと再び生じる別の競合。`kind`、`of`、`candidates` のリスト。なければ空 |
+| `toKeep.problem` | 手順を示せない理由。なければ `null`。手順は、最後まで実行でき、競合が解消するときだけ示す。それ以外のときは `problem` だけを示し、`commands`、`kept`、`revoked`、`reopens` は空にする |
+| `toKeepNone` | `replaces-revoked` だけ。取り消すだけの場合の手順。形は `toKeep` と同じ |
 
-競合は、`kind` と `of` の組ごとに1件とする。1つの文書に2種類の競合があれば、2件になる。
+`replaced-twice` は、候補からの置き換えをどうたどっても同じ1つの文書を通れば、競合に含めない。両立しない決定が残っていないためである。
+
+競合は、`of` ごとに1件とする。元になる文書が取り消し済みなら、置き換えた文書の数に関わらず `replaces-revoked` とする。
 
 `replaces-revoked` の候補は、取り消した文書を置き換えている、後の文書である。`toKeep.commands` には、いったん取り消し、有効に戻った文書を置き換える新しい文書を作って確定する手順を入れる。新しい文書の内容は決まっていないので、`toKeep.effects` は取り消した後の影響とする。取り消すだけの場合の手順も並べて示す。

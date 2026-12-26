@@ -114,7 +114,7 @@ finalized: { by: human:sato, at: 2026-11-20T10:00:00+09:00, supersedes: /decisio
 - `supersedes`, `amends`: the documents that finalizing it replaced or amended. This is what is in effect. `supersedes` is a path for one, and a list for several. `amends` is one path. A rejected decision has neither
 - `migrated: true`: `migrate` took the document as finalized
 - `finalize`, `new --finalize` and `migrate` write it ("Finalizing a document" below)
-- `revoked`: the record that it was taken back. The command that does so comes in a later version
+- `revoked`: the record that it was taken back (`by`, `at`, `reason`), which `revoke` writes ("Revoking" below)
 - A document that was replaced gets copies: `status: deprecated` and `superseded_by`. One that was amended gets `amended_by`. The copies are for display, and nothing is judged by them. When an edit by hand or a merge makes them differ, `validate` tells it with `copy-mismatch`, and the next command that writes the document puts them right ([ADR-145](../../.adaptrace/decisions/adr-145-copy-out-of-place.md))
 
 ## Validation (`adaptrace validate`)
@@ -160,7 +160,8 @@ Links are read as the CommonMark specification reads them ([ADR-121](../../.adap
 | warning | `invalid-sources` | `sources` is not a list of mappings. Such a value is not tracked by `stale` nor counted as the basis among the recommended keys |
 | warning | `dependency-deadlock` | Documents wait for each other ("Deadlocks" below) |
 | warning | `broken-link` | A body link target does not exist. OKF allows broken links, so this is a warning |
-| warning | `missing-resource` | The local file that `resource` or `sources[].resource` points to does not exist or is not a regular file ("Non-Markdown files" below) |
+| warning | `missing-resource` | The local file that `resource` or `sources[].resource` points to does not exist or is not a regular file ("Non-Markdown files" below). Not the file `fixed-file-changed` tells of |
+| warning | `fixed-file-changed` | The `resource` file of a finalized document is not as its `resource_sha256`, or is missing. A document retired since is checked too. A `resource` that names a document of the bundle is not, as the records Adaptrace writes change it. Put the file back to clear it; a new content goes in a new document with a file of its own (lifecycle) |
 | warning | `invalid-sha256` | `resource_sha256` or `sources[].sha256` is not a string of 64 hex digits |
 | warning | `unlinked-sha256` | A SHA-256 is recorded, but the value it belongs to cannot be read as a local file (for example, it was written as `/pm/...`). It is not tracked |
 | warning | `missing-generated` | Neither `generated.at` nor `timestamp` exists. The last update of the content is unknown ("Last update" below). This includes documents with only `verified`, and documents whose `generated` has no `at`. A document with a wrongly formatted `at` is reported by `invalid-datetime`. Only `validate` in the CLI and MCP checks this |
@@ -291,8 +292,9 @@ The features that write set the datetimes as follows.
 | `review` | Unchanged | Moved | Unchanged. `verified` is added. Moved with `--meaning-changed` |
 | `decide` | Unchanged | Moved | Unchanged |
 | `finalize` | Unchanged | Moved. Unchanged in the documents it replaces or amends | Unchanged |
+| `revoke` | Unchanged | Moved. Unchanged in the documents that lose a copy | Unchanged |
 
-`by` is the actor given with `--by` or the MCP `by`. The default is `adaptrace/<version>`. `stamp` and `migrate` with documents, `set`, `link`, `review`, `decide`, `finalize` and `new --finalize` need `--by`. The exception is the dates a whole-bundle `migrate` writes, which use `process:git` or the `by` of `generated`, `verified` or `review_requested` written in the document ("Writing dates" below).
+`by` is the actor given with `--by` or the MCP `by`. The default is `adaptrace/<version>`. `stamp` and `migrate` with documents, `set`, `link`, `review`, `decide`, `finalize`, `revoke` and `new --finalize` need `--by`. The exception is the dates a whole-bundle `migrate` writes, which use `process:git` or the `by` of `generated`, `verified` or `review_requested` written in the document ("Writing dates" below).
 
 ### Detecting missed updates
 
@@ -356,7 +358,7 @@ content_sha256: { frontmatter: "v2:3a7f...", body: "v2:9c1e..." }
   - A document with a change without a record before the write (`stale-generated`) can be written only by the features that record that change: `stamp`, `review` and `migrate --reviewed`. The other features refuse it, so as not to hide a change without a record as a write by Adaptrace
   - A write that does not change the content (`set` of `work_state`, for example) does not change `content_sha256`
 - No `sha256` is written in the entries of `generated`, `verified` and `review_requested`. The `sha256` that v2.x wrote in entries is read only by `migrate` ("Migrating a bundle" below). `validate` does not warn when it is left, and `migrate` does not remove it
-- The features that write a record choose its time by one rule ([ADR-080](../../.adaptrace/decisions/adr-080-record-time.md)): after the latest record, `modified` and the decisions about a change request (`decisions`), one second after them when the current time is not later. A document whose record, `modified` or decision is more than 10 minutes in the future is not written: fix that date by hand first. `stamp`, `set`, `link`, `review`, `decide` and `finalize` refuse it; `assess` makes no proposal for it and `sync` does not sync that task, each saying why. This is checked only when a record would be written: a task already in sync, for one, is no error
+- The features that write a record choose its time by one rule ([ADR-080](../../.adaptrace/decisions/adr-080-record-time.md)): after the latest record, `modified` and the decisions about a change request (`decisions`), one second after them when the current time is not later. A document whose record, `modified` or decision is more than 10 minutes in the future is not written: fix that date by hand first. `stamp`, `set`, `link`, `review`, `decide`, `finalize` and `revoke` refuse it; `assess` makes no proposal for it and `sync` does not sync that task, each saying why. This is checked only when a record would be written: a task already in sync, for one, is no error
 
 ### Dependency review record (`dependency_versions`)
 
@@ -397,6 +399,7 @@ dependency_versions:
   - `version`: the version of that document now (`by`, `at`, `verified`)
   - `reviewedVersion`: the entry's version, or `null` when there is no entry. It is not the `reviewed` in `updated`, the time of the last review
   - `since`: the list of why it counts as changed, empty when it does not
+  - `provisional: true`: decisions compete, so where it leads is not settled. Absent when none do
 - A document without a record is not compared. A dependency has no version without `content_sha256`, with a `generated` that cannot be used, or with no `generated` and no usable `verified`. A usable record has a non-empty `by` and an `at` with a time and a UTC offset
 - The commands that write decide what goes in `dependency_versions` by the kind of thing the person did. The version dependents compare with follows from whether the write writes `generated`. The table is in one place (`src/core/record-kind.ts`), and every command follows it
 
@@ -548,7 +551,7 @@ The `migrate` of a bundle without `adaptrace.yml` writes dates into documents wh
 
 Every command that writes first runs the entry check ([ADR-082](../../.adaptrace/decisions/adr-082-entry-check.md)). It checks that the bundle declares a data format this version reads, and that the documents it writes follow the rules. When they do not, nothing is written, and it refuses (exit code 1).
 
-- It covers `stamp`, `set`, `link`, `review`, `decide`, `finalize`, `new`, `extract --write`, `meeting --write`, `sync --write`, and the MCP `propose_*` tools. A bundle without `adaptrace.yml`, and one of an older or a newer format, are refused by the commands that write nothing too ("Bundle" above). `new` without `--write` does not refuse a bundle whose `adaptrace.yml` cannot be read, and checks the records only. `init` and `migrate` are exempt: `migrate` is the command that brings documents to the rules
+- It covers `stamp`, `set`, `link`, `review`, `decide`, `finalize`, `revoke`, `new`, `extract --write`, `meeting --write`, `sync --write`, and the MCP `propose_*` tools. A bundle without `adaptrace.yml`, and one of an older or a newer format, are refused by the commands that write nothing too ("Bundle" above). `new` without `--write` does not refuse a bundle whose `adaptrace.yml` cannot be read, and checks the records only. `init` and `migrate` are exempt: `migrate` is the command that brings documents to the rules
 - First, it reads `adaptrace.yml` at the bundle root ("Migrating a bundle" above). It refuses when
   - There is no `adaptrace.yml`: the documents may follow the rules of an older version. It points to `adaptrace migrate`
   - `adaptrace.yml` cannot be read. It asks to fix it by hand
@@ -586,12 +589,12 @@ if you checked that its content is as its record records, add the hash with adap
 
 A command that rewrites existing files reads every planned file again just before writing ([ADR-105](../../.adaptrace/decisions/adr-105-write-conflict-check.md)). If any file differs from what it read when making the plan, it writes nothing and refuses.
 
-- It covers `stamp`, `set`, `link`, `review`, `decide`, `finalize`, `migrate` and `sync --write`. `sync --write` also checks the files on the Backlog.md side
+- It covers `stamp`, `set`, `link`, `review`, `decide`, `finalize`, `revoke`, `migrate` and `sync --write`. `sync --write` also checks the files on the Backlog.md side
 - A file to be created must still be missing
 - It compares the content, not dates. A file saved back to what was read counts as unchanged
 - A refusal names the files that changed and asks to run the command again. The exit code is 1. As nothing was written, `--format json` also shows it in `refused` as a refusal (`changed-after-read`, "Output on a refusal" below), along with the usual output
 - No lock is taken. A change in the short time between the check and the end of the write is not caught
-- The check is within one run. When the preview and the write are two runs, use `--expect-sha256` of `review`, `stamp`, `decide` and `finalize` ([ADR-130](../../.adaptrace/decisions/adr-130-record-quick-fix.md)). A preview with `--format json` returns the SHA-256 of what the record is planned from as `readSha256`, at the top of its output. It covers the documents to record, the documents their dependency keys name, the `--basis` document of `decide` and `finalize`, the file of `resource` for `finalize`, and the other documents written. The dependencies are included because their versions go into `dependency_versions`. The other documents written are the dependents a first record of `stamp` writes the version into. Pass that value to `--expect-sha256` for the write. If any of them changed, nothing is written, and it is refused with `changed-after-read`. A dependency recorded anew in between is refused too. The body of `--body-file` and the files `--files` records are not covered, so `--expect-sha256` cannot be given with either: it is a usage error (exit code 2)
+- The check is within one run. When the preview and the write are two runs, use `--expect-sha256` of `review`, `stamp`, `decide`, `finalize` and `revoke` ([ADR-130](../../.adaptrace/decisions/adr-130-record-quick-fix.md)). A preview with `--format json` returns the SHA-256 of what the record is planned from as `readSha256`, at the top of its output. It covers the documents to record, the documents their dependency keys name, the `--basis` document of `decide` and `finalize`, the file of `resource` for `finalize`, the documents that replaced or amended the same ones for `revoke`, and the other documents written. The dependencies are included because their versions go into `dependency_versions`. The other documents written are the dependents a first record of `stamp` writes the version into. Pass that value to `--expect-sha256` for the write. If any of them changed, nothing is written, and it is refused with `changed-after-read`. A dependency recorded anew in between is refused too. The body of `--body-file` and the files `--files` records are not covered, so `--expect-sha256` cannot be given with either: it is a usage error (exit code 2)
 - The commands that only create new documents (`new`, `extract --write`, `meeting --write`, `init`) do not overwrite an existing file, so they do not run this check
 
 ### Replacing an existing file
@@ -630,7 +633,7 @@ When a command refuses, it shows `adaptrace: <reason>` on stderr and exits with 
 - `code` is the code of the reason, and `action` the kind of action that deals with it. `message` is the same text as on stderr
 - `command` is given only when the next command to run is known. `<you>` and the like are values a person decides. Otherwise it is `null`. For example, for `record-without-hash` the next command depends on whether the person checked that the content is as recorded, or reviewed it ("The entry check" above), so it is `null`
 - `command` is given in a form that runs as given. It names the bundle refused with `--bundle`. When it suggests `migrate` for a bundle outside git, it adds `--no-git`
-- A command that shows its plan and then refuses adds `refused` to its usual output: `stamp`, `set`, `link`, `review`, `decide`, `finalize`, `migrate`, `health --keep`, `new`, `meeting`, `extract` and `sync --write`. When `refused` is given, nothing was written
+- A command that shows its plan and then refuses adds `refused` to its usual output: `stamp`, `set`, `link`, `review`, `decide`, `finalize`, `revoke`, `migrate`, `health --keep`, `new`, `meeting`, `extract` and `sync --write`. When `refused` is given, nothing was written
 - When a file could not be written partway through a write, that is no refusal: only `writeError` is shown, without `refused`
 - The entry check may refuse several documents at once. Then each document has its own entry
 - Each `code` has one `action`. Every pair of `code` and `action` is in `REFUSAL_CODES` in `src/checks/refusal.ts`; the table below gives the main ones
@@ -922,6 +925,47 @@ finalized: { agreed_by: "Tanaka, Company A", agreed_at: 2026-12-22, basis: /meet
 
 - To finalize a document as it is made, use `new --finalize` ("Creating a document")
 
+### Revoking (`adaptrace revoke <document>`)
+
+Takes back that a document was finalized ([ADR-138](../../.adaptrace/decisions/adr-138-versions-and-finalize.md)). The document is retired (revoked), and what it replaced is in effect again. It cannot be made a draft again: to decide the same once more, make a new document.
+
+```bash
+adaptrace revoke decisions/adr-012.md --reason "Finalized before the agreement" --by human:sato
+```
+
+```yaml
+finalized: { supersedes: /decisions/adr-004.md, by: human:sato, at: 2026-12-22T16:00:00+09:00, revoked: { by: human:sato, at: 2026-12-23T09:00:00+09:00, reason: Finalized before the agreement } }
+```
+
+- `--reason` is required, in one line
+- A fixed document, and one cancelled after it was finalized, can be revoked, even when changed without a record
+- It refuses a document with a later change on it: one that was replaced, or that a document in effect amends. The documents to revoke first are told, in the order to do it. One that is retired with the document it amends is to be cancelled before it is revoked, and that is told too
+- The old documents lose their copies. The order of the writes, and what a copy that cannot be written means, are as for `finalize`. Where the records of an old document are broken, its copies are left and `confirm` tells of it; the revoke is not refused
+- A document a person cancelled is cancelled again. To keep one that is in effect again cancelled, run `set --set status=deprecated` after the revoke. `confirm` in the preview has the command for each
+- It only shows the changes by default. `--write` applies them
+- `--format json` returns `path`, `revoked` (what is written), `effects`, `named` (the documents that depend on the one revoked), `copies`, `confirm`, `diff`, `newIssues`, `errors`, `readSha256`, `written`, `writeError` and `copiesLeft`. A key `finalize` has too means the same
+
+### Competing decisions
+
+When people replace the same document apart from each other and a merge brings it together, the decisions compete. Adaptrace does not tell which one holds ([ADR-151](../../.adaptrace/decisions/adr-151-finalize-checks-and-conflicts.md)). It shows what whoever decides needs to choose.
+
+| Kind (`kind`) | What it is |
+| --- | --- |
+| `replaced-twice` | Two or more documents replaced one that was not revoked. It is settled once the replacements all go through one document, however they are followed |
+| `replaces-revoked` | Another document replaced one that was revoked. Two or more are told as this one competition |
+
+- For `replaces-revoked`, those cancelled do not count: they have no effect. One that a document in effect replaced since counts all the same
+- `validate` tells one `competing-decisions` on the document they are about
+- They can be settled with one `revoke` at a time: a write that adds no candidate does not count those left as a new error
+- `show` has the same `competing` for any of the documents. The candidates are by path
+  - `kind`, `of` (the document they are about) and `candidates` (those that replaced it)
+  - Each candidate has `path`, `title`, `decision_state`, how it stands now (`phase`, `reason`, `replacedBy`), and `by`, `at`, `agreed_by`, `agreed_at` and `basis` of its finalize; `null` for what is not recorded
+  - `toKeep`: how to keep that decision: `commands` (to run in this order), `kept`, `revoked`, `inEffect` (whether the one kept is in effect then: `false` when it was cancelled or another replaced it since, `null` when none is kept, or it cannot be told), `effects` (once the revokes are done), `reopens` (the other competitions that are there again then, each with `kind`, `of` and `candidates`) and `problem` (why it cannot be kept as it is, or `null`). Steps are told only when all of them can be run and settle it. Otherwise there is only the `problem`: `commands`, `kept`, `revoked` and `reopens` are empty, and `inEffect` and `effects` are `null`
+  - `candidates` also has the document in effect that replaced one of them since. To keep a decision, what it replaced is not revoked
+  - Of `replaces-revoked`, `toKeep.commands` revokes the candidates and finalizes the same decision in a new document. `toKeepNone` only revokes them
+- The JSON of `stale`, `impact` and `progress` has the list `competing`: `kind`, `of`, `candidates` and `dependents` (the documents whose dependencies lead through it). It is empty when there are none. `impact` and `progress` have only those that touch what they report
+- Until it is settled, a dependency is compared with the first by path of the documents that replaced it. Those cancelled are among them, so it may be one that is not in `candidates`. As that is not settled, the comparison has `provisional: true`; in `progress`, the item with such a dependency toward the change request, or one of whose candidates the change request reaches, has it. What is to review and the exit code do not change
+
 ## Impact analysis (`adaptrace impact <document>`)
 
 Lists the review candidates when a document changes.
@@ -998,7 +1042,7 @@ sources:
     sha256: 9b0d…41aa
 ```
 
-- `stale` compares the file's current SHA-256 with the record. If they differ, it lists `resource-changed`. If nothing is recorded, it lists `resource-unrecorded`. Both show the current SHA-256. If the file is missing, is not a regular file (a directory, for example), or cannot be read, it lists `resource-missing`. No datetimes and no git are used, so clones and CI give the same result
+- `stale` compares the file's current SHA-256 with the record. If they differ, it lists `resource-changed`. If nothing is recorded, it lists `resource-unrecorded`. Both show the current SHA-256. If the file is missing, is not a regular file (a directory, for example), or cannot be read, it lists `resource-missing`. The `resource` of a finalized document with its SHA-256 recorded is not listed: `validate` tells of it with `fixed-file-changed`. No datetimes and no git are used, so clones and CI give the same result
 - Write the record as 64 lowercase hex digits. Uppercase is also read, and the comparison ignores case. Record the value that `stale` shows. For text files it may differ from the value of `sha256sum` or PowerShell `Get-FileHash`
 - For text files, CRLF line endings are computed as LF. A file is text if its first 8000 bytes contain no NUL. Files that git treats as text with `core.autocrlf` are normally text under this rule too. The value stays the same even if `core.autocrlf` changes the line endings. So it may differ from a value computed with `sha256sum` and similar tools. Record the value that `stale` shows
 - After reviewing the document against the file, record the shown value in `resource_sha256` or `sha256`. Also update `generated` if you changed the content, or `verified` if you did not. Record it with `adaptrace review --files` (`files` of the MCP `propose_review`; "Recording a review" above)
@@ -1155,7 +1199,7 @@ For each direct dependent (`depends_on`, `derived_from`, `satisfies`) of the cha
 - Whether the target changed is told by the version in `dependency_versions`, as `stale` tells it. The git diff only shows what changed ([ADR-101](../../.adaptrace/decisions/adr-101-assess-versions.md)). When the version changed and the target in the commit that last changed the dependent is not the version the dependent was reviewed against, the previous version is "unknown", as the diff would show only a part of the change, or none; for example, when the change of the target and that of the dependent were committed together
 - `shown` is a list of how each dependency through which the dependent sees the changed document looks to it now: `target`, the document it names; `to`, the one that leads to; `standing`, whether that is in effect: `live`, `rejected`, `retired`, or `null` when it cannot be told; `problem`, why it cannot be told; and `since`, what differs from the last review
 - The documents that replaced those, and those that amend them, are in `related`, with `path`, `relation` (`replaces` or `amends`), `of` (the document it replaced or amends) and `standing`. The prompt for the LLM and the MCP `assess_context` have the text of those in effect alone
-- A dependent is not judged by an LLM when a dependency of it was rejected or retired, or cannot be told to be in effect. It is left to a person, with the reason in `askPerson`, unless nothing changed since its last review (`unchanged`). The MCP `assess_context` returns no body for it. `askPerson` does not change the exit code
+- A dependent is not judged by an LLM when a dependency of it was rejected or retired, cannot be told to be in effect, or leads to where decisions compete. The competition is in `competing` (`kind`, `of`, `candidates`) of `shown` too. It is left to a person, with the reason in `askPerson`, unless nothing changed since its last review (`unchanged`). The MCP `assess_context` returns no body for it. `askPerson` does not change the exit code
 - Each item in JSON has `to`, `version`, `reviewedVersion` and `since`, as in `impact`
 
 ### Judgment by an LLM
@@ -1395,7 +1439,7 @@ adaptrace info --format json
 `--format` is `text` (default) or `json`. `json` is as follows.
 
 - `version`: the version of Adaptrace
-- `features`: the names of the features the skills rely on. A skill stops when a name it needs is missing. A name is added with its feature, and never taken away while the feature stays. The names now are `body` (ADR-119), `body-file` (ADR-111), `config` (ADR-118), `decide` (ADR-136), `dedupe` (ADR-113), `expect-sha256` (ADR-130), `finalize` (with `new --finalize`; ADR-138), `index` (ADR-120), `info` (ADR-115), `issue-records` (ADR-130), `log` (ADR-116), `new-at` (ADR-110), `new-files` (ADR-122), `refused-json` (ADR-107), `show`, `split-state` (`work_state` and `decision_state`; ADR-136), `sync-statuses` (ADR-122), `timezone` (ADR-112), `today` (ADR-114) and `unrecorded`
+- `features`: the names of the features the skills rely on. A skill stops when a name it needs is missing. A name is added with its feature, and never taken away while the feature stays. The names now are `body` (ADR-119), `body-file` (ADR-111), `config` (ADR-118), `decide` (ADR-136), `dedupe` (ADR-113), `expect-sha256` (ADR-130), `finalize` (with `new --finalize`; ADR-138), `index` (ADR-120), `info` (ADR-115), `issue-records` (ADR-130), `log` (ADR-116), `new-at` (ADR-110), `new-files` (ADR-122), `refused-json` (ADR-107), `revoke` (ADR-138), `show`, `split-state` (`work_state` and `decision_state`; ADR-136), `sync-statuses` (ADR-122), `timezone` (ADR-112), `today` (ADR-114) and `unrecorded`
 - `bundle`: the bundle of `--bundle` (default `.adaptrace`)
   - `root`, `found` (whether the directory exists)
   - `config`: the state of `adaptrace.yml`: `ok`, `missing`, `older` (an older data format), `newer` (a newer data format) or `invalid` (unreadable)
@@ -1610,7 +1654,9 @@ adaptrace show decisions/adr-0002-ses.md
   - `class`: `living` (a document kept up to date) or `record` (one not changed once finalized)
   - `version`: whether it is a version made by `snapshot`
   - `replacedBy`, `amendedBy`: the paths of the documents that replaced it, and that amend it
-- `actions`: whether each operation can be done. The operations are `review`, `stamp`, `link-add`, `link-remove`, `set`, `cancel`, `reopen-draft` (back to a draft), `unset-status` (approving or reopening), `supersede-target` (being replaced), `amend-target` (being amended), `finalize` and `decide` (recording a decision about a change request). An operation with no command yet is not included
+  - `alsoCancelled: true`: a person cancelled it too, besides that it was replaced. Both hold, and it is no error
+- `competing`: the decisions that compete about it, or that it competes with. Absent when there are none ("Competing decisions" above)
+- `actions`: whether each operation can be done. The operations are `review`, `stamp`, `link-add`, `link-remove`, `set`, `cancel`, `reopen-draft` (back to a draft), `unset-status` (approving or reopening), `supersede-target` (being replaced), `amend-target` (being amended), `finalize`, `revoke` and `decide` (recording a decision about a change request). An operation with no command yet is not included
   - `verdict`: `allowed`, `conditional` (when `conditions` hold) or `refused`
   - `conditions`: the conditions, or what a person confirms
   - `refusal`: why it is refused, in the form of an item of "Output of a refusal"
