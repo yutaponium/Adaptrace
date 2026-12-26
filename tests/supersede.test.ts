@@ -1,10 +1,15 @@
 // supersede is refused in format 3 (FR-029): a document replaces another when
-// its supersedes is finalized, which a later version adds (ADR-134).
+// its supersedes is finalized (ADR-134). What it tells to do instead does it.
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
 import { cp, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { run } from "../src/cli";
+import { asked } from "./ask";
+import { kit, phaseIn, runs } from "./settled";
+import { fin, item, record } from "./states";
+
+const { bundleOf } = kit("supersede");
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -82,4 +87,66 @@ test("a document that is not there is a usage error", async () => {
   ]) {
     expect((await supersede(dir, ...args, "--by", "human:sato")).code).toBe(2);
   }
+});
+
+// Each thing supersede was used for, and what does it now (ER-010).
+const refused = async (dir: string, path = "d/new.md") => {
+  const { code, json } = await asked([
+    ...["supersede", "d/old.md", path, "--by", "human:sato"],
+    ...["--bundle", dir],
+  ]);
+  expect(code).toBe(1);
+  return json.refused[0] as { message: string; command: string | null };
+};
+const decided = (command: string) => command.replace("<state>", "accepted");
+
+test("a finalized document: the commands told replace it with the draft", async () => {
+  for (const type of ["Decision", "Meeting"]) {
+    const dir = await bundleOf({
+      "d/old.md": { type, ...fin() },
+      "d/new.md": { type },
+    });
+    const first = await refused(dir);
+    expect(first.command).toStartWith("adaptrace link d/new.md --add ");
+    expect(first.message).toContain(`run ${first.command}, then adaptrace `);
+    await runs(first.command ?? "");
+    // Named now: the second command is what is left.
+    const second = await refused(dir);
+    expect(second.command).toStartWith("adaptrace finalize d/new.md --");
+    expect(first.message).toContain(`then ${second.command}. To change only`);
+    await runs(decided(second.command ?? ""));
+    expect(await phaseIn(dir, "d/old.md")).toBe("superseded");
+    expect(await phaseIn(dir, "d/new.md")).toBe("fixed");
+  }
+});
+
+test("a finalized document and no draft to replace it: how to make one is told", async () => {
+  for (const other of [{ ...record, ...fin() }, item]) {
+    const dir = await bundleOf({
+      "d/old.md": { ...record, ...fin() },
+      "d/new.md": other,
+    });
+    const { message, command } = await refused(dir);
+    expect(command).toBeNull();
+    const made = /make one with (.*?), then finalize it/.exec(message)?.[1];
+    await runs(
+      (made ?? "").replace("<path>", "d/n.md").replace("<title>", "New"),
+    );
+    const { command: next } = await refused(dir, "d/n.md");
+    await runs(decided(next ?? ""));
+    expect(await phaseIn(dir, "d/old.md")).toBe("superseded");
+  }
+});
+
+test("a document kept up to date is edited, and a new name is no replacement", async () => {
+  const dir = await bundleOf({ "d/old.md": item, "d/new.md": item });
+  const living = await refused(dir);
+  expect(living.message).toContain("edit it as it is");
+  expect(living.message).toContain("To change only its name");
+  expect(living.command).toBeNull();
+  const late = await bundleOf({
+    "d/old.md": { ...record, ...fin(), status: "deprecated" },
+    "d/new.md": record,
+  });
+  expect((await refused(late)).message).not.toContain("To change only");
 });

@@ -1,7 +1,7 @@
-// The MCP tools propose_link, propose_review, propose_stamp,
-// propose_migrate and propose_supersede (ADR-076, ADR-089) propose what
-// the CLI's link, review, stamp, migrate and supersede write, and write
-// nothing themselves.
+// The MCP tools propose_link, propose_review, propose_stamp and
+// propose_migrate (ADR-076, ADR-089) propose what the CLI's link, review,
+// stamp and migrate write, and write nothing themselves. For propose_finalize
+// and propose_revoke, see mcp-finalize.test.ts.
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -318,26 +318,6 @@ test("propose_stamp proposes what stamp writes", async () => {
     ack: [],
   });
   expect(off.isError).not.toBe(true);
-  await mcp.close();
-});
-
-test("propose_supersede is refused as supersede is, with what to do instead", async () => {
-  const dir = await copy();
-  const mcp = await connect(dir);
-  const r = await mcp.call("propose_supersede", {
-    old: "decisions/mail.md",
-    new: "decisions/sns.md",
-    by: "human:sato",
-  });
-  expect(r.isError).toBe(true);
-  expect(r.text).toContain(
-    "decisions/mail.md: supersede no longer replaces a document",
-  );
-  const missing = await mcp.call("propose_supersede", {
-    old: "nope.md",
-    new: "decisions/sns.md",
-  });
-  expect(missing.text).toBe("'nope.md' is not a document");
   await mcp.close();
 });
 

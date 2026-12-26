@@ -7,7 +7,12 @@ import {
   revokeOrder,
   revokeSteps,
 } from "../checks/actions";
-import { cancelCommand, revokeCommand, word } from "../checks/next-command";
+import {
+  cancelCommand,
+  isDecided,
+  revokeCommand,
+  word,
+} from "../checks/next-command";
 import { type Bundle, withFiles } from "../core/bundle";
 import {
   isRecord,
@@ -273,7 +278,6 @@ function again(bundle: Bundle, path: string, none: Settling): Settling {
     ...amends.map((p) => `amends=${pathTo(p)}`),
   ];
   const type = String(bundle.concepts.get(path)?.frontmatter.type);
-  const decided = type === "Decision" || type === "Approval";
   const root = `--by <you> --bundle ${word(bundle.root)}`;
   const commands = [
     [
@@ -281,7 +285,7 @@ function again(bundle: Bundle, path: string, none: Settling): Settling {
       ...sets.map((s) => `--set ${word(s)}`),
       `--body-file <file> ${root}`,
     ].join(" "),
-    `adaptrace finalize <path> ${decided ? "--decision-state <state> " : ""}${root}`,
+    `adaptrace finalize <path> ${isDecided(type) ? "--decision-state <state> " : ""}${root}`,
   ];
   return {
     ...none,

@@ -8,7 +8,11 @@ import {
   refusalOf,
   VALIDATE_ERRORS,
 } from "../../checks/conformance";
-import { migrateReviewedCommand, word } from "../../checks/next-command";
+import {
+  finalizeCommand,
+  migrateReviewedCommand,
+  word,
+} from "../../checks/next-command";
 import { type RefusalCode, refusal } from "../../checks/refusal";
 import type { Bundle, Concept } from "../../core/bundle";
 import type { DecisionOutcome } from "../../core/config";
@@ -296,8 +300,8 @@ export function replacementRefusals(
   const settle = (path: string): Choice => {
     if (!only.has(path)) {
       return {
-        fix: `finalize ${path} first, which a later version of Adaptrace adds`,
-        command: null,
+        fix: `if ${path} is to be in effect, finalize it first`,
+        command: finalizeCommand(bundle, path),
       };
     }
     const f = fate(path);

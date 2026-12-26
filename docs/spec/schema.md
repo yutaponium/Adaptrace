@@ -1675,10 +1675,14 @@ adaptrace show decisions/adr-0002-ses.md
 
 ## 判断の置き換え（`adaptrace supersede <古い文書> <新しい文書>`）
 
-このバージョンでは、いつも断ります（終了コード1）。何も書き込みません。MCPの `propose_supersede` も同じです。
+このバージョンでは、いつも断ります（終了コード1）。何も書き込みません。MCPの `propose_supersede` は廃止しました。`propose_finalize` を使います。
 `format: 3` では、新しい文書を確定したときに、`supersedes` に書いた文書が置き換わります（[ADR-134](../../.adaptrace/decisions/adr-134-document-lifecycle.md)）。確定には `finalize` を使います（上の「文書の確定」）。
 
-- 断る理由は、古い文書の段階と型で決まります。更新を続ける文書は、内容を修正するよう示します。確定した文書では、`supersedes` を書いた新しい文書を `finalize` で確定するよう示します
+- 断るときに、目的に合わせて代わりに行うことを示します
+  - 確定した文書を新しい内容にする：新しい文書の下書きに `supersedes` を加え、`finalize` で確定します。指定した新しい文書が下書きなら、`link` と `finalize` のコマンドを示します。下書きでなければ、`new` で作る方法を示します
+  - 更新を続ける文書を新しい内容にする：その文書の内容を修正します
+  - 名前や日付だけを変える：置き換えません。文書を移動するコマンドは、後の版で加わります
+- 置き換えられない段階の文書（下書き、廃止した文書など）では、その理由と、できることを示します
 - 依存先が置き換えられたときに、依存元の依存関係を付け替える必要はありません。`impact`、`stale`、`progress` などは、置き換えた文書への依存として扱います
 - v3.xの `supersede` が置き換えた文書は、`migrate` が `format: 3` の記録に移します（上の「`format: 3` への移行」）
 
@@ -1792,7 +1796,8 @@ stdioのMCPサーバーとして起動します（[ADR-012](../../.adaptrace/dec
 | `propose_stamp` | `adaptrace stamp` の案。`paths`、`by`（必須）を受け取る。見直しでない内容の変更の記録に使う。v2.xの `verified` と `ack` は削除し、指定すると断る（ADR-089） |
 | `propose_migrate` | `adaptrace migrate <文書> --by` の案。`--reviewed` の案も作る（[ADR-089](../../.adaptrace/decisions/adr-089-record-commands.md)）。`path`（文書1つ）、`reviewed`、`meaningChanged`、`keepRequests`、`stamp`、`by`（必須）、`ack` を受け取る。`meaningChanged`、`keepRequests`、`ack` は `reviewed: true` のときだけ使える。`stamp: true` は `--stamp` の案を作る。規則に合わない文書を、MCPだけで規則に合わせるために使う。バンドル全体の移行は、CLIの `migrate` で行う。`migrate --format json` の内容に、`diffs` と `errors` を加えて返す |
 | `propose_decide` | `adaptrace decide` の案（上の「変更要求の判断の記録」）。`path`、`decision_state`、`by`（必須）、`agreed_by`、`agreed_at`、`basis`、`at` を受け取る |
-| `propose_supersede` | いつも断る。代わりに行うことを示す（上の「判断の置き換え」） |
+| `propose_finalize` | `adaptrace finalize` の案（上の「文書の確定」）。`path`、`by`（必須）、`decision_state`（決定と承認では必須）、`agreed_by`、`agreed_at`、`basis` を受け取る |
+| `propose_revoke` | `adaptrace revoke` の案（上の「確定の取り消し」）。`path`、`reason`、`by`（どれも必須）を受け取る |
 
 `propose_document` と `propose_update` は、次を返します。
 
@@ -1803,10 +1808,10 @@ stdioのMCPサーバーとして起動します（[ADR-012](../../.adaptrace/dec
 - `written: false`
 - `missingRecommended`（`propose_document` だけ）：その型の推奨キーのうち、新しい文書にないもの（下の「推奨キー」）
 
-`propose_link`、`propose_review`、`propose_decide`、`propose_stamp`、`propose_migrate` は、CLIの同じ名前のコマンドと同じ処理で案を作ります。日時は今です。`propose_decide` では、`at` で日時を指定できます。複数の文書を変えることがあるので、次を返します。
+`propose_link`、`propose_review`、`propose_decide`、`propose_finalize`、`propose_revoke`、`propose_stamp`、`propose_migrate` は、CLIの同じ名前のコマンドと同じ処理で案を作ります。日時は今です。`propose_decide` では、`at` で日時を指定できます。複数の文書を変えることがあるので、次を返します。
 
-- CLIの `--format json` と同じ内容：`propose_link`、`propose_review` は `link`・`review` の、`propose_decide` は `decide` の、`propose_stamp` は `stamp` の、`propose_migrate` は `migrate` の出力。何も書き込まないので、`written` は `false`（`stamp` では各 `changes[].written`、`migrate` では空の `written`）、`writeError` は `null` です
-- `files`：変える文書ごとの `path`、`content`（変更後の全文）、`issues`（変更後の文書で見つかる問題）
+- CLIの `--format json` と同じ内容：`propose_link`、`propose_review` は `link`・`review` の、`propose_decide` は `decide` の、`propose_finalize` は `finalize` の、`propose_revoke` は `revoke` の、`propose_stamp` は `stamp` の、`propose_migrate` は `migrate` の出力。何も書き込まないので、`written` は `false`（`stamp` では各 `changes[].written`、`migrate` では空の `written`）、`writeError` は `null` です
+- `files`：変える文書ごとの `path`、`content`（変更後の全文）、`issues`（変更後の文書で見つかる問題）。`propose_finalize` と `propose_revoke` では、確定か取り消しを行う文書が先頭で、写しを書く古い文書が続きます。この順に書き込みます。先頭の文書を書いた時点で、効力が生じるためです
 - `resolvedIssues`：その変更でバンドル全体から消える問題
 
 `errors` が `true` の案は、適用しません。CLIは、このときは書き込みません。

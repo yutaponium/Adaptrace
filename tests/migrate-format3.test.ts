@@ -1,5 +1,6 @@
 // The migration of a bundle of format 2 to format 3 (specs/004): the plan,
 // and of the documents of format 2 that a merge brings into one of format 3.
+
 import { afterAll, describe, expect, test } from "bun:test";
 import {
   cpSync,
@@ -29,6 +30,7 @@ import { meaningChanges } from "../src/records/migrate/verify";
 import { asked } from "./ask";
 import saved from "./fixtures/migrate-3/ok.before.json";
 import { baselined } from "./hashed";
+import { runs } from "./settled";
 
 const FIXTURES = join(import.meta.dir, "fixtures/migrate-3");
 const STAMP = { by: "human:tanaka", at: "2026-12-24T10:00:00+09:00" };
@@ -949,6 +951,35 @@ describe("documents of format 2 that depend on each other, in a bundle of format
       [],
       [{ kind: "retired-dependency", path: B, about: ["d/old.md"] }],
     ]);
+  });
+
+  test("one that names a draft of format 3 is told to finalize that first, which settles it", async () => {
+    const dir = await merged3();
+    const old = doc(
+      "Decision",
+      `decision_state: accepted\ngenerated: ${at("01")}`,
+    );
+    put(dir, "d/old.md", baselined(old, "d/old.md", V2));
+    put(
+      dir,
+      "d/new.md",
+      hashed(
+        doc(
+          "Decision",
+          `state: accepted\nsupersedes: /d/old.md\ngenerated: ${at("02")}`,
+        ),
+        "d/new.md",
+      ),
+    );
+    const told = (await plan(dir)).refused.filter((r) => r.path === "d/new.md");
+    const choice = told
+      .flatMap((r) => r.choices)
+      .find((c) => c.command?.startsWith("adaptrace finalize "));
+    expect(choice?.fix).toContain("finalize it first");
+    await runs((choice?.command ?? "").replace("<state>", "accepted"));
+    // It is in effect now, so what is left is whether it is to be retired.
+    const left = (await plan(dir)).refused.flatMap((r) => r.choices);
+    expect(left.some((c) => c.command?.includes("finalize"))).toBe(false);
   });
 
   async function merged3(): Promise<string> {

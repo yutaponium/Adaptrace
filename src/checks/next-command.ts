@@ -3,6 +3,7 @@
 // for a bundle outside git. <you> is what a person decides.
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import type { Bundle } from "../core/bundle";
 import { readConfig } from "../core/config";
 
 // Whether a .git (a directory, or a file for a worktree) is at `dir` or
@@ -53,6 +54,15 @@ export function dedupeCommand(
 export function cancelCommand(root: string, path: string): string {
   return `adaptrace set ${word(path)} --set status=deprecated --by <you> --bundle ${word(root)}`;
 }
+// What fixes the content of a draft: what was decided is asked of a person.
+export function finalizeCommand(bundle: Bundle, path: string): string {
+  const type = bundle.concepts.get(path)?.frontmatter.type;
+  const state = isDecided(type) ? " --decision-state <state>" : "";
+  return `adaptrace finalize ${word(path)}${state} --by <you> --bundle ${word(bundle.root)}`;
+}
+// The types finalized with what was decided (ADR-136).
+export const isDecided = (type: unknown): boolean =>
+  type === "Decision" || type === "Approval";
 export function revokeCommand(root: string, path: string): string {
   return `adaptrace revoke ${word(path)} --reason <why> --by <you> --bundle ${word(root)}`;
 }

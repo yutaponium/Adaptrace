@@ -43,11 +43,12 @@ import {
 } from "./mcp/tools/read";
 import {
   registerProposeDecide,
+  registerProposeFinalize,
   registerProposeLink,
   registerProposeMigrate,
   registerProposeReview,
+  registerProposeRevoke,
   registerProposeStamp,
-  registerProposeSupersede,
 } from "./mcp/tools/records";
 
 export type { McpOptions } from "./mcp/shared";
@@ -124,9 +125,10 @@ export function createServer(options: McpOptions): McpServer {
   registerProposeLink(server, ctx);
   registerProposeReview(server, ctx);
   registerProposeDecide(server, ctx);
+  registerProposeFinalize(server, ctx);
+  registerProposeRevoke(server, ctx);
   registerProposeStamp(server, ctx);
   registerProposeMigrate(server, ctx);
-  registerProposeSupersede(server, ctx);
   return server;
 }
 

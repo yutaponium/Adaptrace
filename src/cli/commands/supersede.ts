@@ -21,14 +21,14 @@ export async function runSupersede({
     throw new UsageError("supersede needs the old and the new document");
   }
   const bundle = await openBundle(bundleDir);
-  const [oldPath] = [dir, newArg].map((arg) => {
+  const [oldPath = dir, newPath = newArg] = [dir, newArg].map((arg) => {
     const path = findConcept(bundle, arg);
     if (path === null) {
       throw new UsageError(`'${arg}' is not a document in ${bundle.root}`);
     }
     return path;
   });
-  throw failure(refuseSupersede(bundle, oldPath ?? dir));
+  throw failure(refuseSupersede(bundle, oldPath, newPath));
 }
 
 export const supersedeCommand: Command = {

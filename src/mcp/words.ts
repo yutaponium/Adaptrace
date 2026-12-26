@@ -12,7 +12,8 @@ const HINTS: [RegExp, string][] = [
   [/(?<![^\s(])--files(?![\w.-])/g, "files: true"],
   [/(?<![^\s(])--keep-requests(?![\w.-])/g, "keepRequests: true"],
   [/adaptrace decide\b/g, "propose_decide"],
-  [/adaptrace supersede\b/g, "propose_supersede"],
+  [/adaptrace finalize\b/g, "propose_finalize"],
+  [/adaptrace revoke\b/g, "propose_revoke"],
   [/adaptrace set\b/g, "propose_update"],
   [/adaptrace new\b/g, "propose_document"],
   [/adaptrace show\b/g, "read_document"],
@@ -26,6 +27,8 @@ const HINTS: [RegExp, string][] = [
   [/(?<![^\s(])--decision-state(?![\w.-])/g, "decision_state"],
   [/(?<![^\s(])--agreed-(by|at)(?![\w.-])/g, "agreed_$1"],
   [/(?<![^\s(])--basis(?![\w.-])/g, "basis"],
+  [/(?<![^\s(])--reason(?: <why>)?(?![\w.-])/g, "reason"],
+  [/\brun (finalize|revoke)\b/g, "call propose_$1"],
   [
     /; give a later --at/g,
     "; the time written is now, so check the dates in the document",
@@ -61,6 +64,15 @@ const COMMANDS: [string, (...words: string[]) => string][] = [
     `adaptrace decide ${W} --decision-state ${W} --by <you> --bundle ${W}`,
     (path, state) =>
       `propose_decide with path: ${quoted(path)}, decision_state: ${quoted(state)} and by`,
+  ],
+  [
+    `adaptrace finalize ${W}( --decision-state <state>)? --by <you> --bundle ${W}`,
+    (path, state) =>
+      `propose_finalize with path: ${quoted(path)}${state ? ", decision_state" : ""} and by`,
+  ],
+  [
+    `adaptrace revoke ${W} --reason <why> --by <you> --bundle ${W}`,
+    (path) => `propose_revoke with path: ${quoted(path)}, reason and by`,
   ],
   [
     `adaptrace set ${W} --(set|unset) ${W} --by <you> --bundle ${W}`,

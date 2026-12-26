@@ -1,26 +1,69 @@
 // supersede (ADR-053) wrote a replacement by itself. In format 3 a document
 // replaces another when its supersedes is finalized (ADR-134), so the command
-// is refused, with what to do instead.
+// is refused, with what to do instead for each thing it was used for (ADR-138):
+// a finalized document is replaced by finalizing a new one, one kept up to date
+// is edited, and a mere change of name is no replacement.
 import { judge } from "../checks/actions";
+import { finalizeCommand, word } from "../checks/next-command";
 import { type Failure, why } from "../checks/refusal";
 import type { Bundle } from "../core/bundle";
-import { lifecycle, phaseOf } from "../core/lifecycle";
+import { lifecycle, phaseOf, targetsOf } from "../core/lifecycle";
+import { pathTo } from "../core/links";
 
-export function refuseSupersede(bundle: Bundle, oldPath: string): Failure {
+const RENAME =
+  "To change only its name or its date, replace nothing: moving a document comes with a later version of Adaptrace";
+
+export function refuseSupersede(
+  bundle: Bundle,
+  oldPath: string,
+  newPath: string,
+): Failure {
   const lc = lifecycle(bundle);
   const is = phaseOf(lc, oldPath);
   const refused = judge(lc, oldPath, "supersede-target").refusal;
-  const instead =
-    refused !== undefined
-      ? refused.message
-      : `${oldPath}: supersede no longer replaces a document; a finalized one is replaced when a new document with supersedes is finalized, with adaptrace finalize`;
-  // What cannot be told of a document is to be fixed first.
+  if (refused !== undefined) {
+    const kept = is.ok && is.class === "living";
+    return {
+      // What cannot be told of a document is to be fixed first.
+      ...why(
+        is.ok ? "phase-not-allowed" : is.problem.code,
+        oldPath,
+        refused.command,
+      ),
+      error: kept ? `${refused.message}. ${RENAME}` : refused.message,
+    };
+  }
+  const { command, how } = byFinalize(bundle, oldPath, newPath);
   return {
-    ...why(
-      is.ok ? "phase-not-allowed" : is.problem.code,
-      oldPath,
-      refused?.command ?? null,
-    ),
-    error: instead,
+    ...why("phase-not-allowed", oldPath, command),
+    error: `${oldPath}: supersede no longer replaces a document; it is replaced when a new document that names it in supersedes is finalized: ${how}. ${RENAME}`,
+  };
+}
+
+// The commands that replace `old`, by `path` where it is a draft that may.
+function byFinalize(
+  bundle: Bundle,
+  old: string,
+  path: string,
+): { command: string | null; how: string } {
+  const lc = lifecycle(bundle);
+  const concept = bundle.concepts.get(path);
+  const finalize = finalizeCommand(bundle, path);
+  const named =
+    concept !== undefined &&
+    targetsOf(bundle, concept, "supersedes").includes(old);
+  if (named && judge(lc, path, "finalize").verdict !== "refused") {
+    return { command: finalize, how: `${path} names it, so run ${finalize}` };
+  }
+  const add = judge(lc, path, "link-add", { key: "supersedes", target: old });
+  if (!named && add.verdict !== "refused") {
+    const link = `adaptrace link ${word(path)} --add ${word(`supersedes=${pathTo(old)}`)} --by <you> --bundle ${word(bundle.root)}`;
+    return { command: link, how: `run ${link}, then ${finalize}` };
+  }
+  const type = String(bundle.concepts.get(old)?.frontmatter.type);
+  const made = `adaptrace new <path> --type ${word(type)} --title <title> --set ${word(`supersedes=${pathTo(old)}`)} --by <you> --bundle ${word(bundle.root)}`;
+  return {
+    command: null,
+    how: `${path} cannot be that document, so make one with ${made}, then finalize it with adaptrace finalize`,
   };
 }

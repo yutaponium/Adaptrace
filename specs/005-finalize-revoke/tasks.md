@@ -165,10 +165,10 @@ description: "確定と取り消しのタスク"
 
 ### MCPと案内のPRに含める
 
-- [ ] T046 [US6] `tests/mcp-records.test.ts`、`tests/mcp.test.ts`、`tests/mcp-words.test.ts` に、`propose_finalize` と `propose_revoke` のテストを書く。CLIのプレビューと同じ内容が返り、ファイルが変わらないこと、`propose_supersede` がないことを確認する（FR-026）
-- [ ] T047 [US6] `src/mcp/tools/records.ts` に2つのツールを加え、`propose_supersede` を削除する。`src/mcp/words.ts` も合わせる。引数、`files` の順、説明に書くことは `contracts/mcp.md` に従う（FR-026）
-- [ ] T048 [US6] `src/records/supersede.ts` の案内を、ER-010の3つの目的に合わせて書き直す。`tests/supersede.test.ts` と `tests/remedy.test.ts` で、案内に従うと置き換えを完了できることを確認する（FR-025、FR-028）
-- [ ] T049 [US6] `src/records/migrate/refuse3.ts`、`src/cli/usage.ts`、`src/mcp/tools/read.ts` に残る「後の版で加わる」という案内のうち、`finalize` と `revoke` についてのものを実行できる手順に変える。`tests/migrate-format3.test.ts` で確認する（FR-029）
+- [X] T046 [US6] `tests/mcp-records.test.ts`、`tests/mcp.test.ts`、`tests/mcp-words.test.ts` に、`propose_finalize` と `propose_revoke` のテストを書く。CLIのプレビューと同じ内容が返り、ファイルが変わらないこと、`propose_supersede` がないことを確認する（FR-026）
+- [X] T047 [US6] `src/mcp/tools/records.ts` に2つのツールを加え、`propose_supersede` を削除する。`src/mcp/words.ts` も合わせる。引数、`files` の順、説明に書くことは `contracts/mcp.md` に従う（FR-026）
+- [X] T048 [US6] `src/records/supersede.ts` の案内を、ER-010の3つの目的に合わせて書き直す。`tests/supersede.test.ts` と `tests/remedy.test.ts` で、案内に従うと置き換えを完了できることを確認する（FR-025、FR-028）
+- [X] T049 [US6] `src/records/migrate/refuse3.ts`、`src/cli/usage.ts`、`src/mcp/tools/read.ts` に残る「後の版で加わる」という案内のうち、`finalize` と `revoke` についてのものを実行できる手順に変える。`tests/migrate-format3.test.ts` で確認する（FR-029）
 
 ### skillとドキュメントのPRに含める
 
