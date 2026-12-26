@@ -352,7 +352,8 @@ function checkResources(bundle: Bundle, concept: Concept, issues: Issue[]) {
     }
   }
   // Told only where set can take it out: not of one that was finalized, nor
-  // of a version, whose resource comes from what it is made from.
+  // of a version, whose resource comes from what it is made from, nor of one
+  // whose phase cannot be told until that is fixed.
   const named = resourceInBundle(bundle, concept, true);
   const inside =
     named !== null &&

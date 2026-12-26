@@ -167,7 +167,7 @@ finalized: { by: human:sato, at: 2026-11-20T10:00:00+09:00, supersedes: /decisio
 | warning | `dependency-deadlock` | 文書どうしが互いに待っている（下の「デッドロック」） |
 | warning | `broken-link` | 本文のリンク先が存在しない。OKFでは壊れたリンクが許されるため、警告にする |
 | warning | `missing-resource` | `resource` か `sources[].resource` が指すローカルのファイルが存在しないか、通常のファイルでない（下の「Markdown以外のファイル」）。`fixed-file-changed` で示すファイルは除く |
-| warning | `resource-in-bundle` | `resource` が、バンドルの中のMarkdownファイル（文書、`index.md`、`log.md`）を指す。確定した文書、廃止した文書、版（`snapshot` のある文書）では調べない。`resource` を変えられないため（下の「Markdown以外のファイル」） |
+| warning | `resource-in-bundle` | `resource` が、バンドルの中のMarkdownファイル（文書、`index.md`、`log.md`）を指す。確定した文書、廃止した文書、版（`snapshot` のある文書）では調べない。`resource` を変えられないため。段階を判定できない文書では、`phase-unknown` を解消した後に示す（下の「Markdown以外のファイル」） |
 | warning | `fixed-file-changed` | 確定した文書の `resource` のファイルが、`resource_sha256` と違うか、ない。後から廃止した文書でも調べる。`resource` がバンドルの文書を指す場合は調べない。Adaptraceが記録を書くと変わるため。ファイルを元に戻すと消える。新しい内容は、新しい文書と別のファイルに書く（段階の検査） |
 | warning | `invalid-sha256` | `resource_sha256` か `sources[].sha256` が、16進数64桁の文字列でない |
 | warning | `unlinked-sha256` | SHA-256を記録しているのに、指す値がローカルのファイルとして読めない（`/pm/...` と書いたなど）。追跡されていない |
