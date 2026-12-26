@@ -224,9 +224,9 @@ If the user gives up the change before the decision is finalized, the new decisi
    - If it is not finalized: that the new decision is a draft and the old one stays in effect until it is finalized, what to settle before that, and what to do after it (the handling of step 3.4)
    - The documents stopped, and those whose dependency was removed. The owners to let know
    - The amending documents retired together, and the documents that depend on them (2 of step 4). The user checks whether to move them to the new decision
-   - The documents to review now: whether or not the decision is finalized, run `adaptrace stale` after everything is written, and list every document it shows. Tell the user that they include those that already waited for a review before this work, and guide them to the skill `adaptrace-review`
-   - The documents to "review" or "leave" that `stale` does not show (such as one that points to the decision only with `blocks`): list them with the handling decided, as documents for the user to check
-   - The documents that may be affected later: those in the list of 2 of step 3 that `stale` does not show. They come up for review when the review of a document upstream changes its content. If the decision is not finalized, list those of 1 of step 3 too, as affected once it is finalized
+   - The list of the handling decided in 4 of step 3. If the decision is not finalized, tell the user that it is what to do once it is
+   - The output of `adaptrace stale` after everything is written. Show the documents that need a review and those that cannot be compared (`unknown`) as they are, with the reasons. Tell the user that they include what was there before this work, and guide them to the skill `adaptrace-review`
+   - That `adaptrace impact <new decision>` (the old decision for an amendment) shows how far the effect reaches downstream
    - The documents that still depend on a stopped document: recording a review leaves the dependency. To move or remove it, guide the user to the skill `adaptrace-health`. A document whose phase is `fixed` does not appear there, so tell the operations `adaptrace show <document>` gives
    - The change requests that point to the old decision with `changes`. People decide on them
 
