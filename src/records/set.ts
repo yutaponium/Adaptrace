@@ -9,6 +9,7 @@ import { entryCheck, withErrors } from "../checks/conformance";
 import { hashDrift } from "../checks/drift";
 import { stampCommand } from "../checks/next-command";
 import { type Failure, usageError, why } from "../checks/refusal";
+import { resourceInBundle } from "../checks/resource-target";
 import { refusedKey } from "../checks/set-keys";
 import type { Bundle } from "../core/bundle";
 import {
@@ -193,6 +194,12 @@ export function planSet(
   for (const j of judged) {
     if ("error" in j) return j;
     allowed.push(j);
+  }
+  const named = bundle.concepts.get(path);
+  if (named !== undefined && Object.hasOwn(set, "resource")) {
+    const frontmatter = { ...named.frontmatter, resource: set.resource };
+    const inside = resourceInBundle(bundle, { ...named, frontmatter }, false);
+    if (inside !== null) return inside;
   }
   const missing = unset.find((k) => !Object.hasOwn(fm, k));
   if (missing !== undefined) {

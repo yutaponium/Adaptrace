@@ -6,7 +6,7 @@ import {
   contentShape,
   HASH_METHOD,
 } from "../core/hash";
-import { isRetired, lifecycle } from "../core/lifecycle";
+import { isRetired, lifecycle, wasFinalized } from "../core/lifecycle";
 import { forEachProseLine } from "../core/links";
 import { readEntry } from "../core/look";
 import {
@@ -29,6 +29,7 @@ import { countsInCycle } from "./actions";
 import { isKeptList, KEPT_CODES, KEPT_KEY } from "./health-shape";
 import type { Issue, Severity } from "./issue";
 import { lifecycleIssues } from "./lifecycle-check";
+import { resourceInBundle } from "./resource-target";
 
 export type { Issue, Severity } from "./issue";
 
@@ -350,7 +351,22 @@ function checkResources(bundle: Bundle, concept: Concept, issues: Issue[]) {
       }
     }
   }
+  // One that was finalized cannot be changed, so it is not told of.
+  const inside = wasFinalized(bundle, concept.path)
+    ? null
+    : resourceInBundle(bundle, concept, true);
+  if (inside !== null) {
+    issues.push({
+      severity: "warning",
+      code: "resource-in-bundle",
+      file: concept.path,
+      line: findLine(concept, /^resource\s*:/),
+      message: inside.error.slice(`${concept.path}: `.length),
+    });
+  }
   for (const r of recorded) {
+    // The warning above tells what to do with resource.
+    if (inside !== null && r.key === "resource_sha256") continue;
     // A record next to a value that is not read as a local file: the file is
     // not tracked, although the user may think it is (often "/pm/..." for
     // "../pm/...").
@@ -387,6 +403,7 @@ function checkResources(bundle: Bundle, concept: Concept, issues: Issue[]) {
   for (const r of localResources(bundle, concept)) {
     // fixed-file-changed tells of that one.
     if (r.file === fixed || isReadableFile(r.file)) continue;
+    if (inside !== null && r.key === "resource") continue;
     issues.push({
       severity: "warning",
       code: "missing-resource",

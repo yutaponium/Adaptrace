@@ -161,6 +161,7 @@ Links are read as the CommonMark specification reads them ([ADR-121](../../.adap
 | warning | `dependency-deadlock` | Documents wait for each other ("Deadlocks" below) |
 | warning | `broken-link` | A body link target does not exist. OKF allows broken links, so this is a warning |
 | warning | `missing-resource` | The local file that `resource` or `sources[].resource` points to does not exist or is not a regular file ("Non-Markdown files" below). Not the file `fixed-file-changed` tells of |
+| warning | `resource-in-bundle` | `resource` names a Markdown file in the bundle: a document, `index.md` or `log.md`. Finalized and retired documents are not checked, as their `resource` cannot be changed ("Non-Markdown files" below) |
 | warning | `fixed-file-changed` | The `resource` file of a finalized document is not as its `resource_sha256`, or is missing. A document retired since is checked too. A `resource` that names a document of the bundle is not, as the records Adaptrace writes change it. Put the file back to clear it; a new content goes in a new document with a file of its own (lifecycle) |
 | warning | `invalid-sha256` | `resource_sha256` or `sources[].sha256` is not a string of 64 hex digits |
 | warning | `unlinked-sha256` | A SHA-256 is recorded, but the value it belongs to cannot be read as a local file (for example, it was written as `/pm/...`). It is not tracked |
@@ -643,7 +644,7 @@ When a command refuses, it shows `adaptrace: <reason>` on stderr and exits with 
 
 | `action` | What to do | Main `code`s |
 | --- | --- | --- |
-| `fix-command` | Fix the command and run it again | `usage` (a usage error), `at-before-record` (`--at` before an existing record), `draft-not-reviewed`, `meaning-unchanged`, `errors-with-change`, `change-has-errors` (the change asked for brings `validate` errors), `not-in-bundle`, `no-such-dependency`, `path-taken` (a file is at the path given), `phase-not-allowed` (the phase or the type of the document does not allow the operation: use another command or document), `decision-not-final` (finalizing with a value that means neither approved nor rejected), `resource-in-bundle` (finalizing a document whose `resource` names a document of the bundle), `dependency-cycle` (the dependencies would make a cycle), `deprecated-target` (a dependency `link` would add is retired), `invalid-record-given` (a record given for a new document does not follow the rules), `nothing-to-keep` |
+| `fix-command` | Fix the command and run it again | `usage` (a usage error), `at-before-record` (`--at` before an existing record), `draft-not-reviewed`, `meaning-unchanged`, `errors-with-change`, `change-has-errors` (the change asked for brings `validate` errors), `not-in-bundle`, `no-such-dependency`, `path-taken` (a file is at the path given), `phase-not-allowed` (the phase or the type of the document does not allow the operation: use another command or document), `decision-not-final` (finalizing with a value that means neither approved nor rejected), `resource-in-bundle` (a `resource` that names a document of the bundle, given or finalized), `dependency-cycle` (the dependencies would make a cycle), `deprecated-target` (a dependency `link` would add is retired), `invalid-record-given` (a record given for a new document does not follow the rules), `nothing-to-keep` |
 | `retry` | Run it again | `changed-after-read` ("The check just before writing" above) |
 | `ack-dependency` | Review the change of the dependency, then name it in `--ack` | `older-than-dependency` |
 | `record-change-first` | Record the change made without a record with `review` or `stamp`, or undo it | `unrecorded-change` |
@@ -714,6 +715,7 @@ adaptrace set tasks/sender.md --unset due --by human:sato                       
 - A key whose value is a number or a boolean gets the value as that type when the text reads as one (`3` for `priority: 2` is the number `3`)
 - A key given the value it has (a number given as text too) is no change and is not written again. Setting a `title` or another key changed by hand back to its value at the time of `content_sha256` writes `modified` only, as the frontmatter is the recorded one again. A body also edited by hand is recorded after it
 - Removing `resource`, or changing it to another file, removes `resource_sha256` too: it is the hash of the file reviewed before. Naming the same file another way (with `./`, for example) is not a change to another file
+- `resource` cannot be given a Markdown file in the bundle (`resource-in-bundle`). The same holds for `new`, and for `propose_update` and `propose_document` of MCP ("Non-Markdown files" below)
 - Changing a content key of a document whose content changed after `content_sha256` without a record is refused, except for setting it back to a recorded value as above: `generated` would record that change too. Record it first: a body change with `review` or `stamp`, and a frontmatter change with `stamp`, or undo it. Changing a content key of a document with neither a record nor `content_sha256` is refused too, as only a hash tells a change without a record. Record it with `stamp` first
 - A document that does not follow the rules is refused, whatever keys change ("The entry check" above)
 - Changing a content key of a document with `validate` errors is refused: `generated` would record the errors as part of the content. Fix them first
@@ -1050,6 +1052,10 @@ sources:
 - Any other value is not treated as a file. This includes values starting with `/`, values like `pm/schedule.mpp`, URLs, resource names (`projects/...`, `/subscriptions/...`) and descriptive text. OKF `resource` and `sources` may hold such values
 - Paths are taken as written. URL encoding such as `%20` is not decoded (except in `file:///` URIs)
 - A `resource` that points to the document itself is excluded. Each record would change the document
+- `resource` cannot name a Markdown file in the bundle: a document, `index.md` or `log.md` ([ADR-151](../../.adaptrace/decisions/adr-151-finalize-checks-and-conflicts.md)). Adaptrace writes records in these, which changes the SHA-256 with no change of the content. Tell the relation to a document with the dependency keys
+  - `set`, `new` and `finalize` refuse it, and `validate` warns with `resource-in-bundle`
+  - Markdown outside the bundle, text files and binary files are all right. A value that does not end in `.md` (`orders`, `/api/orders`) is taken as an identifier
+  - `sources` is not subject to this rule
 - If an MCP draft update would make the frontmatter unreadable as YAML (for example, a column-0 comment in the middle of the `sources` list), no draft is made and an error is returned. Fix the document by hand
 - The result may be wrong in these cases
   - `text` in `.gitattributes` forces line-ending conversion on a file that contains NUL

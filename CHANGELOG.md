@@ -16,6 +16,7 @@
 - `adaptrace revoke <文書>` を加えた（ADR-138）。確定を取り消し、理由を `finalized.revoked` に記録する。置き換えた文書は有効に戻る。後に続く変更があれば断り、先に取り消す文書を順に示す
 - 決定の競合を示すようにした（ADR-151）。1つの文書を2つ以上の文書が置き換えた状態と、取り消した文書を別の文書が置き換えた状態を、`validate` が `competing-decisions`（エラー）で示す。`show` は `competing` に、決定ごとの合意の記録と、残すためのコマンドと影響を並べる。`stale`、`impact`、`progress` と、MCPの同じツールの出力にも `competing` を加えた。どれを残すかは示さない。`assess` は、競合のために行き着く文書が決まっていない依存元をLLMに判定させず、人が判断する文書として示す
 - `validate` に、確定した文書の `resource` のファイルが変わったか、なくなったことを示す `fixed-file-changed`（警告）を加えた。このファイルは、`stale` と `missing-resource` では示さない
+- `resource` で、バンドルの中のMarkdownファイル（文書、`index.md`、`log.md`）を指せないようにした（ADR-151、互換性のない変更）。`set`、`new`、MCPの `propose_update` と `propose_document` は `resource-in-bundle` で断り、`validate` は同じコードで警告する。文書との関係は、依存関係のキーで表す
 - 断る理由のコード `not-reviewed`（`ask-person`）と `decision-not-final`、`resource-in-bundle`（`fix-command`）を加えた
 - `validate` に、`invalid-finalized`、`phase-unknown`、`invalid-replacement`、`target-not-finalized`、`finalized-mismatch`（エラー）と、`copy-mismatch`、`legacy-state`、`decision-state-mismatch`、`older-hash-method`（警告）を加えた。`extract` が作る承認済みの決定の下書きは、`decision-state-mismatch` で警告する
 - `stale`、`impact`、`progress` が、見直しが要るかを判定できない文書を、理由とともに `unknown` に示すようにした。`coverage`、`list`、`board`、`health`、`conflicts`、`estimate`、`meeting` は、段階を判定できない文書を標準エラー出力の警告で示す。対応するMCPのツールは、結果の後に別のテキストで示す

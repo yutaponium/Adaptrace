@@ -167,6 +167,7 @@ finalized: { by: human:sato, at: 2026-11-20T10:00:00+09:00, supersedes: /decisio
 | warning | `dependency-deadlock` | 文書どうしが互いに待っている（下の「デッドロック」） |
 | warning | `broken-link` | 本文のリンク先が存在しない。OKFでは壊れたリンクが許されるため、警告にする |
 | warning | `missing-resource` | `resource` か `sources[].resource` が指すローカルのファイルが存在しないか、通常のファイルでない（下の「Markdown以外のファイル」）。`fixed-file-changed` で示すファイルは除く |
+| warning | `resource-in-bundle` | `resource` が、バンドルの中のMarkdownファイル（文書、`index.md`、`log.md`）を指す。確定した文書と廃止した文書では調べない。`resource` を変えられないため（下の「Markdown以外のファイル」） |
 | warning | `fixed-file-changed` | 確定した文書の `resource` のファイルが、`resource_sha256` と違うか、ない。後から廃止した文書でも調べる。`resource` がバンドルの文書を指す場合は調べない。Adaptraceが記録を書くと変わるため。ファイルを元に戻すと消える。新しい内容は、新しい文書と別のファイルに書く（段階の検査） |
 | warning | `invalid-sha256` | `resource_sha256` か `sources[].sha256` が、16進数64桁の文字列でない |
 | warning | `unlinked-sha256` | SHA-256を記録しているのに、指す値がローカルのファイルとして読めない（`/pm/...` と書いたなど）。追跡されていない |
@@ -649,7 +650,7 @@ if you checked that its content is as its record records, add the hash with adap
 
 | `action` | 対処 | 主な `code` |
 | --- | --- | --- |
-| `fix-command` | コマンドを直して実行し直す | `usage`（使い方の誤り）、`at-before-record`（`--at` が既存の記録より前）、`draft-not-reviewed`、`meaning-unchanged`、`errors-with-change`、`change-has-errors`（頼んだ変更が `validate` のエラーになる）、`not-in-bundle`、`no-such-dependency`、`path-taken`（指定したパスにファイルがある）、`phase-not-allowed`（文書の段階か型では、その操作ができない。別のコマンドか文書を使う）、`decision-not-final`（承認でも却下でもない値で、確定しようとした）、`resource-in-bundle`（`resource` がバンドルの文書を指す文書を、確定しようとした）、`dependency-cycle`（依存関係が循環する）、`deprecated-target`（`link` で加える依存先が廃止されている）、`invalid-record-given`（新しい文書に渡した記録が規則に合わない）、`nothing-to-keep` |
+| `fix-command` | コマンドを直して実行し直す | `usage`（使い方の誤り）、`at-before-record`（`--at` が既存の記録より前）、`draft-not-reviewed`、`meaning-unchanged`、`errors-with-change`、`change-has-errors`（頼んだ変更が `validate` のエラーになる）、`not-in-bundle`、`no-such-dependency`、`path-taken`（指定したパスにファイルがある）、`phase-not-allowed`（文書の段階か型では、その操作ができない。別のコマンドか文書を使う）、`decision-not-final`（承認でも却下でもない値で、確定しようとした）、`resource-in-bundle`（`resource` にバンドルの文書を指定した。または、指している文書を確定しようとした）、`dependency-cycle`（依存関係が循環する）、`deprecated-target`（`link` で加える依存先が廃止されている）、`invalid-record-given`（新しい文書に渡した記録が規則に合わない）、`nothing-to-keep` |
 | `retry` | もう一度実行する | `changed-after-read`（上の「書き込む直前の確認」） |
 | `ack-dependency` | 依存先の変更を見直してから、`--ack` で示す | `older-than-dependency` |
 | `record-change-first` | 記録のない変更を `review` か `stamp` で記録するか、元に戻す | `unrecorded-change` |
@@ -720,6 +721,7 @@ adaptrace set tasks/sender.md --unset due --by human:sato                       
 - 今の値が数値か真偽値のキーでは、渡した値をその型として読める限り、その型で書きます（`priority: 2` に `3` を渡すと数値の `3`）。
 - 今と同じ値を渡したキーは、変更として扱わず、書き直しません。数値を文字列で渡した場合も同じです。手で変えた `title` などを、`content_sha256` の時点の値に戻す変更は、`modified` だけを書きます。フロントマターが記録と同じに戻るためです。本文も手で変えている場合は、その後で本文を記録します
 - `resource` を削除するか、別のファイルに変えると、`resource_sha256` も削除します。前に見直したファイルのハッシュだからです。同じファイルを別の書き方で指す変更（`./` を付けるなど）は、別のファイルへの変更として扱いません
+- `resource` に、バンドルの中のMarkdownファイルは指定できません（`resource-in-bundle`）。`new` と、MCPの `propose_update`、`propose_document` も同じです（下の「Markdown以外のファイル」）
 - 内容が、`content_sha256` の後に記録なしに変わっている文書で、内容のキーを変える変更は断ります。上の、記録の値に戻す変更は除きます。`generated` が、記録のない変更もあわせて記録してしまうためです。先に記録してください。本文の変更は `review` か `stamp` で、フロントマターの変更は `stamp` で記録するか、元に戻します。記録も `content_sha256` もない文書で、内容のキーを変える変更も断ります。記録のない変更を、ハッシュで確認できないためです。先に `stamp` で記録します
 - 規則に合わない文書は、変えるキーにかかわらず断ります（上の「共通の検査」）
 - `validate` のエラーがある文書で、内容のキーを変える変更は断ります。`generated` が、エラーも内容として記録してしまうためです。先にエラーを修正します
@@ -1056,6 +1058,10 @@ sources:
 - それ以外の値は、ファイルとして扱いません。`/` で始まる値、`pm/schedule.mpp` のような値、URL、リソース名（`projects/...`、`/subscriptions/...`）、説明の文などです。OKFの `resource` と `sources` には、こうした値も書けるためです
 - パスは、そのまま書きます。`%20` のようなURLのエンコードは読みません（`file:///` のURIを除く）
 - `resource` がその文書自身を指すときは、対象外です。記録するたびに文書が変わるためです
+- `resource` は、バンドルの中のMarkdownファイル（文書、`index.md`、`log.md`）を指せません（[ADR-151](../../.adaptrace/decisions/adr-151-finalize-checks-and-conflicts.md)）。Adaptraceが記録を書くと、内容が同じでもSHA-256が変わるためです。文書との関係は、依存関係のキーで表します
+  - `set`、`new`、`finalize` は断り、`validate` は `resource-in-bundle` で警告します
+  - バンドルの外のMarkdown、テキストファイル、バイナリファイルは指せます。`.md` で終わらない値（`orders`、`/api/orders` など）は識別子とみなします
+  - `sources` には、この決まりを適用しません
 - MCPの更新案のフロントマターがYAMLとして読めなくなる場合（`sources` のリストの途中に、列0のコメントがあるときなど）は、案を作らずにエラーにします。文書を手で修正してください
 - 次の場合は、正しく判定できないことがあります
   - `.gitattributes` の `text` で、NULを含むファイルの改行コードの変換を強制している

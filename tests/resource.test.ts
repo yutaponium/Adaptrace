@@ -20,7 +20,8 @@ import {
 } from "../src/core/resource";
 import { createServer } from "../src/mcp";
 import { staleToJson } from "../src/output";
-import { kit } from "./settled";
+import { asked } from "./ask";
+import { kit, runs } from "./settled";
 import { fin, item, off, record, stamp } from "./states";
 
 const { bundleOf } = kit("fixed-file");
@@ -479,4 +480,79 @@ test("the file of a finalized document is read once in a run", async () => {
   await writeFile(file, "two\n");
   expect(hashOnce(withFiles(bundle, []), file)).toBe(sha("one\n"));
   expect(hashOnce(await loadBundle(dir), file)).toBe(sha("two\n"));
+});
+
+test("resource is not given a document of the bundle, and one there is told of", async () => {
+  const docs = { "d/old.md": item, [DOC_T]: item };
+  const dir = await bundleOf(docs, {
+    "d/a.txt": "one\n",
+    "log.md": "# Log\n",
+  });
+  const by = ["--by", "human:sato", "--bundle", dir];
+  const set = (value: string) =>
+    asked(["set", DOC_T, "--set", `resource=${value}`, ...by, "--write"]);
+  const made = (path: string, value: string) =>
+    asked([
+      ...["new", path, "--type", "Task", "--title", "x"],
+      ...["--set", `resource=${value}`, ...by, "--write"],
+    ]);
+  for (const value of ["./old.md", "../log.md", "/d/old.md", "./t.md"]) {
+    for (const { code, json } of [
+      await set(value),
+      await made("d/new", value),
+    ]) {
+      expect(code).toBe(1);
+      expect(json.refused).toMatchObject([
+        { code: "resource-in-bundle", action: "fix-command", command: null },
+      ]);
+    }
+  }
+  expect((await loadBundle(dir)).concepts.has("d/new.md")).toBe(false);
+  for (const [n, value] of [
+    "./a.txt",
+    "../../outside.md",
+    "/d/old",
+    "https://example.com/d/old.md",
+  ].entries()) {
+    expect((await set(value)).code).toBe(0);
+    expect((await made(`d/new-${n}`, value)).code).toBe(0);
+  }
+
+  // Written by hand: one warning, whose command settles it.
+  const told = async (at: string) =>
+    validate(await loadBundle(at)).filter((i) =>
+      /resource|sha256/.test(i.code),
+    );
+  for (const more of [{}, { resource_sha256: "x" }]) {
+    for (const value of ["./old.md", "./none.md", "/d/old.md"]) {
+      const at = await bundleOf({
+        ...docs,
+        [DOC_T]: { ...item, resource: value, ...more },
+      });
+      const [issue, ...others] = await told(at);
+      expect(issue).toMatchObject({
+        severity: "warning",
+        code: "resource-in-bundle",
+        file: DOC_T,
+      });
+      expect(others).toEqual([]);
+      const command = /take it out with (.*?), and tell/.exec(
+        issue?.message ?? "",
+      );
+      await runs(command?.[1] ?? "");
+      expect(await told(at)).toEqual([]);
+    }
+  }
+  // Of one whose resource cannot be changed, nothing is told.
+  for (const more of [fin(), { ...fin(), ...off }]) {
+    const at = await bundleOf({
+      ...docs,
+      [DOC_T]: { ...record, resource: "./old.md", ...more },
+    });
+    expect(await told(at)).toEqual([]);
+  }
+  // Nor of sources.
+  const sources = [{ title: "x", resource: "./old.md" }];
+  const at = await bundleOf({ ...docs, [DOC_T]: { ...item, sources } });
+  expect(await told(at)).toEqual([]);
 });
