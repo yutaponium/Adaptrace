@@ -142,7 +142,11 @@ export function planRevoke(
       ...bothActs(was, is, path),
       ...competeAgain(was, is).map(
         (c) =>
-          `${c.of} is replaced by ${c.candidates.join(" and ")}, which compete again once this is revoked: validate fails until one of them is chosen. Compare them after this with adaptrace show ${word(c.of)} --bundle ${word(bundle.root)}`,
+          `${c.of} ${
+            c.kind === "replaces-revoked"
+              ? `was revoked, and is replaced by ${c.candidates.join(" and ")} all the same once this is revoked: validate fails until that is settled. See what to run`
+              : `is replaced by ${c.candidates.join(" and ")}, which compete again once this is revoked: validate fails until one of them is chosen. Compare them`
+          } after this with adaptrace show ${word(c.of)} --bundle ${word(bundle.root)}`,
       ),
       ...effects.restored.map(
         (r) =>

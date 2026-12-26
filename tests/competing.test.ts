@@ -868,7 +868,9 @@ test("a revoke that brings a replacement back is not refused for it", async () =
   const by = ["--reason", "x", "--by", "human:sato", "--bundle", dir];
   const { code, json } = await asked(["revoke", "x.md", ...by]);
   expect([code, json.newIssues]).toEqual([0, []]);
-  expect(json.confirm.join()).toContain("compete again");
+  expect(json.confirm.join()).toContain(
+    "replaced by b.md and c.md all the same",
+  );
 });
 
 test("progress marks what would see an amendment within the change", async () => {
@@ -1040,4 +1042,19 @@ test("finalize names none of them as what the draft is to be reviewed against", 
     expect(message).not.toContain("b.md");
     expect((await show(dir, of)).competing).toHaveLength(1);
   }
+});
+
+test("a revoke that leaves one in place of a revoked one says so", async () => {
+  const dir = await bundleOf({
+    "a.md": { ...BASE, ...fin({ revoked: { ...stamp(11), reason: "x" } }) },
+    "b.md": { ...did({ supersedes: "/a.md" }), ...off },
+    "c.md": did({ supersedes: "/b.md" }),
+    "d.md": { ...did({ supersedes: "/c.md" }), ...off },
+  });
+  const why = ["--reason", "x", "--by", "human:sato", "--bundle", dir];
+  const { json } = await asked(["revoke", "d.md", ...why]);
+  expect(json.confirm[0]).toContain(
+    "a.md was revoked, and is replaced by b.md all the same once this is revoked",
+  );
+  expect(json.confirm[0]).not.toContain("chosen");
 });

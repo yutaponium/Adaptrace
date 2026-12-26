@@ -92,7 +92,7 @@ function competingText(c: CompetingShown): string[] {
             ...effectLines(s.effects),
             ...s.reopens.map(
               (r) =>
-                `  ${"reopens".padEnd(12)} ${r.of}, about which ${r.candidates.join(" and ")} compete again: validate fails until one is chosen`,
+                `  ${"reopens".padEnd(12)} ${r.of}, ${r.kind === "replaces-revoked" ? `which was revoked, and is replaced by ${r.candidates.join(" and ")} all the same: validate fails until that is settled` : `about which ${r.candidates.join(" and ")} compete again: validate fails until one is chosen`}`,
             ),
           ].map((l) => `    ${l}`),
         ]),
