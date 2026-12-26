@@ -211,7 +211,7 @@ Do not change the documents here. They are written in 3 of step 4, after the dec
 3. After it is finalized, change the documents to "stop" or "remove" from step 3. For both, show the diff and add `--write` after approval. You may show these previews together with the approval to finalize, and get approval once
    - Stop: `adaptrace set <document> --set 'status=deprecated' --by human:<ID>`. Do not change `work_state` or the dependencies, which record what the work was for
    - Remove: `adaptrace link <document> --remove <key>=<decision> --by human:<ID>`, with every edge of that document collected in 1 of step 3 removed in one `link` ("When you change dependencies" in "Shared conventions")
-4. This skill does not change the documents to "review" or "leave". They come up for review in `stale`, so guide the user to the skill `adaptrace-review`
+4. This skill does not change the documents to "review" or "leave". Report them in step 5, and guide the user to the skill `adaptrace-review`
 
 If the user gives up the change before the decision is finalized, the new decision created in step 2 is still there. If it is not needed, show the diff that deletes it and the diff that removes its line from `decisions/index.md` with `adaptrace index --remove <new decision path>`, and delete it after approval. To keep it as a record of what was considered, cancel it with `adaptrace set <new decision> --set status=deprecated --by human:<ID>`.
 
@@ -224,8 +224,10 @@ If the user gives up the change before the decision is finalized, the new decisi
    - If it is not finalized: that the new decision is a draft and the old one stays in effect until it is finalized, what to settle before that, and what to do after it (the handling of step 3.4)
    - The documents stopped, and those whose dependency was removed. The owners to let know
    - The amending documents retired together, and the documents that depend on them (2 of step 4). The user checks whether to move them to the new decision
-   - The documents to review from now: run `adaptrace stale` after everything is written, and list every document it shows. Tell the user that they include those that already waited for a review before this work, and guide them to the skill `adaptrace-review`. If the decision is not finalized, list the documents of 1 and 2 of step 3 instead of `stale`, as those affected once it is finalized
-   - The documents that still depend on a stopped document: recording a review leaves the dependency. To move or remove it, guide the user to the skill `adaptrace-health`
+   - The documents to review now: whether or not the decision is finalized, run `adaptrace stale` after everything is written, and list every document it shows. Tell the user that they include those that already waited for a review before this work, and guide them to the skill `adaptrace-review`
+   - The documents to "review" or "leave" that `stale` does not show (such as one that points to the decision only with `blocks`): list them with the handling decided, as documents for the user to check
+   - The documents that may be affected later: those in the list of 2 of step 3 that `stale` does not show. They come up for review when the review of a document upstream changes its content. If the decision is not finalized, list those of 1 of step 3 too, as affected once it is finalized
+   - The documents that still depend on a stopped document: recording a review leaves the dependency. To move or remove it, guide the user to the skill `adaptrace-health`. A document whose phase is `fixed` does not appear there, so tell the operations `adaptrace show <document>` gives
    - The change requests that point to the old decision with `changes`. People decide on them
 
 ## Taking back a finalize
