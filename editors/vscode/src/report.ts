@@ -203,16 +203,20 @@ function sinceText(reason: Record<string, unknown>): string {
   const dependency = text(reason.dependency);
   const since = Array.isArray(reason.since) ? reason.since : [];
   if (since.length === 0) return `older than ${dependency}`;
+  const provisional = reason.provisional === true;
   const leads =
     typeof reason.to === "string" &&
     bundleRelative(reason.to) !== bundleRelative(dependency)
-      ? reason.provisional === true
-        ? "replaced, by decisions that compete (not settled)"
+      ? provisional
+        ? "replaced"
         : `replaced by ${reason.to}`
       : "in effect again";
-  return `${dependency}: ${since
-    .map((s) => (s === "target" ? leads : (SINCE[String(s)] ?? String(s))))
-    .join("; ")}`;
+  return `${dependency}: ${[
+    ...since.map((s) =>
+      s === "target" ? leads : (SINCE[String(s)] ?? String(s)),
+    ),
+    ...(provisional ? ["decisions compete about it (not settled)"] : []),
+  ].join("; ")}`;
 }
 
 export function reasonText(reason: Record<string, unknown>): string {

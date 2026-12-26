@@ -949,3 +949,19 @@ test("two that a revoke brings back among the candidates are revoked too", async
   for (const command of toKeepNone.commands) await runs(command);
   expect(await errorsIn(dir)).toEqual([]);
 });
+
+test("made again, it replaces what was replaced, not what a rejected one named", async () => {
+  const dir = await bundleOf({
+    "x.md": { ...BASE, ...fin() },
+    "r.md": {
+      ...BASE,
+      decision_state: "rejected",
+      supersedes: "/x.md",
+      ...fin({ revoked: { ...stamp(11), reason: "x" } }),
+    },
+    "a.md": did({ supersedes: "/r.md" }),
+  });
+  const [{ candidates }] = (await show(dir, "a.md")).competing;
+  expect(candidates[0].toKeep.problem).toBeNull();
+  expect(candidates[0].toKeep.commands.join("\n")).not.toContain("/x.md");
+});

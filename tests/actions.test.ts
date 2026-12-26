@@ -972,6 +972,20 @@ describe("every answer", () => {
         },
         ["n.md"],
       ],
+      // What amends one that is retired with another is not in force, and
+      // is not once that one is cancelled and revoked.
+      [
+        {
+          [T]: old,
+          "p.md": { ...old, ...off },
+          "n.md": {
+            ...record,
+            ...fin({ supersedes: "/d/t.md", amends: "/p.md" }),
+          },
+          "m.md": acts("amends", "/n.md"),
+        },
+        ["n.md"],
+      ],
       // Edited by hand: an amendment that was replaced comes back only when
       // what replaced it is to be revoked as well.
       [

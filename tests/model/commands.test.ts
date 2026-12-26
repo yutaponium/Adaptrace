@@ -91,7 +91,7 @@ interface Run {
 }
 // Of a document that is no version, which a later command takes back.
 const revoke = ({ bundle, read }: Written, s: M.State, d: M.Doc): Run => ({
-  name: "revoke",
+  name: `revoke ${d.id}`,
   plan: planRevoke(
     bundle,
     fileOf(d.id),

@@ -10,6 +10,7 @@ import {
 import { cancelCommand, revokeCommand, word } from "../checks/next-command";
 import { type Bundle, withFiles } from "../core/bundle";
 import {
+  isRecord,
   lifecycle,
   type PhaseOf,
   phaseOf,
@@ -236,8 +237,12 @@ function again(bundle: Bundle, path: string, none: Settling): Settling {
   const { after } = revokedIn(bundle, steps);
   const lc = lifecycle(after);
   const targets = (p: string, key: "supersedes" | "amends") => {
-    const concept = after.concepts.get(p);
-    return concept === undefined ? [] : targetsOf(after, concept, key);
+    // What it put in effect, not what it says: one that was rejected named
+    // others without replacing them.
+    const record = after.concepts.get(p)?.frontmatter.finalized;
+    return isRecord(record)
+      ? targetsOf(after, { path: p, frontmatter: record }, key)
+      : [];
   };
   // What it amends, and what that amends in turn, is to stay in effect: a
   // document cannot replace what it depends on so.

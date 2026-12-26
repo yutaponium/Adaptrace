@@ -250,12 +250,40 @@ export function revokeOrder(lc: Lifecycle, paths: readonly string[]): string[] {
   const visit = (at: string) => {
     for (const by of lc.replacers.get(at) ?? []) if (!passed.has(by)) take(by);
     if (lc.facts.get(at)?.cancelled) return;
-    // One may be in force only once another is revoked.
-    const next = () => amendedBy(lc, at).find(wouldAmend);
-    for (let a = next(); a !== undefined; a = next()) take(a);
+    // One may be in force only once another is revoked. What amends one that
+    // is retired with what it amends is not.
+    const gone = new Set(out);
+    const next = () =>
+      endedWithout(lc, at, gone)
+        ? undefined
+        : amendedBy(lc, at).find(wouldAmend);
+    for (let a = next(); a !== undefined; a = next()) {
+      take(a);
+      for (const p of out) gone.add(p);
+    }
   };
   for (const path of paths) if (!passed.has(path)) take(path);
   return out;
+}
+
+// Whether `path` is retired with a document it amends once `gone` are revoked.
+function endedWithout(
+  lc: Lifecycle,
+  path: string,
+  gone: ReadonlySet<string>,
+): boolean {
+  if (lc.facts.get(path)?.cancelled) return false;
+  const passed = new Set([path]);
+  let at = lc.facts.get(path)?.amends ?? null;
+  while (at !== null && !passed.has(at)) {
+    passed.add(at);
+    const f = lc.facts.get(at);
+    const by = lc.replacers.get(at) ?? [];
+    if (f?.revoked || f?.cancelled || gone.has(at)) return true;
+    if (by.some((r) => !gone.has(r))) return true;
+    at = f?.amends ?? null;
+  }
+  return false;
 }
 
 export interface RevokeStep {
@@ -270,22 +298,8 @@ export function revokeSteps(
   paths: readonly string[],
 ): RevokeStep[] {
   const gone = new Set<string>();
-  const ended = (path: string) => {
-    if (lc.facts.get(path)?.cancelled) return false;
-    const passed = new Set([path]);
-    let at = lc.facts.get(path)?.amends ?? null;
-    while (at !== null && !passed.has(at)) {
-      passed.add(at);
-      const f = lc.facts.get(at);
-      const by = lc.replacers.get(at) ?? [];
-      if (f?.revoked || f?.cancelled || gone.has(at)) return true;
-      if (by.some((r) => !gone.has(r))) return true;
-      at = f?.amends ?? null;
-    }
-    return false;
-  };
   return paths.map((path) => {
-    const step = { path, cancel: ended(path) };
+    const step = { path, cancel: endedWithout(lc, path, gone) };
     gone.add(path);
     return step;
   });
