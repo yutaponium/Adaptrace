@@ -464,7 +464,7 @@ function notReviewed(bundle: Bundle, concept: Concept): Failure | null {
   const lost = reasons.some((r) => r.kind === "resource-missing");
   return {
     ...why("not-reviewed", path, null),
-    error: `${path}: is to be reviewed before it is finalized, as its content cannot change after: ${reasons.map((r) => reasonText(r, competing(r))).join(", ")}; ${
+    error: `${path}: is to be reviewed before it is finalized, as its content cannot change after: ${reasons.map((r) => reasonText(r, competing(r), bundle.root)).join(", ")}; ${
       lost
         ? "put the file that is missing back, or correct sources with adaptrace set, then "
         : ""
@@ -472,11 +472,15 @@ function notReviewed(bundle: Bundle, concept: Concept): Failure | null {
   };
 }
 
-function reasonText(r: StaleReason, competing: readonly string[]): string {
+function reasonText(
+  r: StaleReason,
+  competing: readonly string[],
+  root: string,
+): string {
   switch (r.kind) {
     case "older-than-dependency":
       if (competing.length > 0) {
-        return `where ${r.dependency} leads is not settled, as decisions compete about ${competing.join(" and ")} (see ${competing.map((of) => `adaptrace show ${word(of)}`).join(" and ")})`;
+        return `where ${r.dependency} leads is not settled, as decisions compete about ${competing.join(" and ")} (see ${competing.map((of) => `adaptrace show ${word(of)} --bundle ${word(root)}`).join(" and ")})`;
       }
       return r.to !== undefined && r.to !== r.dependency
         ? `${r.dependency} was replaced by ${r.to}`

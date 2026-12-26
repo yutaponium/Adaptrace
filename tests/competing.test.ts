@@ -1034,7 +1034,9 @@ test("finalize names none of them as what the draft is to be reviewed against", 
     const [{ code, message }] = json.refused;
     expect(code).toBe("not-reviewed");
     expect(message).toContain(`where a.md leads is not settled`);
-    expect(message).toContain(`compete about ${of} (see adaptrace show ${of})`);
+    expect(message).toContain(
+      `compete about ${of} (see adaptrace show ${of} --bundle ${dir})`,
+    );
     expect(message).not.toContain("b.md");
     expect((await show(dir, of)).competing).toHaveLength(1);
   }
