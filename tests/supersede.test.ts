@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { run } from "../src/cli";
 import { asked } from "./ask";
 import { kit, phaseIn, runs } from "./settled";
-import { fin, item, off, record } from "./states";
+import { fin, item, off, record, version } from "./states";
 
 const { bundleOf } = kit("supersede");
 
@@ -120,6 +120,53 @@ test("a finalized document: the commands told replace it with the draft", async 
   }
 });
 
+test("a file name that is encoded in the frontmatter is told as link takes it", async () => {
+  const docs = {
+    "d/100%.md": { ...record, ...fin() },
+    "d/new.md": { ...record, amends: "/d/100%25.md" },
+  };
+  const dir = await bundleOf(docs);
+  const args = ["supersede", "d/100%.md", "d/new.md", "--bundle", dir];
+  for (let left = 2; left > 0; left--) {
+    const { json } = await asked(args);
+    await runs(decided(json.refused[0].command));
+  }
+  expect(await phaseIn(dir, "d/100%.md")).toBe("superseded");
+  // The same in what finalize refuses with.
+  const twice = await bundleOf({
+    "d/100%.md": { ...record, ...fin(), ...off },
+    "d/new.md": { ...record, amends: "/d/100%25.md" },
+  });
+  const { json } = await asked([
+    ...["finalize", "d/new.md", "--decision-state", "accepted"],
+    ...["--by", "human:sato", "--bundle", twice],
+  ]);
+  await runs(json.refused[0].command);
+});
+
+test("a version is told to wait for the next one, or to be amended", async () => {
+  const old = { ...version, ...fin() };
+  for (const other of [
+    record,
+    version,
+    { ...version, supersedes: "/d/old.md" },
+  ]) {
+    const dir = await bundleOf({ "d/old.md": old, "d/new.md": other });
+    const { message, command } = await refused(dir);
+    expect(command).toBeNull();
+    expect(message).toContain("which only the next version replaces");
+    expect(message).not.toContain("adaptrace new");
+  }
+  // What is told instead can be done.
+  const dir = await bundleOf({
+    "d/old.md": old,
+    "d/new.md": { ...record, amends: "/d/old.md" },
+  });
+  await runs(
+    `adaptrace finalize d/new.md --decision-state accepted --by <you> --bundle ${dir}`,
+  );
+});
+
 test("a draft that amends it is told to take that out as well", async () => {
   const old = { ...record, ...fin() };
   const amending = {
@@ -154,6 +201,7 @@ test("a finalized document and no draft to replace it: how to make one is told",
     { ...record, ...off },
     { ...record, ...off, ...both },
     { ...item, ...both },
+    { ...version, ...both },
   ]) {
     const dir = await bundleOf({
       "d/old.md": { ...record, ...fin() },

@@ -3,8 +3,8 @@
 // is refused, with what to do instead for each thing it was used for (ADR-138):
 // a finalized document is replaced by finalizing a new one, one kept up to date
 // is edited, and a mere change of name is no replacement.
-import { judge } from "../checks/actions";
-import { finalizeCommand, word } from "../checks/next-command";
+import { judge, judgeNow } from "../checks/actions";
+import { finalizeCommand, linkOption, word } from "../checks/next-command";
 import { type Failure, why } from "../checks/refusal";
 import type { Bundle } from "../core/bundle";
 import { lifecycle, phaseOf, targetsOf } from "../core/lifecycle";
@@ -33,6 +33,14 @@ export function refuseSupersede(
       error: kept ? `${refused.message}. ${RENAME}` : refused.message,
     };
   }
+  // The next version replaces a version, and snapshot, which makes one, is not
+  // there yet.
+  if (lc.facts.get(oldPath)?.version) {
+    return {
+      ...why("phase-ask-person", oldPath, null),
+      error: `${oldPath}: is a version, which only the next version replaces, made with snapshot, which comes with a later version of Adaptrace; to change a part of it now, finalize a new document that names it in amends, with adaptrace finalize`,
+    };
+  }
   const { command, how } = byFinalize(bundle, oldPath, newPath);
   return {
     ...why("phase-not-allowed", oldPath, command),
@@ -49,7 +57,7 @@ function byFinalize(
   const lc = lifecycle(bundle);
   const concept = bundle.concepts.get(path);
   const finalize = finalizeCommand(bundle, path);
-  const may = judge(lc, path, "finalize").verdict !== "refused";
+  const may = judgeNow(lc, path, "finalize").verdict !== "refused";
   const named =
     concept !== undefined &&
     targetsOf(bundle, concept, "supersedes").includes(old);
@@ -63,7 +71,7 @@ function byFinalize(
   }
   const remove =
     amends !== undefined && chain.has(old)
-      ? [`--remove ${word(`amends=${pathTo(amends)}`)}`]
+      ? [`--remove ${linkOption("amends", amends)}`]
       : [];
   if (may && named && remove.length === 0) {
     return { command: finalize, how: `${path} names it, so run ${finalize}` };
@@ -72,7 +80,7 @@ function byFinalize(
   if (may && (named ? remove.length > 0 : add.verdict !== "refused")) {
     const link = [
       `adaptrace link ${word(path)}`,
-      ...(named ? [] : [`--add ${word(`supersedes=${pathTo(old)}`)}`]),
+      ...(named ? [] : [`--add ${linkOption("supersedes", old)}`]),
       ...remove,
       `--by <you> --bundle ${word(bundle.root)}`,
     ].join(" ");

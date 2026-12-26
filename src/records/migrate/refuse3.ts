@@ -1,7 +1,7 @@
 // Why a bundle of format 2 is not migrated to format 3 yet (ADR-149): every
 // reason in every document, each with the keys to look at and the ways to
 // deal with it, so that a person can go through them at once.
-import { judge } from "../../checks/actions";
+import { judgeNow } from "../../checks/actions";
 import {
   adviceOf,
   type FormIssue,
@@ -301,7 +301,7 @@ export function replacementRefusals(
   const settle = (path: string): Choice => {
     if (!only.has(path)) {
       // One a person cancelled is a draft again first.
-      const no = judge(lifecycle(bundle), path, "finalize").refusal;
+      const no = judgeNow(lifecycle(bundle), path, "finalize").refusal;
       return no === undefined
         ? {
             fix: `if ${path} is to be in effect, finalize it first`,

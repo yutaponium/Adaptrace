@@ -25,6 +25,12 @@ export function word(text: string): string {
     : `'${text.replaceAll("'", "'\\''")}'`;
 }
 
+// A dependency as an option of link takes it, for the shell: the path as it is,
+// not encoded as in the frontmatter.
+export function linkOption(key: string, path: string): string {
+  return word(`${key}=/${path}`);
+}
+
 // migrate on the whole bundle. --no-git is for a bundle outside git (ADR-085):
 // it is told only where there is something to migrate, and not for format 1,
 // whose migration does not look at git and refuses it.
@@ -47,7 +53,7 @@ export function dedupeCommand(
   key: string,
   target: string,
 ): string {
-  return `adaptrace link ${word(path)} --dedupe ${word(`${key}=/${target}`)} --by <you> --bundle ${word(root)}`;
+  return `adaptrace link ${word(path)} --dedupe ${linkOption(key, target)} --by <you> --bundle ${word(root)}`;
 }
 
 // What ends a document, and what takes a finalize back.
